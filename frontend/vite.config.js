@@ -50,8 +50,8 @@ export default defineConfig({
         start_url: '/supplycore',
         scope: '/supplycore',
         display: 'standalone',
-        background_color: '#1F4E79',
-        theme_color: '#1F4E79',
+        background_color: '#333e48',
+        theme_color: '#333e48',
         lang: 'vi',
         icons: [
           { src: '/assets/supplycore/frontend/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -9,7 +9,7 @@ export async function initNative() {
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar')
     await StatusBar.setStyle({ style: Style.Dark })          // chữ trắng trên nền navy
-    await StatusBar.setBackgroundColor({ color: '#1F4E79' }) // Android
+    await StatusBar.setBackgroundColor({ color: '#333e48' }) // Android
   } catch (e) { /* iOS có thể không hỗ trợ setBackgroundColor */ }
   try {
     const { Keyboard } = await import('@capacitor/keyboard')

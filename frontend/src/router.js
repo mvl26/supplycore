@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Dashboard from './pages/Dashboard.vue'
+import Workspace from './pages/Workspace.vue'
+import { WORKSPACE_BY_ID, canSeeWorkspace } from './workspaces'
 import AlertCenter from './pages/AlertCenter.vue'
 import ModuleHub from './pages/ModuleHub.vue'
 import DocList from './pages/DocList.vue'
@@ -25,10 +27,11 @@ const router = createRouter({
   history: createWebHistory(isNative() ? '/' : '/supplycore/'),
   routes: [
     { path: '/login',  name: 'login', component: Login, meta: { public: true, layout: 'blank', title: 'Đăng nhập' } },
-    { path: '/',       name: 'home', component: Dashboard, meta: { title: 'Dashboard' } },
-    { path: '/dashboard', name: 'dashboard', component: Dashboard, meta: { title: 'Dashboard' } },
+    { path: '/',       name: 'home', component: Dashboard, meta: { title: 'Tổng quan' } },
+    { path: '/dashboard', name: 'dashboard', component: Dashboard, meta: { title: 'Tổng quan' } },
     { path: '/alerts', name: 'alerts', component: AlertCenter, meta: { title: 'Alert Center', requireFeature: 'alerts' } },
 
+    { path: '/ws/:ws', name: 'workspace', component: Workspace, meta: { title: 'Phân hệ', requireWorkspace: true } },
     { path: '/m:n(\\d+)', name: 'module', component: ModuleHub, meta: { title: 'Module', requireModule: true } },
     { path: '/stock-balance', name: 'stockBalance', component: StockBalance, meta: { title: 'Tồn kho', requireFeature: 'stock_balance' } },
 
@@ -93,6 +96,17 @@ router.beforeEach(async (to, from, next) => {
       from: to.fullPath,
       r: `Tính năng "${to.meta.title}" không nằm trong phạm vi quyền của bạn`,
     }})
+  }
+
+  // Phân hệ: phải có quyền với ít nhất một danh sách / màn hình trong phân hệ
+  if (to.meta.requireWorkspace) {
+    const ws = WORKSPACE_BY_ID[to.params.ws]
+    if (!canSeeWorkspace(access, ws)) {
+      return next({ name: 'forbidden', query: {
+        from: to.fullPath,
+        r: ws ? `Phân hệ "${ws.title}" không nằm trong phạm vi quyền của bạn` : 'Không tìm thấy phân hệ',
+      }})
+    }
   }
 
   // Module check qua URL :n

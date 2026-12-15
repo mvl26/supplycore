@@ -43,20 +43,10 @@ async function submit() {
       <div class="relative flex flex-col h-full p-12 xl:p-16">
         <!-- logo -->
         <div class="flex items-center gap-3">
-          <svg width="46" height="46" viewBox="0 0 40 40" fill="none">
-            <defs>
-              <linearGradient id="lgLogo" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#9CC5E8" /><stop offset="1" stop-color="#2E75B6" />
-              </linearGradient>
-            </defs>
-            <rect x="1.5" y="1.5" width="37" height="37" rx="12" fill="url(#lgLogo)" />
-            <rect x="1.5" y="1.5" width="37" height="37" rx="12" fill="none"
-              stroke="#fff" stroke-opacity="0.3" stroke-width="1.1" />
-            <path d="M20 11v18 M11 20h18" stroke="#fff" stroke-width="3.8" stroke-linecap="round" />
-          </svg>
+          <svg width="64" height="24" viewBox="429.88 111.59 140.25 51.59" aria-hidden="true"><path d="M 566.734375 135.996094 L 565.863281 136.859375 C 563.210938 139.480469 558.929688 139.457031 556.304688 136.804688 L 536.003906 116.269531 C 533.378906 113.617188 529.097656 113.589844 526.445312 116.21875 L 510.953125 131.535156 L 505.410156 137.015625 C 502.753906 139.640625 498.476562 139.613281 495.851562 136.960938 L 475.617188 116.492188 C 472.992188 113.839844 468.710938 113.816406 466.058594 116.441406 L 431.875 150.234375 L 433.265625 151.640625 L 447.148438 137.914062 C 449.804688 135.289062 454.085938 135.3125 456.710938 137.96875 L 477.007812 158.503906 C 479.632812 161.15625 483.914062 161.179688 486.566406 158.554688 L 502.058594 143.238281 L 501.996094 143.171875 L 507.539062 137.691406 C 510.191406 135.066406 514.472656 135.09375 517.097656 137.746094 L 537.398438 158.28125 C 540.023438 160.933594 544.300781 160.957031 546.957031 158.332031 L 568.125 137.402344 Z M 566.734375 135.996094 " fill="#34D9C3"/></svg>
           <div>
             <div class="text-xl font-extrabold tracking-tight">SupplyCore</div>
-            <div class="text-[11px] uppercase tracking-[0.18em] text-white/50">Cung ứng Bệnh viện</div>
+            <div class="text-[12px] text-[#c9d3da]">by Medcons</div>
           </div>
         </div>
 
@@ -84,7 +74,7 @@ async function submit() {
           </div>
         </div>
 
-        <div class="mt-10 text-[11px] text-white/35">© 2026 SupplyCore · Phiên bản 0.1</div>
+        <div class="mt-10 text-[11px] text-white/35">© 2026 SupplyCore by Medcons</div>
       </div>
     </div>
 
@@ -93,17 +83,9 @@ async function submit() {
       <div class="w-full max-w-[400px] sc-rise">
         <!-- mobile logo -->
         <div class="lg:hidden flex flex-col items-center mb-7">
-          <svg width="52" height="52" viewBox="0 0 40 40" fill="none">
-            <defs>
-              <linearGradient id="mbLogo" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#5B9BD5" /><stop offset="1" stop-color="#1F4E79" />
-              </linearGradient>
-            </defs>
-            <rect x="1.5" y="1.5" width="37" height="37" rx="12" fill="url(#mbLogo)" />
-            <path d="M20 11v18 M11 20h18" stroke="#fff" stroke-width="3.8" stroke-linecap="round" />
-          </svg>
-          <div class="text-xl font-extrabold tracking-tight text-sc-navy mt-2.5">SupplyCore</div>
-          <div class="text-[11px] uppercase tracking-[0.16em] text-sc-text-muted">Cung ứng Bệnh viện</div>
+          <svg width="72" height="27" viewBox="429.88 111.59 140.25 51.59" aria-hidden="true"><path d="M 566.734375 135.996094 L 565.863281 136.859375 C 563.210938 139.480469 558.929688 139.457031 556.304688 136.804688 L 536.003906 116.269531 C 533.378906 113.617188 529.097656 113.589844 526.445312 116.21875 L 510.953125 131.535156 L 505.410156 137.015625 C 502.753906 139.640625 498.476562 139.613281 495.851562 136.960938 L 475.617188 116.492188 C 472.992188 113.839844 468.710938 113.816406 466.058594 116.441406 L 431.875 150.234375 L 433.265625 151.640625 L 447.148438 137.914062 C 449.804688 135.289062 454.085938 135.3125 456.710938 137.96875 L 477.007812 158.503906 C 479.632812 161.15625 483.914062 161.179688 486.566406 158.554688 L 502.058594 143.238281 L 501.996094 143.171875 L 507.539062 137.691406 C 510.191406 135.066406 514.472656 135.09375 517.097656 137.746094 L 537.398438 158.28125 C 540.023438 160.933594 544.300781 160.957031 546.957031 158.332031 L 568.125 137.402344 Z M 566.734375 135.996094 " fill="#34D9C3"/></svg>
+          <div class="text-xl font-extrabold tracking-tight text-sc-text mt-2.5">SupplyCore</div>
+          <div class="text-[12px] text-sc-text-muted">by Medcons</div>
         </div>
 
         <div class="bg-sc-surface rounded-2xl shadow-sc-lg border border-sc-border p-7 sm:p-8">
@@ -167,7 +149,7 @@ async function submit() {
         </div>
 
         <p class="text-center text-[11px] text-sc-text-muted mt-5 lg:hidden">
-          © 2026 SupplyCore · Chuỗi cung ứng Bệnh viện v0.1
+          © 2026 SupplyCore by Medcons
         </p>
       </div>
     </div>

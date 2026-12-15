@@ -192,7 +192,7 @@ onMounted(loadAll)
   gap: 6px;
   font-size: 15px;
   font-weight: 650;
-  color: var(--m-navy, #1F4E79);
+  color: var(--m-navy, #333e48);
   margin: 0;
 }
 

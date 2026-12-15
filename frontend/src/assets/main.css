@@ -3,27 +3,94 @@
 @tailwind utilities;
 
 /* ============================================================
-   SupplyCore — refined clinical operations console
-   Brand: Navy #1F4E79 · Royal #2E75B6 (Phase 3 spec)
+   SupplyCore by Medcons — giao diện nghiệp vụ
+   Slate #333e48 · Mint #34d9c3 · Teal #0b7468 (bản demo Medcons)
+   Màu khai báo dạng "R G B" để Tailwind ghép độ trong suốt.
+   Token cũ giữ tên: navy = slate chủ đạo, royal = teal nhấn.
    ============================================================ */
 
 :root {
-  --sc-navy: #1F4E79;
-  --sc-navy-deep: #173A5C;
-  --sc-royal: #2E75B6;
-  --sc-royal-light: #5B9BD5;
-  --sc-bg: #F3F6FA;
-  --sc-surface: #FFFFFF;
-  --sc-border: #E5EAF1;
-  --sc-text: #1D2A3A;
-  --sc-text-muted: #6B7689;
+  color-scheme: light;
+  --c-navy: 51 62 72;          /* #333e48 slate */
+  --c-navy-deep: 35 44 52;     /* #232c34 */
+  --c-navy-900: 30 38 45;      /* #1e262d */
+  --c-royal: 11 116 104;       /* #0b7468 teal */
+  --c-royal-light: 52 217 195; /* #34d9c3 mint */
+  --c-royal-50: 230 250 247;   /* #e6faf7 tint */
+  --c-bg: 243 246 247;         /* #f3f6f7 */
+  --c-bg-soft: 236 241 243;
+  --c-surface: 255 255 255;
+  --c-border: 214 222 226;     /* #d6dee2 */
+  --c-border-strong: 186 197 204;
+  --c-text: 30 38 45;          /* #1e262d */
+  --c-text-soft: 66 79 89;
+  --c-text-muted: 85 98 109;   /* #55626d */
+  --c-success: 30 122 76;      /* #1e7a4c */
+  --c-warning: 154 91 0;       /* #9a5b00 */
+  --c-danger: 180 35 24;       /* #b42318 */
+  --c-info: 11 116 104;
+  --c-critical: 180 35 24;
+  --c-high: 194 65 12;
+  --c-medium: 154 91 0;
+  --c-low: 11 116 104;
+  --c-topbar: 51 62 72;        /* thanh trên luôn slate */
+  --c-mint: 52 217 195;
+  /* tương thích code cũ dùng var(--sc-*) */
+  --sc-navy: rgb(var(--c-navy));
+  --sc-royal: rgb(var(--c-royal));
+  --sc-bg: rgb(var(--c-bg));
+  --sc-surface: rgb(var(--c-surface));
+  --sc-border: rgb(var(--c-border));
+  --sc-text: rgb(var(--c-text));
+  --sc-text-muted: rgb(var(--c-text-muted));
 }
 
+html.dark {
+  color-scheme: dark;
+  --c-navy: 52 196 176;
+  --c-navy-deep: 26 34 41;
+  --c-navy-900: 18 24 29;
+  --c-royal: 18 128 115;
+  --c-royal-light: 95 227 208;
+  --c-royal-50: 16 48 44;      /* #10302c */
+  --c-bg: 18 24 29;            /* #12181d */
+  --c-bg-soft: 23 31 37;
+  --c-surface: 26 34 41;       /* #1a2229 */
+  --c-border: 44 55 64;        /* #2c3740 */
+  --c-border-strong: 70 84 94;
+  --c-text: 233 238 241;
+  --c-text-soft: 196 205 211;
+  --c-text-muted: 167 179 188;
+  --c-success: 111 207 151;
+  --c-warning: 242 180 90;
+  --c-danger: 242 160 151;
+  --c-info: 95 227 208;
+  --c-critical: 242 160 151;
+  --c-high: 245 165 110;
+  --c-medium: 242 180 90;
+  --c-low: 95 227 208;
+  --c-topbar: 26 34 41;
+}
+
+/* Dark mode: token navy/royal vừa làm chữ vừa làm nền — tách riêng để đủ tương phản */
+html.dark .bg-sc-navy, html.dark .bg-sc-navy-deep, html.dark .bg-sc-navy-900 { background-color: rgb(var(--c-royal)); }
+html.dark .text-sc-royal { color: rgb(var(--c-royal-light)); }
+
+/* Dark mode cho các class màu cứng còn sót trong màn hình cũ */
+html.dark .bg-white { background-color: rgb(var(--c-surface)); }
+html.dark .bg-gray-50, html.dark .bg-slate-50, html.dark .bg-gray-100, html.dark .bg-slate-100 { background-color: rgb(var(--c-bg-soft)); }
+html.dark .text-gray-500, html.dark .text-gray-600, html.dark .text-slate-600 { color: rgb(var(--c-text-muted)); }
+html.dark .border-gray-200, html.dark .border-slate-200 { border-color: rgb(var(--c-border)); }
+html.dark .bg-red-50 { background-color: rgb(var(--c-danger) / .14); }
+html.dark .bg-amber-50 { background-color: rgb(var(--c-warning) / .14); }
+html.dark .bg-emerald-50 { background-color: rgb(var(--c-success) / .14); }
+html.dark .bg-sky-50 { background-color: rgb(var(--c-info) / .14); }
+
 html, body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', 'Noto Sans', Inter, system-ui, sans-serif;
   font-size: 14px;
-  background-color: var(--sc-bg);
-  color: var(--sc-text);
+  background-color: rgb(var(--c-bg));
+  color: rgb(var(--c-text));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -42,18 +109,18 @@ button { font-family: inherit; cursor: pointer; }
 
 h1, h2, h3, h4 { letter-spacing: -0.012em; }
 
-::selection { background: rgba(46, 117, 182, 0.20); }
+::selection { background: rgb(var(--c-royal-light) / 0.35); }
 
 /* Scrollbar — slim and unobtrusive */
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #C6D0DE;
+  background: rgb(var(--c-border-strong));
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover { background: #A7B4C7; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--c-text-muted)); background-clip: padding-box; }
 
 /* ---------------- Component layer ---------------- */
 @layer components {
@@ -166,14 +233,51 @@ h1, h2, h3, h4 { letter-spacing: -0.012em; }
   }
 }
 
-/* ---------------- Atmosphere ---------------- */
-.sc-app-bg {
-  background-color: var(--sc-bg);
-  background-image:
-    radial-gradient(1100px 460px at 78% -8%, rgba(46, 117, 182, 0.07), transparent 70%),
-    radial-gradient(900px 420px at -6% 4%, rgba(31, 78, 121, 0.06), transparent 70%);
-  background-attachment: fixed;
+/* ---------------- Medcons components (bản demo) ---------------- */
+.sc-h2 { font-size: 15px; font-weight: 700; color: rgb(var(--c-text)); margin: 0 0 10px; }
+.sc-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: rgb(var(--c-bg-soft)); color: rgb(var(--c-text-soft));
 }
+.sc-pill.g { background: rgb(var(--c-success) / .12); color: rgb(var(--c-success)); }
+.sc-pill.o { background: rgb(var(--c-warning) / .13); color: rgb(var(--c-warning)); }
+.sc-pill.r { background: rgb(var(--c-danger) / .11); color: rgb(var(--c-danger)); }
+.sc-pill.b { background: rgb(var(--c-royal-50)); color: rgb(var(--c-royal)); }
+html.dark .sc-pill.b { color: rgb(var(--c-royal-light)); }
+.sc-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
+  border: 1px solid rgb(var(--c-border)); background: rgb(var(--c-surface));
+  font-size: 13.5px; color: rgb(var(--c-text)); transition: border-color .15s, background-color .15s;
+}
+.sc-chip:hover { border-color: rgb(var(--c-royal) / .6); background: rgb(var(--c-royal-50)); }
+.sc-chip:focus-visible { outline: 2px solid rgb(var(--c-royal)); outline-offset: 2px; }
+/* Luồng nghiệp vụ dạng các bước nối tiếp */
+.sc-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; counter-reset: s; list-style: none; padding: 0; margin: 0; }
+.sc-steps li {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px;
+  background: rgb(var(--c-bg)); font-size: 13.5px; line-height: 1.45; color: rgb(var(--c-text));
+}
+.sc-steps b {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: rgb(var(--c-navy)); color: #fff; font-size: 12px;
+}
+html.dark .sc-steps b { background: rgb(var(--c-royal)); }
+/* Hero tổng quan: slate, bo góc dưới phải 48px */
+.sc-hero {
+  background: #333e48; color: #fff; border-radius: 12px 12px 48px 12px; padding: 22px 24px;
+}
+html.dark .sc-hero { background: rgb(var(--c-surface)); border: 1px solid rgb(var(--c-border)); }
+.sc-hero h1 { font-size: 22px; font-weight: 700; }
+.sc-hero p { color: #c9d3da; font-size: 14px; }
+.sc-kpi { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 12px 14px; }
+.sc-kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc-kpi .l { font-size: 12.5px; color: #c9d3da; }
+.sc-kpi.warn .v { color: #ffc46b; }
+.sc-kpi.mint .v { color: #34d9c3; }
+
+/* ---------------- Atmosphere ---------------- */
+.sc-app-bg { background-color: rgb(var(--c-bg)); }
 
 /* ---------------- Motion ---------------- */
 @keyframes sc-fade-up {
@@ -211,7 +315,7 @@ h1, h2, h3, h4 { letter-spacing: -0.012em; }
 
 /* Skeleton shimmer */
 .sc-skeleton {
-  background: linear-gradient(100deg, #EAEEF4 30%, #F4F7FB 50%, #EAEEF4 70%);
+  background: linear-gradient(100deg, rgb(var(--c-bg-soft)) 30%, rgb(var(--c-surface)) 50%, rgb(var(--c-bg-soft)) 70%);
   background-size: 720px 100%;
   animation: sc-shimmer 1.4s linear infinite;
   border-radius: 6px;

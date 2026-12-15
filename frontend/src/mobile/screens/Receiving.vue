@@ -518,7 +518,7 @@ onUnmounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--m-royal, #2E75B6);
+  background: var(--m-royal, #0b7468);
   animation: rc-dot-pulse 1s ease-in-out infinite;
   flex-shrink: 0;
 }

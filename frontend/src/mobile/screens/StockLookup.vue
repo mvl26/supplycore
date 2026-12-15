@@ -471,7 +471,7 @@ async function onScan() {
 
 .sl-search-input:focus {
   border-color: var(--m-royal);
-  box-shadow: 0 0 0 3px rgba(46, 117, 182, .14);
+  box-shadow: 0 0 0 3px rgba(11, 116, 104, .14);
 }
 
 /* ── Nút quét icon ── */

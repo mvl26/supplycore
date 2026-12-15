@@ -824,3 +824,55 @@ def get_doc_versions(doctype, name, limit=50):
             "changed": changed,
         })
     return out
+
+
+# DocType tìm được từ ô tìm kiếm chung trên thanh trên (giao diện Medcons).
+# (doctype, trường hiển thị phụ, các trường so khớp ngoài name)
+GLOBAL_SEARCH_DOCTYPES = [
+    ("SC Item", "item_name", ["item_name", "bhyt_code"]),
+    ("SC Supplier", "supplier_name", ["supplier_name", "tax_id"]),
+    ("Framework Contract", "supplier", ["contract_number", "supplier"]),
+    ("SC Purchase Order", "supplier", ["supplier"]),
+    ("SC Material Request", "warehouse", []),
+    ("SC Purchase Receipt", "supplier", ["supplier"]),
+    ("SC Purchase Invoice", "supplier", ["supplier", "supplier_invoice_no"]),
+    ("SC Batch", "item", ["batch_id", "supplier_batch_no", "item"]),
+    ("SC Transfer Request", "to_warehouse", []),
+    ("SC Stock Entry", "entry_type", []),
+    ("SC Recall Notice", "item", ["item"]),
+    ("SC Warehouse", "warehouse_name", ["warehouse_name"]),
+]
+
+
+@frappe.whitelist()
+def global_search(q, limit_per_doctype=5):
+    """Tìm theo mã hoặc tên trên các DocType chính.
+
+    Dùng frappe.get_list nên tự áp quyền đọc của người dùng (kể cả User Permission);
+    DocType không có quyền thì bỏ qua, không báo lỗi.
+    """
+    q = (q or "").strip()
+    if len(q) < 2:
+        return []
+    limit = min(int(limit_per_doctype or 5), 10)
+    like = f"%{q}%"
+    out = []
+    for dt, label_field, fields in GLOBAL_SEARCH_DOCTYPES:
+        if not frappe.has_permission(dt, "read"):
+            continue
+        meta = frappe.get_meta(dt)
+        match_fields = ["name"] + [f for f in fields if meta.has_field(f)]
+        show = label_field if meta.has_field(label_field) else "name"
+        try:
+            rows = frappe.get_list(
+                dt,
+                fields=["name", f"{show} as label"],
+                or_filters=[[f, "like", like] for f in match_fields],
+                limit_page_length=limit,
+                order_by="modified desc",
+            )
+        except frappe.PermissionError:
+            continue
+        for r in rows:
+            out.append({"doctype": dt, "name": r.name, "label": r.label if r.label != r.name else ""})
+    return out

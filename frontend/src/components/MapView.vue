@@ -52,9 +52,9 @@ const gridCols = computed(() => {
 
 // Màu ô site theo loại kho
 const SITE_TYPE = {
-  Main:       { bg: '#1F4E79', fg: '#fff', icon: 'building-2', label: 'Kho tổng' },
-  Sub:        { bg: '#2E75B6', fg: '#fff', icon: 'package', label: 'Kho con' },
-  Department: { bg: '#5B9BD5', fg: '#fff', icon: 'heart-pulse', label: 'Kho khoa' },
+  Main:       { bg: '#333e48', fg: '#fff', icon: 'building-2', label: 'Kho tổng' },
+  Sub:        { bg: '#0b7468', fg: '#fff', icon: 'package', label: 'Kho con' },
+  Department: { bg: '#34d9c3', fg: '#fff', icon: 'heart-pulse', label: 'Kho khoa' },
   Quarantine: { bg: '#C55A11', fg: '#fff', icon: 'alert-triangle', label: 'Cách ly' },
   Transit:    { bg: '#7F7F7F', fg: '#fff', icon: 'arrow-left-right', label: 'Trung chuyển' },
 }
@@ -198,12 +198,12 @@ const legend = computed(() => {
 
 <style scoped>
 .sc-map-path {
-  outline: 3px solid rgba(46, 117, 182, 0.55);
+  outline: 3px solid rgba(11, 116, 104, 0.55);
   outline-offset: -3px;
 }
 @keyframes sc-map-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 117, 182, 0.6); }
-  50%      { box-shadow: 0 0 0 8px rgba(46, 117, 182, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(11, 116, 104, 0.6); }
+  50%      { box-shadow: 0 0 0 8px rgba(11, 116, 104, 0); }
 }
 .sc-map-pulse { animation: sc-map-pulse 1.6s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) {

@@ -47,6 +47,8 @@
     "@capacitor/preferences": "^6.0.4",
     "@capacitor/splash-screen": "^6.0.4",
     "@capacitor/status-bar": "^6.0.3",
+    "@fontsource/be-vietnam-pro": "^5",
+    "@fontsource/jetbrains-mono": "^5",
     "chart.js": "^4.4.2",
     "frappe-ui": "^0.1.84",
     "jsbarcode": "^3.12.3",

@@ -105,14 +105,14 @@ function onPageSizeChange(e) {
 }
 .sc-pg-btn:hover:not(:disabled) {
   background: #EAF2FB;
-  border-color: var(--sc-royal, #2E75B6);
-  color: var(--sc-royal, #2E75B6);
+  border-color: var(--sc-royal, #0b7468);
+  color: var(--sc-royal, #0b7468);
 }
 .sc-pg-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .sc-pg-btn-active,
 .sc-pg-btn-active:hover {
-  background: var(--sc-navy, #1F4E79);
+  background: var(--sc-navy, #333e48);
   color: #fff;
-  border-color: var(--sc-navy, #1F4E79);
+  border-color: var(--sc-navy, #333e48);
 }
 </style>

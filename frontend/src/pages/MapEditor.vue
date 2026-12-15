@@ -27,9 +27,9 @@ const mode = ref('place')
 const cellModal = ref(null)  // { row, col, existing? }
 
 const TYPE_META = {
-  Main:       { color: '#1F4E79', label: 'Kho tổng',     icon: 'building-2' },
-  Sub:        { color: '#2E75B6', label: 'Kho con',      icon: 'package' },
-  Department: { color: '#5B9BD5', label: 'Kho khoa',     icon: 'heart-pulse' },
+  Main:       { color: '#333e48', label: 'Kho tổng',     icon: 'building-2' },
+  Sub:        { color: '#0b7468', label: 'Kho con',      icon: 'package' },
+  Department: { color: '#34d9c3', label: 'Kho khoa',     icon: 'heart-pulse' },
   Quarantine: { color: '#C55A11', label: 'Cách ly',      icon: 'alert-triangle' },
   Transit:    { color: '#7F7F7F', label: 'Trung chuyển', icon: 'arrow-left-right' },
 }

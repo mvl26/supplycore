@@ -1,38 +1,37 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{vue,js,ts}'],
   theme: {
     extend: {
+      // Medcons palette — giá trị nằm trong CSS variables (assets/main.css) để có dark mode.
+      // Tên token giữ nguyên (sc-navy = slate chủ đạo, sc-royal = teal nhấn) để màn hình cũ tự nhận màu mới.
       colors: {
-        // — Brand (Phase 3 spec) —
-        'sc-navy': '#1F4E79',          // Primary dark
-        'sc-navy-deep': '#173A5C',     // Sidebar gradient floor
-        'sc-navy-900': '#102A45',      // Deepest ink-navy
-        'sc-royal': '#2E75B6',         // Primary
-        'sc-royal-light': '#5B9BD5',   // Primary light
-        'sc-royal-50': '#EAF2FB',      // Tint — active / hover surfaces
-        // — Neutrals —
-        'sc-bg': '#F3F6FA',            // Page background
-        'sc-bg-soft': '#EDF1F7',       // Recessed panels
-        'sc-surface': '#FFFFFF',
-        'sc-border': '#E5EAF1',        // Hairline
-        'sc-border-strong': '#D2DAE6',
-        'sc-text': '#1D2A3A',
-        'sc-text-soft': '#475467',
-        'sc-text-muted': '#6B7689',
-        // — Semantic —
-        'sc-success': '#15803D',
-        'sc-warning': '#B45309',
-        'sc-danger': '#C2362F',
-        'sc-info': '#0E7AB5',
-        // — Severity (Alert) —
-        'sc-critical': '#C2362F',
-        'sc-high': '#C2410C',
-        'sc-medium': '#B45309',
-        'sc-low': '#0E7AB5',
+        'sc-navy': 'rgb(var(--c-navy) / <alpha-value>)',
+        'sc-navy-deep': 'rgb(var(--c-navy-deep) / <alpha-value>)',
+        'sc-navy-900': 'rgb(var(--c-navy-900) / <alpha-value>)',
+        'sc-royal': 'rgb(var(--c-royal) / <alpha-value>)',
+        'sc-royal-light': 'rgb(var(--c-royal-light) / <alpha-value>)',
+        'sc-royal-50': 'rgb(var(--c-royal-50) / <alpha-value>)',
+        'sc-bg': 'rgb(var(--c-bg) / <alpha-value>)',
+        'sc-bg-soft': 'rgb(var(--c-bg-soft) / <alpha-value>)',
+        'sc-surface': 'rgb(var(--c-surface) / <alpha-value>)',
+        'sc-border': 'rgb(var(--c-border) / <alpha-value>)',
+        'sc-border-strong': 'rgb(var(--c-border-strong) / <alpha-value>)',
+        'sc-text': 'rgb(var(--c-text) / <alpha-value>)',
+        'sc-text-soft': 'rgb(var(--c-text-soft) / <alpha-value>)',
+        'sc-text-muted': 'rgb(var(--c-text-muted) / <alpha-value>)',
+        'sc-success': 'rgb(var(--c-success) / <alpha-value>)',
+        'sc-warning': 'rgb(var(--c-warning) / <alpha-value>)',
+        'sc-danger': 'rgb(var(--c-danger) / <alpha-value>)',
+        'sc-info': 'rgb(var(--c-info) / <alpha-value>)',
+        'sc-critical': 'rgb(var(--c-critical) / <alpha-value>)',
+        'sc-high': 'rgb(var(--c-high) / <alpha-value>)',
+        'sc-medium': 'rgb(var(--c-medium) / <alpha-value>)',
+        'sc-low': 'rgb(var(--c-low) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', '"Noto Sans"', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', '"Roboto Mono"', 'monospace'],
       },
       fontSize: {
@@ -54,13 +53,13 @@ export default {
         'sm': '5px', 'md': '7px', 'lg': '10px', 'xl': '14px', '2xl': '18px',
       },
       boxShadow: {
-        'sc-xs': '0 1px 2px 0 rgba(16, 42, 69, 0.06)',
-        'sc-sm': '0 1px 3px 0 rgba(16, 42, 69, 0.08), 0 1px 2px -1px rgba(16, 42, 69, 0.05)',
-        'sc-md': '0 6px 16px -4px rgba(16, 42, 69, 0.12), 0 2px 6px -2px rgba(16, 42, 69, 0.07)',
-        'sc-lg': '0 16px 32px -8px rgba(16, 42, 69, 0.16), 0 6px 14px -6px rgba(16, 42, 69, 0.09)',
-        'sc-xl': '0 28px 56px -14px rgba(16, 42, 69, 0.24)',
-        'sc-focus': '0 0 0 3px rgba(46, 117, 182, 0.18)',
-        'sc-glow': '0 0 0 1px rgba(46, 117, 182, 0.25), 0 8px 24px -8px rgba(46, 117, 182, 0.35)',
+        'sc-xs': '0 1px 2px 0 rgba(20, 30, 40, 0.06)',
+        'sc-sm': '0 1px 3px 0 rgba(20, 30, 40, 0.08), 0 1px 2px -1px rgba(20, 30, 40, 0.05)',
+        'sc-md': '0 6px 16px -4px rgba(20, 30, 40, 0.12), 0 2px 6px -2px rgba(20, 30, 40, 0.07)',
+        'sc-lg': '0 16px 32px -8px rgba(20, 30, 40, 0.16), 0 6px 14px -6px rgba(20, 30, 40, 0.09)',
+        'sc-xl': '0 28px 56px -14px rgba(20, 30, 40, 0.24)',
+        'sc-focus': '0 0 0 3px rgba(11, 116, 104, 0.22)',
+        'sc-glow': '0 0 0 1px rgba(11, 116, 104, 0.25), 0 8px 24px -8px rgba(11, 116, 104, 0.35)',
       },
       transitionTimingFunction: {
         'sc': 'cubic-bezier(0.22, 1, 0.36, 1)',

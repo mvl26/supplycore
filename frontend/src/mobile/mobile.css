@@ -1,11 +1,11 @@
 /* ============================================================
    SupplyCore Mobile — design system (premium)
-   Navy #1F4E79 / Royal #2E75B6, spacing 4px, safe-area aware.
+   Navy #333e48 / Royal #0b7468, spacing 4px, safe-area aware.
    Dùng chung cho MobileShell + mọi màn hình + UI kit.
    ============================================================ */
 :root {
-  --m-navy: #1F4E79;
-  --m-royal: #2E75B6;
+  --m-navy: #333e48;
+  --m-royal: #0b7468;
   --m-navy-700: #18406A;
   --m-tint: #EAF2FB;          /* nền nhấn nhạt */
   --m-ink: #0F172A;           /* chữ chính */

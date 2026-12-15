@@ -11,6 +11,7 @@ import { useAuthStore } from '../stores/auth'
 import { useAccessStore } from '../stores/access'
 import { useToastStore } from '../stores/toast'
 import { PERSONA_WIDGETS, PERSONA_QUICK_ACTIONS } from '../personas'
+import { WORKSPACES, canSeeWorkspace } from '../workspaces'
 import { Line } from 'vue-chartjs'
 import {
   Chart as ChartJS, Title, Tooltip, Legend, LineElement, PointElement,
@@ -60,6 +61,17 @@ const visibleKpiKeys = computed(() => {
   const w = PERSONA_WIDGETS[persona.value?.id]
   return w === null || w === undefined ? null : new Set(w)
 })
+
+// Hero (giao diện Medcons): 4 chỉ số chính; các chỉ số còn lại hiện ở lưới bên dưới
+const HERO_KPIS = ['stock_value', 'expiring_soon', 'pending_pos', 'contract_expiring_30d']
+const heroKpis = computed(() => HERO_KPIS.filter(showKpi))
+const greeting = computed(() => {
+  const h = new Date().getHours()
+  const name = (auth.user.full_name || auth.user.name || '').trim().split(/\s+/).pop()
+  return `${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}${name ? ', ' + name : ''}`
+})
+const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
+const workspaces = computed(() => WORKSPACES.filter(w => canSeeWorkspace(access, w)))
 
 function showKpi(key) {
   if (!visibleKpiKeys.value) return true
@@ -131,10 +143,10 @@ const chartData = computed(() => ({
   datasets: [{
     label: 'Chi phí mua (VND)',
     data: trend.value.map(r => r.cost),
-    borderColor: '#2E75B6',
-    backgroundColor: 'rgba(46, 117, 182, 0.1)',
+    borderColor: '#0b7468',
+    backgroundColor: 'rgba(11, 116, 104, 0.1)',
     fill: true, tension: 0.3,
-    pointRadius: 4, pointBackgroundColor: '#1F4E79',
+    pointRadius: 4, pointBackgroundColor: '#333e48',
   }],
 }))
 
@@ -203,10 +215,15 @@ function exportTrend() {
 </script>
 
 <template>
-  <PageHeader :title="persona?.id !== 'admin' ? `Dashboard — ${persona.name}` : 'Dashboard điều hành'"
-    icon="bar-chart" code="SCR-01"
-    :subtitle="lastRefresh ? `${persona.scope} · Cập nhật ${lastRefresh}${dashboard?.cached ? ' (đã cache 5 phút)' : ''}` : 'Đang tải...'">
-    <template #actions>
+  <section class="sc-hero mb-5">
+    <div class="flex flex-wrap items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <h1>{{ greeting }}</h1>
+        <p class="mt-1 first-letter:uppercase">{{ today }} · {{ persona?.id !== 'admin' ? persona.name : 'Điều hành chung' }}
+          <template v-if="lastRefresh"> · cập nhật {{ lastRefresh }}{{ dashboard?.cached ? ' (cache 5 phút)' : '' }}</template>
+        </p>
+      </div>
+      <div class="sc-hero-filters flex flex-wrap items-center gap-2">
       <select v-model="roleView" @change="load(1)"
         class="sc-input max-w-[220px] text-sm" title="Lọc widget theo vai trò">
         <option value="">Theo chân dung ({{ persona.role }})</option>
@@ -239,8 +256,23 @@ function exportTrend() {
       <button @click="exportPdfData" class="sc-btn-secondary text-sm">
         <Icon name="download" :size="15" /> Snapshot PDF
       </button>
-    </template>
-  </PageHeader>
+          </div>
+    </div>
+    <div v-if="dashboard" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+      <button v-if="showKpi('stock_value')" class="sc-kpi text-left mint" @click="gotoDrill('stock_value')">
+        <div class="v">{{ fmtShort(dashboard.kpis.stock_value) }}</div><div class="l">Giá trị tồn kho (VND)</div>
+      </button>
+      <button v-if="showKpi('expiring_soon')" class="sc-kpi text-left" :class="{ warn: dashboard.kpis.expiring_soon > 0 }" @click="gotoDrill('expiring_soon')">
+        <div class="v">{{ dashboard.kpis.expiring_soon }}</div><div class="l">Lô hết hạn trong 30 ngày</div>
+      </button>
+      <button v-if="showKpi('pending_pos')" class="sc-kpi text-left" @click="gotoDrill('pending_pos')">
+        <div class="v">{{ dashboard.kpis.pending_pos }}</div><div class="l">Đơn mua đang chờ</div>
+      </button>
+      <button v-if="showKpi('contract_expiring_30d')" class="sc-kpi text-left" :class="{ warn: dashboard.kpis.contract_expiring_30d > 0 }" @click="gotoDrill('contract_expiring_30d')">
+        <div class="v">{{ dashboard.kpis.contract_expiring_30d }}</div><div class="l">Hợp đồng hết hạn trong 30 ngày</div>
+      </button>
+    </div>
+  </section>
 
   <div v-if="loading && !dashboard" class="text-center py-20 text-sc-text-muted">Đang tải...</div>
   <template v-else-if="dashboard">
@@ -263,30 +295,31 @@ function exportTrend() {
       </button>
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5 sc-stagger">
-      <KpiCard v-if="showKpi('stock_value')" label="Tổng giá trị tồn kho"
-        :value="fmtShort(dashboard.kpis.stock_value)" unit="VND" icon="package"
-        @click="gotoDrill('stock_value')" class="cursor-pointer" />
+    <!-- Phân hệ nghiệp vụ -->
+    <section v-if="workspaces.length" class="mb-5">
+      <h2 class="sc-h2">Phân hệ</h2>
+      <div class="sc-mod-grid">
+        <router-link v-for="w in workspaces" :key="w.id" :to="`/ws/${w.id}`" class="sc-mod">
+          <span class="sc-mod-ico"><Icon :name="w.icon" :size="20" /></span>
+          <span class="min-w-0">
+            <b class="block text-[14px] truncate">{{ w.title }}</b>
+            <small class="block text-[12px] text-sc-text-muted leading-snug line-clamp-2">{{ w.desc }}</small>
+          </span>
+        </router-link>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5 sc-stagger empty:hidden">
       <KpiCard v-if="showKpi('monthly_cost')" label="Chi phí mua kỳ này"
         :value="fmtShort(dashboard.kpis.monthly_cost)" unit="VND" icon="banknote"
         @click="gotoDrill('monthly_cost')" class="cursor-pointer" />
       <KpiCard v-if="showKpi('ap_outstanding')" label="Công nợ NCC"
         :value="fmtShort(dashboard.kpis.ap_outstanding)" unit="VND" icon="receipt" variant="warning"
         @click="gotoDrill('ap_outstanding')" class="cursor-pointer" />
-      <KpiCard v-if="showKpi('pending_pos')" label="PO đang chờ"
-        :value="dashboard.kpis.pending_pos" unit="đơn" icon="inbox"
-        @click="gotoDrill('pending_pos')" class="cursor-pointer" />
 
-      <KpiCard v-if="showKpi('expiring_soon')" label="Lô sắp hết hạn (30 ngày)"
-        :value="dashboard.kpis.expiring_soon" unit="lô" icon="alarm-clock" variant="warning"
-        @click="gotoDrill('expiring_soon')" class="cursor-pointer" />
       <KpiCard v-if="showKpi('low_stock_items')" label="Vật tư dưới tồn an toàn"
         :value="dashboard.kpis.low_stock_items" unit="vật tư" icon="trending-down" variant="warning"
         @click="gotoDrill('low_stock_items')" class="cursor-pointer" />
-      <KpiCard v-if="showKpi('contract_expiring_30d')" label="HĐ sắp hết hạn"
-        :value="dashboard.kpis.contract_expiring_30d" unit="HĐ" icon="file-text"
-        :variant="dashboard.kpis.contract_expiring_30d > 0 ? 'critical' : 'default'"
-        @click="gotoDrill('contract_expiring_30d')" class="cursor-pointer" />
       <KpiCard v-if="showKpi('po_overdue_count')" label="PO quá hạn giao"
         :value="dashboard.kpis.po_overdue_count" unit="đơn" icon="alert-triangle"
         :variant="dashboard.kpis.po_overdue_count > 0 ? 'critical' : 'default'"
@@ -296,7 +329,7 @@ function exportTrend() {
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">
       <div class="lg:col-span-2 sc-card p-5">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="font-semibold text-sc-navy">Xu hướng chi phí 12 tháng</h3>
+          <h3 class="font-semibold text-sc-text">Xu hướng chi phí 12 tháng</h3>
           <button v-if="trend.length" @click="exportTrend"
             class="text-xs text-sc-royal hover:underline" title="Xuất dữ liệu chart sang CSV">
             ⬇ CSV
@@ -310,7 +343,7 @@ function exportTrend() {
 
       <div class="sc-card p-5">
         <div class="flex items-center justify-between mb-3">
-          <h3 class="font-semibold text-sc-navy">Cảnh báo đang mở</h3>
+          <h3 class="font-semibold text-sc-text">Cảnh báo đang mở</h3>
           <router-link to="/alerts" class="text-xs text-sc-royal hover:underline">Tất cả →</router-link>
         </div>
         <div v-if="dashboard.open_alerts_total === 0"
@@ -321,7 +354,7 @@ function exportTrend() {
           Không có cảnh báo đang mở
         </div>
         <div v-else>
-          <div class="text-4xl font-bold text-sc-navy mb-3">{{ dashboard.open_alerts_total }}</div>
+          <div class="text-4xl font-bold text-sc-text mb-3">{{ dashboard.open_alerts_total }}</div>
           <div class="space-y-2">
             <div v-for="(c, sev) in dashboard.open_alerts" :key="sev"
               class="flex items-center justify-between text-sm">
@@ -335,7 +368,7 @@ function exportTrend() {
 
     <div class="sc-card p-5">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="font-semibold text-sc-navy">Top 10 vật tư tiêu thụ</h3>
+        <h3 class="font-semibold text-sc-text">Top 10 vật tư tiêu thụ</h3>
         <div class="flex items-center gap-3">
           <button v-if="dashboard.top_items.length" @click="exportTopItems"
             class="text-xs text-sc-royal hover:underline" title="Xuất bảng sang CSV">
@@ -406,3 +439,23 @@ function exportTrend() {
     </template>
   </Modal>
 </template>
+
+<style scoped>
+.sc-hero-filters :deep(.sc-input) { background: #2a343d; border-color: #55626d; color: #fff; }
+.sc-hero-filters :deep(.sc-btn-secondary) { background: transparent; border-color: #55626d; color: #fff; }
+.sc-hero-filters :deep(.sc-btn-secondary:hover) { background: #2a343d; }
+html.dark .sc-hero-filters :deep(.sc-input) { background: rgb(var(--c-bg)); border-color: rgb(var(--c-border)); }
+.sc-kpi { transition: background-color .15s; }
+.sc-kpi:hover { background: rgba(255, 255, 255, .12); }
+.sc-kpi:focus-visible { outline: 2px solid #34d9c3; outline-offset: 2px; }
+.sc-mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sc-mod {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 12px;
+  border: 1px solid rgb(var(--c-border)); background: rgb(var(--c-surface)); color: rgb(var(--c-text));
+  transition: border-color .15s, box-shadow .15s;
+}
+.sc-mod:hover { border-color: rgb(var(--c-royal) / .5); box-shadow: 0 2px 10px rgba(20, 30, 40, .06); }
+.sc-mod:focus-visible { outline: 2px solid rgb(var(--c-royal)); outline-offset: 2px; }
+.sc-mod-ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgb(var(--c-royal-50)); color: rgb(var(--c-royal)); flex: none; }
+html.dark .sc-mod-ico { color: rgb(var(--c-royal-light)); }
+</style>

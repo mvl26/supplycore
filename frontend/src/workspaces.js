@@ -1,0 +1,198 @@
+// 11 phân hệ nghiệp vụ theo bản demo Medcons — lớp điều hướng phía trên registry DocType (modules.js).
+// Không thay module M0–M11 (phân quyền backend vẫn theo M0–M11 + quyền DocType);
+// mỗi mục ở đây tự ẩn khi người dùng không có quyền đọc DocType / feature tương ứng.
+//
+// item:  { dt }                         → /list/<dt>, nhãn + icon lấy từ DT (modules.js)
+//        { to, label, icon, feature }   → màn hình chức năng (feature = cờ trong api.access.menu)
+// create: DocType cho nút "Tạo …" chính (mặc định item đầu; null = không có nút)
+// legacy: module M cũ tương ứng — để /m<n> và quyền module vẫn dùng được.
+
+export const WORKSPACES = [
+  {
+    id: 'danh-muc', title: 'Danh mục', icon: 'box', legacy: ['m0'],
+    desc: 'Vật tư, nhóm hàng, đơn vị tính, kho và vị trí, khoa phòng, mã BHYT.',
+    items: [
+      { dt: 'SC Item' }, { dt: 'SC Item Group' }, { dt: 'SC UOM' },
+      { dt: 'SC Warehouse' }, { dt: 'Bin Location' }, { dt: 'SC Department' },
+      { dt: 'SC BHYT Code Config' },
+    ],
+    tools: [
+      { to: '/warehouses', label: 'Cấu trúc kho', icon: 'warehouse', feature: 'warehouses' },
+      { to: '/map-editor', label: 'Thiết kế bản đồ', icon: 'map', feature: 'map_editor' },
+    ],
+    flow: [
+      'Mua hàng hoặc Thủ kho đề nghị mã mới',
+      'Kiểm tra số lưu hành, mã BHYT, mã dùng chung, bảo quản',
+      'Trưởng khoa Dược / Phòng Vật tư duyệt',
+      'Mã có hiệu lực, dùng cho dự trù, mua sắm, cấp phát',
+    ],
+  },
+  {
+    id: 'ncc', title: 'Nhà cung cấp', icon: 'users', legacy: ['m0'],
+    desc: 'Hồ sơ pháp lý, nhóm hàng được phép, đánh giá nhà cung cấp.',
+    items: [{ dt: 'SC Supplier' }],
+    tools: [],
+    flow: [
+      'Mua hàng tạo nhà cung cấp và hồ sơ pháp lý có hạn',
+      'Trưởng khoa Dược / Phòng Vật tư duyệt vào danh sách được phép',
+      'Hằng ngày: sắp hết hạn thì cảnh báo, hết hạn thì tạm ngừng',
+      'Cuối kỳ: chấm điểm, Giám đốc duyệt xếp hạng',
+    ],
+  },
+  {
+    id: 'dau-thau', title: 'Đấu thầu & HĐ khung', icon: 'gavel', legacy: ['m1'],
+    desc: 'Kết quả trúng thầu, hợp đồng khung, phụ lục, gia hạn, thanh lý.',
+    items: [{ dt: 'Framework Contract' }],
+    tools: [],
+    flow: [
+      'Tổng hợp dự trù năm thành nhu cầu, tách gói thầu',
+      'Giám đốc duyệt kế hoạch lựa chọn nhà thầu',
+      'Nhập kết quả trúng thầu theo dòng',
+      'Sinh hợp đồng khung cho mỗi nhà thầu, theo dõi thực hiện',
+    ],
+  },
+  {
+    id: 'goi-hang', title: 'Dự trù & gọi hàng', icon: 'shopping-cart', legacy: ['m2'],
+    desc: 'Dự trù của khoa, yêu cầu mua, đơn mua hàng gắn hợp đồng khung.',
+    items: [{ dt: 'SC Material Request' }, { dt: 'SC Purchase Order' }],
+    tools: [],
+    flow: [
+      'Khoa lập dự trù; Trưởng khoa rồi Trưởng khoa Dược duyệt',
+      'Sinh yêu cầu mua từ dự trù hoặc khi tồn dưới điểm đặt lại',
+      'Tạo đơn mua: mỗi dòng gắn hợp đồng khung, giá khoá theo hợp đồng',
+      'Duyệt theo hạn mức, gửi nhà cung cấp',
+    ],
+  },
+  {
+    id: 'nhan-hang', title: 'Nhận hàng & chứng từ', icon: 'truck', legacy: ['m3'],
+    desc: 'Nhận hàng theo đơn, chứng từ đi kèm, kiểm tra chất lượng, kiểm nhập.',
+    items: [{ dt: 'SC Purchase Receipt' }, { dt: 'SC Quality Inspection' }],
+    tools: [{ to: '/putaway', label: 'Xếp hàng lên kệ', icon: 'package-plus', feature: 'putaway' }],
+    flow: [
+      'Thủ kho nhận theo đơn, quét mã hoặc nhập lô, hạn dùng',
+      'Đính kèm chứng từ theo nhóm hàng',
+      'Hàng vào kho chờ kiểm nhập, chưa được xuất',
+      'Hội đồng kiểm nhập; đạt thì chuyển kho chính',
+    ],
+  },
+  {
+    id: 'kho', create: 'SC Stock Entry', title: 'Kho', icon: 'warehouse', legacy: ['m4', 'm5', 'm9', 'm10'],
+    desc: 'Tồn theo lô và hạn dùng, sổ kho, kiểm kê, thu hồi, truy xuất.',
+    items: [
+      { dt: 'SC Batch' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
+      { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' },
+      { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' },
+    ],
+    tools: [
+      { to: '/stock-balance', label: 'Tồn kho', icon: 'package', feature: 'stock_balance' },
+      { to: '/batch-trace', label: 'Truy xuất lô', icon: 'file-search', feature: 'batch_trace' },
+      { to: '/warehouse-map', label: 'Bản đồ kho', icon: 'map', feature: 'warehouse_map' },
+    ],
+    flow: [
+      'Xuất theo FEFO, lô bị khoá không được xuất',
+      'Kiểm kê có hội đồng, sinh phiếu đối soát kho',
+      'Huỷ: đề xuất, hội đồng, Giám đốc, biên bản huỷ',
+      'Thu hồi: khoá lô ngay, truy xuất mọi kho và khoa',
+    ],
+  },
+  {
+    id: 'luan-chuyen', title: 'Luân chuyển nội bộ', icon: 'arrow-left-right', legacy: ['m6'],
+    desc: 'Yêu cầu chuyển kho, phiếu chuyển, xác nhận nhận hàng.',
+    items: [{ dt: 'SC Transfer Request' }, { dt: 'SC Stock Entry' }],
+    tools: [],
+    flow: [
+      'Kho lẻ, khoa lập yêu cầu chuyển',
+      'Trưởng khoa Dược / Phòng Vật tư duyệt',
+      'Kho chính xuất theo FEFO',
+      'Bên nhận xác nhận số thực nhận',
+    ],
+  },
+  {
+    id: 'cap-phat', create: 'SC Dispensing Request', title: 'Cấp phát & tiêu hao', icon: 'clipboard-list', legacy: ['m7'],
+    desc: 'Phiếu lĩnh của khoa, cấp phát người bệnh, tiêu hao từ HIS.',
+    items: [{ dt: 'SC Dispensing Request' }, { dt: 'SC Patient Dispensing' }, { dt: 'SC Patient' }],
+    tools: [{ to: '/his-import', label: 'Nhập phiếu HIS', icon: 'upload', needDt: 'SC Patient Dispensing' }],
+    flow: [
+      'Khoa lập phiếu lĩnh; kiểm tra hạn mức',
+      'Trưởng khoa duyệt; vượt hạn mức thêm Trưởng khoa Dược',
+      'Kho xuất theo FEFO, ghi chi phí cho khoa',
+      'Nhận tiêu hao theo người bệnh từ HIS',
+    ],
+  },
+  {
+    id: 'thanh-toan', title: 'Thanh toán & công nợ', icon: 'wallet', legacy: ['m8'],
+    desc: 'Hoá đơn mua, phiếu chi, sổ cái, công nợ nhà cung cấp.',
+    items: [
+      { dt: 'SC Purchase Invoice' }, { dt: 'SC Payment Entry' },
+      { dt: 'SC GL Entry' }, { dt: 'SC GL Account' },
+    ],
+    tools: [{ to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' }],
+    flow: [
+      'Tạo hoá đơn từ phiếu nhận',
+      'Đối chiếu 3 chiều đơn mua, phiếu nhận, hoá đơn',
+      'Kế toán trưởng, Giám đốc duyệt thanh toán',
+      'Phiếu chi; công nợ tự cập nhật',
+    ],
+  },
+  {
+    id: 'doi-soat', create: null, title: 'Đối soát', icon: 'scale', legacy: ['m8', 'm9'],
+    desc: 'Đối chiếu 3 chiều, đối soát hợp đồng khung, tồn sổ sách với kiểm kê.',
+    items: [
+      { dt: 'SC Purchase Invoice', label: 'Đối chiếu 3 chiều' },
+      { dt: 'Framework Contract', label: 'Đối soát hợp đồng khung' },
+      { dt: 'SC Stock Reconciliation', label: 'Đối soát kiểm kê' },
+    ],
+    tools: [{ to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' }],
+    flow: [
+      'Đối chiếu 3 chiều khi lập hoá đơn',
+      'Đối soát hợp đồng khung hằng tháng',
+      'Đối chiếu công nợ có xác nhận của nhà cung cấp',
+      'Đối soát tồn sổ sách với kiểm kê',
+    ],
+  },
+  {
+    id: 'bao-cao', create: null, title: 'Báo cáo & cảnh báo', icon: 'bar-chart', legacy: ['m11'],
+    desc: 'Tổng quan, cảnh báo 06:00, quy tắc cảnh báo, báo cáo quản trị.',
+    items: [{ dt: 'SC Alert' }, { dt: 'SC Alert Rule' }],
+    tools: [
+      { to: '/alerts', label: 'Trung tâm cảnh báo', icon: 'bell', feature: 'alerts' },
+      { to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' },
+    ],
+    flow: [
+      'Bộ quét chạy 06:00 mỗi sáng',
+      'Cảnh báo trong app và email theo vai trò',
+      'Báo cáo xuất Excel và PDF tiếng Việt',
+    ],
+  },
+]
+
+// Người dùng có thấy mục này không: danh sách → quyền đọc DocType; màn hình → cờ feature (+ DocType nếu có needDt)
+export function canSee(access, it) {
+  if (it.dt) return access.canDoctype(it.dt)
+  if (it.feature && !access.canFeature(it.feature)) return false
+  if (it.needDt && !access.canDoctype(it.needDt)) return false
+  return true
+}
+export const canSeeWorkspace = (access, w) => !!w && [...w.items, ...w.tools].some(it => canSee(access, it))
+
+export const WORKSPACE_BY_ID = Object.fromEntries(WORKSPACES.map(w => [w.id, w]))
+
+// Mục quản trị (cuối sidebar)
+export const ADMIN_LINKS = [
+  { to: '/users', label: 'Người dùng & Quyền', icon: 'shield', feature: 'users' },
+]
+
+// Phân hệ chứa một route — để tô sáng sidebar khi đang ở /list/<dt>, /doc/<dt>/..., /m<n>
+export function workspaceForRoute(route) {
+  const ws = route.params?.ws
+  if (ws && WORKSPACE_BY_ID[ws]) return WORKSPACE_BY_ID[ws]
+  const qws = route.query?.ws
+  if (qws && WORKSPACE_BY_ID[qws]) return WORKSPACE_BY_ID[qws]
+  const dt = route.params?.dt
+  if (dt) return WORKSPACES.find(w => w.items.some(i => i.dt === dt)) || null
+  if (route.name === 'module') {
+    const m = `m${route.params.n}`
+    return WORKSPACES.find(w => w.legacy.includes(m)) || null
+  }
+  return WORKSPACES.find(w => w.tools.some(t => t.to === route.path)) || null
+}

@@ -16,7 +16,7 @@ export const MODULES = [
 ]
 
 // Status → badge class mapping
-const STATUS_BADGE = {
+export const STATUS_BADGE = {
   Draft: 'sc-badge-neutral', Pending: 'sc-badge-warning',
   Submitted: 'sc-badge-info', Approved: 'sc-badge-success',
   Rejected: 'sc-badge-critical', Cancelled: 'sc-badge-neutral',

@@ -80,7 +80,7 @@ async function toggleTorchHandler() {
 .sc-ov__corner--br { bottom: -2px; right: -2px; border-left: 0; border-top: 0; border-radius: 0 0 22px 0; }
 .sc-ov__laser {
   position: absolute; left: 8%; right: 8%; height: 2px; top: 10%;
-  background: linear-gradient(90deg, transparent, #2E75B6, transparent);
+  background: linear-gradient(90deg, transparent, #0b7468, transparent);
   animation: sc-laser 2s ease-in-out infinite;
 }
 @keyframes sc-laser { 0%, 100% { top: 10%; } 50% { top: 88%; } }
@@ -104,7 +104,7 @@ async function toggleTorchHandler() {
   background: rgba(255,220,80,0.28); border-color: #FFD84D; color: #FFD84D;
 }
 .sc-ov__cancel {
-  background: #fff; color: #1F4E79; border: none; border-radius: 999px;
+  background: #fff; color: #333e48; border: none; border-radius: 999px;
   padding: 13px 34px; font-size: 16px; font-weight: 700;
   box-shadow: 0 4px 18px rgba(0,0,0,.3);
 }
