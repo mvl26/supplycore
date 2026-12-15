@@ -69,6 +69,28 @@ CONFIGS: dict[str, dict] = {
         "link_item": {"item_code": "SC Item", "uom": "SC UOM"},
         "editable_stage_field": "approval_stage", "editable_stages": {"", "Draft", "Rejected"},
     },
+    "SC Award Decision": {  # F15: nhập kết quả trúng thầu từ Excel
+        "label": "Kết quả lựa chọn nhà thầu",
+        "sheet_parent": "Quyết định",
+        "header_cols": [
+            ("Mã phiếu", "name"), ("Gói thầu", "tender_package"), ("Số QĐ", "decision_no"), ("Ngày QĐ", "decision_date"),
+            ("Người ký", "signed_by"), ("Dữ liệu chuyển đổi", "is_migrated"), ("Giải trình giá", "price_justification"),
+        ],
+        "header_writable": {"tender_package", "decision_no", "decision_date", "signed_by", "is_migrated", "price_justification"},
+        "child_field": "awards", "child_doctype": "SC Award Decision Item", "item_key": "lot_no",
+        "item_cols": [
+            ("Mã phiếu", "parent"), ("Phần", "lot_no"), ("Mã NCC", "supplier"), ("Tên nhà thầu mới", "supplier_name_new"),
+            ("MST nhà thầu mới", "supplier_tax_id"), ("Mã VT", "item"), ("Tên thương mại", "awarded_name"), ("Hãng", "brand"),
+            ("Nước SX", "origin"), ("Model", "model"), ("Số lưu hành", "reg_no"), ("ĐVT", "uom"), ("SL trúng", "qty"),
+            ("Đơn giá trúng (VND)", "rate"), ("VAT %", "vat_pct"), ("Mã dùng chung", "common_code"), ("Không có kết quả", "no_result"),
+        ],
+        "item_writable": {"lot_no", "supplier", "supplier_name_new", "supplier_tax_id", "item", "awarded_name", "brand", "origin",
+                          "model", "reg_no", "uom", "qty", "rate", "vat_pct", "common_code", "no_result"},
+        "required_create": ["decision_no", "decision_date"],
+        "link_header": {"tender_package": "SC Tender Package"},
+        "link_item": {"supplier": "SC Supplier", "item": "SC Item", "uom": "SC UOM"},
+        "editable_stage_field": None, "editable_stages": None,
+    },
     "SC Transfer Request": {
         "label": "Yêu cầu chuyển kho",
         "sheet_parent": "Phiếu",
@@ -248,6 +270,7 @@ CONFIGS: dict[str, dict] = {
 # Field SL chính của mỗi child (để CR-02 validate SL > 0).
 ITEM_QTY_FIELD = {
     "Framework Contract": "contract_qty",
+    "SC Award Decision": "qty",
     "SC Material Request": "qty",
     "SC Purchase Order": "qty",
     "SC Purchase Receipt": "qty",
@@ -256,7 +279,7 @@ ITEM_QTY_FIELD = {
     "SC Patient Dispensing": "qty",
     "SC Inventory Count Sheet": "actual_qty",
 }
-ALLOW_ZERO_QTY = {"SC Inventory Count Sheet"}  # kiểm kê: SL thực tế = 0 hợp lệ
+ALLOW_ZERO_QTY = {"SC Inventory Count Sheet", "SC Award Decision"}  # kiểm kê: SL thực tế = 0 hợp lệ
 
 
 def _cfg(doctype: str) -> dict:

@@ -15,6 +15,9 @@
   "qty_received",
   "option_pct",
   "option_qty_used",
+  "award_row",
+  "brand",
+  "origin",
   "section_price",
   "unit_price",
   "total_amount"
@@ -120,11 +123,28 @@
    "label": "SL tùy chọn đã dùng",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "award_row",
+   "fieldtype": "Data",
+   "label": "Dòng kết quả trúng thầu",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Data",
+   "label": "Hãng"
+  },
+  {
+   "fieldname": "origin",
+   "fieldtype": "Data",
+   "label": "Nước sản xuất"
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:21:20",
+ "modified": "2026-12-15 14:22:15",
  "module": "M1 Contract",
  "name": "FC Item",
  "permissions": [],

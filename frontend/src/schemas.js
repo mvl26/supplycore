@@ -362,6 +362,15 @@ export const FORM_SCHEMAS = {
         { name: 'payment_terms', label: 'Điều khoản thanh toán', type: 'Data' },
         { name: 'delivery_terms', label: 'Điều khoản giao hàng', type: 'Small Text' },
       ]},
+      { title: 'Kết quả trúng thầu và bảo đảm', fields: [
+        { name: 'award_decision', label: 'Quyết định kết quả LCNT', type: 'Link', linkTo: 'SC Award Decision', readonly: true },
+        { name: 'award_decision_no', label: 'Số QĐ trúng thầu', type: 'Data' },
+        { name: 'award_decision_date', label: 'Ngày QĐ trúng thầu', type: 'Date' },
+        { name: 'is_central_procurement', label: 'Hợp đồng mua sắm tập trung', type: 'Check' },
+        { name: 'performance_bond_amount', label: 'Bảo đảm thực hiện HĐ', type: 'Currency' },
+        { name: 'performance_bond_bank', label: 'Ngân hàng bảo lãnh', type: 'Data' },
+        { name: 'performance_bond_expiry', label: 'Hạn bảo lãnh', type: 'Date' },
+      ]},
       { title: 'Tệp đính kèm & người tạo', fields: [
         { name: 'attachments', label: 'Tài liệu hợp đồng (1 hoặc nhiều tệp)', type: 'AttachMultiple',
           hint: 'Có thể chọn nhiều tệp cùng lúc hoặc thêm dần (PDF/ảnh/Word)' },
@@ -501,6 +510,45 @@ export const FORM_SCHEMAS = {
         { name: 'expiry_date', label: 'HD', type: 'Date', width: '15%' },
       ],
     },
+  },
+
+  // F15 — Kết quả trúng thầu
+  'SC Award Decision': {
+    sections: [
+      { title: 'Quyết định', fields: [
+        { name: 'tender_package', label: 'Gói thầu', type: 'Link', linkTo: 'SC Tender Package' },
+        { name: 'decision_no', label: 'Số quyết định', type: 'Data', required: true },
+        { name: 'decision_date', label: 'Ngày quyết định', type: 'Date', required: true, default: 'today' },
+        { name: 'signed_by', label: 'Người ký', type: 'Data' },
+        { name: 'attachment', label: 'Quyết định (scan)', type: 'Attach' },
+        { name: 'is_migrated', label: 'Dữ liệu chuyển đổi (không liên kết gói)', type: 'Check' },
+        { name: 'is_central', label: 'Mua sắm tập trung', type: 'Check' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+      ]},
+      { title: 'Tổng hợp', fields: [
+        { name: 'package_value', label: 'Giá gói', type: 'Currency', readonly: true },
+        { name: 'total_amount', label: 'Tổng giá trúng', type: 'Currency', readonly: true },
+        { name: 'price_justification', label: 'Giải trình giá trúng cao hơn dự toán', type: 'Small Text' },
+        { name: 'contracts_created', label: 'Hợp đồng đã tạo', type: 'Small Text', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'awards', label: 'Kết quả theo phần',
+        columns: [
+          { name: 'lot_no', label: 'Phần', type: 'Data', required: true, width: '5%' },
+          { name: 'supplier', label: 'Nhà thầu', type: 'Link', linkTo: 'SC Supplier', width: '15%' },
+          { name: 'supplier_name_new', label: 'Nhà thầu mới', type: 'Data', width: '10%' },
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', width: '13%' },
+          { name: 'awarded_name', label: 'Tên thương mại', type: 'Data', width: '12%' },
+          { name: 'brand', label: 'Hãng', type: 'Data', width: '7%' },
+          { name: 'origin', label: 'Nước', type: 'Data', width: '6%' },
+          { name: 'qty', label: 'SL', type: 'Float', width: '6%' },
+          { name: 'rate', label: 'Đơn giá', type: 'Currency', width: '8%' },
+          { name: 'est_rate', label: 'Dự toán', type: 'Currency', readonly: true, width: '7%' },
+          { name: 'amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '8%' },
+          { name: 'no_result', label: 'Không KQ', type: 'Check', width: '3%' },
+        ] },
+    ],
   },
 
   // F14 — Kế hoạch lựa chọn nhà thầu, gói thầu

@@ -41,6 +41,7 @@
   "require_item_approval",
   "supplier_group_check",
   "shortened_appointment_limit",
+  "award_publish_columns",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -701,10 +702,17 @@
    "options": "VND",
    "default": "0",
    "description": "Giá gói tối đa cho Chỉ định thầu rút gọn theo quy định hiện hành. 0 = chưa cấu hình (chỉ cảnh báo)"
+  },
+  {
+   "fieldname": "award_publish_columns",
+   "fieldtype": "Small Text",
+   "label": "Cột mẫu công khai kết quả LCNT (F15)",
+   "default": "STT|idx\nSố hiệu gói thầu|package_code\nTên gói thầu|package_name\nPhần|lot_no\nTên hàng hóa|awarded_name\nMã vật tư|item\nHãng sản xuất|brand\nNước sản xuất|origin\nĐơn vị tính|uom\nSố lượng|qty\nĐơn giá trúng thầu|rate\nThành tiền|amount\nNhà thầu trúng thầu|supplier_name\nSố quyết định|decision_no\nNgày quyết định|decision_date",
+   "description": "Mỗi dòng: Tiêu đề cột|trường. Sửa khi mẫu công khai theo quy định thay đổi"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:16:13",
+ "modified": "2026-12-15 14:22:15",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

@@ -76,6 +76,12 @@ const visible = computed(() => {
 })
 
 function openAction(a) {
+  // Nút tải tệp / mở URL (vd: xuất Excel) — mở tab mới
+  if (a.download) {
+    const u = typeof a.download === 'function' ? a.download(props.doc || {}) : a.download
+    if (u) window.open(u, '_blank')
+    return
+  }
   // Nút navigate thuần — không call server, chỉ router.push
   if (a.route) {
     const r = typeof a.route === 'function' ? a.route(props.doc || {}) : a.route

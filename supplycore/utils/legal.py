@@ -239,3 +239,39 @@ def missing_report():
             out.append({"item": r.name, "item_name": r.item_name, "item_group": r.item_group,
                         "item_type": r.item_type, "missing": ", ".join(miss)})
     return out
+
+
+# ---------------------------------------------------------------------------
+# F06-BR04: vật tư thuộc mua sắm tập trung (Quốc gia / Địa phương)
+# ---------------------------------------------------------------------------
+def _central_items(codes):
+    codes = [c for c in codes if c]
+    if not codes:
+        return {}
+    return dict(frappe.get_all("SC Item", filters={"name": ["in", codes], "is_central_procurement": ["in", ["Quốc gia", "Địa phương"]]},
+                               fields=["name", "is_central_procurement"], as_list=True))
+
+
+def check_central_po(doc, method=None):
+    """PO: dòng vật tư mua sắm tập trung phải gắn hợp đồng mua sắm tập trung (kết quả F15)."""
+    central = _central_items([r.get("item") for r in doc.get("items") or []])
+    if not central:
+        return
+    bad = []
+    for r in doc.get("items"):
+        if r.item not in central:
+            continue
+        fc = r.get("sc_framework_contract") or doc.get("framework_contract")
+        if not fc or not frappe.db.get_value("Framework Contract", fc, "is_central_procurement"):
+            bad.append(f"{r.item} ({central[r.item]})")
+    if bad:
+        frappe.throw(_("Vật tư thuộc mua sắm tập trung chỉ đặt theo hợp đồng mua sắm tập trung: {0}").format(", ".join(bad[:10])),
+                     title=_("F06-BR04"))
+
+
+def block_central_quotation(doc, method=None):
+    """Cấm báo giá cho vật tư mua sắm tập trung."""
+    central = _central_items([r.get("item") for r in doc.get("items") or []])
+    if central:
+        frappe.throw(_("Không lấy báo giá cho vật tư thuộc mua sắm tập trung: {0}").format(", ".join(list(central)[:10])),
+                     title=_("F06-BR04"))

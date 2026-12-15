@@ -101,6 +101,9 @@ for _dt in ("SC Purchase Order", "SC Material Request"):
 for _dt in ("SC Purchase Order", "SC Supplier Quotation", "Framework Contract"):
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.supplier_onboarding.check_doc"] + (_v if isinstance(_v, list) else [_v])
+# F06-BR04: vật tư mua sắm tập trung — PO chỉ theo hợp đồng tập trung (F15), cấm báo giá
+doc_events["SC Purchase Order"]["validate"].insert(0, "supplycore.utils.legal.check_central_po")
+doc_events["SC Supplier Quotation"]["validate"].insert(0, "supplycore.utils.legal.block_central_quotation")
 doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
                                               doc_events["SC Payment Entry"]["validate"]]
 # F11-E1/E4: NCC thiếu / hết hạn giấy tờ bắt buộc → chặn (hoặc cảnh báo) submit PO; chạy trước bộ máy duyệt

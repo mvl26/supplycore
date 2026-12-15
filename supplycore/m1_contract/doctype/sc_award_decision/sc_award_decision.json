@@ -1,0 +1,261 @@
+{
+ "actions": [],
+ "autoname": "format:SC-KQLCNT-{YYYY}-{####}",
+ "creation": "2026-12-15 14:22:15",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "tender_package",
+  "tender_plan",
+  "package_name",
+  "decision_no",
+  "decision_date",
+  "column_break_1",
+  "signed_by",
+  "attachment",
+  "is_migrated",
+  "is_central",
+  "status",
+  "section_awards",
+  "awards",
+  "total_amount",
+  "package_value",
+  "price_justification",
+  "contracts_created",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Quyết định phê duyệt kết quả"
+  },
+  {
+   "fieldname": "tender_package",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Gói thầu",
+   "options": "SC Tender Package"
+  },
+  {
+   "fetch_from": "tender_package.tender_plan",
+   "fieldname": "tender_plan",
+   "fieldtype": "Link",
+   "label": "Kế hoạch",
+   "options": "SC Tender Plan",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "tender_package.package_name",
+   "fieldname": "package_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên gói",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số quyết định",
+   "reqd": 1
+  },
+  {
+   "fieldname": "decision_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày quyết định",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "signed_by",
+   "fieldtype": "Data",
+   "label": "Người ký"
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Quyết định (scan)"
+  },
+  {
+   "description": "Hợp đồng chuyển tiếp năm trước (E3)",
+   "fieldname": "is_migrated",
+   "fieldtype": "Check",
+   "label": "Dữ liệu chuyển đổi (không liên kết gói)"
+  },
+  {
+   "description": "E4",
+   "fieldname": "is_central",
+   "fieldtype": "Check",
+   "label": "Mua sắm tập trung (thỏa thuận khung cấp trên)"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nĐã ghi nhận\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_awards",
+   "fieldtype": "Section Break",
+   "label": "Kết quả theo phần"
+  },
+  {
+   "fieldname": "awards",
+   "fieldtype": "Table",
+   "label": "Kết quả",
+   "options": "SC Award Decision Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Tổng giá trúng",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "package_value",
+   "fieldtype": "Currency",
+   "label": "Giá gói",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "description": "Bắt buộc khi có phần giá trúng > đơn giá dự toán",
+   "fieldname": "price_justification",
+   "fieldtype": "Text",
+   "label": "Giải trình giá trúng cao hơn dự toán"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "contracts_created",
+   "fieldtype": "Small Text",
+   "label": "Hợp đồng đã tạo",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Award Decision",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 14:22:15",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Award Decision",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Tender Officer",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "decision_no",
+ "track_changes": 1
+}

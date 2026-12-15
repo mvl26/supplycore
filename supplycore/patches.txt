@@ -41,3 +41,4 @@ supplycore.patches.v0_6.f28_transfer_receipt
 supplycore.patches.v0_6.f09_item_request
 supplycore.patches.v0_6.f12_supplier_onboarding
 supplycore.patches.v0_6.f14_tender_plan
+supplycore.patches.v0_6.f15_award_decision

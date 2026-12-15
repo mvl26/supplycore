@@ -1,0 +1,176 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:22:15",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "lot_no",
+  "no_result",
+  "supplier",
+  "supplier_name_new",
+  "supplier_tax_id",
+  "item",
+  "awarded_name",
+  "brand",
+  "origin",
+  "model",
+  "reg_no",
+  "uom",
+  "qty",
+  "rate",
+  "vat_pct",
+  "amount",
+  "common_code",
+  "lot_qty",
+  "est_rate",
+  "item_request",
+  "framework_contract"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Phần",
+   "reqd": 1
+  },
+  {
+   "fieldname": "no_result",
+   "fieldtype": "Check",
+   "label": "Không có kết quả"
+  },
+  {
+   "columns": 2,
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Nhà thầu trúng",
+   "options": "SC Supplier"
+  },
+  {
+   "fieldname": "supplier_name_new",
+   "fieldtype": "Data",
+   "label": "Tên nhà thầu (chưa có trong hệ thống)"
+  },
+  {
+   "fieldname": "supplier_tax_id",
+   "fieldtype": "Data",
+   "label": "MST nhà thầu mới"
+  },
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Mã vật tư",
+   "options": "SC Item"
+  },
+  {
+   "fieldname": "awarded_name",
+   "fieldtype": "Data",
+   "label": "Tên thương mại trúng"
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Data",
+   "label": "Hãng"
+  },
+  {
+   "fieldname": "origin",
+   "fieldtype": "Data",
+   "label": "Nước sản xuất"
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model / mã sản phẩm"
+  },
+  {
+   "fieldname": "reg_no",
+   "fieldtype": "Data",
+   "label": "Số lưu hành / GPNK"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "ĐVT",
+   "options": "SC UOM"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL trúng"
+  },
+  {
+   "columns": 1,
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đơn giá trúng (gồm VAT)",
+   "options": "VND"
+  },
+  {
+   "fieldname": "vat_pct",
+   "fieldtype": "Percent",
+   "label": "Thuế suất"
+  },
+  {
+   "columns": 1,
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Thành tiền",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "common_code",
+   "fieldtype": "Data",
+   "label": "Mã dùng chung"
+  },
+  {
+   "fieldname": "lot_qty",
+   "fieldtype": "Float",
+   "label": "SL phần lô",
+   "read_only": 1
+  },
+  {
+   "fieldname": "est_rate",
+   "fieldtype": "Currency",
+   "label": "Đơn giá dự toán",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "item_request",
+   "fieldtype": "Link",
+   "label": "Đề nghị mã (F09)",
+   "options": "SC Item Request",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 2,
+   "fieldname": "framework_contract",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Hợp đồng",
+   "options": "Framework Contract",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:22:15",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Award Decision Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

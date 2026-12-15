@@ -853,3 +853,16 @@ DT['SC Tender Package'] = {
 }
 Object.assign(STATUS_BADGE, { 'Dự kiến': 'sc-badge-neutral', 'Đã phê duyệt KHLCNT': 'sc-badge-info', 'Đã phát hành hồ sơ': 'sc-badge-info',
   'Đang đánh giá': 'sc-badge-warning', 'Có kết quả': 'sc-badge-success', 'Hủy thầu': 'sc-badge-critical', 'Đã phê duyệt': 'sc-badge-success' })
+DT['SC Award Decision'] = {
+  module: 'm1', label: 'Kết quả lựa chọn nhà thầu', icon: 'check',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'decision_no', label: 'Số QĐ' },
+    { key: 'decision_date', label: 'Ngày QĐ', type: 'date' },
+    { key: 'package_name', label: 'Gói thầu' },
+    { key: 'total_amount', label: 'Tổng giá trúng', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'decision_no', 'decision_date', 'package_name', 'total_amount', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Đã ghi nhận': 'sc-badge-success' })
