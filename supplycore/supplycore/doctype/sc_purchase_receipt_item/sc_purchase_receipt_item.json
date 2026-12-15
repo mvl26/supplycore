@@ -20,6 +20,7 @@
   "manufacturing_date",
   "expiry_date",
   "supplier_batch_no",
+  "sc_serials",
   "manufacturer",
   "country_of_origin",
   "section_wms",
@@ -172,11 +173,16 @@
    "label": "SL theo ĐVT gốc",
    "read_only": 1,
    "description": "= Số lượng × hệ số; sổ kho ghi theo ĐVT gốc"
+  },
+  {
+   "fieldname": "sc_serials",
+   "fieldtype": "Small Text",
+   "label": "Số seri đã quét (mỗi dòng một seri)"
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:10:24",
+ "modified": "2026-12-15 14:54:04",
  "module": "Supplycore",
  "name": "SC Purchase Receipt Item",
  "permissions": [],

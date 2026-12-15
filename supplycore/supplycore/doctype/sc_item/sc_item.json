@@ -19,6 +19,7 @@
   "is_stock_item",
   "is_purchase_item",
   "has_batch_no",
+  "sc_serial_tracked",
   "column_break_flags",
   "is_medical_supply",
   "inspection_required_before_purchase",
@@ -629,6 +630,12 @@
    "label": "Được thay bằng mã",
    "options": "SC Item",
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_serial_tracked",
+   "fieldtype": "Check",
+   "label": "Quản lý số seri (hàng cấy ghép) — F22",
+   "default": "0"
   }
  ],
  "permissions": [
@@ -694,7 +701,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:05:12",
+ "modified": "2026-12-15 14:53:59",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

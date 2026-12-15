@@ -14,6 +14,7 @@
   "column_break_1",
   "expiry_date",
   "manufacturing_date",
+  "sc_serial_tracked",
   "disabled",
   "section_supplier",
   "supplier",
@@ -253,6 +254,13 @@
    "label": "Lý do",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "sc_serial_tracked",
+   "fieldtype": "Check",
+   "label": "Quản lý seri",
+   "fetch_from": "item.sc_serial_tracked",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -306,7 +314,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:28:19",
+ "modified": "2026-12-15 14:53:59",
  "module": "Supplycore",
  "name": "SC Batch",
  "title_field": "batch_id",

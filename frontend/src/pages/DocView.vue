@@ -20,6 +20,7 @@ import FetchUpstream from '../components/FetchUpstream.vue'
 import RecallRecoveryPanel from '../components/RecallRecoveryPanel.vue'
 import ReceiptDocsPanel from '../components/ReceiptDocsPanel.vue'
 import CountEntryPanel from '../components/CountEntryPanel.vue'
+import ScanBox from '../components/ScanBox.vue'
 import IcsSummaryPanel from '../components/IcsSummaryPanel.vue'
 import IrScopePanel from '../components/IrScopePanel.vue'
 import RouteGuidePanel from '../components/RouteGuidePanel.vue'
@@ -715,6 +716,9 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     <template v-if="isNew || editing">
       <!-- Fetch upstream — chỉ hiện ở form New để pull data từ doc cha -->
       <FetchUpstream v-if="isNew" :target-doctype="doctype" @merge="onUpstreamMerge" />
+      <!-- F22: quét GS1 điền dòng phiếu nhận / cấp phát -->
+      <ScanBox v-if="['SC Purchase Receipt', 'SC Stock Entry', 'SC Patient Dispensing'].includes(doctype) && doc && !doc.is_return"
+        :doctype="doctype" :doc="doc" />
       <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" @submit="save" @create-new="onCreateNewLink" />
       <div v-if="!schema" class="sc-card p-6 text-center">
         <p class="text-sc-text-muted">Form schema chưa được định nghĩa cho {{ doctype }}.</p>

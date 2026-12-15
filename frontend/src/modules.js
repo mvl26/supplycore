@@ -910,3 +910,18 @@ Object.assign(STATUS_BADGE, { 'Trưởng khoa duyệt': 'sc-badge-info', 'Đã g
   'Đã tạo kế hoạch': 'sc-badge-success' })
 Object.assign(STATUS_BADGE, { 'Chưa phản hồi': 'sc-badge-warning', 'Xác nhận đủ': 'sc-badge-success',
   'Xác nhận một phần': 'sc-badge-warning', 'Từ chối': 'sc-badge-danger' })
+DT['SC Scan Log'] = {
+  module: 'm4', label: 'Nhật ký quét mã', icon: 'scan',
+  listColumns: [
+    { key: 'scanned_at', label: 'Thời điểm', type: 'datetime' },
+    { key: 'user', label: 'Người quét' },
+    { key: 'context', label: 'Nghiệp vụ' },
+    { key: 'item', label: 'Vật tư', mono: true },
+    { key: 'batch_no', label: 'Lô' },
+    { key: 'serial_no', label: 'Seri' },
+    { key: 'reference_name', label: 'Chứng từ', mono: true },
+    { key: 'result', label: 'Kết quả', type: 'badge', badgeMap: { OK: 'sc-badge-success', 'Cảnh báo': 'sc-badge-warning', 'Lỗi': 'sc-badge-danger' } },
+  ],
+  listFields: ['name', 'scanned_at', 'user', 'context', 'item', 'batch_no', 'serial_no', 'reference_name', 'result'],
+  readonly: true,
+}

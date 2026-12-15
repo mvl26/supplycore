@@ -4,6 +4,7 @@ import { updateDoc, call } from '../api'
 import { useToastStore } from '../stores/toast'
 import { fmtNumber } from '../utils'
 import Icon from './Icon.vue'
+import ScanBox from './ScanBox.vue'
 
 const props = defineProps({
   doc: Object,        // SC Inventory Count Sheet
@@ -103,6 +104,17 @@ async function saveRow(row, key, val) {
   }
 }
 
+// F22: quét mã → cộng 1 đơn vị (theo ĐVT của mã) vào dòng cùng vật tư + lô
+function onScanned(r) {
+  const batch = r.batch_name || ''
+  const row = items.value.find((x) => x.item === r.item && (x.batch || '') === batch)
+    || items.value.find((x) => x.item === r.item && !x.batch)
+  if (!row) { toast.warning(`${r.item} ${batch ? 'lô ' + batch : ''} không có trong phiếu kiểm kê`); return }
+  const add = !row.uom || row.uom === r.uom ? 1 : row.uom === r.stock_uom ? Number(r.conversion_factor || 1) : 1
+  const base = Number(row.is_counted) === 1 ? Number(row.actual_qty || 0) : 0
+  saveRow(row, 'actual_qty', base + add)
+}
+
 let saveTimer = null
 function onCountInput(row, val) {
   // Debounce save: chờ 500ms sau khi gõ xong
@@ -161,6 +173,8 @@ function reloadDoc() {
         <button @click="reloadDoc" class="sc-btn-secondary text-xs inline-flex items-center gap-1"><Icon name="rotate-cw" :size="14" /> Reload</button>
       </div>
     </div>
+
+    <ScanBox :doctype="doctype" :doc="doc" mode="emit" @scanned="onScanned" />
 
     <!-- Progress bar -->
     <div class="mb-3">

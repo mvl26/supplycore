@@ -26,6 +26,19 @@ def scan_barcode(barcode: str, context: str = None):
         frappe.throw(_("barcode không được rỗng"))
     barcode = barcode.strip()
 
+    # 0. F22: mã GS1 (GTIN + lô + hạn + seri)
+    from supplycore.utils.barcode import looks_gs1
+    if looks_gs1(barcode):
+        from supplycore.api.scan import parse
+        r = parse(barcode, context={"receipt": "receipt", "issue": "issue", "count": "count"}.get(context, "lookup"))
+        if not r.item:
+            frappe.throw("; ".join(r.errors) or _("Mã GS1 không nhận dạng được"), title="SC-WMS-404")
+        resp = _build_item_response(r.item, context)
+        resp.update({"gs1": True, "gtin": r.gtin, "batch_no": r.batch_name or r.batch, "supplier_batch_no": r.batch,
+                     "expiry_date": r.expiry, "manufacturing_date": r.mfg, "serial_no": r.serial, "scan_uom": r.uom,
+                     "conversion_factor": r.conversion_factor, "warnings": r.warnings + r.errors})
+        return resp
+
     # 1. SC Item Barcode (multi-barcode per item)
     item_via_barcode = frappe.db.get_value("SC Item Barcode", {"barcode": barcode}, "parent")
     if item_via_barcode:

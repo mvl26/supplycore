@@ -22,6 +22,7 @@ export const FORM_SCHEMAS = {
       { title: 'Cấu hình', fields: [
         { name: 'is_stock_item', label: 'Quản lý tồn kho', type: 'Check', default: 1 },
         { name: 'has_batch_no', label: 'Có quản lý lô', type: 'Check' },
+        { name: 'sc_serial_tracked', label: 'Quản lý số seri (hàng cấy ghép)', type: 'Check' },
         { name: 'has_bhyt', label: 'Có BHYT', type: 'Check' },
         { name: 'safety_stock', label: 'Tồn kho an toàn', type: 'Float' },
         { name: 'reorder_level', label: 'Mức tái đặt', type: 'Float' },
@@ -94,6 +95,16 @@ export const FORM_SCHEMAS = {
           { name: 'barcode', label: 'Mã vạch, GTIN', type: 'Data', width: '24%' },
           { name: 'is_default_purchase', label: 'Mua mặc định', type: 'Check', width: '13%' },
           { name: 'is_default_issue', label: 'Cấp phát mặc định', type: 'Check', width: '13%' },
+        ] },
+      // F22: mã GTIN / mã nội bộ khác (mã riêng của NCC; ĐVT của mã — hộp và cái có GTIN khác nhau)
+      { field: 'barcodes', label: 'Mã vạch, GTIN khác',
+        hint: 'Mã duy nhất toàn hệ thống. Hệ số quy đổi lấy theo bảng quy đổi ĐVT ở trên',
+        columns: [
+          { name: 'barcode', label: 'Mã', type: 'Data', required: true, width: '30%' },
+          { name: 'barcode_type', label: 'Loại mã', type: 'Select', width: '20%',
+            options: ['GTIN-13', 'GTIN-14', 'Mã nội bộ', 'GS1-128', 'DataMatrix', 'QR', 'Khác'] },
+          { name: 'uom', label: 'ĐVT của mã', type: 'Link', linkTo: 'SC UOM', width: '20%' },
+          { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', width: '30%' },
         ] },
     ],
   },

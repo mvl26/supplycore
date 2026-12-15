@@ -93,7 +93,7 @@ export const WORKSPACES = [
     items: [
       { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Disposal Request' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
       { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' }, { dt: 'SC Period Closing' },
-      { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' },
+      { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' }, { dt: 'SC Scan Log' },
     ],
     tools: [
       { to: '/stock-balance', label: 'Tồn kho', icon: 'package', feature: 'stock_balance' },

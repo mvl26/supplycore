@@ -43,6 +43,7 @@
   "shortened_appointment_limit",
   "award_publish_columns",
   "forecast_variance_pct",
+  "scan_storekeeper_link_gtin",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -716,10 +717,16 @@
    "fieldtype": "Percent",
    "label": "Dự trù vượt kỳ trước cần giải trình (%) (F18)",
    "default": "30"
+  },
+  {
+   "fieldname": "scan_storekeeper_link_gtin",
+   "fieldtype": "Check",
+   "label": "Thủ kho được gắn GTIN mới cho vật tư khi quét (F22-E1)",
+   "default": "0"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:33:23",
+ "modified": "2026-12-15 14:54:04",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",
