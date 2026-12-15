@@ -6,6 +6,12 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F30: định mức tiêu hao ===
+  'SC Consumption Norm': [
+    { method: 'copy_from', label: 'Sao chép từ định mức khác', icon: 'clipboard-check', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal,
+      args: [{ key: 'norm', label: 'Mã định mức nguồn (SC-DMTH-…)', type: 'text', required: true }] },
+    { method: 'suggest_from_actual', label: 'Gợi ý từ tiêu hao thực 6 tháng', icon: 'bar-chart', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
+  ],
   // === F13: đánh giá NCC ===
   'SC Supplier Scorecard': [
     { method: 'recompute', label: 'Tính lại từ dữ liệu', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },

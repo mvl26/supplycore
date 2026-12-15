@@ -21,6 +21,8 @@
   "ref_to",
   "section_items",
   "items",
+  "sec_cases",
+  "service_cases",
   "total_amount",
   "approved_amount",
   "remarks",
@@ -165,10 +167,23 @@
    "fieldtype": "Date",
    "label": "Kỳ tham chiếu đến",
    "read_only": 1
+  },
+  {
+   "fieldname": "sec_cases",
+   "fieldtype": "Section Break",
+   "label": "Số ca dự kiến theo dịch vụ (F30)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "service_cases",
+   "fieldtype": "Table",
+   "label": "Dịch vụ dự kiến",
+   "options": "SC Forecast Service Case",
+   "description": "Định mức cho dự trù = số ca dự kiến × định mức vật tư của dịch vụ"
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-15 14:33:45",
+ "modified": "2026-12-15 16:21:37",
  "modified_by": "Administrator",
  "module": "M2 Planning",
  "name": "SC Department Forecast",

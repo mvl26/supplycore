@@ -88,7 +88,7 @@ _APPROVAL_EVENTS = {
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
             "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign",
-            "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review", "SC Supplier Scorecard"):
+            "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review", "SC Supplier Scorecard", "SC Consumption Norm"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -171,6 +171,8 @@ scheduler_events = {
         "supplycore.utils.payment_request.daily_due_alert",  # F34: invoice_due
         "supplycore.utils.ven.daily_check",  # F10-E1/E2: hàng V dưới dự trữ an toàn / không có hợp đồng
         "supplycore.utils.scorecard.monthly_job",  # F13: ngày đầu kỳ đánh giá → phiếu nháp cho kỳ vừa kết thúc
+        "supplycore.utils.consumption_norm.refresh_status",  # F30-BR01: phiên bản định mức đến ngày hiệu lực
+        "supplycore.utils.consumption_norm.monthly_norm_check",  # F30-E1: đầu tháng, tiêu hao vượt định mức tháng trước
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
         "supplycore.m3_receiving.tasks.check_return_responses",

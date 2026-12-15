@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm',
 ])
 
 export function isSubmittable(doctype) {
@@ -1048,4 +1048,21 @@ DT['SC Supplier Scorecard Template'] = {
   module: 'm0', label: 'Mẫu đánh giá NCC', icon: 'list',
   listColumns: [{ key: 'name', label: 'Tên mẫu' }, { key: 'is_default', label: 'Mặc định', type: 'check' }],
   listFields: ['name', 'is_default'],
+}
+DT['SC Medical Service'] = {
+  module: 'm2', label: 'Dịch vụ kỹ thuật', icon: 'clipboard-check',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'service_name', label: 'Tên dịch vụ' }, { key: 'bhyt_code', label: 'Mã BHYT', mono: true },
+    { key: 'department', label: 'Khoa' }, { key: 'active_norm', label: 'Định mức hiệu lực', mono: true },
+  ],
+  listFields: ['name', 'service_name', 'bhyt_code', 'department', 'active_norm'],
+}
+DT['SC Consumption Norm'] = {
+  module: 'm2', label: 'Định mức tiêu hao', icon: 'layers',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'service_name', label: 'Dịch vụ' }, { key: 'version', label: 'PB', align: 'right' },
+    { key: 'effective_from', label: 'Hiệu lực từ', type: 'date' }, { key: 'effective_to', label: 'Đến', type: 'date' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'service_name', 'version', 'effective_from', 'effective_to', 'status', 'docstatus'],
 }

@@ -1,0 +1,162 @@
+{
+ "actions": [],
+ "autoname": "field:service_code",
+ "creation": "2026-12-15 16:21:37",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "service_code",
+  "service_name",
+  "bhyt_code",
+  "service_type",
+  "c1",
+  "department",
+  "price",
+  "disabled",
+  "active_norm"
+ ],
+ "fields": [
+  {
+   "fieldname": "service_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mã dịch vụ (HIS)",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "service_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên dịch vụ",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bhyt_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Mã dịch vụ BHYT"
+  },
+  {
+   "fieldname": "service_type",
+   "fieldtype": "Select",
+   "label": "Loại",
+   "options": "\nKhám bệnh\nPhẫu thuật\nThủ thuật\nXét nghiệm\nChẩn đoán hình ảnh\nThăm dò chức năng\nGiường bệnh\nKhác"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Khoa thực hiện",
+   "options": "SC Department"
+  },
+  {
+   "fieldname": "price",
+   "fieldtype": "Currency",
+   "label": "Giá dịch vụ",
+   "options": "VND"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Ngừng sử dụng"
+  },
+  {
+   "fieldname": "active_norm",
+   "fieldtype": "Link",
+   "label": "Định mức đang hiệu lực",
+   "options": "SC Consumption Norm",
+   "read_only": 1
+  }
+ ],
+ "modified": "2026-12-15 16:21:37",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Medical Service",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Council Member",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  }
+ ],
+ "search_fields": "service_name,bhyt_code",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "service_name"
+}

@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:21:37",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_group",
+  "item_name",
+  "qty_per_service",
+  "uom",
+  "is_optional",
+  "suggested_qty",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item"
+  },
+  {
+   "columns": 2,
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Hoặc nhóm hàng (thay thế được)",
+   "options": "SC Item Group"
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_per_service",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL / ca",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "ĐVT",
+   "options": "SC UOM"
+  },
+  {
+   "columns": 1,
+   "fieldname": "is_optional",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Tùy chọn"
+  },
+  {
+   "columns": 1,
+   "fieldname": "suggested_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Gợi ý (trung vị thực tế / ca)",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:21:37",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Consumption Norm Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

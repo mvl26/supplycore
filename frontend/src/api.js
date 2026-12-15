@@ -432,7 +432,7 @@ export const fetchUpstream = {
 
 // === User management ===
 // F03 — bộ máy phê duyệt
-export const APPROVAL_DOCTYPES = ['SC Purchase Order', 'SC Supplier Quotation', 'SC Supplier Onboarding', 'SC Tender Plan', 'SC Contract Amendment', 'SC Forecast Consolidation', 'SC Stock Count Campaign', 'SC Cabinet Par Level', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Disposal Request', 'Framework Contract', 'SC Purchase Invoice',
+export const APPROVAL_DOCTYPES = ['SC Purchase Order', 'SC Supplier Quotation', 'SC Supplier Onboarding', 'SC Tender Plan', 'SC Contract Amendment', 'SC Forecast Consolidation', 'SC Stock Count Campaign', 'SC Cabinet Par Level', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Disposal Request', 'Framework Contract', 'SC Purchase Invoice',
   'SC Payment Entry', 'SC Material Request', 'SC Council']
 export const approval = {
   info: (doctype, name) => call('supplycore.api.approval.info', { doctype, name }),

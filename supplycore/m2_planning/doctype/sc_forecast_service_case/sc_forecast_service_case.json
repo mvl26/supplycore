@@ -1,0 +1,49 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:21:37",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "service",
+  "service_name",
+  "expected_cases"
+ ],
+ "fields": [
+  {
+   "columns": 4,
+   "fieldname": "service",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Dịch vụ",
+   "options": "SC Medical Service",
+   "reqd": 1
+  },
+  {
+   "columns": 4,
+   "fetch_from": "service.service_name",
+   "fieldname": "service_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "expected_cases",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Số ca dự kiến",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:21:37",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Forecast Service Case",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

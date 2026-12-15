@@ -241,6 +241,50 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F30 — Danh mục dịch vụ, định mức tiêu hao
+  'SC Medical Service': {
+    sections: [
+      { title: 'Dịch vụ kỹ thuật', fields: [
+        { name: 'service_code', label: 'Mã dịch vụ (HIS)', type: 'Data', required: true },
+        { name: 'service_name', label: 'Tên dịch vụ', type: 'Data', required: true },
+        { name: 'bhyt_code', label: 'Mã BHYT', type: 'Data' },
+        { name: 'service_type', label: 'Loại', type: 'Select', options: ['', 'Khám bệnh', 'Phẫu thuật', 'Thủ thuật', 'Xét nghiệm', 'Chẩn đoán hình ảnh', 'Thăm dò chức năng', 'Giường bệnh', 'Khác'] },
+        { name: 'department', label: 'Khoa thực hiện', type: 'Link', linkTo: 'SC Department' },
+        { name: 'price', label: 'Giá dịch vụ', type: 'Currency' },
+        { name: 'active_norm', label: 'Định mức đang hiệu lực', type: 'Link', linkTo: 'SC Consumption Norm', readonly: true },
+        { name: 'disabled', label: 'Ngừng sử dụng', type: 'Check' },
+      ]},
+    ],
+  },
+  'SC Consumption Norm': {
+    sections: [
+      { title: 'Định mức tiêu hao vật tư', fields: [
+        { name: 'service', label: 'Dịch vụ', type: 'Link', linkTo: 'SC Medical Service', required: true },
+        { name: 'effective_from', label: 'Hiệu lực từ', type: 'Date', required: true },
+        { name: 'tolerance_pct', label: 'Dung sai cho phép (%)', type: 'Float', default: 10 },
+        { name: 'version', label: 'Phiên bản', type: 'Int', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'effective_to', label: 'Hiệu lực đến', type: 'Date', readonly: true },
+        { name: 'previous_version', label: 'Phiên bản trước', type: 'Link', linkTo: 'SC Consumption Norm', readonly: true },
+        { name: 'copied_from', label: 'Sao chép từ', type: 'Link', linkTo: 'SC Consumption Norm', readonly: true },
+        { name: 'basis', label: 'Căn cứ ban hành', type: 'Small Text' },
+        { name: 'attachment', label: 'Quyết định / biên bản', type: 'Attach' },
+      ]},
+    ],
+    tables: [
+      { field: 'items', label: 'Vật tư cho một ca (chọn vật tư, hoặc nhóm hàng nếu được thay thế)',
+        columns: [
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', width: '22%' },
+          { name: 'item_group', label: 'Hoặc nhóm hàng', type: 'Link', linkTo: 'SC Item Group', width: '18%' },
+          { name: 'qty_per_service', label: 'SL / ca', type: 'Float', required: true, width: '10%' },
+          { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', width: '9%' },
+          { name: 'is_optional', label: 'Tùy chọn', type: 'Check', width: '8%' },
+          { name: 'suggested_qty', label: 'Gợi ý (trung vị/ca)', type: 'Float', readonly: true, width: '13%' },
+          { name: 'note', label: 'Ghi chú', type: 'Data', width: '20%' },
+        ] },
+    ],
+  },
+
   // F13 — Đánh giá NCC
   'SC Supplier Scorecard': {
     sections: [
@@ -1014,6 +1058,14 @@ export const FORM_SCHEMAS = {
         { name: 'est_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '7%' },
       ],
     },
+    tables: [
+      { field: 'service_cases', label: 'Số ca dự kiến theo dịch vụ (định mức = số ca × định mức vật tư, F30)',
+        columns: [
+          { name: 'service', label: 'Dịch vụ', type: 'Link', linkTo: 'SC Medical Service', required: true, width: '35%' },
+          { name: 'service_name', label: 'Tên', type: 'Data', readonly: true, width: '45%' },
+          { name: 'expected_cases', label: 'Số ca dự kiến', type: 'Int', required: true, width: '20%' },
+        ] },
+    ],
   },
   'SC Forecast Consolidation': {
     sections: [

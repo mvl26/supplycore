@@ -585,7 +585,7 @@ const STATUS_KEYS = new Set([
 function displayField(value, key) {
   if (value == null || value === '') return '—'
   if (typeof value === 'object') return JSON.stringify(value).slice(0, 100)
-  if (/_date$/.test(key) && value) return fmtDate(value)
+  if ((/_date$/.test(key) || /^\d{4}-\d{2}-\d{2}$/.test(value)) && value) return fmtDate(value)
   if (/_at$/.test(key) && value) return fmtDateTime(value)
   if (STATUS_KEYS.has(key) && typeof value === 'string') return statusLabel(value, key)
   if (/value|amount|total|cost|rate/.test(key) && typeof value === 'number') {
@@ -597,7 +597,8 @@ function displayField(value, key) {
   return value
 }
 // Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
-const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx', 'uom_conversion_factor', 'conversion_factor', 'lead_time_days', 'min_shelf_life_days', 'bhyt_payment_rate'])
+const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx', 'uom_conversion_factor', 'conversion_factor', 'lead_time_days', 'min_shelf_life_days', 'bhyt_payment_rate',
+  'version', 'expected_cases', 'receipt_count', 'fiscal_year', 'safety_stock_days', 'sc_safety_stock_days'])
 </script>
 
 <template>

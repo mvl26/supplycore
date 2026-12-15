@@ -60,6 +60,7 @@ REGISTRY = {
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
                             "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+    "SC Consumption Norm": {"label": "Định mức tiêu hao", "auto_submit": True, "party": "service_name"},  # F30
     "SC Supplier Scorecard": {"label": "Phiếu đánh giá NCC", "amount": "total_score", "auto_submit": True,
                               "party": "supplier"},  # F13: Trưởng phòng VT duyệt
     "SC VEN Review": {"label": "Đợt rà soát VEN", "auto_submit": True},  # F10: Hội đồng duyệt

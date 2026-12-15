@@ -56,10 +56,23 @@ def est_rate(item):
 
 
 def _norm_qty(department, item):
-    """F30 định mức (nếu đã có)."""
-    if not frappe.db.table_exists("SC Consumption Norm"):
-        return 0
+    """Định mức khi chưa có số ca dự kiến (phiếu tự lập): 0 — xem apply_norms (F30)."""
     return 0
+
+
+def apply_norms(doc):
+    """F30-AC02: norm_qty = Σ số ca dự kiến × định mức của dịch vụ; vật tư có trong định mức mà chưa có dòng thì thêm."""
+    if not doc.get("service_cases"):
+        return
+    from supplycore.utils.consumption_norm import forecast_norm_map
+    nm = forecast_norm_map(doc)
+    have = {r.item for r in doc.items}
+    for r in doc.items:
+        r.norm_qty = flt(nm.get(r.item))
+    for it, q in nm.items():
+        if it not in have and q > 0:
+            doc.append("items", {"item": it, "norm_qty": q, "requested_qty": q, "used_last_period": 0,
+                                 "justification": _("Theo định mức dịch vụ (F30)")})
 
 
 # ---------------------------------------------------------------------------
@@ -74,6 +87,8 @@ def validate_forecast(doc):
             frappe.throw(_("Khoa {0} đã có dự trù năm {1}: {2}").format(doc.department, doc.fiscal_year, dup), title=_("F18-BR01"))
     if not doc.ref_from:
         doc.ref_from, doc.ref_to = ref_window(doc.period_type)
+    if doc.docstatus == 0:
+        apply_norms(doc)
     seen = set()
     for r in doc.items:
         if r.item in seen:
@@ -166,7 +181,7 @@ def refresh_reference(doc):
         r.stock_on_hand = flt(stock.get(r.item))
         r.norm_qty = _norm_qty(doc.department, r.item)
         r.est_rate = est_rate(r.item)
-    doc.save()
+    doc.save()  # validate → apply_norms (F30)
     return len(doc.items)
 
 
