@@ -58,6 +58,8 @@ REGISTRY = {
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
                             "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+    "SC Supplier Reconciliation": {"label": "Biên bản đối chiếu công nợ", "amount": "closing", "auto_submit": True,
+                                   "party": "supplier"},  # F35: KTT ký
     "SC Payment Request": {"label": "Đề nghị thanh toán", "amount": "total", "auto_submit": True, "party": "supplier"},  # F34
     "SC Cabinet Par Level": {"label": "Cơ số tủ trực", "auto_submit": True, "party": "cabinet"},  # F29
     "SC Stock Count Campaign": {"label": "Xử lý chênh lệch kiểm kê", "amount": "total_abs_diff_value", "auto_submit": True,

@@ -111,7 +111,7 @@ TRACKED_DOCTYPES: list[str] = [
     "SC Storage Condition",
     "SC Supplier Doc Type",
     "SC Supplier Quotation",
-    "SC Quotation Comparison", "SC Batch Status Change", "SC Receipt Doc Type", "SC Receiving Inspection Record", "SC Disposal Request", "SC Period Closing", "SC Transfer Receipt", "SC Item Request", "SC Supplier Onboarding", "SC Tender Plan", "SC Tender Package", "SC Award Decision", "SC Contract Amendment", "SC Department Forecast", "SC Forecast Consolidation", "SC Scan Log", "SC Stock Count Campaign", "SC Cabinet Par Level", "SC Cabinet Replenishment", "SC E-Invoice Inbox", "SC Supplier Item Alias", "SC Payment Request", "SC Monitoring Point", "SC Environment Reading", "SC Environment Incident",
+    "SC Quotation Comparison", "SC Batch Status Change", "SC Receipt Doc Type", "SC Receiving Inspection Record", "SC Disposal Request", "SC Period Closing", "SC Transfer Receipt", "SC Item Request", "SC Supplier Onboarding", "SC Tender Plan", "SC Tender Package", "SC Award Decision", "SC Contract Amendment", "SC Department Forecast", "SC Forecast Consolidation", "SC Scan Log", "SC Stock Count Campaign", "SC Cabinet Par Level", "SC Cabinet Replenishment", "SC E-Invoice Inbox", "SC Supplier Item Alias", "SC Payment Request", "SC Supplier Reconciliation", "SC Monitoring Point", "SC Environment Reading", "SC Environment Incident",
 ]
 
 

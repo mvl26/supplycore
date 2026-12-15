@@ -1,0 +1,65 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:39:05",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "reference_doctype",
+  "reference_name",
+  "reference_no",
+  "amount",
+  "explanation"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Loại chứng từ",
+   "options": "DocType"
+  },
+  {
+   "columns": 2,
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Chứng từ",
+   "options": "reference_doctype"
+  },
+  {
+   "columns": 2,
+   "fieldname": "reference_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số chứng từ (NCC)"
+  },
+  {
+   "columns": 2,
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Số tiền chênh",
+   "options": "VND",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "explanation",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Giải thích",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:39:05",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC Reconciliation Difference",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

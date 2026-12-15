@@ -88,7 +88,7 @@ _APPROVAL_EVENTS = {
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
             "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign",
-            "SC Cabinet Par Level", "SC Payment Request"):
+            "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -207,6 +207,7 @@ scheduler_events = {
 # ---------------------------------------------------------------------------
 website_route_rules = [
     {"from_route": "/supplycore/po-confirm/<token>", "to_route": "po_confirm"},  # F19: NCC xác nhận đơn (public)
+    {"from_route": "/supplycore/recon-confirm/<token>", "to_route": "recon_confirm"},  # F35: NCC xác nhận công nợ (public)
     {"from_route": "/supplycore/<path:app_path>", "to_route": "supplycore"},
 ]
 

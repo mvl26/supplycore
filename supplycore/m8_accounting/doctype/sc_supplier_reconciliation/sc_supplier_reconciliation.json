@@ -1,0 +1,402 @@
+{
+ "actions": [],
+ "autoname": "format:SC-DCCN-{YYYY}-{#####}",
+ "creation": "2026-12-15 15:39:05",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "supplier",
+  "supplier_name",
+  "from_date",
+  "to_date",
+  "c1",
+  "status",
+  "previous_reconciliation",
+  "opening_note",
+  "s2",
+  "opening",
+  "purchases",
+  "returns",
+  "c2",
+  "payments",
+  "other_adjustments",
+  "closing",
+  "s3",
+  "supplier_closing",
+  "difference",
+  "supplier_confirmed_on",
+  "supplier_confirm_source",
+  "c3",
+  "supplier_note",
+  "attachment",
+  "sent_at",
+  "confirm_token",
+  "confirm_token_expires",
+  "s4",
+  "difference_items",
+  "remarks",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Biên bản đối chiếu công nợ"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Nhà cung cấp",
+   "options": "SC Supplier",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "supplier.supplier_name",
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "label": "Tên NCC",
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Từ ngày",
+   "reqd": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Đến ngày",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nĐã gửi NCC\nNCC đã xác nhận\nCó chênh lệch\nĐã chốt\nĐã thay thế\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_reconciliation",
+   "fieldtype": "Link",
+   "label": "Biên bản kỳ trước",
+   "no_copy": 1,
+   "options": "SC Supplier Reconciliation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "opening_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú số dư đầu kỳ",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Số liệu bệnh viện (sổ cái 331)"
+  },
+  {
+   "fieldname": "opening",
+   "fieldtype": "Currency",
+   "label": "Số dư đầu kỳ",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchases",
+   "fieldtype": "Currency",
+   "label": "Phát sinh mua",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "returns",
+   "fieldtype": "Currency",
+   "label": "Trả hàng / giảm trừ",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "c2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payments",
+   "fieldtype": "Currency",
+   "label": "Đã thanh toán",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "other_adjustments",
+   "fieldtype": "Currency",
+   "label": "Điều chỉnh khác",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "closing",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Số dư cuối kỳ",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Xác nhận của nhà cung cấp"
+  },
+  {
+   "allow_on_submit": 0,
+   "fieldname": "supplier_closing",
+   "fieldtype": "Currency",
+   "label": "Số dư cuối kỳ theo NCC",
+   "options": "VND"
+  },
+  {
+   "fieldname": "difference",
+   "fieldtype": "Currency",
+   "label": "Chênh lệch (BV − NCC)",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "NCC xác nhận lúc",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_confirm_source",
+   "fieldtype": "Data",
+   "label": "Nguồn xác nhận",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "c3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "supplier_note",
+   "fieldtype": "Small Text",
+   "label": "Ý kiến NCC",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Bản ký scan"
+  },
+  {
+   "fieldname": "sent_at",
+   "fieldtype": "Datetime",
+   "label": "Gửi NCC lúc",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirm_token",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Token",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirm_token_expires",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Token hết hạn",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "s4",
+   "fieldtype": "Section Break",
+   "label": "Chứng từ gây chênh lệch"
+  },
+  {
+   "fieldname": "difference_items",
+   "fieldtype": "Table",
+   "label": "Chênh lệch",
+   "options": "SC Reconciliation Difference"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Supplier Reconciliation",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 15:39:05",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC Supplier Reconciliation",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "supplier_name",
+ "track_changes": 1
+}

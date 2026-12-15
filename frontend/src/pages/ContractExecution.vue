@@ -13,9 +13,15 @@ const toast = useToastStore()
 const rows = ref([])
 const q = ref('')
 const onlyWarn = ref(false)
+const view = ref('qty')
+const vrows = ref([])
 async function load() {
-  try { rows.value = await call('supplycore.utils.po_source.contract_execution') } catch (e) { toast.error(e.message) }
+  try {
+    rows.value = await call('supplycore.utils.po_source.contract_execution')
+    vrows.value = await call('supplycore.utils.supplier_recon.contract_value_execution')  // F35 R-09
+  } catch (e) { toast.error(e.message) }
 }
+const vshown = computed(() => vrows.value.filter(r => !q.value || `${r.contract_number} ${r.supplier_name}`.toLowerCase().includes(q.value.toLowerCase())))
 onMounted(load)
 const shown = computed(() => rows.value.filter(r =>
   (!onlyWarn.value || r.low || (r.days_left !== null && r.days_left < 30)) &&
@@ -29,11 +35,40 @@ const n = (v) => Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits:
       subtitle="Số lượng hợp đồng, đã đặt (PO đã gửi + lệnh giao đã duyệt), đã nhận, còn lại và phần tùy chọn mua thêm.">
       <template #actions>
         <input v-model="q" class="sc-input w-64" placeholder="Tìm số HĐ, NCC, vật tư…" />
-        <label class="text-sm flex items-center gap-1"><input v-model="onlyWarn" type="checkbox" /> Chỉ HĐ cần chú ý</label>
+        <div class="inline-flex rounded-lg border border-sc-border overflow-hidden text-sm" role="tablist">
+          <button :class="view === 'qty' ? 'bg-sc-royal text-white' : ''" class="px-3 py-1.5" @click="view = 'qty'">Theo số lượng</button>
+          <button :class="view === 'value' ? 'bg-sc-royal text-white' : ''" class="px-3 py-1.5" @click="view = 'value'">Theo giá trị (R-09)</button>
+        </div>
+        <label v-if="view === 'qty'" class="text-sm flex items-center gap-1"><input v-model="onlyWarn" type="checkbox" /> Chỉ HĐ cần chú ý</label>
         <button class="sc-btn-secondary text-sm" @click="load"><Icon name="rotate-cw" :size="14" /> Tải lại</button>
       </template>
     </PageHeader>
-    <div class="sc-card p-0 overflow-x-auto">
+    <div v-if="view === 'value'" class="sc-card p-0 overflow-x-auto">
+      <table class="sc-table">
+        <thead><tr><th>Hợp đồng</th><th class="text-right">Giá trị HĐ</th><th class="text-right">Đã nhận</th><th>% thực hiện</th>
+          <th class="text-right">Đã hóa đơn</th><th class="text-right">Đã thanh toán</th><th class="text-right">Còn phải trả</th>
+          <th class="text-right">Tạm ứng chưa trừ</th><th class="text-right">Còn lại</th><th>Hết hạn</th></tr></thead>
+        <tbody>
+          <tr v-for="r in vshown" :key="r.framework_contract">
+            <td><button class="text-left hover:underline" @click="router.push(`/doc/Framework%20Contract/${encodeURIComponent(r.framework_contract)}`)">
+              <div class="font-medium">{{ r.contract_number || r.framework_contract }}</div><div class="text-xs text-sc-text-muted">{{ r.supplier_name }}</div></button></td>
+            <td class="text-right">{{ fmtVND(r.total_value) }}</td>
+            <td class="text-right">{{ fmtVND(r.received) }}</td>
+            <td class="w-32"><div class="h-2 rounded bg-sc-bg overflow-hidden" role="img" :aria-label="`${r.received_pct}% đã nhận`">
+              <div class="h-2 bg-sc-royal" :style="{ width: Math.min(100, r.received_pct) + '%' }" /></div>
+              <div class="text-xs text-sc-text-muted mt-0.5">{{ r.received_pct }}%</div></td>
+            <td class="text-right">{{ fmtVND(r.invoiced) }}</td>
+            <td class="text-right">{{ fmtVND(r.paid) }}</td>
+            <td class="text-right" :class="r.unpaid > 0.5 ? 'font-semibold' : 'text-sc-text-muted'">{{ fmtVND(r.unpaid) }}</td>
+            <td class="text-right">{{ r.advance_open ? fmtVND(r.advance_open) : '—' }}</td>
+            <td class="text-right">{{ fmtVND(r.remaining) }}</td>
+            <td>{{ fmtDate(r.valid_to) }}</td>
+          </tr>
+          <tr v-if="!vshown.length"><td colspan="10" class="p-6 text-sm text-sc-text-muted">Không có hợp đồng nào.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div v-else class="sc-card p-0 overflow-x-auto">
       <table class="sc-table">
         <thead><tr><th>Hợp đồng</th><th>Vật tư</th><th class="text-right">SL HĐ</th><th class="text-right">Đã đặt</th>
           <th class="text-right">Đã nhận</th><th class="text-right">Còn lại</th><th class="text-right">Tùy chọn đã dùng</th>

@@ -235,6 +235,48 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F35 — Đối chiếu công nợ NCC
+  'SC Supplier Reconciliation': {
+    sections: [
+      { title: 'Biên bản đối chiếu công nợ', fields: [
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'from_date', label: 'Từ ngày', type: 'Date', required: true },
+        { name: 'to_date', label: 'Đến ngày', type: 'Date', required: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'previous_reconciliation', label: 'Biên bản kỳ trước', type: 'Link', linkTo: 'SC Supplier Reconciliation', readonly: true },
+        { name: 'opening_note', label: 'Ghi chú số dư đầu kỳ', type: 'Small Text', readonly: true, dependsOn: 'eval:doc.opening_note' },
+      ]},
+      { title: 'Số liệu bệnh viện (sổ cái 331)', fields: [
+        { name: 'opening', label: 'Số dư đầu kỳ', type: 'Currency', readonly: true },
+        { name: 'purchases', label: 'Phát sinh mua', type: 'Currency', readonly: true },
+        { name: 'returns', label: 'Trả hàng / giảm trừ', type: 'Currency', readonly: true },
+        { name: 'payments', label: 'Đã thanh toán', type: 'Currency', readonly: true },
+        { name: 'other_adjustments', label: 'Điều chỉnh khác', type: 'Currency', readonly: true },
+        { name: 'closing', label: 'Số dư cuối kỳ', type: 'Currency', readonly: true },
+      ]},
+      { title: 'Xác nhận của nhà cung cấp', fields: [
+        { name: 'supplier_closing', label: 'Số dư cuối kỳ theo NCC', type: 'Currency', readonly: true, hint: 'Nhập qua nút "Ghi số dư NCC xác nhận" hoặc NCC tự xác nhận qua link' },
+        { name: 'difference', label: 'Chênh lệch (BV − NCC)', type: 'Currency', readonly: true },
+        { name: 'supplier_confirm_source', label: 'Nguồn xác nhận', type: 'Data', readonly: true },
+        { name: 'supplier_confirmed_on', label: 'NCC xác nhận lúc', type: 'Datetime', readonly: true },
+        { name: 'supplier_note', label: 'Ý kiến NCC', type: 'Small Text', readonly: true },
+        { name: 'attachment', label: 'Bản ký scan', type: 'Attach' },
+        { name: 'sent_at', label: 'Gửi NCC lúc', type: 'Datetime', readonly: true },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+    tables: [
+      { field: 'difference_items', label: 'Chứng từ gây chênh lệch', dependsOn: 'eval:doc.supplier_confirm_source',
+        columns: [
+          { name: 'reference_doctype', label: 'Loại chứng từ', type: 'Link', linkTo: 'DocType', width: '18%' },
+          { name: 'reference_name', label: 'Chứng từ', type: 'Data', width: '18%' },
+          { name: 'reference_no', label: 'Số chứng từ (NCC)', type: 'Data', width: '16%' },
+          { name: 'amount', label: 'Số tiền chênh', type: 'Currency', required: true, width: '16%' },
+          { name: 'explanation', label: 'Giải thích', type: 'Data', required: true, width: '32%' },
+        ] },
+    ],
+  },
+
   // F34 — Đề nghị thanh toán
   'SC Payment Request': {
     sections: [

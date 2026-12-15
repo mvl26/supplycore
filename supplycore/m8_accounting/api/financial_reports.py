@@ -58,21 +58,28 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     Buckets: current (≤0), 0-30, 31-60, 61-90, >90
     """
     asof = as_of_date or today()
-    where = ["docstatus = 1", "outstanding_amount > 0", "status != 'Cancelled'"]
+    # F35 R-08: dư nợ tại ngày as_of (HĐ lập đến ngày đó trừ phiếu chi đến ngày đó), không phải dư nợ hiện tại
+    where = ["pi.docstatus = 1", "pi.invoice_date <= %(asof)s", "IFNULL(pi.is_credit_note, 0) = 0"]
     params = {"asof": asof, "lim": int(limit)}
     if supplier:
-        where.append("supplier = %(supp)s"); params["supp"] = supplier
+        where.append("pi.supplier = %(supp)s"); params["supp"] = supplier
 
     sql = f"""
-        SELECT name, supplier, supplier_name, supplier_invoice_no,
-               invoice_date, due_date, grand_total, paid_amount,
-               outstanding_amount,
-               DATEDIFF(%(asof)s, due_date) AS days_overdue
-        FROM `tabSC Purchase Invoice`
-        WHERE {' AND '.join(where)}
+        SELECT * FROM (
+          SELECT pi.name, pi.supplier, pi.supplier_name, pi.supplier_invoice_no,
+               pi.invoice_date, pi.due_date, pi.grand_total,
+               (SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabSC Payment Reference` ref
+                  JOIN `tabSC Payment Entry` pe ON pe.name = ref.parent
+                  WHERE ref.purchase_invoice = pi.name AND pe.docstatus = 1 AND pe.payment_date <= %(asof)s) AS paid_amount,
+               DATEDIFF(%(asof)s, pi.due_date) AS days_overdue
+          FROM `tabSC Purchase Invoice` pi
+          WHERE {' AND '.join(where)}) t
+        WHERE grand_total - paid_amount > 0.5
         ORDER BY supplier, due_date ASC LIMIT %(lim)s
     """
     rows = frappe.db.sql(sql, params, as_dict=True)
+    for r in rows:
+        r["outstanding_amount"] = flt(r["grand_total"]) - flt(r["paid_amount"])
 
     buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}
     for r in rows:
@@ -89,9 +96,16 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
         else:
             r["bucket"] = "over_90"; buckets["over_90"] += amt
 
+    by_supplier = {}
+    for r in rows:
+        g = by_supplier.setdefault(r["supplier"], {"supplier": r["supplier"], "supplier_name": r["supplier_name"],
+                                                   "current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0, "total": 0})
+        g[r["bucket"]] += flt(r["outstanding_amount"])
+        g["total"] += flt(r["outstanding_amount"])
     return {
         "rows": rows,
         "buckets": buckets,
+        "by_supplier": sorted(by_supplier.values(), key=lambda g: -g["total"]),
         "total_outstanding": sum(buckets.values()),
         "as_of_date": str(asof),
     }

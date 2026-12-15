@@ -1,0 +1,259 @@
+"""F35 — Đối chiếu công nợ NCC.
+
+Biên bản (SC Supplier Reconciliation) tính từ SC GL Entry tài khoản 331 theo NCC: số dư đầu kỳ, phát sinh mua, trả hàng,
+thanh toán, số dư cuối kỳ. NCC xác nhận qua link có token (như F19) hoặc KT nhập từ bản ký scan; có chênh → liệt kê chứng từ
+gây chênh. Submit (KTT ký, F03) khi hai bên thống nhất hoặc chênh lệch đã được giải thích đủ.
+BR01: số dư cuối kỳ trước = số dư đầu kỳ này. BR02: biên bản đã chốt không sửa — hủy và sửa đổi thành biên bản thay thế.
+R-09: thực hiện hợp đồng theo giá trị. R-08 (tuổi nợ) nâng cấp ở m8_accounting.api.financial_reports.ap_aging_report.
+"""
+
+import secrets
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, add_to_date, flt, get_datetime, get_url, getdate, now, now_datetime
+
+TOKEN_DAYS = 30
+RATE_LIMIT = 20
+
+
+def _payable():
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import _resolve_account
+    acc = _resolve_account("331")
+    if not acc:
+        frappe.throw(_("Chưa cấu hình tài khoản 331 Phải trả NCC"))
+    return acc
+
+
+def balance(supplier, upto):
+    """Số dư phải trả (Có − Nợ) tại hết ngày upto."""
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(credit - debit), 0) FROM `tabSC GL Entry`
+        WHERE account = %s AND party = %s AND is_cancelled = 0 AND posting_date <= %s""", (_payable(), supplier, upto))[0][0])
+
+
+def compute(supplier, from_date, to_date):
+    acc = _payable()
+    opening = balance(supplier, add_days(from_date, -1))
+    rows = frappe.db.sql("""SELECT g.voucher_type, IFNULL(pi.is_credit_note, 0) cn, SUM(g.credit) cr, SUM(g.debit) dr
+        FROM `tabSC GL Entry` g LEFT JOIN `tabSC Purchase Invoice` pi ON g.voucher_type = 'SC Purchase Invoice' AND pi.name = g.voucher_no
+        WHERE g.account = %s AND g.party = %s AND g.is_cancelled = 0 AND g.posting_date BETWEEN %s AND %s
+        GROUP BY g.voucher_type, cn""", (acc, supplier, from_date, to_date), as_dict=True)
+    out = frappe._dict(opening=opening, purchases=0, returns=0, payments=0, other_adjustments=0)
+    for r in rows:
+        net = flt(r.cr) - flt(r.dr)
+        if r.voucher_type == "SC Purchase Invoice" and not r.cn:
+            out.purchases += net
+        elif r.voucher_type == "SC Purchase Invoice":
+            out.returns += -net
+        elif r.voucher_type == "SC Payment Entry":
+            out.payments += -net
+        else:
+            out.other_adjustments += net
+    out.closing = out.opening + out.purchases - out.returns - out.payments + out.other_adjustments
+    return out
+
+
+def _previous(doc):
+    return frappe.db.get_value("SC Supplier Reconciliation",
+                               {"supplier": doc.supplier, "docstatus": 1, "to_date": ["<", doc.from_date], "name": ["!=", doc.name or ""]},
+                               ["name", "closing", "to_date"], as_dict=True, order_by="to_date desc")
+
+
+def validate_recon(doc):
+    if getdate(doc.from_date) > getdate(doc.to_date):
+        frappe.throw(_("Từ ngày phải trước đến ngày"))
+    overlap = frappe.db.get_value("SC Supplier Reconciliation", {
+        "supplier": doc.supplier, "docstatus": ["<", 2], "name": ["not in", [doc.name or "", doc.amended_from or ""]],
+        "from_date": ["<=", doc.to_date], "to_date": [">=", doc.from_date]}, "name")
+    if overlap:
+        frappe.throw(_("Kỳ đối chiếu trùng với biên bản {0}").format(overlap))
+    if doc.docstatus == 0:
+        doc.update(compute(doc.supplier, doc.from_date, doc.to_date))
+        prev = _previous(doc)
+        doc.previous_reconciliation = prev.name if prev else None
+        doc.opening_note = None
+        if prev:
+            gap = add_days(prev.to_date, 1) != getdate(doc.from_date)
+            if abs(flt(prev.closing) - flt(doc.opening)) > 0.5:
+                doc.opening_note = _("Số dư cuối kỳ biên bản {0} là {1}, khác số dư đầu kỳ này {2}: có chứng từ ghi lùi vào kỳ đã chốt. "
+                                     "Lập biên bản thay thế cho kỳ trước.").format(
+                    prev.name, frappe.format(prev.closing, {"fieldtype": "Currency"}), frappe.format(doc.opening, {"fieldtype": "Currency"}))
+            elif gap:
+                doc.opening_note = _("Kỳ này không liền kỳ biên bản {0} (đến {1})").format(prev.name, frappe.format(prev.to_date, {"fieldtype": "Date"}))
+    confirmed = bool(doc.supplier_confirm_source)
+    doc.difference = flt(doc.closing) - flt(doc.supplier_closing) if confirmed else 0
+    if doc.docstatus == 0:
+        doc.status = ("Có chênh lệch" if abs(flt(doc.difference)) > 0.5 else "NCC đã xác nhận") if confirmed else (
+            "Đã gửi NCC" if doc.sent_at else "Nháp")
+
+
+def before_submit(doc):
+    prev = _previous(doc)
+    if prev and abs(flt(prev.closing) - flt(doc.opening)) > 0.5:  # BR01
+        frappe.throw(doc.opening_note or _("Số dư đầu kỳ khác số dư cuối kỳ trước"), title=_("F35-BR01"))
+    if not doc.supplier_confirm_source:
+        frappe.throw(_("Chưa có xác nhận số dư của NCC (qua link hoặc bản ký scan)"))
+    diff = flt(doc.difference)
+    if abs(diff) > 0.5:  # AC02
+        if not doc.difference_items or any(not (r.explanation or "").strip() for r in doc.difference_items):
+            frappe.throw(_("Chênh lệch {0}: liệt kê chứng từ gây chênh và giải thích trước khi chốt").format(
+                frappe.format(diff, {"fieldtype": "Currency"})), title=_("F35-AC02"))
+        listed = sum(flt(r.amount) for r in doc.difference_items)
+        if abs(listed - diff) > 0.5:
+            frappe.throw(_("Tổng chứng từ chênh {0} chưa khớp chênh lệch {1}").format(
+                frappe.format(listed, {"fieldtype": "Currency"}), frappe.format(diff, {"fieldtype": "Currency"})), title=_("F35-AC02"))
+
+
+def on_submit(doc):
+    doc.db_set({"status": "Đã chốt", "confirm_token": None})
+    if doc.amended_from:
+        frappe.db.set_value("SC Supplier Reconciliation", doc.amended_from, "status", "Đã thay thế", update_modified=False)
+
+
+def on_cancel(doc):
+    doc.db_set("status", "Đã hủy")
+
+
+# ---------------------------------------------------------------------------
+# Lập hàng loạt, gửi NCC, NCC xác nhận
+# ---------------------------------------------------------------------------
+@frappe.whitelist(methods=["POST"])
+def create_batch(from_date, to_date):
+    """(1) Biên bản nháp cho mọi NCC có phát sinh trong kỳ hoặc còn số dư."""
+    if not frappe.has_permission("SC Supplier Reconciliation", "create"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    acc = _payable()
+    sups = [r[0] for r in frappe.db.sql("""SELECT party FROM `tabSC GL Entry` WHERE account = %s AND is_cancelled = 0
+        AND party_type = 'SC Supplier' AND IFNULL(party, '') != '' AND posting_date <= %s
+        GROUP BY party HAVING SUM(CASE WHEN posting_date >= %s THEN 1 ELSE 0 END) > 0 OR ABS(SUM(credit - debit)) > 0.5""",
+                                        (acc, to_date, from_date))]
+    made, skipped = [], []
+    for s in sups:
+        if frappe.db.exists("SC Supplier Reconciliation", {"supplier": s, "docstatus": ["<", 2],
+                                                           "from_date": ["<=", to_date], "to_date": [">=", from_date]}):
+            skipped.append(s)
+            continue
+        d = frappe.get_doc({"doctype": "SC Supplier Reconciliation", "supplier": s, "from_date": from_date, "to_date": to_date})
+        d.insert()
+        made.append(d.name)
+    return {"created": made, "skipped": skipped}
+
+
+def confirm_url(token):
+    return get_url(f"/supplycore/recon-confirm/{token}")
+
+
+def send_to_supplier(doc):
+    """(2) Email PF-11 kèm link xác nhận; gửi lại sinh token mới."""
+    if doc.docstatus != 0:
+        frappe.throw(_("Biên bản đã chốt"))
+    from supplycore.utils.po_dispatch import recipients
+    to = recipients(doc.supplier)
+    if not to:
+        frappe.throw(_("NCC {0} chưa có email").format(doc.supplier))
+    token = secrets.token_urlsafe(24)
+    expires = add_to_date(now_datetime(), days=TOKEN_DAYS)
+    doc.db_set({"confirm_token": token, "confirm_token_expires": expires, "sent_at": now(),
+                "status": doc.status if doc.supplier_confirm_source else "Đã gửi NCC"})
+    fmt = lambda v: frappe.format(v, {"fieldtype": "Currency"})  # noqa: E731
+    msg = f"""<p>Kính gửi {frappe.utils.escape_html(doc.supplier_name or doc.supplier)},</p>
+        <p>Bệnh viện gửi biên bản đối chiếu công nợ <b>{doc.name}</b> kỳ {getdate(doc.from_date).strftime('%d/%m/%Y')} –
+        {getdate(doc.to_date).strftime('%d/%m/%Y')}: số dư cuối kỳ bệnh viện còn phải trả <b>{fmt(doc.closing)}</b>.</p>
+        <p>Vui lòng xác nhận hoặc nhập số liệu của quý công ty tại: <a href="{confirm_url(token)}">{confirm_url(token)}</a>
+        (hiệu lực đến {expires.strftime('%d/%m/%Y')}, không cần tài khoản).</p>"""
+    attachments = [{"print_format_attachment": 1, "doctype": doc.doctype, "name": doc.name,
+                    "print_format": "PF-11 Biên bản đối chiếu công nợ", "print_letterhead": 0}]
+    try:
+        frappe.sendmail(recipients=to, subject=_("[Đối chiếu công nợ] {0}").format(doc.name), message=msg, attachments=attachments,
+                        reference_doctype=doc.doctype, reference_name=doc.name, delayed=True)
+    except frappe.OutgoingEmailError:
+        # Chưa có tài khoản email gửi đi: vẫn cấp link để KT gửi NCC qua kênh khác
+        frappe.msgprint(_("Chưa cấu hình email gửi đi. Gửi link này cho NCC: {0}").format(confirm_url(token)), indicator="orange")
+        return {"sent_to": None, "url": confirm_url(token)}
+    return {"sent_to": ", ".join(to), "url": confirm_url(token)}
+
+
+def apply_supplier_balance(doc, supplier_closing, source, note=None):
+    """(3) Ghi số dư NCC xác nhận (link / bản ký scan / điện thoại)."""
+    if doc.docstatus != 0:
+        frappe.throw(_("Biên bản đã chốt"))
+    doc.supplier_closing = flt(supplier_closing)
+    doc.supplier_confirm_source = source
+    doc.supplier_confirmed_on = now()
+    doc.supplier_note = (note or "")[:1000] or doc.supplier_note
+    doc.save(ignore_permissions=source == "NCC qua link")
+    if abs(flt(doc.difference)) > 0.5:
+        owner = doc.owner if doc.owner not in ("Administrator", "Guest") else None
+        frappe.get_doc({"doctype": "SC Alert", "alert_type": "supplier_recon_diff", "severity": "Warning", "alert_date": now(),
+                        "reference_doctype": doc.doctype, "reference_name": doc.name, "assigned_to": owner,
+                        "title": _("NCC {0} báo số dư khác {1}").format(doc.supplier_name or doc.supplier,
+                                                                       frappe.format(doc.difference, {"fieldtype": "Currency"}))[:140]
+                        }).insert(ignore_permissions=True)
+    return doc.status
+
+
+def recon_by_token(token):
+    if not token or len(token) < 20:
+        return None
+    name = frappe.db.get_value("SC Supplier Reconciliation", {"confirm_token": token, "docstatus": 0}, "name")
+    if not name:
+        return None
+    doc = frappe.get_doc("SC Supplier Reconciliation", name)
+    if doc.confirm_token_expires and get_datetime(doc.confirm_token_expires) < now_datetime():
+        return None
+    return doc
+
+
+def rate_limited(token):
+    r = frappe.cache()
+    key = r.make_key(f"supplycore:recon_confirm:{token[:40]}")
+    n = r.incr(key)
+    if n == 1:
+        r.expire(key, 3600)
+    return n > RATE_LIMIT
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def supplier_confirm(token, agree, supplier_closing=None, note=None):
+    if rate_limited(token or ""):
+        frappe.throw(_("Quá số lần truy cập, thử lại sau"), frappe.RateLimitExceededError)
+    doc = recon_by_token(token)
+    if not doc:
+        frappe.throw(_("Link xác nhận đã hết hiệu lực. Vui lòng liên hệ bệnh viện để được gửi lại."))
+    agree = str(agree) in ("1", "true", "True")
+    if not agree and supplier_closing in (None, ""):
+        frappe.throw(_("Nhập số dư theo sổ sách của quý công ty"))
+    frappe.flags.ignore_permissions = True
+    return apply_supplier_balance(doc, doc.closing if agree else flt(supplier_closing), "NCC qua link", note)
+
+
+# ---------------------------------------------------------------------------
+# R-09 Thực hiện hợp đồng theo giá trị
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def contract_value_execution(supplier=None):
+    """Giá trị HĐ, đã nhận, đã hóa đơn, đã thanh toán, còn lại (theo dòng PO gắn hợp đồng)."""
+    if not frappe.has_permission("Framework Contract", "read"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    cond, args = "fc.docstatus = 1", {}
+    if supplier:
+        cond += " AND fc.supplier = %(s)s"
+        args["s"] = supplier
+    rows = frappe.db.sql(f"""SELECT fc.name framework_contract, fc.contract_number, fc.supplier, fc.supplier_name, fc.valid_to,
+            fc.status, fc.total_value, IFNULL(fc.sc_advance_paid, 0) - IFNULL(fc.sc_advance_deducted, 0) advance_open,
+            (SELECT COALESCE(SUM(pri.amount), 0) FROM `tabSC Purchase Receipt Item` pri
+               JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent AND pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0
+               JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref WHERE poi.sc_framework_contract = fc.name) received,
+            (SELECT COALESCE(SUM(pii.amount * (1 + IFNULL(pi.vat_rate, 0) / 100)), 0) FROM `tabSC PI Item` pii
+               JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent AND pi.docstatus = 1
+               JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref WHERE poi.sc_framework_contract = fc.name) invoiced,
+            (SELECT COALESCE(SUM(pii.amount * (1 + IFNULL(pi.vat_rate, 0) / 100) * pi.paid_amount / NULLIF(pi.grand_total, 0)), 0)
+               FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent AND pi.docstatus = 1
+               JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref WHERE poi.sc_framework_contract = fc.name) paid
+        FROM `tabFramework Contract` fc WHERE {cond} ORDER BY fc.valid_to, fc.name""", args, as_dict=True)
+    for r in rows:
+        r.remaining = flt(r.total_value) - flt(r.received)
+        r.received_pct = round(100 * flt(r.received) / flt(r.total_value), 1) if flt(r.total_value) else 0
+        r.unpaid = flt(r.invoiced) - flt(r.paid)
+    return rows
+

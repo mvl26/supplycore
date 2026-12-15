@@ -1,0 +1,35 @@
+{#- PF-11 Biên bản đối chiếu công nợ -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles(landscape=False) }}
+<div class="sc-print">
+{{ header(doc, "Biên bản đối chiếu công nợ", "PF-11", "Số: " ~ doc.name) }}
+<div class="meta">
+  <div>Kỳ đối chiếu: từ {{ sc_fmt_date(doc.from_date) }} đến {{ sc_fmt_date(doc.to_date) }}</div>
+  <div>Bên mua: bệnh viện · Bên bán: <b>{{ doc.supplier_name or doc.supplier }}</b></div>
+  <div>Hai bên cùng đối chiếu công nợ phải trả theo sổ sách của bệnh viện (tài khoản 331) như sau:</div>
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Nội dung</th><th>Số tiền (đồng)</th></tr></thead>
+  <tbody>
+    <tr><td class="c">1</td><td>Số dư đầu kỳ bệnh viện còn phải trả</td><td class="n">{{ sc_fmt_money(doc.opening) }}</td></tr>
+    <tr><td class="c">2</td><td>Phát sinh mua trong kỳ</td><td class="n">{{ sc_fmt_money(doc.purchases) }}</td></tr>
+    <tr><td class="c">3</td><td>Trả hàng / giảm trừ</td><td class="n">{{ sc_fmt_money(doc.returns) }}</td></tr>
+    <tr><td class="c">4</td><td>Đã thanh toán trong kỳ</td><td class="n">{{ sc_fmt_money(doc.payments) }}</td></tr>
+    {% if doc.other_adjustments %}<tr><td class="c">5</td><td>Điều chỉnh khác</td><td class="n">{{ sc_fmt_money(doc.other_adjustments) }}</td></tr>{% endif %}
+    <tr class="total"><td></td><td>Số dư cuối kỳ bệnh viện còn phải trả</td><td class="n">{{ sc_fmt_money(doc.closing) }}</td></tr>
+    {% if doc.supplier_confirm_source %}
+    <tr><td></td><td>Số dư cuối kỳ theo sổ sách nhà cung cấp</td><td class="n">{{ sc_fmt_money(doc.supplier_closing) }}</td></tr>
+    <tr><td></td><td>Chênh lệch</td><td class="n">{{ sc_fmt_money(doc.difference) }}</td></tr>
+    {% endif %}
+  </tbody>
+</table>
+{% if doc.difference_items %}
+<div class="meta"><b>Chứng từ gây chênh lệch</b></div>
+<table class="lines">
+  <thead><tr><th>Chứng từ</th><th>Số tiền</th><th>Giải thích</th></tr></thead>
+  <tbody>{% for r in doc.difference_items %}<tr><td>{{ r.reference_no or r.reference_name or '' }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td><td>{{ r.explanation }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+<div class="meta">Biên bản lập thành 02 bản, mỗi bên giữ 01 bản. Nếu sau 15 ngày kể từ ngày nhận mà nhà cung cấp không có ý kiến thì coi như xác nhận số liệu trên.</div>
+{{ signatures(["Kế toán", "Kế toán trưởng", "Đại diện nhà cung cấp"], doc.to_date) }}
+</div>
