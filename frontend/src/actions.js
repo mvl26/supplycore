@@ -6,6 +6,10 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F13: đánh giá NCC ===
+  'SC Supplier Scorecard': [
+    { method: 'recompute', label: 'Tính lại từ dữ liệu', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
+  ],
   // === F10: rà soát VEN ===
   'SC VEN Review': [
     { method: 'load_items', label: 'Lấy vật tư theo bộ lọc', icon: 'list', variant: 'primary', when: (d) => d.docstatus === 0 && !d.__islocal },

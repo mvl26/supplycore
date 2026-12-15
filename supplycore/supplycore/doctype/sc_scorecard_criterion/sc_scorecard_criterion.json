@@ -1,0 +1,67 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:17:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "criterion",
+  "source",
+  "metric_key",
+  "weight",
+  "scoring_rule"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "criterion",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tiêu chí",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "default": "Tự động",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Nguồn",
+   "options": "Tự động\nTay",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "description": "on_time: % dòng PO nhận đúng hẹn · fill_rate: Σ nhận / Σ đặt · quality: 1 − SL không đạt kiểm nhập / SL nhận · docs_complete: % phiếu nhận đủ chứng từ khi nhận",
+   "fieldname": "metric_key",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Chỉ số tự động",
+   "options": "\non_time\nfill_rate\nquality\ndocs_complete"
+  },
+  {
+   "columns": 1,
+   "fieldname": "weight",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Trọng số",
+   "reqd": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "scoring_rule",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Cách chấm"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:17:23",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC Scorecard Criterion",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

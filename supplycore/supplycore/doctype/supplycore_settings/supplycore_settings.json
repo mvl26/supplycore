@@ -74,6 +74,7 @@
   "ven_days_e",
   "ven_days_n",
   "ven_v_keywords",
+  "scorecard_period_months",
   "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
@@ -820,10 +821,17 @@
    "fieldtype": "Small Text",
    "label": "Nhóm hàng gợi ý mức V (từ khóa, mỗi dòng một)",
    "default": "hồi sức\nmáu\nlọc máu\ncấp cứu\ngây mê\nthở"
+  },
+  {
+   "fieldname": "scorecard_period_months",
+   "fieldtype": "Select",
+   "label": "Chu kỳ đánh giá NCC (tháng, F13)",
+   "options": "6\n12",
+   "default": "6"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 16:10:15",
+ "modified": "2026-12-15 16:17:23",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

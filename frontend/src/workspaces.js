@@ -35,8 +35,9 @@ export const WORKSPACES = [
   {
     id: 'ncc', title: 'Nhà cung cấp', icon: 'users', legacy: ['m0'],
     desc: 'Hồ sơ pháp lý, nhóm hàng được phép, đánh giá nhà cung cấp.',
-    items: [{ dt: 'SC Supplier' }, { dt: 'SC Supplier Onboarding' }, { dt: 'SC Supplier Doc Type' }],
-    tools: [{ to: '/supplier-docs', label: 'Hồ sơ NCC: xác minh, sắp hết hạn', icon: 'shield', needDt: 'SC Supplier' }],
+    items: [{ dt: 'SC Supplier' }, { dt: 'SC Supplier Onboarding' }, { dt: 'SC Supplier Scorecard' }, { dt: 'SC Supplier Scorecard Template' }, { dt: 'SC Supplier Doc Type' }],
+    tools: [{ to: '/supplier-docs', label: 'Hồ sơ NCC: xác minh, sắp hết hạn', icon: 'shield', needDt: 'SC Supplier' },
+      { to: '/supplier-scorecards', label: 'Đánh giá nhà cung cấp theo kỳ', icon: 'star', needDt: 'SC Supplier Scorecard' }],
     flow: [
       'Mua hàng tạo nhà cung cấp và hồ sơ pháp lý có hạn',
       'Trưởng khoa Dược / Phòng Vật tư duyệt vào danh sách được phép',

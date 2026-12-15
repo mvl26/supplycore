@@ -187,7 +187,10 @@ export const FORM_SCHEMAS = {
         { name: 'sc_supplies_chemical', label: 'Cung cấp hóa chất', type: 'Check' },
       ]},
       { title: 'Đánh giá & Trạng thái', fields: [
-        { name: 'rating', label: 'Điểm trung bình (0-5)', type: 'Float', readonly: true },
+        { name: 'rating', label: 'Điểm đánh giá (0–5)', type: 'Float', readonly: true },
+        { name: 'sc_scorecard_grade', label: 'Xếp hạng gần nhất', type: 'Data', readonly: true },
+        { name: 'sc_last_scorecard', label: 'Phiếu đánh giá gần nhất', type: 'Link', linkTo: 'SC Supplier Scorecard', readonly: true },
+        { name: 'sc_suspension_proposed', label: 'Đề xuất tạm ngừng (hạng D)', type: 'Check', readonly: true },
         { name: 'disabled', label: 'Vô hiệu hoá', type: 'Check' },
         { name: 'blacklist_flag', label: 'Blacklist (chặn tạo PO mới)', type: 'Check' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
@@ -238,6 +241,64 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F13 — Đánh giá NCC
+  'SC Supplier Scorecard': {
+    sections: [
+      { title: 'Đánh giá nhà cung cấp', fields: [
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'template', label: 'Mẫu đánh giá', type: 'Link', linkTo: 'SC Supplier Scorecard Template' },
+        { name: 'period_from', label: 'Từ ngày', type: 'Date', required: true },
+        { name: 'period_to', label: 'Đến ngày', type: 'Date', required: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'receipt_count', label: 'Số phiếu nhận trong kỳ', type: 'Int', readonly: true },
+      ]},
+      { title: 'Kết quả', fields: [
+        { name: 'total_score', label: 'Tổng điểm', type: 'Float', readonly: true },
+        { name: 'grade', label: 'Xếp hạng', type: 'Data', readonly: true },
+        { name: 'insufficient_data', label: 'Không đủ dữ liệu (< 3 phiếu nhận)', type: 'Check', readonly: true },
+        { name: 'recommendation', label: 'Kiến nghị', type: 'Select', options: ['', 'Tiếp tục hợp tác', 'Tiếp tục, yêu cầu khắc phục', 'Đề xuất tạm ngừng', 'Không xếp hạng'] },
+        { name: 'remarks', label: 'Nhận xét chung', type: 'Small Text' },
+      ]},
+    ],
+    tables: [
+      { field: 'lines', label: 'Điểm theo tiêu chí (tiêu chí tay: chọn mức 1–5)',
+        columns: [
+          { name: 'criterion', label: 'Tiêu chí', type: 'Data', readonly: true, width: '20%' },
+          { name: 'source', label: 'Nguồn', type: 'Data', readonly: true, width: '9%' },
+          { name: 'raw_value', label: 'Số liệu', type: 'Data', readonly: true, width: '22%' },
+          { name: 'manual_rating', label: 'Chấm tay (1–5)', type: 'Select', options: ['', '1', '2', '3', '4', '5'], width: '11%' },
+          { name: 'score', label: 'Điểm', type: 'Float', readonly: true, width: '8%' },
+          { name: 'weight', label: 'Trọng số %', type: 'Float', readonly: true, width: '9%' },
+          { name: 'weighted', label: 'Có trọng số', type: 'Float', readonly: true, width: '9%' },
+          { name: 'note', label: 'Nhận xét', type: 'Data', width: '12%' },
+        ] },
+      { field: 'exclusions', label: 'Loại trừ do sự cố phía bệnh viện',
+        columns: [
+          { name: 'purchase_order', label: 'Đơn hàng', type: 'Link', linkTo: 'SC Purchase Order', width: '28%' },
+          { name: 'purchase_receipt', label: 'Phiếu nhận', type: 'Link', linkTo: 'SC Purchase Receipt', width: '28%' },
+          { name: 'reason', label: 'Lý do', type: 'Data', required: true, width: '44%' },
+        ] },
+    ],
+  },
+  'SC Supplier Scorecard Template': {
+    sections: [
+      { title: 'Mẫu đánh giá NCC', fields: [
+        { name: 'template_name', label: 'Tên mẫu', type: 'Data', required: true },
+        { name: 'is_default', label: 'Mặc định', type: 'Check' },
+      ]},
+    ],
+    tables: [
+      { field: 'criteria', label: 'Tiêu chí (tổng trọng số 100%)',
+        columns: [
+          { name: 'criterion', label: 'Tiêu chí', type: 'Data', required: true, width: '24%' },
+          { name: 'source', label: 'Nguồn', type: 'Select', options: ['Tự động', 'Tay'], required: true, width: '12%' },
+          { name: 'metric_key', label: 'Chỉ số tự động', type: 'Select', options: ['', 'on_time', 'fill_rate', 'quality', 'docs_complete'], width: '16%' },
+          { name: 'weight', label: 'Trọng số %', type: 'Float', required: true, width: '12%' },
+          { name: 'scoring_rule', label: 'Cách chấm', type: 'Data', width: '36%' },
+        ] },
+    ],
+  },
+
   // F10 — Rà soát VEN
   'SC VEN Review': {
     sections: [

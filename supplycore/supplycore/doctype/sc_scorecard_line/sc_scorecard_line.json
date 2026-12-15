@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:17:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "criterion",
+  "source",
+  "metric_key",
+  "raw_value",
+  "manual_rating",
+  "score",
+  "weight",
+  "weighted",
+  "scored_by",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "criterion",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tiêu chí",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nguồn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "metric_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Chỉ số",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "raw_value",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số liệu",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "manual_rating",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Chấm tay (1–5)",
+   "options": "\n1\n2\n3\n4\n5"
+  },
+  {
+   "columns": 1,
+   "fieldname": "score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Điểm (0–100)",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "weight",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Trọng số",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "weighted",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Điểm có trọng số",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "scored_by",
+   "fieldtype": "Link",
+   "label": "Người chấm",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nhận xét"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:17:23",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC Scorecard Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

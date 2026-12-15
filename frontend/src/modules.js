@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard',
 ])
 
 export function isSubmittable(doctype) {
@@ -190,9 +190,10 @@ export const DT = {
       { key: 'mobile_no', label: 'Điện thoại' },
       { key: 'sc_supplier_status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'sc_doc_status', label: 'Hồ sơ', type: 'badge' },
+      { key: 'sc_scorecard_grade', label: 'Hạng', type: 'badge', badgeMap: { A: 'sc-badge-success', B: 'sc-badge-info', C: 'sc-badge-warning', D: 'sc-badge-critical' } },
       { key: 'disabled', label: 'Vô hiệu', type: 'check' },
     ],
-    listFields: ['name', 'supplier_name', 'tax_id', 'email_id', 'mobile_no', 'sc_supplier_status', 'sc_doc_status', 'sc_is_blocked', 'disabled'],
+    listFields: ['name', 'supplier_name', 'tax_id', 'email_id', 'mobile_no', 'sc_supplier_status', 'sc_doc_status', 'sc_scorecard_grade', 'sc_is_blocked', 'disabled'],
   },
   'SC Warehouse': {
     module: 'm0', label: 'Kho', icon: 'warehouse',
@@ -1033,3 +1034,18 @@ DT['SC VEN Review'] = {
   listFields: ['name', 'title', 'review_date', 'summary', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Đã áp dụng': 'sc-badge-success' })
+DT['SC Supplier Scorecard'] = {
+  module: 'm0', label: 'Phiếu đánh giá NCC', icon: 'star',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'supplier_name', label: 'NCC' }, { key: 'period_to', label: 'Đến ngày', type: 'date' },
+    { key: 'total_score', label: 'Điểm', align: 'right' },
+    { key: 'grade', label: 'Hạng', type: 'badge', badgeMap: { A: 'sc-badge-success', B: 'sc-badge-info', C: 'sc-badge-warning', D: 'sc-badge-critical', 'Không đủ dữ liệu': 'sc-badge-neutral' } },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'supplier_name', 'period_to', 'total_score', 'grade', 'status', 'docstatus'],
+}
+DT['SC Supplier Scorecard Template'] = {
+  module: 'm0', label: 'Mẫu đánh giá NCC', icon: 'list',
+  listColumns: [{ key: 'name', label: 'Tên mẫu' }, { key: 'is_default', label: 'Mặc định', type: 'check' }],
+  listFields: ['name', 'is_default'],
+}
