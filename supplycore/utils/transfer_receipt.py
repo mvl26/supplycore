@@ -175,8 +175,9 @@ def waiting_list():
 
 
 def hourly_check():
-    """E3: quá 24 giờ chưa xác nhận → alert bên nhận và kho xuất; quá 72 giờ → QL kho."""
-    warn = cint(settings.get("transfer_confirm_hours")) or 24
+    """E3: quá 24 giờ chưa xác nhận → alert bên nhận và kho xuất; quá hạn F01 (transfer_receive_overdue_days) → QL kho."""
+    warn = 24
+    overdue = max((cint(settings.get("transfer_receive_overdue_days")) or 3) * 24, warn)
     n = 0
     for r in frappe.db.sql("""SELECT tr.name, tr.owner, tr.requested_by, tr.to_warehouse, se.modified sent_on, se.owner se_owner
             FROM `tabSC Transfer Request` tr JOIN `tabSC Stock Entry` se ON se.name = tr.stock_entry AND se.docstatus = 1
@@ -184,7 +185,7 @@ def hourly_check():
         hours = time_diff_in_hours(now_datetime(), r.sent_on)
         if hours < warn:
             continue
-        level = "Critical" if hours >= 72 else "Warning"
+        level = "Critical" if hours >= overdue else "Warning"
         if frappe.db.exists("SC Alert", {"alert_type": "transfer_unconfirmed", "reference_name": r.name, "severity": level, "resolved": 0}):
             continue
         users = {r.requested_by or r.owner, r.se_owner} | (set(_managers()) if level == "Critical" else set())

@@ -38,7 +38,6 @@
   "min_inspection_members",
   "disposal_expense_account",
   "disposal_inventory_account",
-  "transfer_confirm_hours",
   "require_item_approval",
   "supplier_group_check",
   "column_break_receiving",
@@ -679,12 +678,6 @@
    "label": "Tài khoản hàng tồn kho khi hủy",
    "options": "SC GL Account",
    "description": "Trống = 152"
-  },
-  {
-   "fieldname": "transfer_confirm_hours",
-   "fieldtype": "Int",
-   "label": "Cảnh báo chuyển kho chưa xác nhận sau (giờ) (F28)",
-   "default": "24"
   },
   {
    "fieldname": "require_item_approval",
