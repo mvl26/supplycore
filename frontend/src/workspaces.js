@@ -88,7 +88,7 @@ export const WORKSPACES = [
     desc: 'Tồn theo lô và hạn dùng, sổ kho, kiểm kê, thu hồi, truy xuất.',
     items: [
       { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Disposal Request' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
-      { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' },
+      { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' }, { dt: 'SC Period Closing' },
       { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' },
     ],
     tools: [
@@ -96,6 +96,7 @@ export const WORKSPACES = [
       { to: '/batch-trace', label: 'Truy xuất lô', icon: 'file-search', feature: 'batch_trace' },
       { to: '/warehouse-map', label: 'Bản đồ kho', icon: 'map', feature: 'warehouse_map' },
       { to: '/disposal', label: 'Hủy vật tư: đề xuất, giá trị hủy', icon: 'alert-triangle', needDt: 'SC Disposal Request' },
+      { to: '/stock-reports', label: 'Thẻ kho, nhập xuất tồn, sử dụng theo khoa', icon: 'bar-chart', needDt: 'SC Stock Ledger Entry' },
     ],
     flow: [
       'Xuất theo FEFO, lô bị khoá không được xuất',

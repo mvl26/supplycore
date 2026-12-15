@@ -774,3 +774,15 @@ DT['SC Disposal Request'] = {
 }
 Object.assign(STATUS_BADGE, { 'Chờ thẩm định': 'sc-badge-warning', 'Chờ phê duyệt': 'sc-badge-warning', 'Đã hủy': 'sc-badge-neutral',
   'Hủy chứng từ': 'sc-badge-neutral' })
+DT['SC Period Closing'] = {
+  module: 'm4', label: 'Khóa kỳ kho', icon: 'shield',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'period_type', label: 'Loại kỳ' },
+    { key: 'from_date', label: 'Từ', type: 'date' },
+    { key: 'to_date', label: 'Đến', type: 'date' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'period_type', 'from_date', 'to_date', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Đã khóa': 'sc-badge-critical', 'Mở lại': 'sc-badge-warning', 'Mở': 'sc-badge-neutral' })

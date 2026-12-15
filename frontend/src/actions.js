@@ -6,6 +6,13 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F27: kế toán trưởng mở lại / khóa lại kỳ ===
+  'SC Period Closing': [
+    { method: 'reopen', label: 'Mở lại kỳ', icon: 'rotate-cw', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && d.status === 'Đã khóa',
+      args: [{ key: 'reason', label: 'Lý do mở lại', type: 'textarea', required: true }] },
+    { method: 'relock', label: 'Khóa lại kỳ', icon: 'shield', variant: 'primary', when: (d) => d.docstatus === 1 && d.status === 'Mở lại' },
+  ],
   // === F24: cán bộ an toàn hóa chất xác nhận trước khi hủy hóa chất ===
   'SC Disposal Request': [
     { method: 'confirm_chemical_safety', label: 'ATHC xác nhận', icon: 'shield', variant: 'primary',

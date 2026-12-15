@@ -1,0 +1,210 @@
+"""F27 — Báo cáo kho tính trực tiếp từ SC Stock Ledger Entry: R-01 Thẻ kho, R-02 Nhập xuất tồn, R-03 Sử dụng theo khoa,
+R-04 Tồn theo hạn dùng. Giá trị theo giá vốn bình quân gia quyền đang ghi trên sổ (stock_value_difference — BR02)."""
+
+import io
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, getdate, nowdate
+
+from supplycore.utils.scope import warehouse_condition
+
+# Phân loại dòng sổ cho R-02
+CAT_SQL = """CASE
+    WHEN sle.voucher_type = 'SC Purchase Receipt' AND sle.qty_change > 0 THEN 'in_purchase'
+    WHEN sle.voucher_type = 'SC Purchase Receipt' THEN 'out_other'
+    WHEN sle.voucher_type = 'SC Stock Entry' AND se.entry_type = 'Material Transfer' AND sle.qty_change > 0 THEN 'in_transfer'
+    WHEN sle.voucher_type = 'SC Stock Entry' AND se.entry_type = 'Material Transfer' THEN 'out_transfer'
+    WHEN sle.voucher_type = 'SC Stock Entry' AND sle.qty_change < 0 AND se.purpose LIKE 'Hủy%%' THEN 'out_disposal'
+    WHEN sle.voucher_type IN ('SC Patient Dispensing', 'SC Dispensing Request') AND sle.qty_change < 0 THEN 'out_issue'
+    WHEN sle.voucher_type = 'SC Stock Entry' AND se.entry_type = 'Material Issue' THEN 'out_issue'
+    WHEN sle.qty_change > 0 THEN 'in_other'
+    ELSE 'out_other' END"""
+CATS = ("in_purchase", "in_transfer", "in_other", "out_issue", "out_transfer", "out_disposal", "out_other")
+VOUCHER_LABEL = {"SC Purchase Receipt": "Phiếu nhập", "SC Stock Entry": "Phiếu kho", "SC Patient Dispensing": "Cấp phát BN",
+                 "SC Stock Reconciliation": "Kiểm kê điều chỉnh", "Manual": "Số dư đầu"}
+
+
+def _wh_filter(warehouse, merge_temp, alias="sle"):
+    """BR03: kho tạm hiển thị riêng; merge_temp gộp vào kho chính."""
+    if not warehouse:
+        return "", {}
+    if cint(merge_temp):
+        return (f" AND ({alias}.warehouse = %(wh)s OR {alias}.warehouse IN (SELECT name FROM `tabSC Warehouse` "
+                f"WHERE sc_parent_store = %(wh)s))"), {"wh": warehouse}
+    return f" AND {alias}.warehouse = %(wh)s", {"wh": warehouse}
+
+
+def _check():
+    frappe.has_permission("SC Stock Ledger Entry", "read", throw=True)
+
+
+# ---------------------------------------------------------------------------
+# R-01 Thẻ kho
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, merge_temp=0):
+    _check()
+    from_date = getdate(from_date or add_days(nowdate(), -30))
+    to_date = getdate(to_date or nowdate())
+    wcond, params = _wh_filter(warehouse, merge_temp)
+    params.update({"item": item, "f": from_date, "t": to_date})
+    bcond = ""
+    if batch:
+        bcond = " AND sle.batch = %(b)s"
+        params["b"] = batch
+    base = f"sle.is_cancelled = 0 AND sle.item = %(item)s{wcond}{bcond}{warehouse_condition('sle.warehouse')}"
+    o = frappe.db.sql(f"""SELECT COALESCE(SUM(qty_change), 0), COALESCE(SUM(stock_value_difference), 0)
+        FROM `tabSC Stock Ledger Entry` sle WHERE {base} AND sle.posting_date < %(f)s""", params)[0]
+    rows = frappe.db.sql(f"""SELECT sle.posting_date, sle.posting_time, sle.voucher_type, sle.voucher_no, sle.warehouse, sle.batch,
+            sle.qty_change, sle.valuation_rate, sle.stock_value_difference, sle.remarks, se.purpose, se.entry_type
+        FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Stock Entry` se
+            ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
+        WHERE {base} AND sle.posting_date BETWEEN %(f)s AND %(t)s
+        ORDER BY sle.posting_date, sle.posting_time, sle.creation""", params, as_dict=True)
+    bal_q, bal_v = flt(o[0]), flt(o[1])
+    out = []
+    for r in rows:
+        bal_q += flt(r.qty_change)
+        bal_v += flt(r.stock_value_difference)
+        out.append({"date": r.posting_date, "voucher_type": r.voucher_type, "voucher_no": r.voucher_no,
+                    "type": VOUCHER_LABEL.get(r.voucher_type, r.voucher_type), "warehouse": r.warehouse, "batch": r.batch,
+                    "description": r.purpose or r.remarks or "", "in_qty": flt(r.qty_change) if r.qty_change > 0 else 0,
+                    "out_qty": -flt(r.qty_change) if r.qty_change < 0 else 0, "balance_qty": bal_q,
+                    "rate": flt(r.valuation_rate), "value": flt(r.stock_value_difference), "balance_value": bal_v})
+    return {"item": item, "item_name": frappe.db.get_value("SC Item", item, "item_name"),
+            "uom": frappe.db.get_value("SC Item", item, "uom"), "warehouse": warehouse, "batch": batch,
+            "from_date": from_date, "to_date": to_date, "opening_qty": flt(o[0]), "opening_value": flt(o[1]),
+            "in_qty": sum(r["in_qty"] for r in out), "out_qty": sum(r["out_qty"] for r in out),
+            "closing_qty": bal_q, "closing_value": bal_v, "rows": out}
+
+
+# ---------------------------------------------------------------------------
+# R-02 Nhập xuất tồn
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def stock_movement(from_date, to_date, warehouse=None, item_group=None, by_batch=0, merge_temp=0, item=None):
+    _check()
+    wcond, params = _wh_filter(warehouse, merge_temp)
+    params.update({"f": getdate(from_date), "t": getdate(to_date)})
+    cond = f"sle.is_cancelled = 0 AND sle.posting_date <= %(t)s{wcond}{warehouse_condition('sle.warehouse')}"
+    if item_group:
+        cond += " AND i.item_group = %(g)s"
+        params["g"] = item_group
+    if item:
+        cond += " AND sle.item = %(item)s"
+        params["item"] = item
+    wh_col = "IFNULL(w.sc_parent_store, sle.warehouse)" if cint(merge_temp) else "sle.warehouse"
+    group = f"sle.item, {wh_col}" + (", sle.batch" if cint(by_batch) else "")
+    cat_cols = ",\n".join(
+        f"SUM(CASE WHEN sle.posting_date >= %(f)s AND {CAT_SQL} = '{c}' THEN ABS(sle.qty_change) ELSE 0 END) {c}_qty, "
+        f"SUM(CASE WHEN sle.posting_date >= %(f)s AND {CAT_SQL} = '{c}' THEN ABS(sle.stock_value_difference) ELSE 0 END) {c}_value"
+        for c in CATS)
+    rows = frappe.db.sql(f"""SELECT sle.item, i.item_name, i.uom, i.item_group, {wh_col} warehouse,
+            {'sle.batch' if cint(by_batch) else 'NULL'} batch, IFNULL(w.sc_warehouse_role, 'Bình thường') warehouse_role,
+            SUM(CASE WHEN sle.posting_date < %(f)s THEN sle.qty_change ELSE 0 END) opening_qty,
+            SUM(CASE WHEN sle.posting_date < %(f)s THEN sle.stock_value_difference ELSE 0 END) opening_value,
+            {cat_cols},
+            SUM(sle.qty_change) closing_qty, SUM(sle.stock_value_difference) closing_value
+        FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Item` i ON i.name = sle.item
+        LEFT JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+        LEFT JOIN `tabSC Stock Entry` se ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
+        WHERE {cond} GROUP BY {group} ORDER BY i.item_name, warehouse LIMIT 20000""", params, as_dict=True)
+    out = []
+    for r in rows:
+        r.in_qty = sum(flt(r[f"{c}_qty"]) for c in CATS if c.startswith("in_"))
+        r.in_value = sum(flt(r[f"{c}_value"]) for c in CATS if c.startswith("in_"))
+        r.out_qty = sum(flt(r[f"{c}_qty"]) for c in CATS if c.startswith("out_"))
+        r.out_value = sum(flt(r[f"{c}_value"]) for c in CATS if c.startswith("out_"))
+        if any(abs(flt(r[k])) > 1e-9 for k in ("opening_qty", "in_qty", "out_qty", "closing_qty")):
+            out.append(r)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# R-03 Sử dụng theo khoa, R-04 Tồn theo hạn dùng
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def department_usage(from_date, to_date, department=None, item_group=None):
+    _check()
+    params = {"f": getdate(from_date), "t": getdate(to_date)}
+    cond = "sle.is_cancelled = 0 AND sle.posting_date BETWEEN %(f)s AND %(t)s AND IFNULL(w.department, '') != ''"
+    if department:
+        cond += " AND w.department = %(d)s"
+        params["d"] = department
+    if item_group:
+        cond += " AND i.item_group = %(g)s"
+        params["g"] = item_group
+    return frappe.db.sql(f"""SELECT w.department, sle.item, i.item_name, i.uom,
+            SUM(CASE WHEN sle.qty_change > 0 THEN sle.qty_change ELSE 0 END) received_qty,
+            SUM(CASE WHEN sle.qty_change < 0 AND sle.voucher_type IN ('SC Patient Dispensing', 'SC Stock Entry')
+                     AND IFNULL(se.entry_type, '') != 'Material Transfer' THEN -sle.qty_change ELSE 0 END) consumed_qty,
+            SUM(CASE WHEN sle.qty_change < 0 AND sle.voucher_type IN ('SC Patient Dispensing', 'SC Stock Entry')
+                     AND IFNULL(se.entry_type, '') != 'Material Transfer' THEN -sle.stock_value_difference ELSE 0 END) consumed_value,
+            SUM(CASE WHEN sle.qty_change > 0 THEN sle.stock_value_difference ELSE 0 END) received_value
+        FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+        JOIN `tabSC Item` i ON i.name = sle.item
+        LEFT JOIN `tabSC Stock Entry` se ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
+        WHERE {cond}{warehouse_condition('sle.warehouse')}
+        GROUP BY w.department, sle.item ORDER BY w.department, consumed_value DESC""", params, as_dict=True)
+
+
+@frappe.whitelist()
+def stock_by_expiry(days=180, warehouse=None):
+    _check()
+    wcond, params = _wh_filter(warehouse, 1)
+    params["d"] = cint(days)
+    return frappe.db.sql(f"""SELECT sle.item, i.item_name, i.uom, sle.batch, b.expiry_date, b.sc_batch_status, sle.warehouse,
+            DATEDIFF(b.expiry_date, CURDATE()) days_left, SUM(sle.qty_change) qty, SUM(sle.stock_value_difference) value
+        FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Batch` b ON b.name = sle.batch JOIN `tabSC Item` i ON i.name = sle.item
+        WHERE sle.is_cancelled = 0 AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL %(d)s DAY){wcond}{warehouse_condition('sle.warehouse')}
+        GROUP BY sle.item, sle.batch, sle.warehouse HAVING qty > 0 ORDER BY b.expiry_date""", params, as_dict=True)
+
+
+# ---------------------------------------------------------------------------
+# In (PF-07, PF-17) và Excel
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def print_html(report, **filters):
+    filters.pop("cmd", None)
+    if report == "stock_card":
+        data = stock_card(**filters)
+        tpl = "templates/sc_print/pf07_stock_card.html"
+    else:
+        data = {"rows": stock_movement(**filters), **filters}
+        tpl = "templates/sc_print/pf17_stock_movement.html"
+    return frappe.render_template(tpl, {"data": data, "frappe": frappe})
+
+
+@frappe.whitelist()
+def export_xlsx(report, **filters):
+    filters.pop("cmd", None)
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    if report == "stock_card":
+        d = stock_card(**filters)
+        ws.title = "The kho"
+        ws.append([f"THẺ KHO — {d['item']} {d['item_name'] or ''}", "", "", f"Kho: {d['warehouse'] or 'Tất cả'}"])
+        ws.append(["Ngày", "Loại", "Số chứng từ", "Kho", "Lô", "Diễn giải", "Nhập", "Xuất", "Tồn", "Đơn giá", "Giá trị PS", "Giá trị tồn"])
+        ws.append(["", "", "", "", "", "Tồn đầu kỳ", "", "", d["opening_qty"], "", "", d["opening_value"]])
+        for r in d["rows"]:
+            ws.append([str(r["date"]), r["type"], r["voucher_no"], r["warehouse"], r["batch"] or "", r["description"],
+                       r["in_qty"], r["out_qty"], r["balance_qty"], r["rate"], r["value"], r["balance_value"]])
+    elif report == "stock_movement":
+        ws.title = "Nhap xuat ton"
+        head = ["Mã", "Tên", "ĐVT", "Kho", "Lô", "Tồn đầu SL", "Tồn đầu GT", "Nhập mua SL", "Nhập chuyển SL", "Nhập khác SL",
+                "Nhập SL", "Nhập GT", "Cấp phát SL", "Xuất chuyển SL", "Hủy SL", "Xuất khác SL", "Xuất SL", "Xuất GT",
+                "Tồn cuối SL", "Tồn cuối GT"]
+        ws.append(head)
+        for r in stock_movement(**filters):
+            ws.append([r.item, r.item_name, r.uom, r.warehouse, r.batch or "", r.opening_qty, r.opening_value, r.in_purchase_qty,
+                       r.in_transfer_qty, r.in_other_qty, r.in_qty, r.in_value, r.out_issue_qty, r.out_transfer_qty,
+                       r.out_disposal_qty, r.out_other_qty, r.out_qty, r.out_value, r.closing_qty, r.closing_value])
+    else:
+        frappe.throw(_("Báo cáo không hỗ trợ xuất Excel"))
+    buf = io.BytesIO()
+    wb.save(buf)
+    frappe.response["filename"] = f"{report}_{nowdate()}.xlsx"
+    frappe.response["filecontent"] = buf.getvalue()
+    frappe.response["type"] = "binary"

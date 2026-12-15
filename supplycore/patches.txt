@@ -36,3 +36,4 @@ supplycore.patches.v0_6.f23_batch_status
 supplycore.patches.v0_6.f20_receipt_docs
 supplycore.patches.v0_6.f21_inspection_record
 supplycore.patches.v0_6.f24_disposal
+supplycore.patches.v0_6.f27_period_closing

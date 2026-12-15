@@ -110,6 +110,17 @@ if isinstance(doc_events["Framework Contract"]["validate"], str):
     doc_events["Framework Contract"]["validate"] = [doc_events["Framework Contract"]["validate"]]
 doc_events["Framework Contract"]["validate"].append("supplycore.utils.po_source.validate_fc")
 
+# F27: khóa kỳ — chặn tạo / sửa / hủy chứng từ kho, kế toán thuộc kỳ đã khóa (BR04 gồm SC GL Entry)
+for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", "SC Patient Dispensing",
+            "SC Disposal Request", "SC Purchase Invoice", "SC Payment Entry"):
+    _ev = doc_events.setdefault(_dt, {})
+    for _e in ("validate", "before_cancel"):
+        _cur = _ev.get(_e)
+        _ev[_e] = ["supplycore.utils.period_lock.check_doc"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
+doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_sle"
+doc_events.setdefault("SC GL Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_gl"
+
+
 # ---------------------------------------------------------------------------
 # Scheduler
 # ---------------------------------------------------------------------------

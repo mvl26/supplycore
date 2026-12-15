@@ -1,24 +1,147 @@
-"""F27 — Khóa kỳ kho. check(): chặn ghi sổ kho vào kỳ đã khóa (dùng chung cho chứng từ kho)."""
+"""F27 — Khóa kỳ kho và kế toán (SC Period Closing).
+
+Kỳ Đã khóa chặn tạo, sửa, hủy chứng từ kho / kế toán có ngày thuộc kỳ (BR04: cả SC GL Entry). Chặn ở hai lớp:
+chứng từ nguồn (validate / before_cancel, theo ngày chứng từ) và sổ (SC Stock Ledger Entry, SC GL Entry before_insert).
+"""
 
 import frappe
 from frappe import _
-from frappe.utils import getdate
+from frappe.utils import getdate, now
+
+LOCKED = "Đã khóa"
+LOCK_ROLES = {"SupplyCore Accountant", "System Manager"}
+
+# doctype → (trường ngày, các trường kho)
+DOC_DATES = {
+    "SC Purchase Receipt": ("posting_date", ("to_warehouse",)),
+    "SC Stock Entry": ("posting_date", ("from_warehouse", "to_warehouse")),
+    "SC Stock Reconciliation": ("posting_date", ("warehouse",)),
+    "SC Patient Dispensing": ("dispensing_date", ()),
+    "SC Disposal Request": ("disposal_date", ("warehouse",)),
+    "SC Purchase Invoice": ("invoice_date", ()),
+    "SC Payment Entry": ("payment_date", ()),
+}
 
 
-def locked_until(warehouse=None):
-    """Ngày cuối của kỳ đã khóa gần nhất (toàn hệ thống hoặc theo kho), None nếu chưa khóa."""
-    if not frappe.db.table_exists("SC Stock Period"):
+def _closings():
+    if not frappe.db.table_exists("SC Period Closing"):
+        return []
+    out = frappe.cache.get_value("sc_period_locks")
+    if out is None:
+        out = []
+        for c in frappe.get_all("SC Period Closing", filters={"docstatus": 1, "status": LOCKED},
+                                fields=["name", "from_date", "to_date"]):
+            c.warehouses = frappe.get_all("SC User Scope Warehouse", filters={"parent": c.name, "parenttype": "SC Period Closing"},
+                                          pluck="warehouse")
+            out.append(c)
+        frappe.cache.set_value("sc_period_locks", out)
+    return out
+
+
+def clear_cache():
+    frappe.cache.delete_value("sc_period_locks")
+
+
+def _store(warehouse):
+    if not warehouse:
         return None
-    rows = frappe.get_all("SC Stock Period", filters={"status": "Đã khóa"}, fields=["to_date", "warehouse"],
-                          order_by="to_date desc", limit=50)
-    for r in rows:
-        if not r.warehouse or not warehouse or r.warehouse == warehouse:
-            return getdate(r.to_date)
+    return frappe.get_cached_value("SC Warehouse", warehouse, "sc_parent_store") or warehouse
+
+
+def locked_by(posting_date, warehouse=None):
+    if not posting_date:
+        return None
+    d = getdate(posting_date)
+    for c in _closings():
+        if getdate(c.from_date) <= d <= getdate(c.to_date):
+            if not c.warehouses or not warehouse or warehouse in c.warehouses or _store(warehouse) in c.warehouses:
+                return c
     return None
 
 
+def locked_until(warehouse=None):
+    cs = [c for c in _closings() if not c.warehouses or not warehouse or warehouse in c.warehouses]
+    return max((getdate(c.to_date) for c in cs), default=None)
+
+
 def check(posting_date, warehouse=None):
-    lu = locked_until(warehouse)
-    if lu and getdate(posting_date) <= lu:
-        frappe.throw(_("Kỳ kho đến {0} đã khóa — không ghi chứng từ ngày {1}").format(
-            lu.strftime("%d/%m/%Y"), getdate(posting_date).strftime("%d/%m/%Y")), title=_("Kỳ đã khóa"))
+    c = locked_by(posting_date, warehouse)
+    if c:
+        frappe.throw(_("Kỳ {0} – {1} đã khóa ({2}) — không ghi, sửa, hủy chứng từ ngày {3}. Ghi chứng từ điều chỉnh vào kỳ "
+                       "hiện tại hoặc đề nghị kế toán trưởng mở lại kỳ.").format(
+            getdate(c.from_date).strftime("%d/%m/%Y"), getdate(c.to_date).strftime("%d/%m/%Y"), c.name,
+            getdate(posting_date).strftime("%d/%m/%Y")), title=_("Kỳ đã khóa (F27)"))
+
+
+def check_doc(doc, method=None):
+    """Hook validate / before_cancel cho chứng từ nguồn (AC01)."""
+    spec = DOC_DATES.get(doc.doctype)
+    if not spec or doc.flags.ignore_period_lock:
+        return
+    field, whs = spec
+    date = doc.get(field)
+    if doc.doctype == "SC Disposal Request" and not date:
+        return  # chưa thực hiện hủy
+    if not date:
+        return
+    warehouses = [doc.get(w) for w in whs if doc.get(w)] or [None]
+    for w in warehouses:
+        check(date, w)
+    if doc.doctype in ("SC Purchase Receipt",):
+        for r in doc.get("items") or []:
+            if r.get("warehouse"):
+                check(date, r.warehouse)
+    # sửa: cả ngày cũ cũng không được thuộc kỳ khóa
+    if not doc.is_new() and method == "validate":
+        before = doc.get_doc_before_save()
+        if before and before.get(field) and str(before.get(field)) != str(date):
+            for w in warehouses:
+                check(before.get(field), w)
+
+
+def check_sle(doc, method=None):
+    check(doc.posting_date, doc.warehouse)
+
+
+def check_gl(doc, method=None):
+    check(doc.posting_date)
+
+
+# ---------------------------------------------------------------------------
+# Khóa / mở kỳ
+# ---------------------------------------------------------------------------
+def _ensure_role():
+    if frappe.session.user != "Administrator" and not LOCK_ROLES & set(frappe.get_roles()):
+        frappe.throw(_("Chỉ kế toán trưởng khóa / mở kỳ"), frappe.PermissionError)
+
+
+def validate_closing(doc):
+    if getdate(doc.from_date) > getdate(doc.to_date):
+        frappe.throw(_("Từ ngày phải trước đến ngày"))
+    overlap = frappe.db.sql("""SELECT name FROM `tabSC Period Closing` WHERE docstatus = 1 AND name != %s
+        AND from_date <= %s AND to_date >= %s""", (doc.name or "", doc.to_date, doc.from_date), pluck=True)
+    if overlap and not doc.warehouses:
+        frappe.throw(_("Trùng kỳ đã có: {0}").format(", ".join(overlap)))
+    if doc.docstatus == 0:
+        doc.status = "Mở"
+
+
+def lock(doc):
+    _ensure_role()
+    doc.db_set({"status": LOCKED, "closed_by": frappe.session.user, "closed_on": now()})
+    clear_cache()
+    doc.add_comment("Info", _("Khóa kỳ {0} – {1}").format(doc.from_date, doc.to_date))
+    return LOCKED
+
+
+def reopen(doc, reason=None):
+    """E1: mở lại kỳ có lý do, ghi log."""
+    _ensure_role()
+    if not (reason or "").strip():
+        frappe.throw(_("Nhập lý do mở lại kỳ"))
+    if doc.docstatus != 1 or doc.status != LOCKED:
+        frappe.throw(_("Kỳ chưa khóa"))
+    doc.db_set({"status": "Mở lại", "reopen_reason": reason.strip()})
+    clear_cache()
+    doc.add_comment("Info", _("Mở lại kỳ: {0}").format(reason.strip()))
+    return "Mở lại"

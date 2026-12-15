@@ -1,0 +1,33 @@
+{#- PF-07 Thẻ kho (mẫu S12-DN) -#}
+{% from "templates/sc_print/_layout.html" import styles %}
+{{ styles() }}
+{% set h = sc_print_header() %}
+<div class="sc-print">
+<div class="hd"><div class="l"><b>{{ (h.hospital_name or '') | upper }}</b><span>Kho: {{ data.warehouse or 'Tất cả' }}</span></div>
+  <div class="r"><b>Mẫu số S12-DN</b><span style="font-size:11px">(Thẻ kho — PF-07)</span></div></div>
+<h1>Thẻ kho</h1>
+<div class="sub">Từ ngày {{ sc_fmt_date(data.from_date) }} đến ngày {{ sc_fmt_date(data.to_date) }}</div>
+<div class="meta">
+  <div><span class="k">Tên vật tư:</span> {{ data.item_name or '' }} &nbsp; <span class="k">Mã:</span> {{ data.item }}</div>
+  <div><span class="k">Đơn vị tính:</span> {{ data.uom or '' }}{% if data.batch %} &nbsp; <span class="k">Lô:</span> {{ data.batch }}{% endif %}</div>
+</div>
+<table class="lines">
+  <thead><tr><th rowspan="2">STT</th><th rowspan="2">Ngày</th><th colspan="2">Số chứng từ</th><th rowspan="2">Diễn giải</th><th colspan="3">Số lượng</th></tr>
+    <tr><th>Nhập</th><th>Xuất</th><th>Nhập</th><th>Xuất</th><th>Tồn</th></tr></thead>
+  <tbody>
+  <tr><td></td><td></td><td></td><td></td><td><b>Tồn đầu kỳ</b></td><td></td><td></td><td class="n"><b>{{ sc_fmt_qty(data.opening_qty) }}</b></td></tr>
+  {% for r in data.rows %}
+  <tr><td class="c">{{ loop.index }}</td><td class="c">{{ sc_fmt_date(r.date) }}</td>
+    <td>{{ r.voucher_no if r.in_qty else '' }}</td><td>{{ r.voucher_no if r.out_qty else '' }}</td>
+    <td>{{ r.type }}{% if r.description %} — {{ r.description }}{% endif %}{% if r.batch and not data.batch %} (lô {{ r.batch }}){% endif %}</td>
+    <td class="n">{{ sc_fmt_qty(r.in_qty) if r.in_qty else '' }}</td><td class="n">{{ sc_fmt_qty(r.out_qty) if r.out_qty else '' }}</td>
+    <td class="n">{{ sc_fmt_qty(r.balance_qty) }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="5" class="n">Cộng phát sinh / Tồn cuối kỳ</td><td class="n">{{ sc_fmt_qty(data.in_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(data.out_qty) }}</td><td class="n">{{ sc_fmt_qty(data.closing_qty) }}</td></tr>
+  </tbody>
+</table>
+<div class="date">{{ sc_date_line(data.to_date) }}</div>
+<div class="sig"><div><div class="t">Thủ kho</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Thủ kho') }}</div></div>
+  <div><div class="t">Kế toán trưởng</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Kế toán trưởng') }}</div></div></div>
+</div>

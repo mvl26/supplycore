@@ -1,0 +1,32 @@
+{#- PF-17 Báo cáo nhập xuất tồn -#}
+{% from "templates/sc_print/_layout.html" import styles %}
+{{ styles(landscape=True) }}
+{% set h = sc_print_header() %}
+<div class="sc-print">
+<div class="hd"><div class="l"><b>{{ (h.hospital_name or '') | upper }}</b><span>Kho: {{ data.warehouse or 'Tất cả' }}</span></div>
+  <div class="r"><b>PF-17</b></div></div>
+<h1>Báo cáo nhập xuất tồn</h1>
+<div class="sub">Từ ngày {{ sc_fmt_date(data.from_date) }} đến ngày {{ sc_fmt_date(data.to_date) }}</div>
+<table class="lines">
+  <thead><tr><th rowspan="2">STT</th><th rowspan="2">Mã</th><th rowspan="2">Tên vật tư</th><th rowspan="2">ĐVT</th><th rowspan="2">Kho</th>
+    <th colspan="2">Tồn đầu</th><th colspan="2">Nhập</th><th colspan="2">Xuất</th><th colspan="2">Tồn cuối</th></tr>
+    <tr><th>SL</th><th>Giá trị</th><th>SL</th><th>Giá trị</th><th>SL</th><th>Giá trị</th><th>SL</th><th>Giá trị</th></tr></thead>
+  <tbody>
+  {% set ns = namespace(ov=0, iv=0, xv=0, cv=0) %}
+  {% for r in data.rows %}
+  {% set ns.ov = ns.ov + r.opening_value %}{% set ns.iv = ns.iv + r.in_value %}{% set ns.xv = ns.xv + r.out_value %}{% set ns.cv = ns.cv + r.closing_value %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}{% if r.batch %} (lô {{ r.batch }}){% endif %}</td><td class="c">{{ r.uom }}</td><td>{{ r.warehouse }}</td>
+    <td class="n">{{ sc_fmt_qty(r.opening_qty) }}</td><td class="n">{{ sc_fmt_money(r.opening_value) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.in_qty) }}</td><td class="n">{{ sc_fmt_money(r.in_value) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.out_qty) }}</td><td class="n">{{ sc_fmt_money(r.out_value) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.closing_qty) }}</td><td class="n">{{ sc_fmt_money(r.closing_value) }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="5" class="n">Tổng cộng</td><td></td><td class="n">{{ sc_fmt_money(ns.ov) }}</td><td></td><td class="n">{{ sc_fmt_money(ns.iv) }}</td>
+    <td></td><td class="n">{{ sc_fmt_money(ns.xv) }}</td><td></td><td class="n">{{ sc_fmt_money(ns.cv) }}</td></tr>
+  </tbody>
+</table>
+<div class="date">{{ sc_date_line(data.to_date) }}</div>
+<div class="sig"><div><div class="t">Người lập</div><div class="h">(Ký, ghi rõ họ tên)</div></div>
+  <div><div class="t">Thủ kho</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Thủ kho') }}</div></div>
+  <div><div class="t">Kế toán trưởng</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Kế toán trưởng') }}</div></div></div>
+</div>
