@@ -1,0 +1,91 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:53:56",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rank",
+  "item",
+  "item_name",
+  "qty",
+  "value",
+  "pct",
+  "cum_pct",
+  "abc_class",
+  "ven_class",
+  "matrix_cell"
+ ],
+ "fields": [
+  {
+   "fieldname": "rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Hạng"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item"
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Số lượng"
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Giá trị",
+   "options": "VND"
+  },
+  {
+   "fieldname": "pct",
+   "fieldtype": "Float",
+   "label": "% giá trị",
+   "precision": "3"
+  },
+  {
+   "fieldname": "cum_pct",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "% lũy kế",
+   "precision": "3"
+  },
+  {
+   "fieldname": "abc_class",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "ABC"
+  },
+  {
+   "fieldname": "ven_class",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "VEN"
+  },
+  {
+   "fieldname": "matrix_cell",
+   "fieldtype": "Data",
+   "label": "Ô ma trận"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:53:56",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC ABC Analysis Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

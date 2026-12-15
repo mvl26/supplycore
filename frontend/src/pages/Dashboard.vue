@@ -5,6 +5,7 @@ import { call, getList } from '../api'
 import { statusLabel } from '../modules'
 import KpiCard from '../components/KpiCard.vue'
 import DeptCostCard from '../components/DeptCostCard.vue'
+import AbcCard from '../components/AbcCard.vue'
 import PageHeader from '../components/PageHeader.vue'
 import Modal from '../components/Modal.vue'
 import Icon from '../components/Icon.vue'
@@ -328,6 +329,7 @@ function exportTrend() {
     </div>
 
     <DeptCostCard />
+    <AbcCard />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">
       <div class="lg:col-span-2 sc-card p-5">

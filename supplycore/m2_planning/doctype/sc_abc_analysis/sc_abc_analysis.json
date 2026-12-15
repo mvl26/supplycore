@@ -1,0 +1,303 @@
+{
+ "actions": [],
+ "autoname": "format:SC-ABC-{YYYY}-{#####}",
+ "creation": "2026-12-15 16:53:56",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "from_date",
+  "to_date",
+  "basis",
+  "warehouses",
+  "c1",
+  "threshold_a",
+  "threshold_b",
+  "status",
+  "remarks",
+  "s2",
+  "item_count",
+  "total_value",
+  "count_a",
+  "count_b",
+  "count_c",
+  "c2",
+  "unused_count",
+  "unclassified_ven_pct",
+  "computed_on",
+  "matrix_json",
+  "s3",
+  "lines",
+  "s4",
+  "unused_items",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Kỳ phân tích"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Từ ngày",
+   "reqd": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Đến ngày",
+   "reqd": 1
+  },
+  {
+   "default": "Giá trị xuất cho khoa",
+   "fieldname": "basis",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Cơ sở giá trị",
+   "options": "Giá trị xuất cho khoa\nGiá trị tiêu hao HIS\nGiá trị mua",
+   "reqd": 1
+  },
+  {
+   "fieldname": "warehouses",
+   "fieldtype": "Table MultiSelect",
+   "label": "Kho (bỏ trống = toàn viện)",
+   "options": "SC User Scope Warehouse"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "80",
+   "fieldname": "threshold_a",
+   "fieldtype": "Percent",
+   "label": "Ngưỡng A (% lũy kế)",
+   "reqd": 1
+  },
+  {
+   "default": "95",
+   "fieldname": "threshold_b",
+   "fieldtype": "Percent",
+   "label": "Ngưỡng B (% lũy kế)",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "options": "Nháp\nĐã chốt\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Kết quả"
+  },
+  {
+   "fieldname": "item_count",
+   "fieldtype": "Int",
+   "label": "Số mã phát sinh",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_value",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tổng giá trị",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "count_a",
+   "fieldtype": "Int",
+   "label": "Số mã A",
+   "read_only": 1
+  },
+  {
+   "fieldname": "count_b",
+   "fieldtype": "Int",
+   "label": "Số mã B",
+   "read_only": 1
+  },
+  {
+   "fieldname": "count_c",
+   "fieldtype": "Int",
+   "label": "Số mã C",
+   "read_only": 1
+  },
+  {
+   "fieldname": "c2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "unused_count",
+   "fieldtype": "Int",
+   "label": "Số mã không phát sinh",
+   "read_only": 1
+  },
+  {
+   "fieldname": "unclassified_ven_pct",
+   "fieldtype": "Percent",
+   "label": "% giá trị chưa phân loại VEN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "computed_on",
+   "fieldtype": "Datetime",
+   "label": "Tính lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "matrix_json",
+   "fieldtype": "Code",
+   "hidden": 1,
+   "label": "Ma trận ABC-VEN",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Bảng ABC"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Vật tư",
+   "options": "SC ABC Analysis Line",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "s4",
+   "fieldtype": "Section Break",
+   "label": "Không phát sinh trong kỳ"
+  },
+  {
+   "fieldname": "unused_items",
+   "fieldtype": "Table",
+   "label": "Vật tư không phát sinh (đề xuất xem xét ngừng qua F09)",
+   "options": "SC ABC Unused Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC ABC Analysis",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 16:53:56",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC ABC Analysis",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Council Member",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Pharmacy Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

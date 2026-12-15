@@ -48,7 +48,7 @@ def cost_rows(f, t, departments=None, item_group=None, group_by=("department", "
     if item_group:
         cond += " AND i.item_group = %(g)s"
     cols = {"department": "w.department", "month": "DATE_FORMAT(sle.posting_date, '%%Y-%%m')", "item_group": "i.item_group",
-            "item": "sle.item"}
+            "item": "sle.item", "warehouse": "w.name"}
     sel = ", ".join(f"{cols[k]} AS {k}" for k in group_by)
     grp = ", ".join(cols[k] for k in group_by)
     return frappe.db.sql(f"""SELECT {sel}, {"MAX(i.item_name) AS item_name, MAX(i.uom) AS uom," if "item" in group_by else ""}

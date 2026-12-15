@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Consumption Record', 'SC Journal Export',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Consumption Record', 'SC Journal Export', 'SC ABC Analysis',
 ])
 
 export function isSubmittable(doctype) {
@@ -1108,7 +1108,7 @@ DT['SC Account Mapping'] = {
 Object.assign(STATUS_BADGE, { 'Đã xuất': 'sc-badge-success', 'Đã hủy': 'sc-badge-neutral' })
 
 // Nhãn nút submit khác "Gửi duyệt" cho chứng từ mà submit là hành động nghiệp vụ, không phải trình duyệt
-export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho' }
+export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho', 'SC ABC Analysis': 'Chốt kỳ phân tích' }
 
 // F37 — Hóa chất
 DT['SC Chemical Incident'] = {
@@ -1132,3 +1132,15 @@ DT['SC GHS Class'] = {
   listFields: ['name', 'pictogram'],
 }
 Object.assign(STATUS_BADGE, { 'Mới': 'sc-badge-critical', 'Đang xử lý': 'sc-badge-warning', 'Đã khắc phục': 'sc-badge-success' })
+
+// F38 — Phân tích ABC, ABC-VEN
+DT['SC ABC Analysis'] = {
+  module: 'm2', label: 'Phân tích ABC-VEN', icon: 'bar-chart',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'from_date', label: 'Từ', type: 'date' }, { key: 'to_date', label: 'Đến', type: 'date' },
+    { key: 'basis', label: 'Cơ sở' }, { key: 'total_value', label: 'Tổng giá trị', type: 'currency', align: 'right' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'from_date', 'to_date', 'basis', 'total_value', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Đã chốt': 'sc-badge-success' })

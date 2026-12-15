@@ -39,6 +39,8 @@
   "sc_ven_class",
   "sc_ven_approved_on",
   "sc_ven_review",
+  "sc_abc_class",
+  "sc_abc_analysis",
   "sc_safety_stock_days",
   "reorder_level",
   "max_stock",
@@ -770,6 +772,21 @@
    "label": "Tồn trữ tối đa theo kho",
    "options": "SC Item Max Storage",
    "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_abc_class",
+   "fieldtype": "Select",
+   "label": "Phân nhóm ABC",
+   "options": "\nA\nB\nC\nKhông phát sinh",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_abc_analysis",
+   "fieldtype": "Link",
+   "label": "Phân tích ABC gần nhất",
+   "options": "SC ABC Analysis",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -835,7 +852,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 16:44:43",
+ "modified": "2026-12-15 16:53:56",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

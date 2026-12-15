@@ -6,6 +6,10 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F38: phân tích ABC ===
+  'SC ABC Analysis': [
+    { method: 'recompute', label: 'Tính lại theo kỳ, cơ sở, ngưỡng', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
+  ],
   // === F36: xuất bút toán ===
   'SC Journal Export': [
     { method: 'precheck', label: 'Kiểm tra kỳ khóa, ánh xạ, Nợ = Có', icon: 'clipboard-check', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },

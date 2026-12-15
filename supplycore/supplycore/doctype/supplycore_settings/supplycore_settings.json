@@ -79,6 +79,8 @@
   "pii_removal_confirmation",
   "sds_max_age_years",
   "chem_block_over_threshold",
+  "abc_threshold_a",
+  "abc_threshold_b",
   "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
@@ -855,10 +857,22 @@
    "fieldname": "chem_block_over_threshold",
    "fieldtype": "Check",
    "label": "Chặn nhập hóa chất khi vượt tồn trữ tối đa (F37)"
+  },
+  {
+   "fieldname": "abc_threshold_a",
+   "fieldtype": "Percent",
+   "label": "Ngưỡng A mặc định (F38)",
+   "default": "80"
+  },
+  {
+   "fieldname": "abc_threshold_b",
+   "fieldtype": "Percent",
+   "label": "Ngưỡng B mặc định (F38)",
+   "default": "95"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 16:44:43",
+ "modified": "2026-12-15 16:53:56",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

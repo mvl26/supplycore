@@ -63,10 +63,11 @@ export const WORKSPACES = [
     id: 'goi-hang', title: 'Dự trù & gọi hàng', icon: 'shopping-cart', legacy: ['m2'],
     desc: 'Dự trù của khoa, yêu cầu mua, đơn mua hàng gắn hợp đồng khung.',
     items: [{ dt: 'SC Department Forecast' }, { dt: 'SC Forecast Consolidation' }, { dt: 'Procurement Plan' },
-      { dt: 'SC Medical Service' }, { dt: 'SC Consumption Norm' },
+      { dt: 'SC Medical Service' }, { dt: 'SC Consumption Norm' }, { dt: 'SC ABC Analysis' },
       { dt: 'SC Material Request' }, { dt: 'SC Purchase Order' }, { dt: 'SC Supplier Quotation' }, { dt: 'SC Quotation Comparison' }],
     tools: [{ to: '/forecast-matrix', label: 'Bảng tổng hợp dự trù', icon: 'bar-chart', needDt: 'SC Forecast Consolidation' },
       { to: '/norm-report', label: 'R-10 Tiêu hao thực so với định mức', icon: 'bar-chart', needDt: 'SC Consumption Norm' },
+      { to: '/abc-analysis', label: 'R-13/14/15 Phân tích ABC-VEN', icon: 'bar-chart', needDt: 'SC ABC Analysis' },
       { to: '/po-consolidation', label: 'Gộp đề nghị mua', icon: 'layers', needDt: 'SC Purchase Order' },
       { to: '/po-consolidation?tab=late', label: 'Đơn hàng chưa giao đúng hẹn', icon: 'clock', needDt: 'SC Purchase Order' }],
     flow: [
