@@ -1,0 +1,449 @@
+"""F31 — Tiêu hao theo người bệnh từ HIS, không lưu thông tin cá nhân.
+
+HIS gửi bản ghi vật tư đã dùng cho từng lượt khám (encounter_id do HIS cấp). SupplyCore ánh xạ kho / vật tư / khoa / dịch vụ,
+trừ kho theo lô (hoặc FEFO) và lưu SC Consumption Record. Không lưu họ tên, ngày sinh, số thẻ BHYT, CCCD… (BR01: payload có các
+khóa này bị từ chối 422, không lưu gì). BR02: mỗi his_record_id xử lý một lần (gửi trùng trả kết quả cũ — E3).
+E1 lỗi ánh xạ / E2 thiếu tồn → hàng chờ xử lý, không tồn âm (mặc định). E4 HIS hủy → đảo, ghi vào kỳ hiện tại nếu kỳ cũ đã khóa.
+BR03: log tích hợp giữ 90 ngày.
+"""
+
+import csv
+import hmac
+import io
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, get_datetime, getdate, now, now_datetime, nowdate
+
+DONE, MAP_ERR, SHORT, CANCELLED, PENDING = "Đã trừ kho", "Lỗi ánh xạ", "Thiếu tồn", "Đã hủy theo HIS", "Chờ xử lý"
+VOUCHER = "SC Consumption Record"
+
+# BR01: khóa nhận dạng người bệnh — so sánh sau khi bỏ dấu gạch / khoảng trắng, chữ thường
+PII_KEYS = {
+    "patientname", "patient", "hoten", "ten", "tenbenhnhan", "fullname", "name", "firstname", "lastname",
+    "dob", "birthdate", "dateofbirth", "ngaysinh", "namsinh", "birthyear",
+    "bhytcardno", "cardno", "insurancecard", "insurancecardno", "sothe", "sothebhyt", "mathe", "mathebhyt", "bhytno",
+    "cccd", "cmnd", "citizenid", "nationalid", "idcard", "idcardno", "passport",
+    "phone", "mobile", "sodienthoai", "dienthoai", "address", "diachi", "email",
+}
+FIELD_ALIASES = {
+    "his_record_id": ("his_record_id", "record_id", "id"),
+    "encounter_id": ("encounter_id", "ma_luot_kham", "ma_lk", "visit_id"),
+    "service": ("service_code", "service", "ma_dich_vu"),
+    "department": ("department_code", "department", "ma_khoa"),
+    "his_warehouse": ("warehouse_code", "warehouse", "ma_kho"),
+    "consumed_on": ("consumed_on", "thoi_gian", "used_at"),
+    "his_item_code": ("item_code", "his_item_code", "ma_vat_tu"),
+    "batch_no": ("batch_no", "so_lo", "lot"),
+    "qty": ("qty", "so_luong", "quantity"),
+    "uom": ("uom", "don_vi"),
+    "bhyt_paid": ("bhyt_paid",),
+    "bhyt_amount": ("bhyt_amount", "tien_bhyt"),
+}
+
+
+def _norm_key(k):
+    return "".join(ch for ch in str(k).lower() if ch.isalnum())
+
+
+def pii_keys_in(obj, path=""):
+    """Tìm khóa PII trong payload (đệ quy). Trả danh sách đường dẫn."""
+    found = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            p = f"{path}.{k}" if path else str(k)
+            if _norm_key(k) in PII_KEYS:
+                found.append(p)
+            found += pii_keys_in(v, p)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found += pii_keys_in(v, f"{path}[{i}]")
+    return found
+
+
+def _pick(rec, field):
+    for k in FIELD_ALIASES[field]:
+        if rec.get(k) not in (None, ""):
+            return rec.get(k)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Xác thực nguồn
+# ---------------------------------------------------------------------------
+def _source_from_request(source=None, token=None):
+    # Header riêng: Authorization "token …" bị Frappe dùng cho API key người dùng
+    if getattr(frappe.local, "request", None):
+        source = source or frappe.get_request_header("X-SC-Source")
+        token = token or frappe.get_request_header("X-SC-Token")
+    if not source or not frappe.db.exists("SC Integration Source", source):
+        frappe.throw(_("Nguồn tích hợp không hợp lệ"), frappe.AuthenticationError)
+    src = frappe.get_doc("SC Integration Source", source)
+    if not src.enabled:
+        frappe.throw(_("Nguồn tích hợp đang tắt"), frappe.AuthenticationError)
+    secret = src.get_password("api_token", raise_exception=False) or ""
+    if not secret or not hmac.compare_digest(str(secret), str(token or "")):
+        frappe.throw(_("Token không đúng"), frappe.AuthenticationError)
+    return src
+
+
+def _payload(records):
+    if records is None and getattr(frappe.local, "request", None):
+        try:
+            body = frappe.request.get_json(silent=True) or {}
+        except Exception:
+            body = {}
+        records = body.get("records") if isinstance(body, dict) else body
+    if isinstance(records, str):
+        records = json.loads(records)
+    if isinstance(records, dict):
+        records = records.get("records") or [records]
+    return records or []
+
+
+def _log(src, endpoint, status, n=0, ok=0, dup=0, err=0, message=None):
+    frappe.get_doc({"doctype": "SC Integration Log", "his_source": src, "endpoint": endpoint, "received_at": now(), "http_status": status,
+                    "record_count": n, "ok_count": ok, "duplicate_count": dup, "error_count": err,
+                    "message": (message or "")[:2000]}).insert(ignore_permissions=True)
+
+
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def consumption(records=None, source=None, token=None):
+    """POST supplycore.api.his.consumption — danh sách bản ghi; idempotent theo his_record_id."""
+    src = _source_from_request(source, token)
+    recs = _payload(records)
+    pii = pii_keys_in(recs)
+    if pii:  # BR01 / AC02 — chưa ghi bản ghi nào; chỉ lưu log (không chứa giá trị)
+        _log(src.name, "consumption", 422, len(recs), err=len(recs), message=_("Từ chối: payload có trường nhận dạng người bệnh {0}").format(
+            ", ".join(sorted({p.split('.')[-1].split('[')[0] for p in pii}))))
+        frappe.local.response.http_status_code = 422
+        return {"ok": False, "error": "PII_NOT_ALLOWED", "fields": pii[:20],
+                "message": "SupplyCore không nhận họ tên, ngày sinh, số thẻ BHYT, CCCD, địa chỉ, điện thoại người bệnh. Chỉ gửi encounter_id."}
+    results = [ingest(src, r) for r in recs]
+    ok = sum(1 for r in results if r["status"] == DONE and not r.get("duplicate"))
+    dup = sum(1 for r in results if r.get("duplicate"))
+    _log(src.name, "consumption", 200, len(recs), ok, dup, len(recs) - ok - dup)
+    frappe.db.set_value("SC Integration Source", src.name, "last_received_at", now(), update_modified=False)
+    return {"ok": True, "results": results}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def consumption_cancel(records=None, source=None, token=None):
+    """POST supplycore.api.his.consumption_cancel — [{his_record_id}] HIS hủy chỉ định → đảo bút toán (E4)."""
+    src = _source_from_request(source, token)
+    recs = _payload(records)
+    if pii_keys_in(recs):
+        frappe.local.response.http_status_code = 422
+        return {"ok": False, "error": "PII_NOT_ALLOWED"}
+    out = []
+    for r in recs:
+        rid = str(r.get("his_record_id") or r.get("record_id") or r.get("id") or "")
+        name = frappe.db.get_value(VOUCHER, {"his_source": src.name, "his_record_id": rid})
+        if not name:
+            out.append({"his_record_id": rid, "status": "NOT_FOUND"})
+            continue
+        out.append({"his_record_id": rid, "name": name, "status": his_cancel(frappe.get_doc(VOUCHER, name))})
+    _log(src.name, "consumption_cancel", 200, len(recs), ok=sum(1 for o in out if o["status"] == CANCELLED))
+    return {"ok": True, "results": out}
+
+
+def ingest(src, rec):
+    """Một bản ghi: trùng → trả kết quả cũ (E3); mới → tạo, ánh xạ, trừ kho."""
+    rid = str(_pick(rec, "his_record_id") or "").strip()
+    if not rid:
+        return {"his_record_id": None, "status": "INVALID", "message": _("Thiếu his_record_id")}
+    old = frappe.db.get_value(VOUCHER, {"his_source": src.name, "his_record_id": rid}, ["name", "status"], as_dict=True)
+    if old:  # BR02 / AC01
+        return {"his_record_id": rid, "name": old.name, "status": old.status, "duplicate": True}
+    enc = str(_pick(rec, "encounter_id") or "").strip()
+    qty = flt(_pick(rec, "qty"))
+    if not enc or qty <= 0:
+        return {"his_record_id": rid, "status": "INVALID", "message": _("Thiếu encounter_id hoặc số lượng")}
+    doc = frappe.get_doc({
+        "doctype": VOUCHER, "his_source": src.name, "his_record_id": rid, "encounter_id": enc[:140],
+        "consumed_on": get_datetime(_pick(rec, "consumed_on") or now_datetime()), "qty": qty,
+        "his_item_code": str(_pick(rec, "his_item_code") or "").strip(), "his_warehouse": str(_pick(rec, "his_warehouse") or "").strip(),
+        "batch_no": None, "bhyt_paid": cint(_pick(rec, "bhyt_paid") or 0), "bhyt_amount": flt(_pick(rec, "bhyt_amount")),
+        "status": PENDING,
+    })
+    doc.flags.raw = rec
+    doc.flags.ignore_permissions = True
+    savepoint = "sc_ingest"
+    frappe.db.savepoint(savepoint)
+    try:
+        doc.insert()
+        st = process(doc)
+    except Exception as e:  # một bản ghi lỗi không làm hỏng cả lô
+        frappe.db.rollback(save_point=savepoint)
+        frappe.log_error(title="F31 ingest", message=f"{rid}: {e}")
+        return {"his_record_id": rid, "status": "ERROR", "message": str(e)[:200]}
+    return {"his_record_id": rid, "name": doc.name, "status": st}
+
+
+# ---------------------------------------------------------------------------
+# Ánh xạ, trừ kho
+# ---------------------------------------------------------------------------
+def map_warehouse(code):
+    if not code:
+        return None
+    return frappe.db.get_value("SC HIS Warehouse Map", {"his_warehouse_name": code, "disabled": 0}, "warehouse") \
+        or (code if frappe.db.exists("SC Warehouse", code) else None)
+
+
+def map_item(code):
+    from supplycore.api.his_import import _match_item
+    if not code:
+        return None
+    return _match_item(code) or (code if frappe.db.exists("SC Item", code) else None) \
+        or frappe.db.get_value("SC Item", {"item_code": code}, "name") or frappe.db.get_value("SC Item", {"common_code": code}, "name")
+
+
+def map_department(code, warehouse):
+    if code:
+        d = frappe.db.get_value("SC Department", {"department_code": code}, "name") or \
+            (code if frappe.db.exists("SC Department", code) else None)
+        if d:
+            return d
+    return frappe.db.get_value("SC Warehouse", warehouse, "department") if warehouse else None
+
+
+def map_service(code):
+    if not code or not frappe.db.table_exists("SC Medical Service"):
+        return None
+    return (code if frappe.db.exists("SC Medical Service", code) else None) or \
+        frappe.db.get_value("SC Medical Service", {"bhyt_code": code}, "name")
+
+
+def validate_record(doc):
+    if doc.is_new() and frappe.db.exists(VOUCHER, {"his_source": doc.his_source, "his_record_id": doc.his_record_id}):
+        frappe.throw(_("Bản ghi HIS {0} đã có").format(doc.his_record_id), frappe.DuplicateEntryError, title=_("F31-BR02"))
+    if flt(doc.qty) <= 0:
+        frappe.throw(_("Số lượng phải > 0"))
+
+
+def _resolve(doc):
+    raw = doc.flags.raw or {}
+    doc.warehouse = doc.warehouse or map_warehouse(doc.his_warehouse)
+    doc.item = doc.item or map_item(doc.his_item_code)
+    doc.department = doc.department or map_department(_pick(raw, "department"), doc.warehouse)
+    if not doc.service:
+        doc.service = map_service(_pick(raw, "service"))
+    if doc.item and not doc.uom:
+        doc.uom = frappe.db.get_value("SC Item", doc.item, "uom")
+    b = _pick(raw, "batch_no")
+    if b and doc.item and not doc.batch_no:
+        doc.batch_no = frappe.db.get_value("SC Batch", {"item": doc.item, "name": b}) or \
+            frappe.db.get_value("SC Batch", {"item": doc.item, "supplier_batch_no": b}, "name")
+    miss = []
+    if not doc.warehouse:
+        miss.append(_("kho HIS '{0}'").format(doc.his_warehouse or ""))
+    if not doc.item:
+        miss.append(_("vật tư HIS '{0}'").format(doc.his_item_code or ""))
+    return miss
+
+
+def _picks(doc, allow_negative=False):
+    """[(batch, qty)] theo lô chỉ định hoặc FEFO. None nếu thiếu tồn và không cho âm."""
+    from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+    qty = flt(doc.qty)
+    has_batch = frappe.db.get_value("SC Item", doc.item, "has_batch_no")
+    if doc.batch_no or not has_batch:
+        avail = SCStockLedgerEntry.get_available_qty(doc.item, doc.warehouse, doc.batch_no or None)
+        if avail + 1e-9 < qty and not allow_negative:
+            return None, avail
+        return [(doc.batch_no or None, qty)], avail
+    from supplycore.api.fefo import auto_pick_fefo
+    p = auto_pick_fefo(doc.item, doc.warehouse, qty)
+    picks = [(b["batch_no"], flt(b["suggested_qty"])) for b in p["picked"]]
+    short, got = flt(p["shortfall"]), flt(p["total_picked"])
+    if short > 1e-9:  # tồn nhập trước khi bật quản lý lô (không ghi lô)
+        loose = flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
+            WHERE item = %s AND warehouse = %s AND is_cancelled = 0 AND IFNULL(batch, '') = ''""", (doc.item, doc.warehouse))[0][0])
+        take = min(short, max(loose, 0))
+        if take > 1e-9:
+            picks.append((None, take))
+            short, got = short - take, got + take
+    if short > 1e-9:
+        if not allow_negative:
+            return None, got
+        picks.append((None, short))
+    return picks, got
+
+
+def process(doc, manual=False):
+    """Ánh xạ + kiểm tồn; đủ điều kiện thì submit (trừ kho). Lỗi → giữ nháp trong hàng chờ."""
+    if doc.docstatus != 0 or doc.status == CANCELLED:
+        return doc.status
+    doc.flags.ignore_permissions = True
+    miss = _resolve(doc)
+    if miss:  # E1
+        doc.status, doc.error_message = MAP_ERR, _("Không ánh xạ được: {0}").format("; ".join(miss))
+        doc.save()
+        _alert_mapping(doc)
+        return doc.status
+    allow_neg = cint(frappe.db.get_value("SC Integration Source", doc.his_source, "allow_negative_stock"))
+    picks, avail = _picks(doc, allow_neg)
+    if picks is None:  # E2
+        doc.status = SHORT
+        doc.error_message = _("Tồn khả dụng tại {0}: {1:g}, cần {2:g}. Bù tủ / chuyển kho rồi xử lý lại.").format(
+            doc.warehouse, avail, flt(doc.qty))
+        doc.save()
+        return doc.status
+    if len(picks) == 1 and picks[0][0]:
+        doc.batch_no = picks[0][0]
+    doc.flags.picks = picks
+    doc.status, doc.error_message = DONE, None
+    doc.submit()
+    return doc.status
+
+
+def _posting_date(d):
+    """Ngày ghi sổ: ngày phát sinh, hoặc hôm nay nếu kỳ đó đã khóa."""
+    from supplycore.utils import period_lock
+    d = getdate(d)
+    try:
+        if period_lock.locked_by(d):
+            return getdate(nowdate())
+    except Exception:
+        pass
+    return d
+
+
+def post_stock(doc):
+    from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import _source_valuation
+    from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+    picks = doc.flags.picks
+    if picks is None:
+        picks, _avail = _picks(doc, cint(frappe.db.get_value("SC Integration Source", doc.his_source, "allow_negative_stock")))
+        if picks is None:
+            frappe.throw(_("Không đủ tồn tại {0}").format(doc.warehouse), title=_("F31-E2"))
+    pd = _posting_date(doc.consumed_on)
+    rate = _source_valuation(doc.item, doc.warehouse, doc.batch_no)
+    for i, (batch, q) in enumerate(picks):
+        SCStockLedgerEntry.post(item=doc.item, warehouse=doc.warehouse, qty_change=-flt(q),
+                                valuation_rate=_source_valuation(doc.item, doc.warehouse, batch) or rate,
+                                voucher_type=VOUCHER, voucher_no=doc.name, voucher_detail_no=f"{doc.name}-{i}", batch=batch,
+                                posting_date=pd, posting_time=get_datetime(doc.consumed_on).strftime("%H:%M:%S") if pd == getdate(doc.consumed_on) else None,
+                                remarks=f"HIS {doc.his_source} lượt {doc.encounter_id}")
+    doc.db_set({"unit_cost": rate, "status": DONE})
+
+
+def reverse_stock(doc):
+    """Đảo SLE (người dùng hủy hoặc HIS hủy). Kỳ đã khóa → ghi vào kỳ hiện tại (E4)."""
+    from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+    sles = frappe.get_all("SC Stock Ledger Entry", filters={"voucher_type": VOUCHER, "voucher_no": doc.name, "is_cancelled": 0,
+                                                            "qty_change": ["<", 0]},
+                          fields=["name", "item", "warehouse", "batch", "qty_change", "valuation_rate", "posting_date"])
+    pd = None
+    for s in sles:
+        pd = _posting_date(s.posting_date)
+        SCStockLedgerEntry.post(item=s.item, warehouse=s.warehouse, qty_change=-flt(s.qty_change), valuation_rate=flt(s.valuation_rate),
+                                voucher_type=VOUCHER, voucher_no=doc.name, voucher_detail_no=s.name + "-CANCEL", batch=s.batch,
+                                posting_date=pd, remarks=f"Đảo {doc.name}" + (" (HIS hủy)" if doc.flags.his_cancel else ""))
+        if pd == getdate(s.posting_date):
+            # cùng kỳ: đánh dấu cả cặp là hủy để báo cáo không đếm
+            frappe.db.set_value("SC Stock Ledger Entry", s.name, "is_cancelled", 1)
+            frappe.db.sql("UPDATE `tabSC Stock Ledger Entry` SET is_cancelled = 1 WHERE voucher_detail_no = %s", (s.name + "-CANCEL",))
+    doc.db_set({"status": CANCELLED if doc.flags.his_cancel else doc.status, "cancel_posting_date": pd})
+
+
+def his_cancel(doc):
+    if doc.status == CANCELLED:
+        return CANCELLED
+    doc.flags.ignore_permissions = True
+    doc.flags.his_cancel = True
+    if doc.docstatus == 1:
+        doc.cancel()
+    doc.db_set({"status": CANCELLED, "cancelled_by_his_on": now()})
+    return CANCELLED
+
+
+def _alert_mapping(doc):
+    if frappe.db.exists("SC Alert", {"alert_type": "his_mapping_error", "reference_doctype": "SC Integration Source",
+                                     "reference_name": doc.his_source, "resolved": 0, "alert_date": [">=", nowdate()]}):
+        return
+    users = frappe.db.sql_list("""SELECT DISTINCT hr.parent FROM `tabHas Role` hr JOIN `tabUser` u ON u.name = hr.parent
+        WHERE hr.role = 'System Manager' AND hr.parenttype = 'User' AND u.enabled = 1 AND u.name NOT IN ('Administrator', 'Guest')""")[:3]
+    for u in users or ["Administrator"]:
+        frappe.get_doc({"doctype": "SC Alert", "alert_type": "his_mapping_error", "severity": "Warning", "alert_date": now(),
+                        "reference_doctype": "SC Integration Source", "reference_name": doc.his_source, "assigned_to": u,
+                        "title": _("HIS {0}: có bản ghi tiêu hao không ánh xạ được").format(doc.his_source),
+                        "message": doc.error_message}).insert(ignore_permissions=True)
+
+
+# ---------------------------------------------------------------------------
+# Nhập file (HIS không có API), hàng chờ, log
+# ---------------------------------------------------------------------------
+@frappe.whitelist(methods=["POST"])
+def import_file(file_url, source):
+    """CSV/Excel cùng cấu trúc API (một dòng một bản ghi)."""
+    if not frappe.has_permission(VOUCHER, "create"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    src = frappe.get_doc("SC Integration Source", source)
+    f = frappe.get_doc("File", {"file_url": file_url})
+    content = f.get_content()
+    if file_url.lower().endswith((".xlsx", ".xls")):
+        from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
+        rows = read_xlsx_file_from_attached_file(fcontent=content)
+    else:
+        text = content.decode("utf-8-sig") if isinstance(content, bytes) else content
+        rows = list(csv.reader(io.StringIO(text)))
+    if not rows:
+        return {"total": 0}
+    header = [str(h or "").strip() for h in rows[0]]
+    recs = [dict(zip(header, r)) for r in rows[1:] if any(str(c or "").strip() for c in r)]
+    pii = pii_keys_in(recs[:1] or [dict.fromkeys(header)])
+    if pii:
+        frappe.throw(_("File có cột nhận dạng người bệnh ({0}) — bỏ các cột này trước khi nhập").format(", ".join(pii)),
+                     title=_("F31-BR01"))
+    res = [ingest(src, r) for r in recs]
+    summary = {}
+    for r in res:
+        k = "Trùng" if r.get("duplicate") else r["status"]
+        summary[k] = summary.get(k, 0) + 1
+    _log(src.name, "import_file", 200, len(recs), summary.get(DONE, 0), summary.get("Trùng", 0),
+         len(recs) - summary.get(DONE, 0) - summary.get("Trùng", 0), message=file_url)
+    return {"total": len(recs), "summary": summary, "results": res[:200]}
+
+
+@frappe.whitelist()
+def queue(status=None):
+    """Hàng chờ xử lý (E1, E2) + tổng hợp."""
+    if not frappe.has_permission(VOUCHER, "read"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    filters = {"docstatus": 0, "status": ["in", [status] if status else [MAP_ERR, SHORT, PENDING]]}
+    rows = frappe.get_all(VOUCHER, filters=filters, fields=["name", "his_source", "his_record_id", "encounter_id", "consumed_on", "warehouse",
+                                                             "his_warehouse", "item", "his_item_code", "qty", "status", "error_message"],
+                          order_by="consumed_on desc", limit=500)
+    stats = dict(frappe.db.sql(f"""SELECT status, COUNT(*) FROM `tab{VOUCHER}` WHERE DATE(consumed_on) >= %s GROUP BY status""",
+                               add_days(nowdate(), -30)))
+    return {"rows": rows, "stats": stats}
+
+
+@frappe.whitelist(methods=["POST"])
+def retry_all(status=None):
+    if not frappe.has_permission(VOUCHER, "write"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    out = {}
+    for n in frappe.get_all(VOUCHER, filters={"docstatus": 0, "status": ["in", [status] if status else [MAP_ERR, SHORT]]}, pluck="name"):
+        st = process(frappe.get_doc(VOUCHER, n), manual=True)
+        out[st] = out.get(st, 0) + 1
+    return out
+
+
+def purge_logs():
+    """BR03: log tích hợp giữ N ngày (mặc định 90)."""
+    days = cint(frappe.db.get_single_value("SupplyCore Settings", "his_log_retention_days") or 90)
+    frappe.db.delete("SC Integration Log", {"received_at": ["<", add_days(nowdate(), -days)]})
+
+
+def encounters_for_batch(batch_no):
+    """AC03: các lượt khám đã dùng lô (chỉ mã lượt khám, không có tên người bệnh)."""
+    return frappe.db.sql(f"""SELECT c.encounter_id, c.consumed_on, c.department, c.warehouse, c.service, -SUM(s.qty_change) qty
+        FROM `tabSC Stock Ledger Entry` s JOIN `tab{VOUCHER}` c ON c.name = s.voucher_no
+        WHERE s.voucher_type = %s AND s.batch = %s AND s.is_cancelled = 0 AND s.qty_change < 0 AND c.docstatus = 1
+        GROUP BY c.name ORDER BY c.consumed_on""", (VOUCHER, batch_no), as_dict=True)

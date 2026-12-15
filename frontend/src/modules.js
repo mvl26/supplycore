@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Consumption Record',
 ])
 
 export function isSubmittable(doctype) {
@@ -469,12 +469,12 @@ export const DT = {
       { key: 'name', label: 'Mã PD', mono: true },
       { key: 'dispensing_date', label: 'Ngày', type: 'date' },
       { key: 'patient', label: 'BN', mono: true },
-      { key: 'patient_name', label: 'Tên BN' },
+      { key: 'encounter_id', label: 'Mã lượt KCB', mono: true },
       { key: 'ward', label: 'Khoa' },
       { key: 'total_cost', label: 'Tổng', type: 'currency', align: 'right' },
       { key: 'patient_pays', label: 'BN trả', type: 'currency', align: 'right' },
     ],
-    listFields: ['name', 'dispensing_date', 'patient', 'patient_name', 'ward',
+    listFields: ['name', 'dispensing_date', 'patient', 'encounter_id', 'ward',
                   'total_cost', 'patient_pays', 'docstatus'],
   },
 
@@ -1066,3 +1066,23 @@ DT['SC Consumption Norm'] = {
   ],
   listFields: ['name', 'service_name', 'version', 'effective_from', 'effective_to', 'status', 'docstatus'],
 }
+
+// F31 — Tiêu hao theo lượt khám từ HIS (không lưu thông tin cá nhân)
+DT['SC Consumption Record'] = {
+  module: 'm7', label: 'Tiêu hao từ HIS', icon: 'list',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'consumed_on', label: 'Thời điểm', type: 'date' },
+    { key: 'encounter_id', label: 'Mã lượt KCB', mono: true }, { key: 'item', label: 'Vật tư' },
+    { key: 'qty', label: 'SL', align: 'right' }, { key: 'warehouse', label: 'Kho' }, { key: 'department', label: 'Khoa' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'consumed_on', 'encounter_id', 'item', 'qty', 'warehouse', 'department', 'status', 'docstatus'],
+}
+DT['SC Integration Source'] = {
+  module: 'm7', label: 'Nguồn tích hợp HIS', icon: 'refresh-ccw',
+  listColumns: [{ key: 'name', label: 'Mã', mono: true }, { key: 'source_name', label: 'Hệ thống' },
+    { key: 'enabled', label: 'Bật', type: 'check' }, { key: 'last_received_at', label: 'Nhận lần cuối', type: 'date' }],
+  listFields: ['name', 'source_name', 'enabled', 'last_received_at'],
+}
+Object.assign(STATUS_BADGE, { 'Đã trừ kho': 'sc-badge-success', 'Lỗi ánh xạ': 'sc-badge-critical', 'Thiếu tồn': 'sc-badge-warning',
+  'Đã hủy theo HIS': 'sc-badge-neutral', 'Chờ xử lý': 'sc-badge-warning' })

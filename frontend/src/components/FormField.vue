@@ -262,7 +262,7 @@ function removeAttachAt(idx) {
 
     <!-- Datetime -->
     <input v-else-if="field.type === 'Datetime'" type="datetime-local"
-      :value="modelValue ? new Date(modelValue).toISOString().slice(0, 16) : ''"
+      :value="modelValue ? String(modelValue).replace(' ', 'T').slice(0, 16) : ''"
       :required="field.required" :readonly="isReadonly()"
       @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
 

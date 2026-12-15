@@ -385,7 +385,7 @@ const missingLabel = {
         <table class="sc-table">
           <thead>
             <tr>
-              <th>Ngày</th><th>PD</th><th>Bệnh nhân</th><th>Khoa</th>
+              <th>Ngày</th><th>PD</th><th>Mã lượt KCB</th><th>Khoa</th>
               <th class="text-right">SL</th>
               <th class="text-right">Đơn giá</th>
               <th class="text-right">BHYT trả</th>
@@ -397,15 +397,32 @@ const missingLabel = {
               <td>{{ fmtDate(d.dispensing_date) }}</td>
               <td class="font-mono text-xs cursor-pointer text-sc-royal hover:underline"
                 @click="goToDoc('SC Patient Dispensing', d.pd)">{{ d.pd }}</td>
-              <td>
-                <div class="text-xs font-mono">{{ d.patient }}</div>
-                <div class="text-xs">{{ d.patient_name }}</div>
-              </td>
+              <td class="text-xs font-mono">{{ d.encounter_id }}</td>
               <td>{{ d.ward }}</td>
               <td class="text-right font-mono">{{ fmtNumber(d.qty) }}</td>
               <td class="text-right font-mono">{{ fmtVND(d.unit_cost) }}</td>
               <td class="text-right font-mono text-green-700">{{ fmtVND(d.bhyt_amount) }}</td>
               <td class="text-right font-mono text-amber-700">{{ fmtVND(d.patient_pays) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- F31: lượt khám (HIS) đã dùng lô — chỉ mã lượt khám, tra người bệnh trên HIS khi thu hồi -->
+    <div v-if="trace?.encounters?.length" class="sc-card p-0 mt-4">
+      <div class="p-4 border-b border-sc-border">
+        <h3 class="font-semibold">Lượt khám đã dùng lô ({{ trace.encounters.length }})</h3>
+        <p class="text-xs text-sc-text-muted">Dữ liệu tiêu hao từ HIS. SupplyCore không lưu thông tin cá nhân — tra mã lượt khám trên HIS để biết người bệnh.</p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="sc-table">
+          <thead><tr><th>Thời điểm</th><th>Mã lượt KCB</th><th>Khoa</th><th>Kho</th><th>Dịch vụ</th><th class="text-right">SL</th></tr></thead>
+          <tbody>
+            <tr v-for="(e, i) in trace.encounters" :key="i">
+              <td>{{ fmtDate(e.consumed_on) }}</td><td class="font-mono text-xs">{{ e.encounter_id }}</td>
+              <td>{{ e.department }}</td><td>{{ e.warehouse }}</td><td>{{ e.service }}</td>
+              <td class="text-right font-mono">{{ fmtNumber(e.qty) }}</td>
             </tr>
           </tbody>
         </table>

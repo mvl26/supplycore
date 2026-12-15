@@ -129,8 +129,10 @@ export const WORKSPACES = [
   {
     id: 'cap-phat', create: 'SC Dispensing Request', title: 'Cấp phát & tiêu hao', icon: 'clipboard-list', legacy: ['m7'],
     desc: 'Phiếu lĩnh của khoa, cấp phát người bệnh, tiêu hao từ HIS.',
-    items: [{ dt: 'SC Dispensing Request' }, { dt: 'SC Patient Dispensing' }, { dt: 'SC Patient' }],
-    tools: [{ to: '/his-import', label: 'Nhập phiếu HIS', icon: 'upload', needDt: 'SC Patient Dispensing' }],
+    items: [{ dt: 'SC Dispensing Request' }, { dt: 'SC Patient Dispensing' }, { dt: 'SC Consumption Record' }, { dt: 'SC Patient' },
+      { dt: 'SC Integration Source' }],
+    tools: [{ to: '/his-import', label: 'Nhập phiếu HIS', icon: 'upload', needDt: 'SC Patient Dispensing' },
+      { to: '/his-consumption', label: 'Tiêu hao từ HIS: hàng chờ xử lý', icon: 'list', needDt: 'SC Consumption Record' }],
     flow: [
       'Khoa lập phiếu lĩnh; kiểm tra hạn mức',
       'Trưởng khoa duyệt; vượt hạn mức thêm Trưởng khoa Dược',

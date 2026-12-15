@@ -56,3 +56,4 @@ supplycore.patches.v0_6.f35_supplier_recon
 supplycore.patches.v0_6.f10_ven
 supplycore.patches.v0_6.f13_scorecard
 supplycore.patches.v0_6.f30_consumption_norm
+supplycore.patches.v0_6.f31_his_consumption

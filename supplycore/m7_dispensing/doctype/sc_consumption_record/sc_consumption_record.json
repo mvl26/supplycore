@@ -1,0 +1,300 @@
+{
+ "actions": [],
+ "autoname": "format:SC-THBN-{YYYY}-{######}",
+ "creation": "2026-12-15 16:26:33",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "his_source",
+  "his_record_id",
+  "encounter_id",
+  "service",
+  "consumed_on",
+  "c1",
+  "status",
+  "error_message",
+  "department",
+  "warehouse",
+  "his_warehouse",
+  "s2",
+  "item",
+  "his_item_code",
+  "batch_no",
+  "qty",
+  "c2",
+  "uom",
+  "bhyt_paid",
+  "bhyt_amount",
+  "unit_cost",
+  "s3",
+  "cancelled_by_his_on",
+  "cancel_posting_date",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Tiêu hao theo lượt khám chữa bệnh"
+  },
+  {
+   "fieldname": "his_source",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Hệ thống nguồn",
+   "options": "SC Integration Source",
+   "reqd": 1
+  },
+  {
+   "fieldname": "his_record_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mã bản ghi HIS",
+   "reqd": 1
+  },
+  {
+   "description": "Chỉ mã lượt khám do HIS cấp — không chứa tên, ngày sinh, số thẻ",
+   "fieldname": "encounter_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Mã lượt KCB",
+   "reqd": 1
+  },
+  {
+   "fieldname": "service",
+   "fieldtype": "Link",
+   "label": "Dịch vụ",
+   "options": "SC Medical Service"
+  },
+  {
+   "fieldname": "consumed_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Thời điểm dùng",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Chờ xử lý",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Chờ xử lý\nĐã trừ kho\nLỗi ánh xạ\nThiếu tồn\nĐã hủy theo HIS",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Lỗi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Khoa",
+   "options": "SC Department"
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Kho trừ",
+   "options": "SC Warehouse"
+  },
+  {
+   "fieldname": "his_warehouse",
+   "fieldtype": "Data",
+   "label": "Kho theo HIS"
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Vật tư"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Vật tư",
+   "options": "SC Item"
+  },
+  {
+   "fieldname": "his_item_code",
+   "fieldtype": "Data",
+   "label": "Mã vật tư HIS"
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "label": "Lô",
+   "options": "SC Batch"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Số lượng",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "Đơn vị",
+   "options": "SC UOM"
+  },
+  {
+   "fieldname": "bhyt_paid",
+   "fieldtype": "Check",
+   "label": "BHYT thanh toán"
+  },
+  {
+   "fieldname": "bhyt_amount",
+   "fieldtype": "Currency",
+   "label": "Số tiền BHYT",
+   "options": "VND"
+  },
+  {
+   "fieldname": "unit_cost",
+   "fieldtype": "Currency",
+   "label": "Giá vốn",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Hủy theo HIS"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "cancelled_by_his_on",
+   "fieldtype": "Datetime",
+   "label": "HIS hủy lúc",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "cancel_posting_date",
+   "fieldtype": "Date",
+   "label": "Ngày ghi đảo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Consumption Record",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 16:26:33",
+ "modified_by": "Administrator",
+ "module": "M7 Dispensing",
+ "name": "SC Consumption Record",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "BHYT Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "encounter_id",
+ "track_changes": 1
+}

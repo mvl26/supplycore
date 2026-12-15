@@ -110,11 +110,11 @@ def consumed_since(cabinet, since):
 
 def his_consumed(cabinet, since):
     """E4: tiêu hao theo HIS (F31). Trả None khi chưa có nguồn HIS."""
-    if not frappe.db.table_exists("SC Patient Consumption"):
+    if not frappe.db.table_exists("SC Consumption Record") or not frappe.db.exists("SC Consumption Record", {"warehouse": cabinet, "docstatus": 1}):
         return None
     try:
-        return {r[0]: flt(r[1]) for r in frappe.db.sql("""SELECT item, SUM(qty) FROM `tabSC Patient Consumption`
-            WHERE warehouse = %s AND docstatus = 1 AND consumed_on > %s GROUP BY item""",
+        return {r[0]: flt(r[1]) for r in frappe.db.sql("""SELECT item, SUM(qty) FROM `tabSC Consumption Record`
+            WHERE warehouse = %s AND docstatus = 1 AND status = 'Đã trừ kho' AND consumed_on > %s GROUP BY item""",
                                                          (cabinet, get_datetime(since) if since else "2000-01-01"))}
     except Exception:
         return None

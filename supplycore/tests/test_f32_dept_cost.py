@@ -81,4 +81,16 @@ class TestF32DeptCost(FrappeTestCase):
         self.assertEqual(sum(1 for x in a if x.severity == "Critical" and x.assigned_to == "Administrator"), 1)
 
     def test_r07_without_his(self):
+        frappe.db.sql("DELETE FROM `tabSC Consumption Record`")  # rollback ở tearDown
         self.assertFalse(dc.r07(self.m)["available"])
+
+    def test_r07_with_his(self):
+        """F31 cấp dữ liệu BHYT theo khoa cho R-07."""
+        frappe.db.sql("DELETE FROM `tabSC Consumption Record`")
+        frappe.get_doc({"doctype": "SC Integration Source", "source_code": "_T-R07", "source_name": "t", "enabled": 0}).insert()
+        frappe.db.sql("""INSERT INTO `tabSC Consumption Record` (name, his_source, his_record_id, encounter_id, consumed_on, qty, department,
+            bhyt_amount, status, docstatus) VALUES ('_T-R07-1', '_T-R07', 'x', 'LK', %s, 1, %s, 123000, 'Đã trừ kho', 1)""",
+                      (self.m + "-05 08:00:00", D1))
+        r = dc.r07(self.m)
+        self.assertTrue(r["available"])
+        self.assertEqual(next(x["bhyt"] for x in r["rows"] if x["department"] == D1), 123000)

@@ -75,6 +75,8 @@
   "ven_days_n",
   "ven_v_keywords",
   "scorecard_period_months",
+  "his_log_retention_days",
+  "pii_removal_confirmation",
   "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
@@ -828,10 +830,22 @@
    "label": "Chu kỳ đánh giá NCC (tháng, F13)",
    "options": "6\n12",
    "default": "6"
+  },
+  {
+   "fieldname": "his_log_retention_days",
+   "fieldtype": "Int",
+   "label": "Giữ log tích hợp HIS (ngày, F31)",
+   "default": "90"
+  },
+  {
+   "fieldname": "pii_removal_confirmation",
+   "fieldtype": "Data",
+   "label": "Văn bản bệnh viện xác nhận xóa dữ liệu cá nhân người bệnh (F31)",
+   "description": "Số, ngày văn bản. Chỉ khi có giá trị này mới chạy được bước xóa dữ liệu cá nhân (không đảo ngược)."
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 16:17:23",
+ "modified": "2026-12-15 16:26:33",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

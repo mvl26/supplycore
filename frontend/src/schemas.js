@@ -344,6 +344,46 @@ export const FORM_SCHEMAS = {
   },
 
   // F10 — Rà soát VEN
+  // F31 — Tiêu hao theo lượt khám từ HIS: bản ghi do HIS gửi, chỉ sửa ánh xạ khi lỗi
+  'SC Consumption Record': {
+    sections: [
+      { title: 'Lượt khám chữa bệnh', fields: [
+        { name: 'his_source', label: 'Hệ thống nguồn', type: 'Link', linkTo: 'SC Integration Source', required: true },
+        { name: 'his_record_id', label: 'Mã bản ghi HIS', type: 'Data', required: true },
+        { name: 'encounter_id', label: 'Mã lượt KCB', type: 'Data', required: true },
+        { name: 'consumed_on', label: 'Thời điểm dùng', type: 'Datetime', required: true },
+        { name: 'service', label: 'Dịch vụ', type: 'Link', linkTo: 'SC Medical Service' },
+        { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'error_message', label: 'Lỗi', type: 'Small Text', readonly: true },
+      ]},
+      { title: 'Vật tư, kho', fields: [
+        { name: 'his_warehouse', label: 'Kho theo HIS', type: 'Data', readonly: true },
+        { name: 'warehouse', label: 'Kho trừ', type: 'Link', linkTo: 'SC Warehouse' },
+        { name: 'his_item_code', label: 'Mã vật tư HIS', type: 'Data', readonly: true },
+        { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item' },
+        { name: 'batch_no', label: 'Lô (trống = FEFO)', type: 'Link', linkTo: 'SC Batch' },
+        { name: 'qty', label: 'Số lượng', type: 'Float', required: true },
+        { name: 'bhyt_paid', label: 'BHYT thanh toán', type: 'Check' },
+        { name: 'bhyt_amount', label: 'Số tiền BHYT', type: 'Currency' },
+        { name: 'unit_cost', label: 'Giá vốn', type: 'Currency', readonly: true },
+        { name: 'cancel_posting_date', label: 'Ngày ghi đảo', type: 'Date', readonly: true },
+      ]},
+    ],
+  },
+  'SC Integration Source': {
+    sections: [
+      { title: 'Nguồn tích hợp', fields: [
+        { name: 'source_code', label: 'Mã nguồn', type: 'Data', required: true },
+        { name: 'source_name', label: 'Tên hệ thống', type: 'Data', required: true },
+        { name: 'enabled', label: 'Đang bật', type: 'Check', default: 1 },
+        { name: 'api_token', label: 'Token API', type: 'Password' },
+        { name: 'allow_negative_stock', label: 'Cho phép tồn âm khi HIS báo dùng', type: 'Check' },
+        { name: 'last_received_at', label: 'Nhận lần cuối', type: 'Datetime', readonly: true },
+        { name: 'description', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+  },
   'SC VEN Review': {
     sections: [
       { title: 'Đợt rà soát VEN', fields: [
@@ -1691,6 +1731,7 @@ export const FORM_SCHEMAS = {
       { title: 'Thông tin', fields: [
         { name: 'dispensing_date', label: 'Ngày cấp', type: 'Date', required: true, default: 'today' },
         { name: 'patient', label: 'Bệnh nhân', type: 'Link', linkTo: 'SC Patient', required: true },
+        { name: 'encounter_id', label: 'Mã lượt KCB (HIS)', type: 'Data' },
         { name: 'ward', label: 'Khoa', type: 'Link', linkTo: 'SC Department' },
         { name: 'dispensing_request', label: 'DR liên quan', type: 'Link', linkTo: 'SC Dispensing Request' },
         { name: 'bhyt_card_no', label: 'Số thẻ BHYT', type: 'Data',

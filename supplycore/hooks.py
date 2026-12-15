@@ -173,6 +173,7 @@ scheduler_events = {
         "supplycore.utils.scorecard.monthly_job",  # F13: ngày đầu kỳ đánh giá → phiếu nháp cho kỳ vừa kết thúc
         "supplycore.utils.consumption_norm.refresh_status",  # F30-BR01: phiên bản định mức đến ngày hiệu lực
         "supplycore.utils.consumption_norm.monthly_norm_check",  # F30-E1: đầu tháng, tiêu hao vượt định mức tháng trước
+        "supplycore.utils.his_consumption.purge_logs",  # F31-BR03: log tích hợp HIS giữ 90 ngày
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
         "supplycore.m3_receiving.tasks.check_return_responses",

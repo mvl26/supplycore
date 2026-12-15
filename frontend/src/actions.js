@@ -6,6 +6,11 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F31: tiêu hao từ HIS — xử lý lại sau khi sửa ánh xạ (E1) / bù tồn (E2) ===
+  'SC Consumption Record': [
+    { method: 'retry', label: 'Xử lý lại (ánh xạ, trừ kho)', icon: 'refresh-ccw', variant: 'primary',
+      when: (d) => d.docstatus === 0 && !d.__islocal && ['Lỗi ánh xạ', 'Thiếu tồn', 'Chờ xử lý'].includes(d.status) },
+  ],
   // === F30: định mức tiêu hao ===
   'SC Consumption Norm': [
     { method: 'copy_from', label: 'Sao chép từ định mức khác', icon: 'clipboard-check', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal,

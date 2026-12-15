@@ -94,20 +94,19 @@ def get_batch_trace(batch_no: str) -> dict:
 
     # Dispensing: SC PD Item
     dispensing_raw = frappe.db.sql("""
-        SELECT pdi.parent AS pd, pd.dispensing_date, pd.patient,
-               p.patient_name, pd.ward, pdi.qty, pdi.unit_cost,
+        SELECT pdi.parent AS pd, pd.dispensing_date, pd.patient, pd.encounter_id,
+               pd.ward, pdi.qty, pdi.unit_cost,
                pdi.bhyt_amount, pdi.patient_pays
         FROM `tabSC PD Item` pdi
         JOIN `tabSC Patient Dispensing` pd ON pd.name = pdi.parent
-        LEFT JOIN `tabSC Patient` p ON p.name = pd.patient
         WHERE pdi.batch = %s AND pd.docstatus = 1
         ORDER BY pd.dispensing_date ASC
     """, batch_no, as_dict=True)
     dispensing = [{
         "pd": d["pd"],
         "dispensing_date": str(d["dispensing_date"]),
-        "patient": d["patient"],
-        "patient_name": d["patient_name"],
+        # F31-AC03: chỉ mã lượt khám / mã người bệnh HIS — không trả tên người bệnh
+        "encounter_id": d["encounter_id"] or d["patient"],
         "ward": d["ward"],
         "qty": flt(d["qty"]),
         "unit_cost": flt(d["unit_cost"]),
@@ -146,12 +145,18 @@ def get_batch_trace(batch_no: str) -> dict:
         "missing": missing,
     }
 
+    # F31: các lượt khám (HIS) đã dùng lô — phục vụ thu hồi; bệnh viện tra HIS để biết người bệnh
+    from supplycore.utils.his_consumption import encounters_for_batch
+    encounters = [{"encounter_id": e.encounter_id, "consumed_on": str(e.consumed_on), "department": e.department,
+                   "warehouse": e.warehouse, "service": e.service, "qty": flt(e.qty)} for e in encounters_for_batch(batch_no)]
+
     return {
         "exists": True,
         "header": header,
         "origin": origin,
         "movements": movements,
         "dispensing": dispensing,
+        "encounters": encounters,
         "current_stock": current_stock,
         "data_quality": data_quality,
     }

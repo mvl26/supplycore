@@ -128,12 +128,12 @@ def r07(from_month, to_month=None, department=None):
     """R-07: chi phí so doanh thu BHYT — cần dữ liệu tiêu hao HIS (F31)."""
     f, t = _months(from_month, to_month)
     depts = _dept_filter(department)
-    if not frappe.db.table_exists("SC Patient Consumption"):
+    if not frappe.db.table_exists("SC Consumption Record") or not frappe.db.exists("SC Consumption Record", {"docstatus": 1}):
         return {"available": False, "message": _("Chưa có dữ liệu tiêu hao từ HIS (F31) — R-07 hiển thị khi tích hợp HIS bật.")}
     cost = {r.department: flt(r.value) for r in cost_rows(f, t, depts, group_by=("department",))}
     try:
-        rev = {r[0]: flt(r[1]) for r in frappe.db.sql("""SELECT department, SUM(bhyt_amount) FROM `tabSC Patient Consumption`
-            WHERE docstatus = 1 AND consumed_on BETWEEN %s AND %s GROUP BY department""", (f, t))}
+        rev = {r[0]: flt(r[1]) for r in frappe.db.sql("""SELECT department, SUM(bhyt_amount) FROM `tabSC Consumption Record`
+            WHERE docstatus = 1 AND status = 'Đã trừ kho' AND DATE(consumed_on) BETWEEN %s AND %s GROUP BY department""", (f, t))}
     except Exception:
         return {"available": False, "message": _("Dữ liệu HIS chưa có giá trị BHYT thanh toán")}
     rows = [{"department": d, "cost": cost.get(d, 0), "bhyt": rev.get(d, 0), "diff": rev.get(d, 0) - cost.get(d, 0)}

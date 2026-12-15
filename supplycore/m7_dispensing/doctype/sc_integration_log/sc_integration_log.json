@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-15 16:26:33",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "his_source",
+  "endpoint",
+  "received_at",
+  "http_status",
+  "record_count",
+  "ok_count",
+  "duplicate_count",
+  "error_count",
+  "message"
+ ],
+ "fields": [
+  {
+   "fieldname": "his_source",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Nguồn",
+   "options": "SC Integration Source"
+  },
+  {
+   "fieldname": "endpoint",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Endpoint"
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Nhận lúc"
+  },
+  {
+   "fieldname": "http_status",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "HTTP"
+  },
+  {
+   "fieldname": "record_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Số bản ghi"
+  },
+  {
+   "fieldname": "ok_count",
+   "fieldtype": "Int",
+   "label": "Thành công"
+  },
+  {
+   "fieldname": "duplicate_count",
+   "fieldtype": "Int",
+   "label": "Trùng (đã xử lý trước)"
+  },
+  {
+   "fieldname": "error_count",
+   "fieldtype": "Int",
+   "label": "Lỗi"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Thông điệp"
+  }
+ ],
+ "in_create": 1,
+ "modified": "2026-12-15 16:26:33",
+ "modified_by": "Administrator",
+ "module": "M7 Dispensing",
+ "name": "SC Integration Log",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

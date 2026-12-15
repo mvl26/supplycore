@@ -55,7 +55,7 @@ def get_batch_trace(batch_no: str) -> dict:
 
     # Patient Dispensings (BN cụ thể đã dùng)
     pds = frappe.db.sql("""
-        SELECT pd.name AS pd_name, pd.patient, pd.patient_name,
+        SELECT pd.name AS pd_name, pd.patient, pd.encounter_id,
                pd.ward, pd.dispensing_date,
                pdi.qty, pdi.bhyt_amount, pdi.bhyt_code
         FROM `tabSC PD Item` pdi
@@ -93,6 +93,7 @@ def get_batch_trace(batch_no: str) -> dict:
         "remaining_qty": flt(remaining),
         "total_movements": len(movements),
         "total_patient_uses": len(pds),
+        "encounters": [_serialize_row(e) for e in __import__("supplycore.utils.his_consumption", fromlist=["x"]).encounters_for_batch(batch_no)],
     }
 
 

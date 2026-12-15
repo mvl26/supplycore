@@ -1,0 +1,105 @@
+{
+ "actions": [],
+ "autoname": "field:source_code",
+ "creation": "2026-12-15 16:26:33",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_code",
+  "source_name",
+  "enabled",
+  "api_token",
+  "c1",
+  "allow_negative_stock",
+  "last_received_at",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "source_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mã nguồn",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "source_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên hệ thống (HIS)",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Đang bật"
+  },
+  {
+   "description": "HIS gửi header X-SC-Source: <mã nguồn> và X-SC-Token: <token>",
+   "fieldname": "api_token",
+   "fieldtype": "Password",
+   "label": "Token API"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_negative_stock",
+   "fieldtype": "Check",
+   "label": "Cho phép tồn âm khi HIS báo dùng (mặc định không)"
+  },
+  {
+   "fieldname": "last_received_at",
+   "fieldtype": "Datetime",
+   "label": "Nhận lần cuối",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "modified": "2026-12-15 16:26:33",
+ "modified_by": "Administrator",
+ "module": "M7 Dispensing",
+ "name": "SC Integration Source",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "source_name"
+}

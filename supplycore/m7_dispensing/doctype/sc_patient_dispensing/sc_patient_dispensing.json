@@ -9,6 +9,7 @@
  "field_order": [
   "section_main",
   "patient",
+  "encounter_id",
   "patient_name",
   "bhyt_card_no",
   "column_break_1",
@@ -200,6 +201,13 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "encounter_id",
+   "fieldtype": "Data",
+   "label": "Mã lượt KCB (HIS)",
+   "in_standard_filter": 1,
+   "description": "F31: tra cứu người bệnh trên HIS bằng mã lượt khám"
   }
  ],
  "permissions": [
@@ -271,7 +279,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-05-07 00:00:00",
+ "modified": "2026-12-15 16:26:33",
  "module": "M7 Dispensing",
  "name": "SC Patient Dispensing",
  "search_fields": "patient,bhyt_card_no,ward",
