@@ -1,27 +1,131 @@
 {
- "actions": [], "creation": "2026-05-07 00:00:00", "doctype": "DocType", "engine": "InnoDB",
- "autoname": "field:department_name", "track_changes": 1,
- "field_order": ["department_name", "department_code", "department_type",
-                 "column_break_1", "head_user", "phone", "monthly_dispensing_quota", "disabled", "remarks"],
+ "actions": [],
+ "creation": "2026-05-07 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "autoname": "field:department_name",
+ "track_changes": 1,
+ "field_order": [
+  "department_name",
+  "department_code",
+  "department_type",
+  "column_break_1",
+  "head_user",
+  "phone",
+  "monthly_dispensing_quota",
+  "sc_cost_center_code",
+  "sc_budget_basis",
+  "sc_budget_revenue_pct",
+  "disabled",
+  "remarks"
+ ],
  "fields": [
-  {"fieldname": "department_name", "fieldtype": "Data", "label": "Tên khoa/phòng", "reqd": 1, "unique": 1, "in_list_view": 1},
-  {"fieldname": "department_code", "fieldtype": "Data", "label": "Mã KP", "in_list_view": 1, "in_standard_filter": 1},
-  {"fieldname": "department_type", "fieldtype": "Select", "options": "\nClinical\nSurgical\nLab\nPharmacy\nAdmin\nOther",
-   "label": "Loại", "in_list_view": 1, "in_standard_filter": 1},
-  {"fieldname": "column_break_1", "fieldtype": "Column Break"},
-  {"fieldname": "head_user", "fieldtype": "Link", "options": "User", "label": "Trưởng khoa"},
-  {"fieldname": "phone", "fieldtype": "Data", "label": "Điện thoại"},
-  {"fieldname": "monthly_dispensing_quota", "fieldtype": "Currency", "precision": "0", "options": "VND", "label": "Hạn mức cấp phát/tháng (VND)", "default": "0", "description": "0 = không giới hạn. Vượt → cần Manager xác nhận khi submit DR (UC-20)"},
-  {"fieldname": "disabled", "fieldtype": "Check", "label": "Disabled", "default": "0"},
-  {"fieldname": "remarks", "fieldtype": "Small Text", "label": "Ghi chú"}
+  {
+   "fieldname": "department_name",
+   "fieldtype": "Data",
+   "label": "Tên khoa/phòng",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department_code",
+   "fieldtype": "Data",
+   "label": "Mã KP",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "department_type",
+   "fieldtype": "Select",
+   "options": "\nClinical\nSurgical\nLab\nPharmacy\nAdmin\nOther",
+   "label": "Loại",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "head_user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Trưởng khoa"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Điện thoại"
+  },
+  {
+   "fieldname": "monthly_dispensing_quota",
+   "fieldtype": "Currency",
+   "precision": "0",
+   "options": "VND",
+   "label": "Ngân sách vật tư / tháng",
+   "default": "0",
+   "description": "F32: ngân sách khoán chi phí vật tư hằng tháng (báo cáo R-05, alert 90% / 100%); kiêm hạn mức chặn phiếu lĩnh"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "sc_cost_center_code",
+   "fieldtype": "Data",
+   "label": "Mã trung tâm chi phí"
+  },
+  {
+   "fieldname": "sc_budget_basis",
+   "fieldtype": "Select",
+   "label": "Cách lập ngân sách",
+   "options": "Cố định\n% doanh thu",
+   "default": "Cố định"
+  },
+  {
+   "fieldname": "sc_budget_revenue_pct",
+   "fieldtype": "Percent",
+   "label": "Ngân sách = % doanh thu BHYT",
+   "depends_on": "eval:doc.sc_budget_basis=='% doanh thu'"
+  }
  ],
  "permissions": [
-  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1},
-  {"role": "SupplyCore Manager", "read": 1, "write": 1, "create": 1},
-  {"role": "SupplyCore Ward Staff", "read": 1},
-  {"role": "Pharmacy Officer", "read": 1}
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "SupplyCore Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "read": 1
+  },
+  {
+   "role": "Pharmacy Officer",
+   "read": 1
+  }
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-05-07 00:00:00",
- "module": "Supplycore", "name": "SC Department", "title_field": "department_name",
- "sort_field": "modified", "sort_order": "DESC"
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-15 15:21:48",
+ "module": "Supplycore",
+ "name": "SC Department",
+ "title_field": "department_name",
+ "sort_field": "modified",
+ "sort_order": "DESC"
 }

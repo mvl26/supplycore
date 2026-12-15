@@ -173,6 +173,7 @@ export const WORKSPACES = [
     tools: [
       { to: '/alerts', label: 'Trung tâm cảnh báo', icon: 'bell', feature: 'alerts' },
       { to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' },
+      { to: '/dept-cost', label: 'Chi phí vật tư theo khoa', icon: 'bar-chart' },
     ],
     flow: [
       'Bộ quét chạy 06:00 mỗi sáng',

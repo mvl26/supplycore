@@ -151,6 +151,7 @@ for _dt, _fn in (("SC Transfer Request", "guard_transfer"), ("SC Stock Entry", "
 scheduler_events = {
     "daily": [
         "supplycore.utils.ward_cabinet.daily_replenish",  # F29
+        "supplycore.utils.dept_cost.daily_budget_check",  # F32-BR03
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
         "supplycore.m3_receiving.tasks.check_return_responses",

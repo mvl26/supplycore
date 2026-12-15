@@ -1,0 +1,187 @@
+"""F32 — Chi phí vật tư theo khoa (R-05, R-06, R-07), ngân sách khoa, alert dept_budget.
+
+Nguồn chi phí (BR01 giá vốn = stock_value_difference của sổ kho):
+- Kho khoa thường và tủ trực ghi chi phí "Khi bù cơ số": giá trị hàng vào kho khoa từ ngoài (chuyển kho, nhận thẳng)
+  trừ hàng trả về (BR02, trừ vào tháng trả).
+- Tủ trực ghi chi phí "Theo tiêu hao HIS": giá trị xuất dùng (cấp cho người bệnh, xuất dùng) — hàng còn trong tủ chưa
+  tính (AC01).
+Ngân sách tháng dùng trường sẵn có SC Department.monthly_dispensing_quota.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_months, flt, get_first_day, get_last_day, getdate, now, nowdate
+
+CONSUMPTION_MODE = "Theo tiêu hao HIS"
+ALERT = "dept_budget"
+
+
+def _months(from_month, to_month):
+    f = getdate(f"{from_month}-01")
+    t = get_last_day(getdate(f"{to_month or from_month}-01"))
+    if f > t:
+        frappe.throw(_("Tháng bắt đầu sau tháng kết thúc"))
+    return f, t
+
+
+def _dept_filter(department=None):
+    """F02/AC02: Trưởng khoa chỉ thấy khoa mình."""
+    from supplycore.utils.scope import allowed_departments
+    allowed = allowed_departments()
+    if department:
+        if allowed is not None and department not in allowed:
+            frappe.throw(_("Không có quyền xem khoa {0}").format(department), frappe.PermissionError)
+        return [department]
+    return allowed  # None = toàn viện
+
+
+def cost_rows(f, t, departments=None, item_group=None, group_by=("department", "month", "item_group")):
+    """Chi phí theo khoa: hàng (department, month, item_group, item, value). departments=None → mọi khoa."""
+    default_mode = frappe.db.get_single_value("SupplyCore Settings", "ward_cabinet_deduct_mode") or "Khi bù cơ số"
+    params = {"f": f, "t": t, "cm": CONSUMPTION_MODE, "dm": default_mode, "g": item_group}
+    cond = ""
+    if departments is not None:
+        if not departments:
+            return []
+        cond += " AND w.department IN %(ds)s"
+        params["ds"] = tuple(departments)
+    if item_group:
+        cond += " AND i.item_group = %(g)s"
+    cols = {"department": "w.department", "month": "DATE_FORMAT(sle.posting_date, '%%Y-%%m')", "item_group": "i.item_group",
+            "item": "sle.item"}
+    sel = ", ".join(f"{cols[k]} AS {k}" for k in group_by)
+    grp = ", ".join(cols[k] for k in group_by)
+    return frappe.db.sql(f"""SELECT {sel}, {"MAX(i.item_name) AS item_name, MAX(i.uom) AS uom," if "item" in group_by else ""}
+            SUM(CASE WHEN (w.sc_is_ward_cabinet = 1 AND IFNULL(NULLIF(w.sc_cabinet_deduct_mode, ''), %(dm)s) = %(cm)s)
+                     THEN (CASE WHEN sle.qty_change < 0 AND (sle.voucher_type = 'SC Patient Dispensing'
+                                     OR (sle.voucher_type = 'SC Stock Entry' AND se.entry_type = 'Material Issue'))
+                                THEN -sle.stock_value_difference ELSE 0 END)
+                     ELSE (CASE WHEN sle.voucher_type = 'SC Purchase Receipt'
+                                     OR (sle.voucher_type = 'SC Stock Entry' AND se.entry_type IN ('Material Transfer', 'Material Receipt')
+                                         AND IFNULL(sw.department, '') != w.department)
+                                THEN sle.stock_value_difference ELSE 0 END) END) AS value,
+            SUM(CASE WHEN (w.sc_is_ward_cabinet = 1 AND IFNULL(NULLIF(w.sc_cabinet_deduct_mode, ''), %(dm)s) = %(cm)s)
+                     THEN (CASE WHEN sle.qty_change < 0 AND (sle.voucher_type = 'SC Patient Dispensing'
+                                     OR (sle.voucher_type = 'SC Stock Entry' AND se.entry_type = 'Material Issue'))
+                                THEN -sle.qty_change ELSE 0 END)
+                     ELSE (CASE WHEN sle.voucher_type = 'SC Purchase Receipt'
+                                     OR (sle.voucher_type = 'SC Stock Entry' AND se.entry_type IN ('Material Transfer', 'Material Receipt')
+                                         AND IFNULL(sw.department, '') != w.department)
+                                THEN sle.qty_change ELSE 0 END) END) AS qty
+        FROM `tabSC Stock Ledger Entry` sle
+        JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+        JOIN `tabSC Item` i ON i.name = sle.item
+        LEFT JOIN `tabSC Stock Entry` se ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
+        LEFT JOIN `tabSC Warehouse` sw ON sw.name = (CASE WHEN sle.qty_change > 0 THEN se.from_warehouse ELSE se.to_warehouse END)
+        WHERE sle.is_cancelled = 0 AND sle.posting_date BETWEEN %(f)s AND %(t)s AND IFNULL(w.department, '') != ''{cond}
+        GROUP BY {grp} HAVING ABS(value) > 0.005 OR ABS(qty) > 0.0001
+        ORDER BY {grp}""", params, as_dict=True)
+
+
+def _budgets(depts=None):
+    filters = {} if depts is None else {"name": ["in", depts or [""]]}
+    return {d.name: d for d in frappe.get_all("SC Department", filters=filters,
+                                             fields=["name", "head_user", "monthly_dispensing_quota as budget", "sc_budget_basis",
+                                                     "sc_budget_revenue_pct", "sc_cost_center_code"])}
+
+
+@frappe.whitelist()
+def r05(from_month, to_month=None, department=None, item_group=None):
+    """R-05: khoa × tháng × nhóm: giá trị, % ngân sách, % cùng kỳ năm trước."""
+    f, t = _months(from_month, to_month)
+    depts = _dept_filter(department)
+    cur = cost_rows(f, t, depts, item_group)
+    prev = cost_rows(add_months(f, -12), add_months(t, -12), depts, item_group, group_by=("department", "month"))
+    prev_map = {(r.department, r.month): flt(r.value) for r in prev}
+    budgets = _budgets(depts)
+    agg = {}
+    for r in cur:
+        k = (r.department, r.month)
+        a = agg.setdefault(k, {"department": r.department, "month": r.month, "value": 0.0, "groups": []})
+        a["value"] += flt(r.value)
+        a["groups"].append({"item_group": r.item_group, "value": flt(r.value)})
+    out = []
+    for (d, m), a in sorted(agg.items()):
+        b = budgets.get(d) or frappe._dict()
+        budget = flt(b.budget) if (b.sc_budget_basis or "Cố định") == "Cố định" else None
+        ly_month = f"{int(m[:4]) - 1}{m[4:]}"
+        ly = prev_map.get((d, ly_month))
+        out.append(dict(a, budget=budget, pct_budget=round(a["value"] / budget * 100, 1) if budget else None,
+                        last_year=ly, pct_yoy=round((a["value"] - ly) / ly * 100, 1) if ly else None,
+                        cost_center=b.sc_cost_center_code))
+    return {"rows": out, "total": sum(r["value"] for r in out), "departments": depts}
+
+
+@frappe.whitelist()
+def r06(department, from_month, to_month=None, limit=20):
+    """R-06: top vật tư chi phí cao của khoa."""
+    f, t = _months(from_month, to_month)
+    depts = _dept_filter(department)
+    rows = cost_rows(f, t, depts, group_by=("department", "item"))
+    rows.sort(key=lambda r: -flt(r.value))
+    total = sum(flt(r.value) for r in rows) or 1
+    return [dict(r, share=round(flt(r.value) / total * 100, 1)) for r in rows[:int(limit or 20)]]
+
+
+@frappe.whitelist()
+def r07(from_month, to_month=None, department=None):
+    """R-07: chi phí so doanh thu BHYT — cần dữ liệu tiêu hao HIS (F31)."""
+    f, t = _months(from_month, to_month)
+    depts = _dept_filter(department)
+    if not frappe.db.table_exists("SC Patient Consumption"):
+        return {"available": False, "message": _("Chưa có dữ liệu tiêu hao từ HIS (F31) — R-07 hiển thị khi tích hợp HIS bật.")}
+    cost = {r.department: flt(r.value) for r in cost_rows(f, t, depts, group_by=("department",))}
+    try:
+        rev = {r[0]: flt(r[1]) for r in frappe.db.sql("""SELECT department, SUM(bhyt_amount) FROM `tabSC Patient Consumption`
+            WHERE docstatus = 1 AND consumed_on BETWEEN %s AND %s GROUP BY department""", (f, t))}
+    except Exception:
+        return {"available": False, "message": _("Dữ liệu HIS chưa có giá trị BHYT thanh toán")}
+    rows = [{"department": d, "cost": cost.get(d, 0), "bhyt": rev.get(d, 0), "diff": rev.get(d, 0) - cost.get(d, 0)}
+            for d in sorted(set(cost) | set(rev)) if depts is None or d in depts]
+    return {"available": True, "rows": rows}
+
+
+@frappe.whitelist()
+def dashboard_card():
+    """Thẻ dashboard: chi phí tháng này so ngân sách của các khoa người dùng phụ trách."""
+    depts = _dept_filter()
+    f = get_first_day(nowdate())
+    rows = cost_rows(f, getdate(nowdate()), depts, group_by=("department",))
+    budgets = _budgets(depts)
+    out = []
+    for r in rows:
+        b = flt((budgets.get(r.department) or {}).get("budget"))
+        out.append({"department": r.department, "value": flt(r.value), "budget": b,
+                    "pct": round(flt(r.value) / b * 100, 1) if b else None})
+    out.sort(key=lambda x: -(x["pct"] or 0) if x["pct"] is not None else -x["value"] / 1e12)
+    return {"month": str(f)[:7], "rows": out[:8], "restricted": depts is not None}
+
+
+def daily_budget_check(on=None):
+    """BR03: vượt 90% / 100% ngân sách tháng → alert dept_budget cho Trưởng khoa và Giám đốc."""
+    d = getdate(on or nowdate())
+    f = get_first_day(d)
+    rows = cost_rows(f, d, None, group_by=("department",))
+    budgets = _budgets()
+    execs = frappe.get_all("Has Role", filters={"role": "SupplyCore Executive", "parenttype": "User"}, pluck="parent")
+    n = 0
+    for r in rows:
+        b = budgets.get(r.department)
+        if not b or (b.sc_budget_basis or "Cố định") != "Cố định" or flt(b.budget) <= 0:
+            continue
+        pct = flt(r.value) / flt(b.budget) * 100
+        level = 100 if pct >= 100 else (90 if pct >= 90 else None)
+        if not level:
+            continue
+        title = _("Khoa {0} đã dùng {1}% ngân sách vật tư tháng {2}").format(r.department, level, str(f)[:7])
+        if frappe.db.exists("SC Alert", {"alert_type": ALERT, "reference_name": r.department, "title": title}):
+            continue
+        for u in {x for x in [b.head_user, *execs] if x}:
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": ALERT, "severity": "Critical" if level == 100 else "Warning",
+                            "alert_date": now(), "reference_doctype": "SC Department", "reference_name": r.department,
+                            "assigned_to": u, "title": title[:140],
+                            "message": _("Chi phí từ đầu tháng {0} / ngân sách {1} ({2:.1f}%)").format(
+                                frappe.format(flt(r.value), {"fieldtype": "Currency"}),
+                                frappe.format(flt(b.budget), {"fieldtype": "Currency"}), pct)}).insert(ignore_permissions=True)
+        n += 1
+    return n
