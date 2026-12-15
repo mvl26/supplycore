@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "autoname": "field:doc_type_name",
+ "creation": "2026-12-15 13:14:57",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "doc_type_name",
+  "applies_to",
+  "is_mandatory",
+  "column_break_1",
+  "has_expiry",
+  "warn_days",
+  "legal_basis"
+ ],
+ "fields": [
+  {
+   "fieldname": "doc_type_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên loại giấy tờ",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "Tất cả",
+   "fieldname": "applies_to",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Áp dụng cho",
+   "options": "Tất cả\nNCC TBYT\nNCC hóa chất\nHãng nước ngoài",
+   "reqd": 1
+  },
+  {
+   "fieldname": "is_mandatory",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Bắt buộc để đặt hàng"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "has_expiry",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Có thời hạn"
+  },
+  {
+   "default": "60",
+   "depends_on": "has_expiry",
+   "fieldname": "warn_days",
+   "fieldtype": "Int",
+   "label": "Cảnh báo trước (ngày)"
+  },
+  {
+   "fieldname": "legal_basis",
+   "fieldtype": "Small Text",
+   "label": "Căn cứ pháp lý"
+  }
+ ],
+ "modified": "2026-12-15 13:14:57",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Supplier Doc Type",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore User",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "doc_type_name",
+ "track_changes": 1
+}

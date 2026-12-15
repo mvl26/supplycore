@@ -1,0 +1,299 @@
+"""F11 — Hồ sơ năng lực và giấy tờ nhà cung cấp.
+
+- validate_supplier: chuẩn hóa dòng giấy tờ, tệp riêng tư (BR04), thay thế bản cũ (BR01), tính sc_doc_status,
+  đổi tài khoản ngân hàng → chờ KT xác nhận (BR03)
+- verify_document: xác minh / từ chối (BR02, E2)
+- check_po / warn_pr / check_payment: chặn đặt hàng (E1, E4), cảnh báo nhận hàng, chặn thanh toán (AC04)
+- daily_check: cảnh báo supplier_doc_expiry, cập nhật trạng thái
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, getdate, nowdate, now, now_datetime
+
+from supplycore.utils import settings
+
+VERIFIED, PENDING, REJECTED = "Đã xác minh", "Chờ xác minh", "Từ chối"
+APPROVER_ROLES = {"SupplyCore Manager", "System Manager"}
+ACCOUNTANT_ROLES = {"SupplyCore Accountant", "System Manager"}
+ALERT = "supplier_doc_expiry"
+
+
+def _doc_types():
+    return {d.name: d for d in frappe.get_all("SC Supplier Doc Type",
+                                               fields=["name", "applies_to", "is_mandatory", "has_expiry", "warn_days"])}
+
+
+def applicable(sup, dtype) -> bool:
+    a = dtype.applies_to or "Tất cả"
+    return (a == "Tất cả" or (a == "NCC TBYT" and cint(sup.get("sc_supplies_device")))
+            or (a == "NCC hóa chất" and cint(sup.get("sc_supplies_chemical")))
+            or (a == "Hãng nước ngoài" and sup.get("sc_supplier_type") in ("Hãng", "Nhập khẩu")))
+
+
+def compute_status(sup, on_date=None):
+    """→ (status, blocked, missing_labels). Đủ khi mọi giấy tờ bắt buộc áp dụng đều Đã xác minh và còn hạn."""
+    d = getdate(on_date or nowdate())
+    types = _doc_types()
+    rows = sup.get("supplier_documents") or []
+    missing, expired, expiring = [], [], []
+    for name, t in types.items():
+        if not t.is_mandatory or not applicable(sup, t):
+            continue
+        ok = [r for r in rows if r.doc_type == name and r.verify_status == VERIFIED
+              and (not t.has_expiry or (r.expiry_date and getdate(r.expiry_date) >= d))]
+        if not ok:
+            had = [r for r in rows if r.doc_type == name and r.verify_status == VERIFIED]
+            (expired if had else missing).append(name)
+            continue
+        latest = max(getdate(r.expiry_date) for r in ok) if t.has_expiry else None
+        if latest and (latest - d).days <= cint(t.warn_days or settings.get("supplier_doc_warning_days") or 60):
+            expiring.append(name)
+    if expired:
+        status = "Hết hạn"
+    elif missing:
+        status = "Thiếu"
+    elif expiring:
+        status = "Sắp hết hạn"
+    else:
+        status = "Đủ"
+    labels = [*(_("{0} (hết hạn)").format(x) for x in expired), *missing]
+    return status, 1 if (missing or expired) else 0, labels
+
+
+def validate_supplier(doc, method=None):
+    me = frappe.session.user
+    today = getdate(nowdate())
+    types = _doc_types()
+    before = None if doc.is_new() else doc.get_doc_before_save()
+    old_rows = {r.name: r for r in (before.get("supplier_documents") if before else [])}
+    for r in doc.get("supplier_documents") or []:
+        t = types.get(r.doc_type)
+        if r.issue_date and getdate(r.issue_date) > today:
+            frappe.throw(_("Dòng {0}: ngày cấp không được sau hôm nay").format(r.idx))
+        if t and t.has_expiry and not r.expiry_date:
+            frappe.throw(_("Dòng {0}: {1} phải có ngày hết hạn").format(r.idx, r.doc_type))
+        if r.expiry_date and r.issue_date and getdate(r.expiry_date) <= getdate(r.issue_date):
+            frappe.throw(_("Dòng {0}: ngày hết hạn phải sau ngày cấp").format(r.idx))
+        old = old_rows.get(r.name)
+        if not old:
+            r.uploaded_by = r.uploaded_by or me
+            r.verify_status = PENDING
+            r.verified_by = r.verified_on = r.reject_reason = None
+        else:
+            # BR02: trạng thái xác minh chỉ đổi qua verify_document; sửa nội dung → xác minh lại
+            r.verify_status, r.verified_by, r.verified_on = old.verify_status, old.verified_by, old.verified_on
+            if any((old.get(f) or None) != (r.get(f) or None) for f in ("doc_type", "doc_no", "issue_date", "expiry_date", "attachment")):
+                r.verify_status, r.verified_by, r.verified_on, r.uploaded_by = PENDING, None, None, me
+        _make_private(r.attachment)
+    _notify_new_rows(doc, [r for r in doc.get("supplier_documents") or [] if r.name not in old_rows])
+    # BR03: đổi tài khoản ngân hàng → chờ KT xác nhận
+    if before and any((before.get(f) or "") != (doc.get(f) or "") for f in ("bank_name", "bank_account_no", "bank_account_holder")):
+        doc.bank_verified, doc.bank_verified_by, doc.bank_verified_on = 0, None, None
+        doc.add_comment("Info", _("Đổi tài khoản ngân hàng: {0} / {1} → {2} / {3}. Chờ kế toán xác nhận.").format(
+            before.get("bank_name") or "", before.get("bank_account_no") or "", doc.bank_name or "", doc.bank_account_no or ""))
+    elif not before and doc.bank_account_no:
+        doc.bank_verified = 0
+    _refresh(doc)
+
+
+def _refresh(doc):
+    status, blocked, missing = compute_status(doc)
+    doc.sc_doc_status, doc.sc_is_blocked, doc.sc_doc_missing = status, blocked, ", ".join(missing)
+
+
+def _make_private(url):
+    """BR04: tệp giấy tờ NCC là riêng tư."""
+    if not url or url.startswith("/private/"):
+        return
+    name = frappe.db.get_value("File", {"file_url": url, "is_private": 0})
+    if name:
+        f = frappe.get_doc("File", name)
+        f.is_private = 1
+        f.save(ignore_permissions=True)
+
+
+def _notify_new_rows(doc, rows):
+    """Luồng chính (2): ToDo cho người duyệt khi có giấy tờ mới."""
+    if not rows or doc.is_new() and not doc.name:
+        return
+    approvers = [u for u in frappe.get_all("Has Role", filters={"role": ["in", list(APPROVER_ROLES - {"System Manager"})],
+                                                                 "parenttype": "User"}, pluck="parent", distinct=True)
+                 if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+    for u in approvers[:10]:
+        if u == frappe.session.user:
+            continue
+        frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": "SC Supplier", "reference_name": doc.name,
+                        "description": _("Xác minh giấy tờ NCC {0}: {1}").format(
+                            doc.supplier_name, ", ".join(f"{r.doc_type} {r.doc_no}" for r in rows)),
+                        "priority": "Medium", "assigned_by": frappe.session.user}).insert(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def verify_document(supplier, row, status, reason=None):
+    """BR02: chỉ người có quyền duyệt; người tải lên không tự xác minh. E2: từ chối bắt buộc lý do."""
+    if status not in (VERIFIED, REJECTED):
+        frappe.throw(_("Trạng thái không hợp lệ"))
+    if not (APPROVER_ROLES & set(frappe.get_roles())) and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ Quản lý kho / Trưởng phòng Vật tư được xác minh giấy tờ"), frappe.PermissionError)
+    doc = frappe.get_doc("SC Supplier", supplier)
+    r = next((x for x in doc.supplier_documents if x.name == row), None)
+    if not r:
+        frappe.throw(_("Không tìm thấy giấy tờ"))
+    if r.uploaded_by == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw(_("Người tải giấy tờ lên không được tự xác minh (F11-BR02)"), frappe.PermissionError)
+    if status == REJECTED and not (reason or "").strip():
+        frappe.throw(_("Nhập lý do từ chối"))
+    frappe.db.set_value("SC Supplier Document", r.name, {
+        "verify_status": status, "verified_by": frappe.session.user, "verified_on": nowdate(),
+        "reject_reason": reason if status == REJECTED else None})
+    if status == VERIFIED:  # BR01: bản cũ cùng loại → Thay thế
+        for o in doc.supplier_documents:
+            if o.name != r.name and o.doc_type == r.doc_type and o.verify_status == VERIFIED and not o.replaced:
+                frappe.db.set_value("SC Supplier Document", o.name, "replaced", 1)
+    doc.reload()
+    _refresh(doc)
+    frappe.db.set_value("SC Supplier", doc.name, {"sc_doc_status": doc.sc_doc_status, "sc_is_blocked": doc.sc_is_blocked,
+                                                  "sc_doc_missing": doc.sc_doc_missing})
+    doc.add_comment("Info", _("{0} {1} {2}{3}").format(status, r.doc_type, r.doc_no, f": {reason}" if reason else ""))
+    for t in frappe.get_all("ToDo", filters={"reference_type": "SC Supplier", "reference_name": doc.name, "status": "Open",
+                                             "allocated_to": frappe.session.user}, pluck="name"):
+        frappe.db.set_value("ToDo", t, "status", "Closed")
+    if status == REJECTED and r.uploaded_by:
+        _notify(r.uploaded_by, doc, _("Giấy tờ {0} {1} của {2} bị từ chối: {3}").format(r.doc_type, r.doc_no, doc.supplier_name, reason))
+    return {"sc_doc_status": doc.sc_doc_status, "sc_is_blocked": doc.sc_is_blocked}
+
+
+def _notify(user, doc, subject):
+    try:
+        frappe.get_doc({"doctype": "Notification Log", "for_user": user, "type": "Alert", "subject": subject,
+                        "document_type": "SC Supplier", "document_name": doc.name}).insert(ignore_permissions=True)
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "F11 notify")
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_bank(supplier):
+    """BR03: KT xác nhận tài khoản ngân hàng."""
+    if not (ACCOUNTANT_ROLES & set(frappe.get_roles())) and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ kế toán được xác nhận tài khoản ngân hàng"), frappe.PermissionError)
+    frappe.db.set_value("SC Supplier", supplier, {"bank_verified": 1, "bank_verified_by": frappe.session.user,
+                                                  "bank_verified_on": now()})
+    frappe.get_doc("SC Supplier", supplier).add_comment("Info", _("Kế toán xác nhận tài khoản ngân hàng"))
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Chặn / cảnh báo trên chứng từ
+# ---------------------------------------------------------------------------
+def supplier_problem(supplier):
+    sup = frappe.get_doc("SC Supplier", supplier)
+    status, blocked, missing = compute_status(sup)
+    return blocked, missing
+
+
+def check_po(doc, method=None):
+    """E1/E4 + AC01: submit PO cho NCC thiếu/hết hạn giấy tờ bắt buộc."""
+    if not doc.get("supplier"):
+        return
+    blocked, missing = supplier_problem(doc.supplier)
+    if not blocked:
+        return
+    msg = _("NCC {0} thiếu hoặc hết hạn giấy tờ bắt buộc: {1}").format(doc.supplier, ", ".join(missing))
+    if cint(settings.get("require_supplier_docs")):
+        frappe.throw(msg, title=_("Hồ sơ NCC chưa đủ (F11)"))
+    frappe.msgprint(msg, indicator="orange", alert=True)
+
+
+def warn_on_draft_po(doc, method=None):
+    if doc.docstatus == 0 and doc.get("supplier") and not doc.flags.in_submit:
+        blocked, missing = supplier_problem(doc.supplier)
+        if blocked:
+            frappe.msgprint(_("NCC {0} thiếu hoặc hết hạn: {1}").format(doc.supplier, ", ".join(missing)),
+                            indicator="orange", alert=True)
+
+
+def warn_pr(doc, method=None):
+    """E1: PO đã gửi vẫn nhận hàng, có cảnh báo trên phiếu nhận."""
+    if doc.docstatus == 0 and doc.get("supplier"):
+        blocked, missing = supplier_problem(doc.supplier)
+        if blocked:
+            frappe.msgprint(_("Lưu ý: NCC {0} đang thiếu hoặc hết hạn giấy tờ: {1}").format(doc.supplier, ", ".join(missing)),
+                            indicator="orange", alert=True)
+
+
+def check_payment(doc, method=None):
+    """AC04: tài khoản ngân hàng đổi mà KT chưa xác nhận → chặn đề nghị thanh toán mới."""
+    sup = doc.get("supplier") or doc.get("party")
+    if not sup or doc.docstatus != 0 or not frappe.db.exists("SC Supplier", sup):
+        return
+    acct, ok = frappe.db.get_value("SC Supplier", sup, ["bank_account_no", "bank_verified"])
+    if acct and not cint(ok):
+        frappe.throw(_("Tài khoản ngân hàng của NCC {0} vừa thay đổi, chờ kế toán xác nhận trước khi thanh toán").format(sup),
+                     title=_("F11-BR03"))
+
+
+# ---------------------------------------------------------------------------
+# Job hằng ngày + báo cáo
+# ---------------------------------------------------------------------------
+def daily_check():
+    created = 0
+    today = getdate(nowdate())
+    types = _doc_types()
+    default_days = cint(settings.get("supplier_doc_warning_days")) or 60
+    for name in frappe.get_all("SC Supplier", filters={"disabled": 0}, pluck="name"):
+        sup = frappe.get_doc("SC Supplier", name)
+        status, blocked, missing = compute_status(sup)
+        if (status, blocked, ", ".join(missing)) != (sup.sc_doc_status, cint(sup.sc_is_blocked), sup.sc_doc_missing or ""):
+            frappe.db.set_value("SC Supplier", name, {"sc_doc_status": status, "sc_is_blocked": blocked,
+                                                      "sc_doc_missing": ", ".join(missing)}, update_modified=False)
+        for r in sup.supplier_documents:
+            t = types.get(r.doc_type)
+            if r.replaced or r.verify_status == REJECTED or not r.expiry_date or not t or not t.has_expiry:
+                continue
+            left = (getdate(r.expiry_date) - today).days
+            if left > cint(t.warn_days or default_days):
+                continue
+            title = _("{0} {1} của {2} {3}").format(r.doc_type, r.doc_no, sup.supplier_name,
+                                                    _("đã hết hạn") if left < 0 else _("còn {0} ngày").format(left))
+            key = {"alert_type": ALERT, "resolved": 0, "reference_doctype": "SC Supplier", "reference_name": name,
+                   "message": ["like", f"%[{r.name}]%"]}
+            if frappe.db.exists("SC Alert", key):
+                continue
+            owner = r.uploaded_by or sup.owner
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": ALERT, "severity": "Critical" if left < 0 else "Warning",
+                            "alert_date": now(), "title": title, "reference_doctype": "SC Supplier", "reference_name": name,
+                            "due_date": r.expiry_date, "assigned_to": owner if owner != "Administrator" else None,
+                            "message": _("Hạn {0}. Bổ sung bản mới trên tab Hồ sơ pháp lý. [{1}]").format(
+                                getdate(r.expiry_date).strftime("%d/%m/%Y"), r.name)}).insert(ignore_permissions=True)
+            created += 1
+    return created
+
+
+@frappe.whitelist()
+def expiring_report(days=60, doc_type=None, include_pending=1):
+    """Báo cáo "Hồ sơ NCC sắp hết hạn" + hàng chờ xác minh."""
+    if not frappe.has_permission("SC Supplier", "read"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    today = getdate(nowdate())
+    cond = {"parenttype": "SC Supplier", "replaced": 0}
+    if doc_type:
+        cond["doc_type"] = doc_type
+    rows = frappe.get_all("SC Supplier Document", filters=cond, fields=[
+        "name", "parent", "doc_type", "doc_no", "issue_date", "expiry_date", "verify_status", "uploaded_by",
+        "attachment", "reject_reason"], order_by="expiry_date asc", limit_page_length=0)
+    names = {r.parent for r in rows}
+    sup = {s.name: s for s in frappe.get_all("SC Supplier", filters={"name": ["in", list(names) or [""]]},
+                                             fields=["name", "supplier_name", "sc_doc_status"])}
+    admin = frappe.session.user == "Administrator"
+    is_approver = bool(APPROVER_ROLES & set(frappe.get_roles()))
+    out = []
+    for r in rows:
+        left = (getdate(r.expiry_date) - today).days if r.expiry_date else None
+        pending = r.verify_status == PENDING
+        if not ((left is not None and left <= cint(days) and r.verify_status != REJECTED) or (cint(include_pending) and pending)):
+            continue
+        s = sup.get(r.parent) or {}
+        out.append({**r, "supplier_name": s.get("supplier_name"), "sc_doc_status": s.get("sc_doc_status"),
+                    "days_left": left, "can_verify": admin or (is_approver and r.uploaded_by != frappe.session.user)})
+    return out

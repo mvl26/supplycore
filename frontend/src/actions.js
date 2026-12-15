@@ -6,6 +6,11 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F11: kế toán xác nhận tài khoản ngân hàng NCC sau khi đổi ===
+  'SC Supplier': [
+    { method: 'confirm_bank_account', label: 'Xác nhận tài khoản ngân hàng', icon: 'check', variant: 'primary',
+      when: (d) => !!d.bank_account_no && !d.bank_verified },
+  ],
   // === M1 Framework Contract — UC-01..04 ===
   'Framework Contract': [
     { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',

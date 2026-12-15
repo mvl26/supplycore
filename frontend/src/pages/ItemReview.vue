@@ -42,7 +42,7 @@ function xlsx() { window.open('/api/method/supplycore.utils.item_master.review_x
     <div v-if="data" class="flex flex-wrap gap-2 mb-4" role="tablist">
       <button v-for="t in TABS" :key="t.key" role="tab" :aria-selected="tab === t.key"
         class="px-3 py-1.5 rounded-full text-sm border"
-        :class="tab === t.key ? 'bg-sc-primary text-white border-sc-primary' : 'bg-sc-surface border-sc-border hover:bg-sc-bg'"
+        :class="tab === t.key ? 'bg-sc-royal text-white border-sc-royal' : 'bg-sc-surface border-sc-border hover:bg-sc-bg'"
         @click="tab = t.key">
         {{ t.label }} <span class="ml-1 font-semibold">{{ data[t.key].length }}</span>
       </button>

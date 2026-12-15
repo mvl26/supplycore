@@ -25,8 +25,12 @@ doc_events = {
     "SC Purchase Receipt": {
         "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
         "validate": ["supplycore.utils.legal.block_lines",  # F06-BR01
-                     "supplycore.utils.item_master.check_doc_storage"],  # F08-BR04
+                     "supplycore.utils.item_master.check_doc_storage",  # F08-BR04
+                     "supplycore.utils.supplier_docs.warn_pr"],  # F11-E1
         "before_submit": "supplycore.utils.legal.block_lines_on_submit",
+    },
+    "SC Supplier": {
+        "validate": "supplycore.utils.supplier_docs.validate_supplier",  # F11
     },
     "SC Item": {
         "validate": ["supplycore.utils.legal.validate_item",  # F06
@@ -68,6 +72,11 @@ for _dt in ("SC Purchase Order", "SC Material Request"):
     doc_events[_dt]["before_validate"] = "supplycore.utils.item_master.set_stock_qty"  # F08-BR03
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (_v if isinstance(_v, list) else [_v])
+doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
+                                              doc_events["SC Payment Entry"]["validate"]]
+# F11-E1/E4: NCC thiếu / hết hạn giấy tờ bắt buộc → chặn (hoặc cảnh báo) submit PO; chạy trước bộ máy duyệt
+doc_events["SC Purchase Order"]["before_submit"] = ["supplycore.utils.supplier_docs.check_po",
+                                                    doc_events["SC Purchase Order"]["before_submit"]]
 
 # ---------------------------------------------------------------------------
 # Scheduler
@@ -87,6 +96,7 @@ scheduler_events = {
         "supplycore.utils.council.daily_update_status",  # F05: hết hiệu lực, thu hồi vai trò
         "supplycore.utils.legal.daily_check",  # F06: GPNK sắp hết hạn, số lưu hành bị thu hồi còn tồn
         "supplycore.utils.bhyt_catalog.daily_check",  # F07-E2: mã BHYT sắp hết hiệu lực
+        "supplycore.utils.supplier_docs.daily_check",  # F11: giấy tờ NCC sắp hết hạn, trạng thái hồ sơ
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

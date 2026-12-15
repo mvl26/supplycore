@@ -23,6 +23,7 @@
   "column_break_procurement",
   "quota_enforcement",
   "supplier_doc_warning_days",
+  "require_supplier_docs",
   "import_license_warning_days",
   "default_safety_stock_pct",
   "contract_expiry_alert_days",
@@ -610,10 +611,17 @@
    "fieldtype": "Int",
    "label": "Khổ nhãn lô — cao (mm)",
    "default": "30"
+  },
+  {
+   "fieldname": "require_supplier_docs",
+   "fieldtype": "Check",
+   "label": "Bắt buộc hồ sơ NCC khi đặt hàng",
+   "default": "0",
+   "description": "Bật: chặn submit PO cho NCC thiếu / hết hạn giấy tờ bắt buộc. Tắt: chỉ cảnh báo (F11-E4)"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 12:56:10",
+ "modified": "2026-12-15 13:14:57",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:14:57",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "doc_type",
+  "doc_no",
+  "issued_by",
+  "issue_date",
+  "expiry_date",
+  "scope_note",
+  "attachment",
+  "verify_status",
+  "verified_by",
+  "verified_on",
+  "reject_reason",
+  "uploaded_by",
+  "replaced"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "doc_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Loại giấy tờ",
+   "options": "SC Supplier Doc Type",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "doc_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số giấy tờ",
+   "reqd": 1
+  },
+  {
+   "fieldname": "issued_by",
+   "fieldtype": "Data",
+   "label": "Cơ quan cấp"
+  },
+  {
+   "columns": 1,
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày cấp",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày hết hạn"
+  },
+  {
+   "fieldname": "scope_note",
+   "fieldtype": "Small Text",
+   "label": "Phạm vi (nhóm hàng, hãng ủy quyền)"
+  },
+  {
+   "columns": 2,
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "in_list_view": 1,
+   "label": "Tệp đính kèm",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "default": "Chờ xác minh",
+   "fieldname": "verify_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái xác minh",
+   "options": "Chờ xác minh\nĐã xác minh\nTừ chối",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Người xác minh",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_on",
+   "fieldtype": "Date",
+   "label": "Ngày xác minh",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.verify_status=='Từ chối'",
+   "fieldname": "reject_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do từ chối",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uploaded_by",
+   "fieldtype": "Link",
+   "label": "Người tải lên",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Có bản mới cùng loại được xác minh (F11-BR01)",
+   "fieldname": "replaced",
+   "fieldtype": "Check",
+   "label": "Đã thay thế",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:14:57",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Supplier Document",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

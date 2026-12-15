@@ -21,6 +21,12 @@ class SCSupplier(Document):
         self._normalize_bank_holder()
         self._validate_supplied_item_groups()
 
+    @frappe.whitelist()
+    def confirm_bank_account(self):
+        """F11-BR03: kế toán xác nhận tài khoản ngân hàng sau khi thay đổi."""
+        from supplycore.utils.supplier_docs import confirm_bank
+        return confirm_bank(self.name)
+
     def _validate_tax_id_format(self):
         """QA-BUG-M0-02: MST Việt Nam phải đúng định dạng theo Thông tư
         105/2020/TT-BTC: 10 chữ số (NCC chính) hoặc 13 chữ số (10-3 cho

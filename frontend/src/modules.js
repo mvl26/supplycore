@@ -38,6 +38,8 @@ export const STATUS_BADGE = {
   High: 'sc-badge-critical', Medium: 'sc-badge-warning', Low: 'sc-badge-info',
   // F03 approval_status (giá trị tiếng Việt)
   'Hiệu lực': 'sc-badge-success', 'Hết hiệu lực': 'sc-badge-neutral', 'Thay thế': 'sc-badge-neutral',
+  'Đủ': 'sc-badge-success', 'Thiếu': 'sc-badge-warning', 'Sắp hết hạn': 'sc-badge-warning', 'Hết hạn': 'sc-badge-critical',
+  'Chờ xác minh': 'sc-badge-warning', 'Đã xác minh': 'sc-badge-success',
   'Còn hiệu lực': 'sc-badge-success', 'Bị thu hồi': 'sc-badge-critical', 'Tạm đình chỉ': 'sc-badge-warning',
   'Nháp': 'sc-badge-neutral', 'Chờ duyệt': 'sc-badge-warning', 'Đã duyệt': 'sc-badge-success', 'Từ chối': 'sc-badge-critical',
 }
@@ -179,9 +181,10 @@ export const DT = {
       { key: 'tax_id', label: 'MST', mono: true },
       { key: 'email_id', label: 'Email' },
       { key: 'mobile_no', label: 'Điện thoại' },
+      { key: 'sc_doc_status', label: 'Hồ sơ', type: 'badge' },
       { key: 'disabled', label: 'Vô hiệu', type: 'check' },
     ],
-    listFields: ['name', 'supplier_name', 'tax_id', 'email_id', 'mobile_no', 'disabled'],
+    listFields: ['name', 'supplier_name', 'tax_id', 'email_id', 'mobile_no', 'sc_doc_status', 'sc_is_blocked', 'disabled'],
   },
   'SC Warehouse': {
     module: 'm0', label: 'Kho', icon: 'warehouse',
@@ -673,4 +676,17 @@ DT['SC Storage Condition'] = {
     { key: 'protect_from_light', label: 'Tránh sáng', type: 'check' },
   ],
   listFields: ['name', 'temp_min', 'temp_max', 'humidity_max', 'cold_chain', 'protect_from_light'],
+}
+
+// F11 — loại giấy tờ NCC
+DT['SC Supplier Doc Type'] = {
+  module: 'm0', label: 'Loại giấy tờ NCC', icon: 'file-text',
+  listColumns: [
+    { key: 'name', label: 'Loại giấy tờ' },
+    { key: 'applies_to', label: 'Áp dụng cho' },
+    { key: 'is_mandatory', label: 'Bắt buộc', type: 'check' },
+    { key: 'has_expiry', label: 'Có hạn', type: 'check' },
+    { key: 'warn_days', label: 'Báo trước (ngày)', align: 'right' },
+  ],
+  listFields: ['name', 'applies_to', 'is_mandatory', 'has_expiry', 'warn_days'],
 }

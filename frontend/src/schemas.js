@@ -151,13 +151,18 @@ export const FORM_SCHEMAS = {
         { name: 'credit_limit', label: 'Hạn mức tín dụng (VND)', type: 'Currency' },
         { name: 'bank_name', label: 'Ngân hàng', type: 'Data',
           hint: 'VD: Vietcombank, BIDV, Techcombank' },
-        { name: 'bank_account_no', label: 'Số tài khoản', type: 'Data' },
+        { name: 'bank_account_no', label: 'Số tài khoản', type: 'Data',
+          hint: 'Đổi tài khoản thì kế toán phải xác nhận lại trước khi thanh toán' },
+        { name: 'bank_verified', label: 'Kế toán đã xác nhận tài khoản', type: 'Check', readonly: true },
       ]},
-      { title: 'Giấy tờ pháp lý', fields: [
-        { name: 'gpkd_no', label: 'Số GPKD', type: 'Data', hint: 'Giấy phép kinh doanh' },
-        { name: 'gpp_certificate_no', label: 'Số GPP/GDP', type: 'Data' },
-        { name: 'gpp_expiry', label: 'Hết hạn GPP', type: 'Date' },
-        { name: 'iso_certificate_no', label: 'Số ISO', type: 'Data' },
+      // F11 — hồ sơ pháp lý NCC (bảng giấy tờ ở dưới; xác minh ở màn "Hồ sơ NCC")
+      { title: 'Hồ sơ pháp lý', fields: [
+        { name: 'sc_doc_status', label: 'Tình trạng hồ sơ', type: 'Data', readonly: true },
+        { name: 'sc_doc_missing', label: 'Giấy tờ còn thiếu', type: 'Data', readonly: true },
+        { name: 'sc_supplier_type', label: 'Loại NCC (xuất xứ)', type: 'Select', options: ['Trong nước', 'Nhập khẩu', 'Hãng'],
+          default: 'Trong nước' },
+        { name: 'sc_supplies_device', label: 'Cung cấp TBYT', type: 'Check', default: 1 },
+        { name: 'sc_supplies_chemical', label: 'Cung cấp hóa chất', type: 'Check' },
       ]},
       { title: 'Đánh giá & Trạng thái', fields: [
         { name: 'rating', label: 'Điểm trung bình (0-5)', type: 'Float', readonly: true },
@@ -165,6 +170,18 @@ export const FORM_SCHEMAS = {
         { name: 'blacklist_flag', label: 'Blacklist (chặn tạo PO mới)', type: 'Check' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
+    ],
+    tables: [
+      { field: 'supplier_documents', label: 'Giấy tờ',
+        columns: [
+          { name: 'doc_type', label: 'Loại giấy tờ', type: 'Link', linkTo: 'SC Supplier Doc Type', required: true, width: '22%' },
+          { name: 'doc_no', label: 'Số', type: 'Data', required: true, width: '12%' },
+          { name: 'issued_by', label: 'Cơ quan cấp', type: 'Data', width: '12%' },
+          { name: 'issue_date', label: 'Ngày cấp', type: 'Date', required: true, width: '11%' },
+          { name: 'expiry_date', label: 'Hết hạn', type: 'Date', width: '11%' },
+          { name: 'attachment', label: 'Tệp', type: 'Attach', required: true, width: '14%' },
+          { name: 'verify_status', label: 'Xác minh', type: 'Data', readonly: true, width: '12%' },
+        ] },
     ],
   },
   'SC Warehouse': {
