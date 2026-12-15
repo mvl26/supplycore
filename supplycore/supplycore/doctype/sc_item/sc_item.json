@@ -50,6 +50,12 @@
   "bhyt_group",
   "column_break_bhyt",
   "bhyt_payment_rate",
+  "common_code",
+  "bhyt_name",
+  "bhyt_list_type",
+  "bhyt_effective_from",
+  "bhyt_ceiling_price",
+  "bhyt_payment_condition",
   "tab_legal",
   "item_type",
   "registration_no",
@@ -462,6 +468,47 @@
    "fieldname": "registration_doc",
    "fieldtype": "Attach",
    "label": "Tệp số lưu hành, giấy phép"
+  },
+  {
+   "fieldname": "common_code",
+   "fieldtype": "Data",
+   "label": "Mã dùng chung",
+   "depends_on": "has_bhyt",
+   "search_index": 1,
+   "description": "Theo QĐ 7603/QĐ-BYT và sửa đổi; kiểm tra theo Quy tắc định dạng mã"
+  },
+  {
+   "fieldname": "bhyt_name",
+   "fieldtype": "Data",
+   "label": "Tên theo danh mục BHYT",
+   "depends_on": "has_bhyt"
+  },
+  {
+   "fieldname": "bhyt_list_type",
+   "fieldtype": "Select",
+   "label": "Mẫu danh mục",
+   "depends_on": "has_bhyt",
+   "options": "\n04/DM (TBYT dùng trong thanh toán)\n06/DM (TBYT dùng cho DVKT)"
+  },
+  {
+   "fieldname": "bhyt_effective_from",
+   "fieldtype": "Date",
+   "label": "Hiệu lực BHYT từ",
+   "depends_on": "has_bhyt"
+  },
+  {
+   "fieldname": "bhyt_ceiling_price",
+   "fieldtype": "Currency",
+   "label": "Giá trần thanh toán",
+   "options": "VND",
+   "depends_on": "has_bhyt",
+   "description": "Bỏ trống thì lấy từ Cấu hình mã BHYT"
+  },
+  {
+   "fieldname": "bhyt_payment_condition",
+   "fieldtype": "Small Text",
+   "label": "Điều kiện thanh toán",
+   "depends_on": "has_bhyt"
   }
  ],
  "permissions": [
@@ -527,7 +574,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:02:45.144990",
+ "modified": "2026-12-15 13:06:08",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

@@ -27,7 +27,8 @@ doc_events = {
         "before_submit": "supplycore.utils.legal.block_lines_on_submit",
     },
     "SC Item": {
-        "validate": "supplycore.utils.legal.validate_item",  # F06
+        "validate": ["supplycore.utils.legal.validate_item",  # F06
+                     "supplycore.utils.bhyt_catalog.validate_item"],  # F07
     },
     "Release Order": {
         "validate": "supplycore.utils.legal.block_lines",  # F06-BR01/BR02
@@ -75,6 +76,7 @@ scheduler_events = {
         "supplycore.utils.scope.daily_sync_scopes",  # F02-E2: phạm vi hết hạn
         "supplycore.utils.council.daily_update_status",  # F05: hết hiệu lực, thu hồi vai trò
         "supplycore.utils.legal.daily_check",  # F06: GPNK sắp hết hạn, số lưu hành bị thu hồi còn tồn
+        "supplycore.utils.bhyt_catalog.daily_check",  # F07-E2: mã BHYT sắp hết hiệu lực
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

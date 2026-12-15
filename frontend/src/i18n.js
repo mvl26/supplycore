@@ -149,7 +149,7 @@ export function fieldLabel(key) {
 // Nhãn tiếng Việt cho DocType (dùng ở placeholder dropdown, tiêu đề…) — F03
 const DOCTYPE_LABEL = {
   'SC Supplier': 'Nhà cung cấp', 'Framework Contract': 'Hợp đồng khung',
-  'SC Item': 'Vật tư', 'SC Item Group': 'Nhóm vật tư', 'SC UOM': 'Đơn vị tính',
+  'SC Item': 'Vật tư', 'SC Code Format Rule': 'Quy tắc định dạng mã', 'SC Item Group': 'Nhóm vật tư', 'SC UOM': 'Đơn vị tính',
   'SC Warehouse': 'Kho', 'SC Batch': 'Lô', 'SC Department': 'Khoa phòng',
   'SC Patient': 'Bệnh nhân', 'SC Material Request': 'Yêu cầu mua',
   'SC Purchase Order': 'Đơn mua hàng', 'SC Purchase Receipt': 'Phiếu nhập',

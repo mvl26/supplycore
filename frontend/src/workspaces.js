@@ -17,9 +17,10 @@ export const WORKSPACES = [
     items: [
       { dt: 'SC Item' }, { dt: 'SC Item Group' }, { dt: 'SC UOM' },
       { dt: 'SC Warehouse' }, { dt: 'Bin Location' }, { dt: 'SC Department' }, { dt: 'SC Council' },
-      { dt: 'SC BHYT Code Config', bhyt: true },
+      { dt: 'SC BHYT Code Config', bhyt: true }, { dt: 'SC Code Format Rule', bhyt: true },
     ],
     tools: [
+      { to: '/bhyt-catalog', label: 'Xuất danh mục BHYT', icon: 'file-text', needDt: 'SC BHYT Code Config', bhyt: true },
       { to: '/warehouses', label: 'Cấu trúc kho', icon: 'warehouse', feature: 'warehouses' },
       { to: '/map-editor', label: 'Thiết kế bản đồ', icon: 'map', feature: 'map_editor' },
     ],

@@ -648,3 +648,16 @@ export const MODULE_DOCTYPES = (() => {
   )
   return m
 })()
+
+// F07 — quy tắc định dạng mã dùng chung / mã BHYT
+DT['SC Code Format Rule'] = {
+  module: 'm0', label: 'Quy tắc định dạng mã', icon: 'sliders',
+  listColumns: [
+    { key: 'name', label: 'Quy tắc' },
+    { key: 'code_field', label: 'Áp dụng cho' },
+    { key: 'regex', label: 'Biểu thức', mono: true },
+    { key: 'effective_from', label: 'Hiệu lực từ', type: 'date' },
+    { key: 'enabled', label: 'Đang dùng', type: 'check' },
+  ],
+  listFields: ['name', 'code_field', 'regex', 'effective_from', 'effective_to', 'enabled'],
+}

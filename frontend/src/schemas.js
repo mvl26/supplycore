@@ -32,6 +32,22 @@ export const FORM_SCHEMAS = {
         { name: 'use_uom', label: 'Đơn vị sử dụng/BHYT', type: 'Link', linkTo: 'SC UOM' },
         { name: 'uom_conversion_factor', label: 'Hệ số quy đổi', type: 'Float' },
       ]},
+      // F07 — mã dùng chung, danh mục BHYT (ẩn khi has_bhyt = 0 nhờ tiêu đề chứa "BHYT")
+      { title: 'BHYT', dependsOn: 'has_bhyt', fields: [
+        { name: 'bhyt_code', label: 'Mã BHYT', type: 'Data', required: true, dependsOn: 'has_bhyt' },
+        { name: 'common_code', label: 'Mã dùng chung', type: 'Data', required: true, dependsOn: 'has_bhyt',
+          hint: 'Kiểm tra theo Quy tắc định dạng mã đang bật' },
+        { name: 'bhyt_name', label: 'Tên theo danh mục BHYT', type: 'Data', required: true, dependsOn: 'has_bhyt' },
+        { name: 'bhyt_list_type', label: 'Mẫu danh mục', type: 'Select', dependsOn: 'has_bhyt',
+          options: ['', '04/DM (TBYT dùng trong thanh toán)', '06/DM (TBYT dùng cho DVKT)'] },
+        { name: 'bhyt_group', label: 'Nhóm BHYT', type: 'Select', dependsOn: 'has_bhyt',
+          options: ['', 'N01', 'N02', 'N03', 'N04', 'N05', 'N06', 'N07', 'N08', 'N09'] },
+        { name: 'bhyt_payment_rate', label: 'Tỷ lệ thanh toán (%)', type: 'Percent', dependsOn: 'has_bhyt' },
+        { name: 'bhyt_ceiling_price', label: 'Giá trần thanh toán', type: 'Currency', dependsOn: 'has_bhyt',
+          hint: 'Bỏ trống thì lấy từ Cấu hình mã BHYT' },
+        { name: 'bhyt_effective_from', label: 'Hiệu lực BHYT từ', type: 'Date', dependsOn: 'has_bhyt' },
+        { name: 'bhyt_payment_condition', label: 'Điều kiện thanh toán', type: 'Small Text', dependsOn: 'has_bhyt', wide: true },
+      ]},
       // F06 — hồ sơ pháp lý (NĐ 98/2021 sửa đổi; TT 57/2025)
       { title: 'Pháp lý', fields: [
         { name: 'item_type', label: 'Loại hàng', type: 'Select', options: ITEM_TYPES,
