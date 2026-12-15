@@ -1,0 +1,94 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:32:32",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "purchase_invoice",
+  "invoice_no",
+  "invoice_date",
+  "due_date",
+  "outstanding",
+  "amount_to_pay",
+  "advance_deduct",
+  "paid_amount"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Hóa đơn mua",
+   "options": "SC Purchase Invoice",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "invoice_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số HĐ",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice_date",
+   "fieldtype": "Date",
+   "label": "Ngày HĐ",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Hạn",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "outstanding",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Còn nợ",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "amount_to_pay",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đề nghị trả",
+   "options": "VND",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "advance_deduct",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Khấu trừ tạm ứng",
+   "options": "VND"
+  },
+  {
+   "columns": 1,
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đã chi",
+   "options": "VND",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:32:32",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC Payment Request Invoice",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

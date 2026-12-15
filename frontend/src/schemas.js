@@ -235,6 +235,55 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F34 — Đề nghị thanh toán
+  'SC Payment Request': {
+    sections: [
+      { title: 'Đề nghị thanh toán', fields: [
+        { name: 'request_type', label: 'Loại', type: 'Select', options: ['Thanh toán', 'Tạm ứng'], required: true, default: 'Thanh toán' },
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'framework_contract', label: 'Hợp đồng', type: 'Link', linkTo: 'Framework Contract', hint: 'Bắt buộc khi tạm ứng hoặc khấu trừ tạm ứng' },
+        { name: 'funding_source', label: 'Nguồn kinh phí', type: 'Select', options: ['NSNN', 'Quỹ BHYT', 'Nguồn thu sự nghiệp', 'Khác'], required: true },
+        { name: 'request_date', label: 'Ngày lập', type: 'Date', required: true, default: 'today' },
+        { name: 'advance_amount', label: 'Số tiền tạm ứng', type: 'Currency', dependsOn: "eval:doc.request_type=='Tạm ứng'" },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'remarks', label: 'Nội dung thanh toán', type: 'Small Text' },
+      ]},
+      { title: 'Tài khoản thụ hưởng', fields: [
+        { name: 'bank_account_holder', label: 'Chủ tài khoản', type: 'Data', readonly: true },
+        { name: 'bank_account_no', label: 'Số tài khoản', type: 'Data', readonly: true },
+        { name: 'bank_name', label: 'Ngân hàng', type: 'Data', readonly: true },
+        { name: 'bank_verified', label: 'Đã được kế toán xác nhận', type: 'Check', readonly: true },
+      ]},
+      { title: 'Số tiền', fields: [
+        { name: 'total', label: 'Tổng đề nghị', type: 'Currency', readonly: true },
+        { name: 'advance_deducted', label: 'Khấu trừ tạm ứng', type: 'Currency', readonly: true },
+        { name: 'net_total', label: 'Số tiền chi', type: 'Currency', readonly: true },
+        { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true },
+        { name: 'payment_entry', label: 'Phiếu chi gần nhất', type: 'Link', linkTo: 'SC Payment Entry', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'invoices', label: 'Hóa đơn đề nghị thanh toán', dependsOn: "eval:doc.request_type!='Tạm ứng'",
+        columns: [
+          { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '18%' },
+          { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '10%' },
+          { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%' },
+          { name: 'outstanding', label: 'Còn nợ', type: 'Currency', readonly: true, width: '14%' },
+          { name: 'amount_to_pay', label: 'Đề nghị trả', type: 'Currency', required: true, width: '15%' },
+          { name: 'advance_deduct', label: 'Khấu trừ tạm ứng', type: 'Currency', width: '14%' },
+          { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true, width: '12%' },
+        ] },
+      { field: 'docs_checklist', label: 'Hồ sơ thanh toán (tự gom)',
+        columns: [
+          { name: 'doc_kind', label: 'Tài liệu', type: 'Data', readonly: true, width: '28%' },
+          { name: 'reference_doctype', label: 'Loại chứng từ', type: 'Data', readonly: true, width: '22%' },
+          { name: 'reference_name', label: 'Chứng từ', type: 'Data', readonly: true, width: '20%' },
+          { name: 'attached', label: 'Có', type: 'Check', width: '8%' },
+          { name: 'note', label: 'Ghi chú', type: 'Data', width: '22%' },
+        ] },
+    ],
+  },
+
   // F33 — Hóa đơn điện tử đầu vào
   'SC E-Invoice Inbox': {
     sections: [
@@ -1491,7 +1540,7 @@ export const FORM_SCHEMAS = {
       { title: 'Thông tin HD', fields: [
         { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true },
         { name: 'invoice_date', label: 'Ngày HD', type: 'Date', required: true, default: 'today' },
-        { name: 'due_date', label: 'Hạn thanh toán', type: 'Date' },
+        { name: 'due_date', label: 'Hạn thanh toán', type: 'Date', hint: 'Để trống: ngày HĐ + thời hạn thanh toán của hợp đồng (mặc định 90 ngày)' },
         { name: 'purchase_receipt', label: 'PR tham chiếu', type: 'Link', linkTo: 'SC Purchase Receipt' },
         { name: 'supplier_invoice_no', label: 'Số HD NCC', type: 'Data' },
         { name: 'sc_invoice_series', label: 'Ký hiệu hóa đơn', type: 'Data' },

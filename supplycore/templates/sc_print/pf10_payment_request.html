@@ -1,0 +1,29 @@
+{#- PF-10 Đề nghị thanh toán -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles(landscape=False) }}
+<div class="sc-print">
+{{ header(doc, "Giấy đề nghị thanh toán" if doc.request_type == "Thanh toán" else "Giấy đề nghị tạm ứng", "PF-10", "Số: " ~ doc.name) }}
+<div class="meta">
+  <div>Kính gửi: Ban Giám đốc, Phòng Tài chính – Kế toán</div>
+  <div>Đơn vị thụ hưởng: <b>{{ doc.supplier_name or doc.supplier }}</b></div>
+  <div>Tài khoản: {{ doc.bank_account_no or '' }} — {{ doc.bank_name or '' }}{% if doc.bank_account_holder %} — chủ TK {{ doc.bank_account_holder }}{% endif %}{% if not doc.bank_verified %} <i>(chưa xác nhận)</i>{% endif %}</div>
+  <div>Nguồn kinh phí: {{ doc.funding_source }}{% if doc.framework_contract %} · Hợp đồng {{ doc.framework_contract }}{% endif %}</div>
+</div>
+{% if doc.request_type == "Thanh toán" %}
+<table class="lines">
+  <thead><tr><th>STT</th><th>Số hóa đơn</th><th>Ngày HĐ</th><th>Hạn TT</th><th>Còn nợ</th><th>Đề nghị trả</th><th>Khấu trừ tạm ứng</th></tr></thead>
+  <tbody>
+  {% for r in doc.invoices %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.invoice_no or r.purchase_invoice }}</td><td class="c">{{ sc_fmt_date(r.invoice_date) }}</td>
+    <td class="c">{{ sc_fmt_date(r.due_date) }}</td><td class="n">{{ sc_fmt_money(r.outstanding) }}</td><td class="n">{{ sc_fmt_money(r.amount_to_pay) }}</td>
+    <td class="n">{{ sc_fmt_money(r.advance_deduct) if r.advance_deduct else '' }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="5" class="n">Tổng đề nghị</td><td class="n">{{ sc_fmt_money(doc.total) }}</td><td class="n">{{ sc_fmt_money(doc.advance_deducted) if doc.advance_deducted else '' }}</td></tr>
+  </tbody>
+</table>
+{% endif %}
+<div class="meta"><b>Số tiền chi: {{ sc_fmt_money(doc.net_total) }} đồng</b>{% if doc.remarks %} · Nội dung: {{ doc.remarks }}{% endif %}</div>
+<div class="meta"><b>Hồ sơ kèm theo:</b>
+  {% for d in doc.docs_checklist %}{{ '☑' if d.attached else '☐' }} {{ d.doc_kind }} {{ d.reference_name or '' }}{{ '; ' if not loop.last }}{% endfor %}</div>
+{{ signatures(["Người đề nghị", "Kế toán trưởng", "Giám đốc"], doc.request_date) }}
+</div>

@@ -1,0 +1,429 @@
+"""F34 — Đề nghị thanh toán và lịch thanh toán.
+
+Đề nghị (SC Payment Request) từ hóa đơn đến hạn, kèm hồ sơ thanh toán tự gom; duyệt F03 (KTT → GĐ); KT tạo phiếu chi
+(SC Payment Entry) từ đề nghị đã duyệt, phân bổ vào hóa đơn; thanh toán một phần giữ phần còn lại (E4).
+Tạm ứng theo hợp đồng (E2) khấu trừ dần bằng phiếu "Khấu trừ tạm ứng" (không phát sinh tiền).
+"""
+
+import csv
+import io
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, getdate, now, nowdate
+
+OPEN_EXCLUDE = ("Đã chi", "Hủy")
+DEDUCT = "Khấu trừ tạm ứng"
+NET = {"Net 30": 30, "Net 60": 60, "Net 90": 90, "COD": 0}
+
+
+# ---------------------------------------------------------------------------
+# Hạn thanh toán hóa đơn
+# ---------------------------------------------------------------------------
+def contract_of_pi(pi):
+    po_items = [r.po_item_ref for r in pi.items if r.get("po_item_ref")]
+    fc = None
+    if po_items:
+        fc = frappe.db.get_value("SC Purchase Order Item", {"name": ["in", po_items], "sc_framework_contract": ["is", "set"]},
+                                 "sc_framework_contract")
+    if not fc and pi.get("purchase_order"):
+        fc = frappe.db.get_value("SC Purchase Order Item", {"parent": pi.purchase_order, "sc_framework_contract": ["is", "set"]},
+                                 "sc_framework_contract")
+    return fc
+
+
+def due_date_for(pi):
+    """Hạn = ngày hóa đơn + thời hạn thanh toán của hợp đồng (mặc định 90) / điều khoản NCC / 30 ngày."""
+    fc = contract_of_pi(pi)
+    days = None
+    if fc:
+        days = frappe.db.get_value("Framework Contract", fc, "sc_payment_terms_days")
+        days = cint(days) if days is not None else 90
+    if days is None and pi.supplier:
+        days = NET.get(frappe.db.get_value("SC Supplier", pi.supplier, "payment_terms") or "")
+    return add_days(pi.invoice_date or nowdate(), 30 if days is None else days)
+
+
+# ---------------------------------------------------------------------------
+# Hóa đơn được chọn
+# ---------------------------------------------------------------------------
+def _receipts_of(pi_name):
+    rows = frappe.db.sql("""SELECT DISTINCT pri.parent FROM `tabSC PI Item` pii
+        JOIN `tabSC Purchase Receipt Item` pri ON pri.name = pii.pr_item_ref WHERE pii.parent = %s""", pi_name)
+    out = [r[0] for r in rows]
+    hdr = frappe.db.get_value("SC Purchase Invoice", pi_name, "purchase_receipt")
+    if hdr and hdr not in out:
+        out.append(hdr)
+    return out
+
+
+def blockers(pi_name):
+    """E1: hóa đơn còn chênh lệch (F33) / bị giữ thanh toán / phiếu nhận thiếu chứng từ (F20)."""
+    pi = frappe.db.get_value("SC Purchase Invoice", pi_name, ["payment_hold", "sc_match_status", "docstatus"], as_dict=True)
+    out = []
+    if not pi or pi.docstatus != 1:
+        out.append(_("chưa submit"))
+        return out
+    if cint(pi.payment_hold):
+        out.append(_("đang giữ thanh toán (đối chiếu ba chiều chưa khớp)"))
+    if pi.sc_match_status == "Chênh lệch":
+        out.append(_("hóa đơn điện tử còn chênh lệch"))
+    miss = [pr for pr in _receipts_of(pi_name)
+            if frappe.db.exists("SC Receipt Doc Checklist", {"parent": pr, "parenttype": "SC Purchase Receipt", "is_blocking": 1, "received": 0})]
+    if miss:
+        out.append(_("phiếu nhận thiếu chứng từ: {0}").format(", ".join(miss)))
+    return out
+
+
+def requested_open(pi_name, exclude=None):
+    """Phần đã đề nghị chưa chi trên các đề nghị đang mở (BR02)."""
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay - i.paid_amount), 0) FROM `tabSC Payment Request Invoice` i
+        JOIN `tabSC Payment Request` r ON r.name = i.parent
+        WHERE i.purchase_invoice = %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s""",
+                                (pi_name, OPEN_EXCLUDE, exclude or ""))[0][0])
+
+
+def advance_available(fc, exclude=None):
+    """Tạm ứng còn khấu trừ được của hợp đồng (đã tạm ứng − đã khấu trừ − đang đề nghị khấu trừ)."""
+    paid, ded = frappe.db.get_value("Framework Contract", fc, ["sc_advance_paid", "sc_advance_deducted"]) or (0, 0)
+    pending = flt(frappe.db.sql("""SELECT COALESCE(SUM(r.advance_deducted), 0) FROM `tabSC Payment Request` r
+        WHERE r.framework_contract = %s AND r.request_type = 'Thanh toán' AND r.docstatus < 2 AND r.status NOT IN %s
+          AND r.name != %s AND NOT EXISTS (SELECT 1 FROM `tabSC Payment Entry` pe WHERE pe.sc_payment_request = r.name
+          AND pe.payment_method = %s AND pe.docstatus = 1)""", (fc, OPEN_EXCLUDE, exclude or "", DEDUCT))[0][0])
+    return flt(paid) - flt(ded) - pending
+
+
+# ---------------------------------------------------------------------------
+# Đề nghị
+# ---------------------------------------------------------------------------
+def validate_request(doc):
+    from supplycore.utils.supplier_docs import check_payment
+    check_payment(doc)  # E3 / F11-BR03
+    if doc.request_type == "Tạm ứng":
+        _validate_advance(doc)
+    else:
+        _validate_invoices(doc)
+    doc.total = flt(doc.advance_amount) if doc.request_type == "Tạm ứng" else sum(flt(r.amount_to_pay) for r in doc.invoices)
+    doc.advance_deducted = 0 if doc.request_type == "Tạm ứng" else sum(flt(r.advance_deduct) for r in doc.invoices)
+    doc.net_total = flt(doc.total) - flt(doc.advance_deducted)
+    if doc.docstatus == 0 and not doc.docs_checklist:
+        fill_docs(doc)
+    if doc.docstatus == 0:
+        sync_status(doc)
+
+
+def _validate_advance(doc):
+    if not doc.framework_contract:
+        frappe.throw(_("Đề nghị tạm ứng phải chọn hợp đồng"))
+    fc = frappe.db.get_value("Framework Contract", doc.framework_contract, ["supplier", "total_value", "sc_advance_pct", "sc_advance_paid"],
+                             as_dict=True)
+    if fc.supplier != doc.supplier:
+        frappe.throw(_("Hợp đồng {0} không thuộc NCC {1}").format(doc.framework_contract, doc.supplier))
+    if doc.invoices:
+        frappe.throw(_("Đề nghị tạm ứng không kèm hóa đơn"))
+    if flt(doc.advance_amount) <= 0:
+        frappe.throw(_("Nhập số tiền tạm ứng"))
+    pending = flt(frappe.db.sql("""SELECT COALESCE(SUM(advance_amount - paid_amount), 0) FROM `tabSC Payment Request`
+        WHERE framework_contract = %s AND request_type = 'Tạm ứng' AND docstatus < 2 AND status NOT IN %s AND name != %s""",
+                                (doc.framework_contract, OPEN_EXCLUDE, doc.name or ""))[0][0])
+    cap = flt(fc.total_value) * flt(fc.sc_advance_pct) / 100 - flt(fc.sc_advance_paid) - pending
+    if flt(doc.advance_amount) > cap + 0.5:
+        frappe.throw(_("Tạm ứng vượt mức cho phép của hợp đồng ({0}% giá trị; còn {1})").format(
+            flt(fc.sc_advance_pct), frappe.format(max(cap, 0), {"fieldtype": "Currency"})), title=_("F34-E2"))
+
+
+def _validate_invoices(doc):
+    if not doc.invoices:
+        frappe.throw(_("Chọn hóa đơn cần thanh toán"))
+    seen = set()
+    for r in doc.invoices:
+        if r.purchase_invoice in seen:
+            frappe.throw(_("Hóa đơn {0} lặp lại").format(r.purchase_invoice))
+        seen.add(r.purchase_invoice)
+        pi = frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice,
+                                 ["supplier", "supplier_invoice_no", "invoice_date", "due_date", "outstanding_amount"], as_dict=True)
+        if not pi or pi.supplier != doc.supplier:
+            frappe.throw(_("Hóa đơn {0} không thuộc NCC {1}").format(r.purchase_invoice, doc.supplier))
+        if doc.docstatus == 0:
+            b = blockers(r.purchase_invoice)
+            if b:  # E1
+                frappe.throw(_("Hóa đơn {0}: {1}").format(r.purchase_invoice, "; ".join(b)), title=_("F34-E1"))
+        r.invoice_no, r.invoice_date, r.due_date = pi.supplier_invoice_no, pi.invoice_date, pi.due_date
+        if doc.docstatus == 0:
+            r.outstanding = flt(pi.outstanding_amount)
+        if flt(r.amount_to_pay) <= 0:
+            frappe.throw(_("Hóa đơn {0}: số đề nghị trả phải > 0").format(r.purchase_invoice))
+        if doc.docstatus == 0 and flt(r.amount_to_pay) > flt(r.outstanding) + 0.5:  # BR01
+            frappe.throw(_("Hóa đơn {0}: đề nghị {1} > còn nợ {2}").format(
+                r.purchase_invoice, frappe.format(r.amount_to_pay, {"fieldtype": "Currency"}),
+                frappe.format(r.outstanding, {"fieldtype": "Currency"})), title=_("F34-BR01"))
+        other = requested_open(r.purchase_invoice, doc.name)
+        if doc.docstatus == 0 and flt(r.amount_to_pay) + other > flt(r.outstanding) + 0.5:  # BR02, AC01
+            frappe.throw(_("Hóa đơn {0} đã có đề nghị đang mở {1}; thêm {2} vượt số còn nợ {3}").format(
+                r.purchase_invoice, frappe.format(other, {"fieldtype": "Currency"}),
+                frappe.format(r.amount_to_pay, {"fieldtype": "Currency"}), frappe.format(r.outstanding, {"fieldtype": "Currency"})),
+                title=_("F34-BR02"))
+        if flt(r.advance_deduct) < 0 or flt(r.advance_deduct) > flt(r.amount_to_pay):
+            frappe.throw(_("Hóa đơn {0}: khấu trừ tạm ứng không hợp lệ").format(r.purchase_invoice))
+    ded = sum(flt(r.advance_deduct) for r in doc.invoices)
+    if ded and doc.docstatus == 0:
+        if not doc.framework_contract:
+            frappe.throw(_("Khấu trừ tạm ứng phải chọn hợp đồng"))
+        avail = advance_available(doc.framework_contract, doc.name)
+        if ded > avail + 0.5:
+            frappe.throw(_("Khấu trừ {0} vượt số tạm ứng còn lại {1}").format(ded, avail))
+
+
+def _step_role(doc):
+    try:
+        steps = json.loads(doc.approval_steps or "[]") if isinstance(doc.approval_steps, str) else (doc.approval_steps or [])
+    except ValueError:
+        steps = []
+    s = next((x for x in steps if cint(x.get("step_no")) == cint(doc.current_step)), None)
+    return (s or {}).get("role")
+
+
+def sync_status(doc, persist=False):
+    if doc.docstatus == 2:
+        st = "Hủy"
+    elif doc.docstatus == 1:
+        paid, total = flt(doc.paid_amount), flt(doc.total)
+        st = "Đã chi" if total and paid >= total - 0.5 else ("Đã chi một phần" if paid > 0 else "Đã duyệt")
+    elif doc.get("approval_status") == "Chờ duyệt":
+        st = "Chờ GĐ" if _step_role(doc) == "SupplyCore Executive" else "Chờ KTT"
+    else:
+        st = "Nháp"
+    if st != doc.status:
+        doc.status = st
+        if persist:
+            doc.db_set("status", st, update_modified=False)
+    return st
+
+
+def on_cancel(doc):
+    if frappe.db.exists("SC Payment Entry", {"sc_payment_request": doc.name, "docstatus": 1}):
+        frappe.throw(_("Đề nghị đã có phiếu chi — hủy phiếu chi trước"))
+    doc.db_set("status", "Hủy")
+
+
+def fill_docs(doc):
+    """(2) Tự đính kèm hồ sơ có sẵn: hóa đơn (XML), phiếu nhập, biên bản kiểm nhập, giao nhận, hợp đồng / phụ lục."""
+    rows, seen = [], set()
+
+    def add(kind, dt, name, attached=1, note=None):
+        if (dt, name) in seen:
+            return
+        seen.add((dt, name))
+        rows.append({"doc_kind": kind, "reference_doctype": dt, "reference_name": name, "attached": attached, "note": note})
+
+    fcs = {doc.framework_contract} if doc.framework_contract else set()
+    for r in doc.invoices:
+        add(_("Hóa đơn"), "SC Purchase Invoice", r.purchase_invoice)
+        ei = frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice, "sc_einvoice")
+        if ei:
+            add(_("Hóa đơn điện tử XML"), "SC E-Invoice Inbox", ei)
+        pi = frappe.get_doc("SC Purchase Invoice", r.purchase_invoice)
+        fc = contract_of_pi(pi)
+        if fc:
+            fcs.add(fc)
+        for pr in _receipts_of(r.purchase_invoice):
+            add(_("Phiếu nhập kho"), "SC Purchase Receipt", pr)
+            rec = frappe.db.get_value("SC Inspection Record Receipt", {"purchase_receipt": pr, "parenttype": "SC Receiving Inspection Record"},
+                                      "parent")
+            add(_("Biên bản kiểm nhập"), "SC Receiving Inspection Record" if rec else "SC Purchase Receipt", rec or pr,
+                1 if rec else 0, None if rec else _("Chưa có biên bản kiểm nhập"))
+            gn = frappe.db.get_value("SC Receipt Doc Checklist", {"parent": pr, "doc_type": "Hóa đơn GTGT hoặc phiếu giao hàng"},
+                                     ["received", "doc_no"], as_dict=True)
+            rows.append({"doc_kind": _("Biên bản / phiếu giao nhận"), "reference_doctype": "SC Purchase Receipt", "reference_name": pr,
+                         "attached": cint(gn.received) if gn else 0, "note": (gn.doc_no if gn else None) or None})
+    for fc in fcs:
+        add(_("Hợp đồng"), "Framework Contract", fc)
+        for am in frappe.get_all("SC Contract Amendment", filters={"framework_contract": fc, "docstatus": 1}, pluck="name"):
+            add(_("Phụ lục hợp đồng"), "SC Contract Amendment", am)
+    doc.set("docs_checklist", rows)
+
+
+# ---------------------------------------------------------------------------
+# Phiếu chi
+# ---------------------------------------------------------------------------
+def _settled(req, pi=None, method=None):
+    cond, args = "", [req]
+    if pi:
+        cond += " AND ref.purchase_invoice = %s"
+        args.append(pi)
+    if method == DEDUCT:
+        cond += " AND pe.payment_method = %s"
+        args.append(DEDUCT)
+    elif method == "cash":
+        cond += " AND pe.payment_method != %s"
+        args.append(DEDUCT)
+    return flt(frappe.db.sql(f"""SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabSC Payment Reference` ref
+        JOIN `tabSC Payment Entry` pe ON pe.name = ref.parent WHERE pe.sc_payment_request = %s AND pe.docstatus = 1{cond}""",
+                                 args)[0][0])
+
+
+def make_payment_entry(doc):
+    """(4) AC02: phiếu chi nháp phân bổ đúng hóa đơn; khấu trừ tạm ứng tách phiếu riêng."""
+    if not ({"SupplyCore Accountant", "System Manager"} & set(frappe.get_roles())):
+        frappe.throw(_("Kế toán lập phiếu chi"), frappe.PermissionError)
+    if doc.docstatus != 1 or doc.status not in ("Đã duyệt", "Đã chi một phần"):
+        frappe.throw(_("Chỉ lập phiếu chi cho đề nghị đã duyệt"))
+    if frappe.db.exists("SC Payment Entry", {"sc_payment_request": doc.name, "docstatus": 0}):
+        frappe.throw(_("Đã có phiếu chi nháp cho đề nghị này"))
+    base = {"doctype": "SC Payment Entry", "supplier": doc.supplier, "payment_date": nowdate(), "sc_payment_request": doc.name,
+            "bank_account": doc.bank_account_no, "remarks": doc.remarks or _("Thanh toán theo đề nghị {0}").format(doc.name)}
+    made = []
+    if doc.request_type == "Tạm ứng":
+        amt = flt(doc.advance_amount) - flt(doc.paid_amount)
+        pe = frappe.get_doc(dict(base, payment_method="Bank Transfer", amount=amt,
+                                 remarks=_("Tạm ứng hợp đồng {0} theo đề nghị {1}").format(doc.framework_contract, doc.name)))
+        pe.flags.ignore_permissions = True
+        pe.insert()
+        return [pe.name]
+    cash_refs, ded_refs = [], []
+    for r in doc.invoices:
+        ded_left = flt(r.advance_deduct) - _settled(doc.name, r.purchase_invoice, DEDUCT)
+        cash_left = flt(r.amount_to_pay) - flt(r.advance_deduct) - _settled(doc.name, r.purchase_invoice, "cash")
+        out = flt(frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice, "outstanding_amount"))
+        if ded_left > 0.5:
+            ded_refs.append({"purchase_invoice": r.purchase_invoice, "allocated_amount": min(ded_left, out)})
+            out -= min(ded_left, out)
+        if cash_left > 0.5 and out > 0.5:
+            cash_refs.append({"purchase_invoice": r.purchase_invoice, "allocated_amount": min(cash_left, out)})
+    for method, refs in ((DEDUCT, ded_refs), ("Bank Transfer", cash_refs)):
+        if not refs:
+            continue
+        pe = frappe.get_doc(dict(base, payment_method=method, amount=sum(x["allocated_amount"] for x in refs), references=refs))
+        pe.flags.ignore_permissions = True
+        pe.insert()
+        made.append(pe.name)
+    if not made:
+        frappe.throw(_("Đề nghị không còn số tiền phải chi"))
+    return made
+
+
+def on_pe_change(pe, method=None):
+    """PE submit / cancel → cập nhật đề nghị (Đã chi một phần / Đã chi) và tạm ứng hợp đồng."""
+    req = pe.get("sc_payment_request")
+    if not req:
+        return
+    doc = frappe.get_doc("SC Payment Request", req)
+    if doc.request_type == "Tạm ứng":
+        paid = flt(frappe.db.sql("""SELECT COALESCE(SUM(amount), 0) FROM `tabSC Payment Entry`
+            WHERE sc_payment_request = %s AND docstatus = 1""", req)[0][0])
+    else:
+        for r in doc.invoices:
+            r.db_set("paid_amount", _settled(req, r.purchase_invoice), update_modified=False)
+        paid = _settled(req)
+    doc.db_set({"paid_amount": paid, "payment_entry": pe.name if pe.docstatus == 1 else doc.payment_entry}, update_modified=False)
+    doc.paid_amount = paid
+    sync_status(doc, persist=True)
+    if doc.framework_contract:
+        _recalc_advance(doc.framework_contract)
+
+
+def _recalc_advance(fc):
+    paid = flt(frappe.db.sql("""SELECT COALESCE(SUM(pe.amount), 0) FROM `tabSC Payment Entry` pe
+        JOIN `tabSC Payment Request` r ON r.name = pe.sc_payment_request
+        WHERE r.framework_contract = %s AND r.request_type = 'Tạm ứng' AND pe.docstatus = 1""", fc)[0][0])
+    ded = flt(frappe.db.sql("""SELECT COALESCE(SUM(pe.amount), 0) FROM `tabSC Payment Entry` pe
+        JOIN `tabSC Payment Request` r ON r.name = pe.sc_payment_request
+        WHERE r.framework_contract = %s AND pe.payment_method = %s AND pe.docstatus = 1""", (fc, DEDUCT))[0][0])
+    frappe.db.set_value("Framework Contract", fc, {"sc_advance_paid": paid, "sc_advance_deducted": ded}, update_modified=False)
+
+
+# ---------------------------------------------------------------------------
+# Lịch thanh toán, ủy nhiệm chi, alert
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def schedule(supplier=None, until=None):
+    """(1) Hóa đơn còn nợ theo NCC, hạn, đã đề nghị, có chọn được không (E1)."""
+    if not frappe.has_permission("SC Purchase Invoice", "read"):
+        frappe.throw(_("Không có quyền xem hóa đơn"), frappe.PermissionError)
+    cond, args = "", {"u": getdate(until) if until else None}
+    if supplier:
+        cond += " AND pi.supplier = %(s)s"
+        args["s"] = supplier
+    if until:
+        cond += " AND pi.due_date <= %(u)s"
+    rows = frappe.db.sql(f"""SELECT pi.name, pi.supplier, s.supplier_name, pi.supplier_invoice_no, pi.invoice_date, pi.due_date,
+            pi.grand_total, pi.outstanding_amount, DATEDIFF(pi.due_date, CURDATE()) AS days_left, s.bank_verified,
+            IFNULL(s.bank_account_no, '') != '' AS has_bank
+        FROM `tabSC Purchase Invoice` pi JOIN `tabSC Supplier` s ON s.name = pi.supplier
+        WHERE pi.docstatus = 1 AND pi.outstanding_amount > 0.5{cond}
+        ORDER BY pi.due_date, pi.supplier""", args, as_dict=True)
+    for r in rows:
+        r.requested = requested_open(r.name)
+        r.available = max(0, flt(r.outstanding_amount) - r.requested)
+        r.blockers = blockers(r.name)
+        if r.has_bank and not cint(r.bank_verified):
+            r.blockers.append(_("TK ngân hàng NCC chưa được KT xác nhận"))
+    return rows
+
+
+@frappe.whitelist(methods=["POST"])
+def create_request(supplier, invoices, funding_source=None):
+    """Từ lịch thanh toán: chọn hóa đơn → đề nghị nháp (đề nghị trả = phần còn có thể đề nghị)."""
+    if not frappe.has_permission("SC Payment Request", "create"):
+        frappe.throw(_("Không có quyền lập đề nghị thanh toán"), frappe.PermissionError)
+    invs = json.loads(invoices) if isinstance(invoices, str) else invoices
+    doc = frappe.get_doc({"doctype": "SC Payment Request", "supplier": supplier, "request_type": "Thanh toán",
+                          "funding_source": funding_source or "Nguồn thu sự nghiệp",
+                          "invoices": [{"purchase_invoice": i, "amount_to_pay": max(0, flt(frappe.db.get_value(
+                              "SC Purchase Invoice", i, "outstanding_amount")) - requested_open(i))} for i in invs]})
+    fcs = {contract_of_pi(frappe.get_doc("SC Purchase Invoice", i)) for i in invs} - {None}
+    if len(fcs) == 1:
+        doc.framework_contract = fcs.pop()
+    doc.insert()
+    return doc.name
+
+
+@frappe.whitelist()
+def export_unc(names):
+    """(5) File ủy nhiệm chi CSV theo cột cấu hình (Tiêu đề=trường)."""
+    names = json.loads(names) if isinstance(names, str) and names.startswith("[") else [n for n in str(names).split(",") if n]
+    spec = frappe.db.get_single_value("SupplyCore Settings", "payment_export_columns") or ""
+    cols = [ln.split("=", 1) for ln in spec.splitlines() if "=" in ln]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow([c[0].strip() for c in cols])
+    for i, n in enumerate(names, 1):
+        d = frappe.get_doc("SC Payment Request", n)
+        if not frappe.has_permission("SC Payment Request", "read", d):
+            frappe.throw(_("Không có quyền"), frappe.PermissionError)
+        if d.docstatus != 1:
+            frappe.throw(_("Đề nghị {0} chưa duyệt").format(n))
+        row = []
+        for _t, field in cols:
+            field = field.strip()
+            v = i if field == "idx" else d.get(field)
+            if field == "remarks" and not v:
+                v = _("Thanh toán HĐ {0} theo đề nghị {1}").format(", ".join(filter(None, (r.invoice_no for r in d.invoices))), d.name)
+            row.append(v if v is not None else "")
+        w.writerow(row)
+    frappe.response["filename"] = f"uy_nhiem_chi_{nowdate()}.csv"
+    frappe.response["filecontent"] = "﻿" + buf.getvalue()
+    frappe.response["type"] = "download"
+
+
+def daily_due_alert(on=None):
+    """Alert invoice_due trước hạn N ngày (mặc định 7) cho kế toán."""
+    d = getdate(on or nowdate())
+    days = cint(frappe.db.get_single_value("SupplyCore Settings", "invoice_due_alert_days") or 7)
+    users = frappe.get_all("Has Role", filters={"role": "SupplyCore Accountant", "parenttype": "User"}, pluck="parent")[:5] or ["Administrator"]
+    n = 0
+    for pi in frappe.get_all("SC Purchase Invoice", filters={"docstatus": 1, "outstanding_amount": [">", 0.5],
+                                                             "due_date": ["between", [d, add_days(d, days)]]},
+                             fields=["name", "supplier", "due_date", "outstanding_amount", "supplier_invoice_no"]):
+        if frappe.db.exists("SC Alert", {"alert_type": "invoice_due", "reference_name": pi.name}):
+            continue
+        for u in users:
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": "invoice_due", "severity": "Warning", "alert_date": now(),
+                            "reference_doctype": "SC Purchase Invoice", "reference_name": pi.name, "assigned_to": u,
+                            "title": _("Hóa đơn {0} của {1} đến hạn {2}").format(pi.supplier_invoice_no or pi.name, pi.supplier,
+                                                                                frappe.format(pi.due_date, {"fieldtype": "Date"}))[:140],
+                            "message": _("Còn nợ {0}").format(frappe.format(pi.outstanding_amount, {"fieldtype": "Currency"}))}
+                           ).insert(ignore_permissions=True)
+        n += 1
+    return n

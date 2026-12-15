@@ -105,8 +105,9 @@
   {
    "fieldname": "due_date",
    "fieldtype": "Date",
-   "label": "Ngày đến hạn",
-   "reqd": 1
+   "label": "Hạn thanh toán",
+   "reqd": 1,
+   "description": "F34: ngày hóa đơn + thời hạn thanh toán của hợp đồng (mặc định 90 ngày) / điều khoản NCC"
   },
   {
    "fieldname": "payment_terms",

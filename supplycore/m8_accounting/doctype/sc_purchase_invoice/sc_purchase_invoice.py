@@ -93,8 +93,9 @@ class SCPurchaseInvoice(Document):
 
     def _auto_due_date(self):
         if not self.due_date:
-            # default 30 ngày
-            self.due_date = add_days(self.invoice_date, 30)
+            # F34: ngày hóa đơn + thời hạn thanh toán của hợp đồng (mặc định 90) / điều khoản NCC / 30 ngày
+            from supplycore.utils.payment_request import due_date_for
+            self.due_date = due_date_for(self)
 
     # ------------------------------------------------------------------
     # 3-way match: PO ↔ PR ↔ PI

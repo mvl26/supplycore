@@ -1,0 +1,35 @@
+"""SC Payment Request."""
+
+import frappe
+from frappe import _
+from frappe.model.document import Document
+
+
+class SCPaymentRequest(Document):
+    def validate(self):
+        from supplycore.utils.payment_request import validate_request
+        validate_request(self)
+
+    def after_approval_set(self):
+        from supplycore.utils.payment_request import sync_status
+        sync_status(self, persist=True)
+
+    def on_submit(self):
+        from supplycore.utils.payment_request import sync_status
+        sync_status(self, persist=True)
+
+    def on_cancel(self):
+        from supplycore.utils.payment_request import on_cancel
+        on_cancel(self)
+
+    @frappe.whitelist()
+    def make_payment_entry(self):
+        from supplycore.utils.payment_request import make_payment_entry
+        names = make_payment_entry(self)
+        return {"payment_entry": names[-1], "payment_entries": names}
+
+    @frappe.whitelist()
+    def refresh_docs(self):
+        from supplycore.utils.payment_request import fill_docs
+        fill_docs(self)
+        self.save()

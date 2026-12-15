@@ -51,3 +51,4 @@ supplycore.patches.v0_6.f26_count_campaign
 supplycore.patches.v0_6.f29_ward_cabinet
 supplycore.patches.v0_6.f32_dept_cost
 supplycore.patches.v0_6.f33_einvoice
+supplycore.patches.v0_6.f34_payment_request

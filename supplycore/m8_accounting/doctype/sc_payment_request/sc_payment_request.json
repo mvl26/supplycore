@@ -1,0 +1,368 @@
+{
+ "actions": [],
+ "autoname": "format:SC-DNTT-{YYYY}-{#####}",
+ "creation": "2026-12-15 15:32:32",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "request_type",
+  "supplier",
+  "supplier_name",
+  "framework_contract",
+  "funding_source",
+  "request_date",
+  "c1",
+  "status",
+  "bank_name",
+  "bank_account_no",
+  "bank_account_holder",
+  "bank_verified",
+  "s2",
+  "invoices",
+  "advance_amount",
+  "total",
+  "advance_deducted",
+  "net_total",
+  "paid_amount",
+  "payment_entry",
+  "s3",
+  "docs_checklist",
+  "remarks",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Đề nghị thanh toán"
+  },
+  {
+   "default": "Thanh toán",
+   "fieldname": "request_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Loại",
+   "options": "Thanh toán\nTạm ứng",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Nhà cung cấp",
+   "options": "SC Supplier",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "supplier.supplier_name",
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "label": "Tên NCC",
+   "read_only": 1
+  },
+  {
+   "fieldname": "framework_contract",
+   "fieldtype": "Link",
+   "label": "Hợp đồng",
+   "options": "Framework Contract"
+  },
+  {
+   "default": "Nguồn thu sự nghiệp",
+   "fieldname": "funding_source",
+   "fieldtype": "Select",
+   "label": "Nguồn kinh phí",
+   "options": "NSNN\nQuỹ BHYT\nNguồn thu sự nghiệp\nKhác",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "request_date",
+   "fieldtype": "Date",
+   "label": "Ngày lập",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ KTT\nChờ GĐ\nĐã duyệt\nĐã chi một phần\nĐã chi\nHủy",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "supplier.bank_name",
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Ngân hàng",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "supplier.bank_account_no",
+   "fieldname": "bank_account_no",
+   "fieldtype": "Data",
+   "label": "Số tài khoản",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "supplier.bank_account_holder",
+   "fieldname": "bank_account_holder",
+   "fieldtype": "Data",
+   "label": "Chủ tài khoản",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "supplier.bank_verified",
+   "fieldname": "bank_verified",
+   "fieldtype": "Check",
+   "label": "TK đã được KT xác nhận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Hóa đơn đề nghị thanh toán"
+  },
+  {
+   "fieldname": "invoices",
+   "fieldtype": "Table",
+   "label": "Hóa đơn",
+   "options": "SC Payment Request Invoice"
+  },
+  {
+   "depends_on": "eval:doc.request_type=='Tạm ứng'",
+   "fieldname": "advance_amount",
+   "fieldtype": "Currency",
+   "label": "Số tiền tạm ứng",
+   "options": "VND"
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tổng đề nghị",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "advance_deducted",
+   "fieldtype": "Currency",
+   "label": "Khấu trừ tạm ứng",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "net_total",
+   "fieldtype": "Currency",
+   "label": "Số tiền chi",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Đã chi",
+   "no_copy": 1,
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "payment_entry",
+   "fieldtype": "Link",
+   "label": "Phiếu chi gần nhất",
+   "no_copy": 1,
+   "options": "SC Payment Entry",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Hồ sơ thanh toán"
+  },
+  {
+   "fieldname": "docs_checklist",
+   "fieldtype": "Table",
+   "label": "Hồ sơ",
+   "options": "SC Payment Request Doc"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Nội dung thanh toán"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Payment Request",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 15:32:32",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC Payment Request",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "supplier_name",
+ "track_changes": 1
+}

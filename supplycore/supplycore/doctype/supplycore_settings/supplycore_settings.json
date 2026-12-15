@@ -68,6 +68,8 @@
   "einvoice_price_tolerance",
   "einvoice_email_account",
   "require_receipt_for_invoice",
+  "payment_export_columns",
+  "invoice_due_alert_days",
   "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
@@ -778,10 +780,22 @@
    "fieldname": "einvoice_service_groups",
    "fieldtype": "Small Text",
    "label": "Nhóm hàng dịch vụ không cần phiếu nhận (mỗi dòng một nhóm)"
+  },
+  {
+   "fieldname": "payment_export_columns",
+   "fieldtype": "Small Text",
+   "label": "Cột file ủy nhiệm chi (F34, mỗi dòng: Tiêu đề=trường)",
+   "default": "STT=idx\nĐơn vị thụ hưởng=bank_account_holder\nSố tài khoản=bank_account_no\nNgân hàng=bank_name\nSố tiền=net_total\nNội dung=remarks"
+  },
+  {
+   "fieldname": "invoice_due_alert_days",
+   "fieldtype": "Int",
+   "label": "Cảnh báo hóa đơn đến hạn trước (ngày, F34)",
+   "default": "7"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 15:25:19",
+ "modified": "2026-12-15 15:32:32",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

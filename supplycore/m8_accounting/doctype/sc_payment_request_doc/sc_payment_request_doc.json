@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:32:32",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "doc_kind",
+  "reference_doctype",
+  "reference_name",
+  "attached",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "doc_kind",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Loại tài liệu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Loại chứng từ",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Chứng từ",
+   "options": "reference_doctype",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "attached",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Có"
+  },
+  {
+   "columns": 3,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:32:32",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC Payment Request Doc",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

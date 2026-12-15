@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request',
 ])
 
 export function isSubmittable(doctype) {
@@ -1003,3 +1003,13 @@ DT['SC Supplier Item Alias'] = {
   listFields: ['name', 'supplier', 'seller_item_name', 'item', 'hits'],
 }
 Object.assign(STATUS_BADGE, { 'Đã khớp': 'sc-badge-info', 'Chênh lệch': 'sc-badge-warning', 'Đã tạo hóa đơn': 'sc-badge-success', 'Từ chối': 'sc-badge-critical' })
+DT['SC Payment Request'] = {
+  module: 'm8', label: 'Đề nghị thanh toán', icon: 'banknote',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'supplier_name', label: 'NCC' }, { key: 'request_type', label: 'Loại' },
+    { key: 'request_date', label: 'Ngày', type: 'date' }, { key: 'net_total', label: 'Số tiền chi', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'supplier_name', 'request_type', 'request_date', 'net_total', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Chờ KTT': 'sc-badge-warning', 'Chờ GĐ': 'sc-badge-warning', 'Đã chi một phần': 'sc-badge-info', 'Đã chi': 'sc-badge-success', 'Hủy': 'sc-badge-neutral' })

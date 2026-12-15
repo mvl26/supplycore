@@ -22,6 +22,10 @@
   "remaining_value",
   "column_break_2",
   "payment_terms",
+  "sc_payment_terms_days",
+  "sc_advance_pct",
+  "sc_advance_paid",
+  "sc_advance_deducted",
   "delivery_terms",
   "award_decision",
   "tender_package",
@@ -516,6 +520,33 @@
    "label": "Ngày thanh lý",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "sc_payment_terms_days",
+   "fieldtype": "Int",
+   "label": "Thời hạn thanh toán (ngày, F34)",
+   "default": "90"
+  },
+  {
+   "fieldname": "sc_advance_pct",
+   "fieldtype": "Percent",
+   "label": "Tỷ lệ tạm ứng tối đa (%)"
+  },
+  {
+   "fieldname": "sc_advance_paid",
+   "fieldtype": "Currency",
+   "label": "Đã tạm ứng",
+   "options": "VND",
+   "read_only": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "sc_advance_deducted",
+   "fieldtype": "Currency",
+   "label": "Đã khấu trừ tạm ứng",
+   "options": "VND",
+   "read_only": 1,
+   "allow_on_submit": 1
   }
  ],
  "permissions": [
@@ -587,7 +618,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:28:14",
+ "modified": "2026-12-15 15:32:32",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

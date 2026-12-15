@@ -21,6 +21,9 @@ class SCPaymentEntry(Document):
             self.status = "Draft"
 
     def before_submit(self):
+        # F34: phiếu chi lập từ đề nghị thanh toán đã duyệt (KTT, GĐ) → không duyệt lại
+        if self.get("sc_payment_request") and frappe.db.get_value("SC Payment Request", self.sc_payment_request, "docstatus") == 1:
+            self.flags.ignore_approval = True
         # F03-BR01: người duyệt theo SC Approval Rule (supplycore.utils.approval.before_submit)
         # UC-25 ngoại lệ: bank balance warning (không block)
         self._check_bank_balance()
@@ -45,9 +48,17 @@ class SCPaymentEntry(Document):
     # ------------------------------------------------------------------
     def _compute_allocated_total(self):
         self.allocated_total = sum(flt(r.allocated_amount) for r in self.references)
+        if self._is_advance():  # F34-E2: tạm ứng theo hợp đồng, chưa có hóa đơn
+            return
+        if not self.references:
+            frappe.throw(_("Chọn hóa đơn cần thanh toán (bảng phân bổ)"))
         if self.docstatus == 1 and abs(flt(self.amount) - flt(self.allocated_total)) > 0.01:
             frappe.throw(_("Tổng phân bổ ({0}) ≠ Số tiền thanh toán ({1})").format(
                 self.allocated_total, self.amount))
+
+    def _is_advance(self):
+        return bool(self.get("sc_payment_request")) and not self.references and frappe.db.get_value(
+            "SC Payment Request", self.sc_payment_request, "request_type") == "Tạm ứng"
 
     def _validate_references(self):
         """Verify mỗi PI thuộc đúng supplier + outstanding ≥ allocated + không hold."""
@@ -107,6 +118,8 @@ class SCPaymentEntry(Document):
               Cr 1121 Tiền gửi NH (Bank Transfer) hoặc 1111 (Cash)
         """
         from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
+        if self.payment_method == "Khấu trừ tạm ứng":  # F34-E2: bù trừ công nợ với khoản đã tạm ứng, không chi tiền
+            return
         acc_payable = _resolve_account("331")
         acc_bank = _resolve_account("1121") if self.payment_method == "Bank Transfer" else _resolve_account("1111")
 
@@ -124,6 +137,9 @@ class SCPaymentEntry(Document):
                 "voucher_detail_no": ref.name,
                 "remarks": f"PE {self.name} — clear PI {ref.purchase_invoice}",
             })
+        if self._is_advance():  # F34-E2: tạm ứng → Dr 331 (trả trước người bán)
+            entries.append({"account": acc_payable, "debit": flt(self.amount), "party_type": "SC Supplier", "party": self.supplier,
+                            "remarks": f"PE {self.name} — tạm ứng theo {self.sc_payment_request}"})
         # Cr bank/cash — 1 entry tổng
         entries.append({
             "account": acc_bank, "credit": flt(self.amount),

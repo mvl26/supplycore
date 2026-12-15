@@ -6,6 +6,15 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F34: đề nghị thanh toán ===
+  'SC Payment Request': [
+    { method: 'refresh_docs', label: 'Gom lại hồ sơ thanh toán', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
+    { method: 'make_payment_entry', label: 'Lập phiếu chi', icon: 'banknote', variant: 'primary',
+      when: (d) => d.docstatus === 1 && ['Đã duyệt', 'Đã chi một phần'].includes(d.status),
+      navigateOnSuccess: { type: 'doc', dt: 'SC Payment Entry', from: 'payment_entry' } },
+    { method: 'export_unc', label: 'Xuất ủy nhiệm chi (CSV)', icon: 'download', variant: 'secondary', when: (d) => d.docstatus === 1,
+      download: (d) => `/api/method/supplycore.utils.payment_request.export_unc?names=${encodeURIComponent(d.name)}` },
+  ],
   // === F33: hóa đơn điện tử ===
   'SC E-Invoice Inbox': [
     { method: 'rematch', label: 'Đối chiếu lại', icon: 'refresh-ccw', variant: 'primary', when: (d) => ['Mới', 'Chênh lệch'].includes(d.status) },
