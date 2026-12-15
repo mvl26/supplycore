@@ -113,7 +113,7 @@ def prepare_po(doc, method=None):
             r.sc_contract_rate = None
     # một hợp đồng duy nhất → điền header (tương thích báo cáo cũ dùng framework_contract)
     fcs = {r.sc_framework_contract for r in doc.items if r.sc_framework_contract}
-    if len(fcs) == 1 and not doc.get("framework_contract"):
+    if len(fcs) == 1 and not doc.get("framework_contract") and _law():
         doc.framework_contract = fcs.pop()
 
 
@@ -191,7 +191,10 @@ def _warn_off_contract_limit(doc):
 
 
 def before_submit_po(doc, method=None):
-    """BR01: không submit PO có dòng thiếu nguồn (trừ Khẩn cấp)."""
+    """BR01: không submit PO có dòng thiếu nguồn (trừ Khẩn cấp). E5 / F01-AC02: không áp Luật Đấu thầu (bệnh viện tư)
+    → PO không gắn nguồn vẫn submit được."""
+    if not _law():
+        return
     bad = [r for r in doc.items if r.sc_source_type == UNKNOWN
            or (r.sc_source_type == CONTRACT and not r.sc_fc_item)
            or (r.sc_source_type == QUOTE and not r.sc_quotation_item)]
