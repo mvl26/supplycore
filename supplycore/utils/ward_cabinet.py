@@ -256,7 +256,7 @@ def _guard(cabinet, items, on=None):
     par, pm = par_map(cabinet, on)
     bad = sorted({r.item for r in items if r.item and r.item not in pm})
     if bad:
-        frappe.throw(_("Tủ trực {0}: {1} không có trong cơ số đang hiệu lực{2}").format(
+        frappe.throw(_("{0}: {1} không có trong cơ số tủ trực đang hiệu lực{2}").format(
             cabinet, ", ".join(bad[:10]), "" if par else _(" (tủ chưa có cơ số)")), title=_("F29-BR01"))
 
 

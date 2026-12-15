@@ -88,7 +88,7 @@ _APPROVAL_EVENTS = {
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
             "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign",
-            "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation"):
+            "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -143,6 +143,11 @@ _ev = doc_events.setdefault("SC Purchase Invoice", {})
 _cur = _ev.get("before_submit")
 _ev["before_submit"] = ["supplycore.utils.einvoice.pi_before_submit"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
 
+# F10-BR01: phân loại VEN chỉ đổi qua đợt rà soát
+_ev = doc_events.setdefault("SC Item", {})
+_cur = _ev.get("validate")
+_ev["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.ven.item_validate"]
+
 # F34: phiếu chi → cập nhật đề nghị thanh toán (Đã chi một phần / Đã chi), tạm ứng hợp đồng
 _ev = doc_events.setdefault("SC Payment Entry", {})
 for _e in ("on_submit", "on_cancel"):
@@ -164,6 +169,7 @@ scheduler_events = {
         "supplycore.utils.ward_cabinet.daily_replenish",  # F29
         "supplycore.utils.dept_cost.daily_budget_check",  # F32-BR03
         "supplycore.utils.payment_request.daily_due_alert",  # F34: invoice_due
+        "supplycore.utils.ven.daily_check",  # F10-E1/E2: hàng V dưới dự trữ an toàn / không có hợp đồng
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
         "supplycore.m3_receiving.tasks.check_return_responses",

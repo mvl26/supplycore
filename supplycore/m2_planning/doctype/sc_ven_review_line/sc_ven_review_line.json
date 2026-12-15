@@ -1,0 +1,94 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:10:15",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "item_group",
+  "current_class",
+  "suggested_class",
+  "proposed_class",
+  "safety_stock_days",
+  "reason"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item.item_group",
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Nhóm",
+   "options": "SC Item Group",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "current_class",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Hiện tại",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "suggested_class",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Gợi ý",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "proposed_class",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Đề xuất",
+   "options": "\nV\nE\nN",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "description": "Trống: theo mức VEN",
+   "fieldname": "safety_stock_days",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Dự trữ (ngày)"
+  },
+  {
+   "columns": 2,
+   "fieldname": "reason",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Lý do"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:10:15",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC VEN Review Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

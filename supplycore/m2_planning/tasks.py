@@ -17,6 +17,9 @@ def check_reorder_levels():
 
     # 1. Find all (item, warehouse) where reorder set + below threshold
     pairs = _find_reorder_candidates()
+    # F10-BR02: vật tư không có mức đặt hàng cố định → số ngày dự trữ × tiêu hao bình quân ngày 90 ngày
+    from supplycore.utils.ven import day_based_candidates
+    pairs += day_based_candidates()
 
     if not pairs:
         return {"checked": 0, "drafts_created": 0}

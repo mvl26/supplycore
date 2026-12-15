@@ -36,6 +36,10 @@
   "valuation_method",
   "section_planning",
   "safety_stock",
+  "sc_ven_class",
+  "sc_ven_approved_on",
+  "sc_ven_review",
+  "sc_safety_stock_days",
   "reorder_level",
   "max_stock",
   "column_break_planning",
@@ -636,6 +640,35 @@
    "fieldtype": "Check",
    "label": "Quản lý số seri (hàng cấy ghép) — F22",
    "default": "0"
+  },
+  {
+   "fieldname": "sc_ven_class",
+   "fieldtype": "Select",
+   "label": "Phân loại VEN",
+   "options": "Chưa phân loại\nV\nE\nN",
+   "default": "Chưa phân loại",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "V sống còn · E thiết yếu · N không thiết yếu. Chỉ đổi qua đợt rà soát VEN (F10)"
+  },
+  {
+   "fieldname": "sc_ven_approved_on",
+   "fieldtype": "Date",
+   "label": "Ngày duyệt VEN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_ven_review",
+   "fieldtype": "Link",
+   "label": "Đợt rà soát VEN",
+   "options": "SC VEN Review",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_safety_stock_days",
+   "fieldtype": "Int",
+   "label": "Dự trữ an toàn (ngày tiêu hao)",
+   "description": "Dùng khi vật tư không có mức đặt hàng cố định: ngưỡng = số ngày × tiêu hao bình quân ngày 90 ngày gần nhất"
   }
  ],
  "permissions": [
@@ -701,7 +734,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:53:59",
+ "modified": "2026-12-15 16:10:15",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

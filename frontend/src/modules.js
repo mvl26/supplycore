@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review',
 ])
 
 export function isSubmittable(doctype) {
@@ -155,11 +155,12 @@ export const DT = {
       { key: 'item_type', label: 'Loại hàng' },
       { key: 'registration_status', label: 'Số lưu hành', type: 'badge' },
       { key: 'has_batch_no', label: 'Có lô', type: 'check' },
+      { key: 'sc_ven_class', label: 'VEN', type: 'badge', badgeMap: { V: 'sc-badge-critical', E: 'sc-badge-warning', N: 'sc-badge-neutral', 'Chưa phân loại': 'sc-badge-neutral' } },
       { key: 'safety_stock', label: 'Tồn an toàn', type: 'int', align: 'right' },
       { key: 'disabled', label: 'Vô hiệu', type: 'check' },
     ],
     listFields: ['name', 'item_code', 'item_name', 'item_group', 'uom', 'item_type', 'registration_status',
-                  'is_stock_item', 'has_batch_no', 'safety_stock', 'reorder_level', 'disabled'],
+                  'is_stock_item', 'has_batch_no', 'sc_ven_class', 'safety_stock', 'reorder_level', 'disabled'],
   },
   'SC Item Group': {
     module: 'm0', label: 'Nhóm vật tư', icon: 'folder',
@@ -1023,3 +1024,12 @@ DT['SC Supplier Reconciliation'] = {
   listFields: ['name', 'supplier_name', 'to_date', 'closing', 'difference', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Đã gửi NCC': 'sc-badge-info', 'NCC đã xác nhận': 'sc-badge-success', 'Có chênh lệch': 'sc-badge-warning', 'Đã chốt': 'sc-badge-success', 'Đã thay thế': 'sc-badge-neutral' })
+DT['SC VEN Review'] = {
+  module: 'm0', label: 'Rà soát VEN', icon: 'layers',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'title', label: 'Nội dung' }, { key: 'review_date', label: 'Ngày', type: 'date' },
+    { key: 'summary', label: 'Thay đổi' }, { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'title', 'review_date', 'summary', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Đã áp dụng': 'sc-badge-success' })

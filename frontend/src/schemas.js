@@ -25,6 +25,9 @@ export const FORM_SCHEMAS = {
         { name: 'sc_serial_tracked', label: 'Quản lý số seri (hàng cấy ghép)', type: 'Check' },
         { name: 'has_bhyt', label: 'Có BHYT', type: 'Check' },
         { name: 'safety_stock', label: 'Tồn kho an toàn', type: 'Float' },
+        { name: 'sc_ven_class', label: 'Phân loại VEN', type: 'Data', readonly: true, hint: 'Chỉ đổi qua đợt rà soát VEN' },
+        { name: 'sc_safety_stock_days', label: 'Dự trữ an toàn (ngày tiêu hao)', type: 'Int', hint: 'Dùng khi không đặt mức đặt hàng cố định' },
+        { name: 'sc_ven_review', label: 'Đợt rà soát VEN', type: 'Link', linkTo: 'SC VEN Review', readonly: true },
         { name: 'reorder_level', label: 'Mức tái đặt', type: 'Float' },
         { name: 'disabled', label: 'Vô hiệu hoá', type: 'Check' },
       ]},
@@ -235,6 +238,34 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F10 — Rà soát VEN
+  'SC VEN Review': {
+    sections: [
+      { title: 'Đợt rà soát VEN', fields: [
+        { name: 'title', label: 'Nội dung', type: 'Data', required: true },
+        { name: 'review_date', label: 'Ngày rà soát', type: 'Date', required: true, default: 'today' },
+        { name: 'council', label: 'Hội đồng (thành phần)', type: 'Small Text' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'filter_item_group', label: 'Lọc nhóm hàng', type: 'Link', linkTo: 'SC Item Group' },
+        { name: 'filter_only_unclassified', label: 'Chỉ vật tư chưa phân loại', type: 'Check', default: 1 },
+        { name: 'minutes', label: 'Biên bản họp hội đồng', type: 'Attach' },
+        { name: 'summary', label: 'Tóm tắt thay đổi', type: 'Small Text', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'lines', label: 'Vật tư (V sống còn · E thiết yếu · N không thiết yếu)',
+        columns: [
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true, width: '18%' },
+          { name: 'item_name', label: 'Tên', type: 'Data', readonly: true, width: '22%' },
+          { name: 'current_class', label: 'Hiện tại', type: 'Data', readonly: true, width: '10%' },
+          { name: 'suggested_class', label: 'Gợi ý', type: 'Data', readonly: true, width: '7%' },
+          { name: 'proposed_class', label: 'Đề xuất', type: 'Select', options: ['', 'V', 'E', 'N'], required: true, width: '9%' },
+          { name: 'safety_stock_days', label: 'Dự trữ (ngày)', type: 'Int', width: '10%' },
+          { name: 'reason', label: 'Lý do', type: 'Data', width: '24%' },
+        ] },
+    ],
+  },
+
   // F35 — Đối chiếu công nợ NCC
   'SC Supplier Reconciliation': {
     sections: [

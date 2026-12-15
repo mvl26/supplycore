@@ -563,7 +563,10 @@ const fieldGroups = computed(() => {
   if (!doc.value) return { main: [], items: [] }
   const main = [], items = []
   const skip = new Set(['doctype', 'docstatus', 'owner', 'creation', 'modified', 'modified_by',
-    'idx', 'parent', 'parentfield', 'parenttype', '_user_tags', '_comments', '_assign', '_liked_by', 'name'])
+    'idx', 'parent', 'parentfield', 'parenttype', '_user_tags', '_comments', '_assign', '_liked_by', 'name',
+    // F03: thông tin duyệt hiển thị ở thẻ Phê duyệt; token link NCC không hiển thị
+    'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
+    'sc_ack_token', 'sc_ack_token_expires'])
   for (const [k, v] of Object.entries(doc.value)) {
     if (skip.has(k)) continue
     if (Array.isArray(v)) items.push({ key: k, value: v })

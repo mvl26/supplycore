@@ -70,6 +70,10 @@
   "require_receipt_for_invoice",
   "payment_export_columns",
   "invoice_due_alert_days",
+  "ven_days_v",
+  "ven_days_e",
+  "ven_days_n",
+  "ven_v_keywords",
   "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
@@ -792,10 +796,34 @@
    "fieldtype": "Int",
    "label": "Cảnh báo hóa đơn đến hạn trước (ngày, F34)",
    "default": "7"
+  },
+  {
+   "fieldname": "ven_days_v",
+   "fieldtype": "Int",
+   "label": "Dự trữ an toàn hàng V (ngày, F10)",
+   "default": "30"
+  },
+  {
+   "fieldname": "ven_days_e",
+   "fieldtype": "Int",
+   "label": "Dự trữ an toàn hàng E (ngày)",
+   "default": "15"
+  },
+  {
+   "fieldname": "ven_days_n",
+   "fieldtype": "Int",
+   "label": "Dự trữ an toàn hàng N (ngày)",
+   "default": "7"
+  },
+  {
+   "fieldname": "ven_v_keywords",
+   "fieldtype": "Small Text",
+   "label": "Nhóm hàng gợi ý mức V (từ khóa, mỗi dòng một)",
+   "default": "hồi sức\nmáu\nlọc máu\ncấp cứu\ngây mê\nthở"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 15:32:32",
+ "modified": "2026-12-15 16:10:15",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

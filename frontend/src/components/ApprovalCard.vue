@@ -32,6 +32,8 @@ const ACTION_ICON = { 'Trình duyệt': 'send', 'Duyệt': 'check-circle', 'Từ
 const ROLE_LABEL = {
   'SupplyCore Manager': 'Quản lý (QL)', 'SupplyCore Executive': 'Giám đốc (GĐ)',
   'SupplyCore Accountant': 'Kế toán', 'SupplyCore Purchaser': 'Mua sắm',
+  'SupplyCore Council Member': 'Hội đồng', 'SupplyCore Storekeeper': 'Thủ kho', 'SupplyCore Ward Staff': 'Điều dưỡng khoa',
+  'QC Officer': 'Kiểm nhập (QC)', 'SupplyCore Auditor': 'Kiểm soát',
 }
 const roleLabel = (r) => ROLE_LABEL[r] || r
 

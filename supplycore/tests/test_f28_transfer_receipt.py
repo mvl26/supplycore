@@ -16,7 +16,7 @@ class TestF28TransferReceipt(FrappeTestCase):
             frappe.db.set_single_value("SupplyCore Settings", k, v)
         frappe.cache.delete_value("supplycore:settings")
         self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
-        self.dept = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Department", "is_group": 0})
+        self.dept = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Department", "is_group": 0, "sc_is_ward_cabinet": 0})
         src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
         pr = frappe.copy_doc(src)
         pr.posting_date, pr.to_warehouse, pr.qc_required, pr.docstatus = today(), self.store, 0, 0

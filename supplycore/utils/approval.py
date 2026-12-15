@@ -23,7 +23,9 @@ LOG_SUBMIT, LOG_APPROVE, LOG_REJECT, LOG_RESET = "Trình duyệt", "Duyệt", "T
 ALERT_TYPE = "approval_overdue"
 
 MANAGER, EXECUTIVE = "SupplyCore Manager", "SupplyCore Executive"
-ROLE_LABELS = {MANAGER: "Quản lý (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán"}
+ROLE_LABELS = {MANAGER: "Quản lý (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán",
+               "SupplyCore Purchaser": "Mua sắm", "SupplyCore Council Member": "Hội đồng", "SupplyCore Storekeeper": "Thủ kho",
+               "SupplyCore Ward Staff": "Điều dưỡng khoa", "QC Officer": "Kiểm nhập (QC)"}
 
 
 def role_label(role):
@@ -58,6 +60,7 @@ REGISTRY = {
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
                             "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+    "SC VEN Review": {"label": "Đợt rà soát VEN", "auto_submit": True},  # F10: Hội đồng duyệt
     "SC Supplier Reconciliation": {"label": "Biên bản đối chiếu công nợ", "amount": "closing", "auto_submit": True,
                                    "party": "supplier"},  # F35: KTT ký
     "SC Payment Request": {"label": "Đề nghị thanh toán", "amount": "total", "auto_submit": True, "party": "supplier"},  # F34
