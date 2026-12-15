@@ -23,24 +23,33 @@ doc_events = {
         "on_update": "supplycore.utils.scope.on_warehouse_update",  # F02-BR02
     },
     "SC Purchase Receipt": {
-        "validate": "supplycore.utils.legal.block_lines",  # F06-BR01
+        "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
+        "validate": ["supplycore.utils.legal.block_lines",  # F06-BR01
+                     "supplycore.utils.item_master.check_doc_storage"],  # F08-BR04
         "before_submit": "supplycore.utils.legal.block_lines_on_submit",
     },
     "SC Item": {
         "validate": ["supplycore.utils.legal.validate_item",  # F06
-                     "supplycore.utils.bhyt_catalog.validate_item"],  # F07
+                     "supplycore.utils.bhyt_catalog.validate_item",  # F07
+                     "supplycore.utils.item_master.validate_item"],  # F08
     },
     "Release Order": {
         "validate": "supplycore.utils.legal.block_lines",  # F06-BR01/BR02
     },
     "SC Stock Entry": {
         # Logic FEFO + SLE đã nằm trong sc_stock_entry.py controller
+        "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
+        "validate": "supplycore.utils.item_master.check_doc_storage",  # F08-BR04
     },
     "SC Quality Inspection": {
         # Logic rollup PR.qc_status đã nằm trong sc_quality_inspection.py controller
     },
     "SC Batch": {
         "after_insert": "supplycore.m5_fefo.api.fefo_picker.register_batch",
+        "validate": "supplycore.utils.item_master.validate_batch_doc",  # F08-BR01
+    },
+    "Bin Location": {
+        "validate": "supplycore.utils.item_master.bin_validate",  # F08: đồng bộ nhiệt độ từ điều kiện bảo quản
     },
 }
 
@@ -56,6 +65,7 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt
 for _dt in ("SC Purchase Order", "SC Material Request"):
+    doc_events[_dt]["before_validate"] = "supplycore.utils.item_master.set_stock_qty"  # F08-BR03
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (_v if isinstance(_v, list) else [_v])
 

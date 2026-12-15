@@ -108,6 +108,7 @@ TRACKED_DOCTYPES: list[str] = [
     "SC User Scope", "SC Approval Rule", "SC Approval Delegation",
     "SC Council",
     "SC Code Format Rule",
+    "SC Storage Condition",
 ]
 
 

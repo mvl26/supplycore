@@ -661,3 +661,16 @@ DT['SC Code Format Rule'] = {
   ],
   listFields: ['name', 'code_field', 'regex', 'effective_from', 'effective_to', 'enabled'],
 }
+
+// F08 — điều kiện bảo quản
+DT['SC Storage Condition'] = {
+  module: 'm0', label: 'Điều kiện bảo quản', icon: 'thermometer',
+  listColumns: [
+    { key: 'name', label: 'Điều kiện' },
+    { key: 'temp_min', label: 'Từ (°C)', align: 'right' },
+    { key: 'temp_max', label: 'Đến (°C)', align: 'right' },
+    { key: 'cold_chain', label: 'Dây chuyền lạnh', type: 'check' },
+    { key: 'protect_from_light', label: 'Tránh sáng', type: 'check' },
+  ],
+  listFields: ['name', 'temp_min', 'temp_max', 'humidity_max', 'cold_chain', 'protect_from_light'],
+}

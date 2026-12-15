@@ -13,6 +13,9 @@ from frappe.model.document import Document
 from frappe.utils import flt, getdate, today
 
 
+from supplycore.utils.item_master import stock_qty as _sq  # F08-BR03: sổ kho theo ĐVT gốc
+
+
 def _source_valuation(item, warehouse, batch=None):
     """Đơn giá tồn kho nguồn của 1 item/lô — Moving Average từ SLE.
 
@@ -139,8 +142,8 @@ class SCStockEntry(Document):
             if (flt(row.valuation_rate) <= 0
                     and self.entry_type in ("Material Transfer", "Material Issue")):
                 row.valuation_rate = _source_valuation(row.item, self.from_warehouse, row.batch)
-            row.amount = flt(row.qty) * flt(row.valuation_rate)
-            total_qty += flt(row.qty)
+            row.amount = _sq(row) * flt(row.valuation_rate)  # F08-BR03: đơn giá theo ĐVT gốc
+            total_qty += _sq(row)
             total_value += flt(row.amount)
             # Batch phải thuộc đúng item
             if row.batch:
@@ -273,7 +276,7 @@ class SCStockEntry(Document):
             if self.entry_type == "Material Receipt":
                 SCStockLedgerEntry.post(
                     item=row.item, warehouse=self.to_warehouse,
-                    qty_change=flt(row.qty), valuation_rate=flt(row.valuation_rate),
+                    qty_change=_sq(row), valuation_rate=flt(row.valuation_rate),
                     voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
                     batch=row.batch, bin_location=row.target_bin,
                     posting_date=self.posting_date, posting_time=self.posting_time,
@@ -281,7 +284,7 @@ class SCStockEntry(Document):
             elif self.entry_type == "Material Issue":
                 SCStockLedgerEntry.post(
                     item=row.item, warehouse=self.from_warehouse,
-                    qty_change=-flt(row.qty), valuation_rate=flt(row.valuation_rate),
+                    qty_change=-_sq(row), valuation_rate=flt(row.valuation_rate),
                     voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
                     batch=row.batch, bin_location=row.source_bin,
                     posting_date=self.posting_date, posting_time=self.posting_time,
@@ -289,14 +292,14 @@ class SCStockEntry(Document):
             elif self.entry_type == "Material Transfer":
                 SCStockLedgerEntry.post(
                     item=row.item, warehouse=self.from_warehouse,
-                    qty_change=-flt(row.qty), valuation_rate=flt(row.valuation_rate),
+                    qty_change=-_sq(row), valuation_rate=flt(row.valuation_rate),
                     voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
                     batch=row.batch, bin_location=row.source_bin,
                     posting_date=self.posting_date, posting_time=self.posting_time,
                 )
                 SCStockLedgerEntry.post(
                     item=row.item, warehouse=self.to_warehouse,
-                    qty_change=flt(row.qty), valuation_rate=flt(row.valuation_rate),
+                    qty_change=_sq(row), valuation_rate=flt(row.valuation_rate),
                     voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
                     batch=row.batch, bin_location=row.target_bin,
                     posting_date=self.posting_date, posting_time=self.posting_time,
@@ -346,7 +349,7 @@ class SCStockEntry(Document):
         demand = {}
         for row in self.items:
             key = (row.item, row.batch or None)
-            demand[key] = demand.get(key, 0) + flt(row.qty)
+            demand[key] = demand.get(key, 0) + _sq(row)
 
         for (item, batch), need in demand.items():
             avail = SCStockLedgerEntry.get_available_qty(item, self.from_warehouse, batch)

@@ -41,6 +41,7 @@ const router = createRouter({
     { path: '/putaway', name: 'putaway', component: Putaway, meta: { title: 'Phiếu xếp hàng', requireFeature: 'putaway' } },
     { path: '/list/:dt', name: 'docList', component: DocList, meta: { title: 'Danh sách', requireDoctype: true } },
     { path: '/doc/:dt/:name', name: 'docView', component: DocView, meta: { title: 'Chi tiết', requireDoctype: true } },
+    { path: '/item-review', name: 'itemReview', component: () => import('./pages/ItemReview.vue'), meta: { title: 'Rà soát danh mục' } },
     { path: '/bhyt-catalog', name: 'bhytCatalog', component: () => import('./pages/BhytCatalog.vue'), meta: { title: 'Xuất danh mục BHYT' } },
     { path: '/approvals', name: 'approvals', component: MyApprovals, meta: { title: 'Chờ tôi duyệt' } },
     { path: '/settings', name: 'settings', component: Settings, meta: { title: 'Cấu hình hệ thống', requireFeature: 'settings' } },

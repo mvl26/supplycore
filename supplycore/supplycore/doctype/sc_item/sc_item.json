@@ -28,6 +28,9 @@
   "buy_uom",
   "use_uom",
   "uom_conversion_factor",
+  "section_uom_conversions",
+  "uom_conversions",
+  "uom_conversion_text",
   "column_break_uom",
   "valuation_method",
   "section_planning",
@@ -76,7 +79,15 @@
   "column_break_legal_2",
   "brand_name",
   "specification",
-  "registration_doc"
+  "registration_doc",
+  "section_storage",
+  "storage_condition",
+  "no_batch_exception",
+  "no_batch_reason",
+  "column_break_storage",
+  "item_image",
+  "datasheet",
+  "ifu"
  ],
  "fields": [
   {
@@ -201,20 +212,23 @@
    "fieldname": "buy_uom",
    "fieldtype": "Link",
    "options": "SC UOM",
-   "label": "Đơn vị mua (hộp/thùng)"
+   "label": "Đơn vị mua (hộp/thùng)",
+   "hidden": 1
   },
   {
    "fieldname": "use_uom",
    "fieldtype": "Link",
    "options": "SC UOM",
-   "label": "Đơn vị sử dụng/BHYT"
+   "label": "Đơn vị sử dụng/BHYT",
+   "hidden": 1
   },
   {
    "fieldname": "uom_conversion_factor",
    "fieldtype": "Float",
    "label": "Hệ số quy đổi mua → dùng",
    "default": "1",
-   "description": "1 hộp = X cái → nhập X. Vd: 1 hộp 100 cái → 100"
+   "description": "1 hộp = X cái → nhập X. Vd: 1 hộp 100 cái → 100",
+   "hidden": 1
   },
   {
    "fieldname": "column_break_uom",
@@ -509,6 +523,67 @@
    "fieldtype": "Small Text",
    "label": "Điều kiện thanh toán",
    "depends_on": "has_bhyt"
+  },
+  {
+   "fieldname": "section_uom_conversions",
+   "fieldtype": "Section Break",
+   "label": "Quy đổi đơn vị tính"
+  },
+  {
+   "fieldname": "uom_conversions",
+   "fieldtype": "Table",
+   "label": "Bảng quy đổi",
+   "options": "SC Item UOM Conversion",
+   "description": "ĐVT gốc (đơn vị tồn kho) có hệ số 1. Vật tư đã có giao dịch thì chỉ thêm dòng, không sửa/xóa"
+  },
+  {
+   "fieldname": "uom_conversion_text",
+   "fieldtype": "Data",
+   "label": "Quy đổi",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_storage",
+   "fieldtype": "Section Break",
+   "label": "Bảo quản, lô và tài liệu"
+  },
+  {
+   "fieldname": "storage_condition",
+   "fieldtype": "Link",
+   "label": "Điều kiện bảo quản",
+   "options": "SC Storage Condition",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "no_batch_exception",
+   "fieldtype": "Check",
+   "label": "Ngoại lệ không quản lý lô",
+   "description": "Chỉ Quản lý bật, kèm lý do (F08-BR01)"
+  },
+  {
+   "fieldname": "no_batch_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do không quản lý lô",
+   "depends_on": "no_batch_exception"
+  },
+  {
+   "fieldname": "column_break_storage",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "item_image",
+   "fieldtype": "Attach Image",
+   "label": "Ảnh vật tư"
+  },
+  {
+   "fieldname": "datasheet",
+   "fieldtype": "Attach",
+   "label": "Tài liệu kỹ thuật"
+  },
+  {
+   "fieldname": "ifu",
+   "fieldtype": "Attach",
+   "label": "Hướng dẫn sử dụng (IFU)"
   }
  ],
  "permissions": [
@@ -574,7 +649,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:06:08",
+ "modified": "2026-12-15 13:10:24",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

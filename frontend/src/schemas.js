@@ -27,10 +27,16 @@ export const FORM_SCHEMAS = {
         { name: 'reorder_level', label: 'Mức tái đặt', type: 'Float' },
         { name: 'disabled', label: 'Vô hiệu hoá', type: 'Check' },
       ]},
-      { title: 'Đơn vị kép (BR-BH-03)', fields: [
-        { name: 'buy_uom', label: 'Đơn vị mua (hộp/thùng)', type: 'Link', linkTo: 'SC UOM' },
-        { name: 'use_uom', label: 'Đơn vị sử dụng/BHYT', type: 'Link', linkTo: 'SC UOM' },
-        { name: 'uom_conversion_factor', label: 'Hệ số quy đổi', type: 'Float' },
+      // F08 — bảo quản, lô, tài liệu (quy đổi ĐVT nhiều cấp ở bảng bên dưới)
+      { title: 'Bảo quản, lô và tài liệu', fields: [
+        { name: 'storage_condition', label: 'Điều kiện bảo quản', type: 'Link', linkTo: 'SC Storage Condition' },
+        { name: 'uom_conversion_text', label: 'Quy đổi', type: 'Data', readonly: true },
+        { name: 'no_batch_exception', label: 'Ngoại lệ không quản lý lô', type: 'Check',
+          hint: 'Chỉ Quản lý bật, kèm lý do (F08-BR01)' },
+        { name: 'no_batch_reason', label: 'Lý do không quản lý lô', type: 'Small Text', required: true, dependsOn: 'no_batch_exception' },
+        { name: 'item_image', label: 'Ảnh vật tư', type: 'Attach' },
+        { name: 'datasheet', label: 'Tài liệu kỹ thuật', type: 'Attach' },
+        { name: 'ifu', label: 'Hướng dẫn sử dụng (IFU)', type: 'Attach' },
       ]},
       // F07 — mã dùng chung, danh mục BHYT (ẩn khi has_bhyt = 0 nhờ tiêu đề chứa "BHYT")
       { title: 'BHYT', dependsOn: 'has_bhyt', fields: [
@@ -78,6 +84,17 @@ export const FORM_SCHEMAS = {
         { name: 'brand_name', label: 'Tên thương mại', type: 'Data' },
         { name: 'specification', label: 'Quy cách đóng gói', type: 'Small Text' },
       ]},
+    ],
+    tables: [
+      { field: 'uom_conversions', label: 'Quy đổi đơn vị tính',
+        hint: 'ĐVT gốc (tồn kho) hệ số 1. Vật tư đã có giao dịch: chỉ thêm dòng, không sửa/xóa',
+        columns: [
+          { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '22%' },
+          { name: 'conversion_factor', label: 'Số ĐVT gốc / 1 ĐVT', type: 'Float', required: true, width: '18%' },
+          { name: 'barcode', label: 'Mã vạch, GTIN', type: 'Data', width: '24%' },
+          { name: 'is_default_purchase', label: 'Mua mặc định', type: 'Check', width: '13%' },
+          { name: 'is_default_issue', label: 'Cấp phát mặc định', type: 'Check', width: '13%' },
+        ] },
     ],
   },
   'SC Item Group': {

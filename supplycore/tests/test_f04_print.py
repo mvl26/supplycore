@@ -40,7 +40,7 @@ class TestF04Print(FrappeTestCase):
             self.skipTest("Không có vật tư có ĐVT mua khác ĐVT gốc")
         it = item[0]
         text = pr.qty_with_conversion(frappe._dict(item=it.name, uom=it.buy_uom, qty=2))
-        self.assertIn(f"(= {pr.fmt_qty(2 * it.uom_conversion_factor)} {it.uom})", text)
+        self.assertIn(f"2 {it.buy_uom} ({pr.fmt_qty(2 * it.uom_conversion_factor)} {it.uom})", text)
 
     def test_all_formats_render(self):
         for dt, pf in FORMATS:

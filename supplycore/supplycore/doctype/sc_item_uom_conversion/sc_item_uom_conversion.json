@@ -1,0 +1,65 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:10:24",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "uom",
+  "conversion_factor",
+  "barcode",
+  "is_default_purchase",
+  "is_default_issue"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "default": "1",
+   "fieldname": "conversion_factor",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Số ĐVT gốc trong 1 ĐVT này",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "barcode",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mã vạch, GTIN"
+  },
+  {
+   "columns": 2,
+   "fieldname": "is_default_purchase",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "ĐVT mua mặc định"
+  },
+  {
+   "columns": 2,
+   "fieldname": "is_default_issue",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "ĐVT cấp phát mặc định"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:10:24",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Item UOM Conversion",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

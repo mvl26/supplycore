@@ -116,15 +116,21 @@ def watermark(doc) -> str:
 
 
 def qty_with_conversion(row, qty_field="qty") -> str:
-    """F04-BR03: '2 Hộp (= 200 Cái)' khi ĐVT dòng khác ĐVT gốc của vật tư."""
+    """F04-BR03 / F08-AC01: '2 Thùng (2.000 Cái)' khi ĐVT dòng khác ĐVT gốc của vật tư."""
     qty, uom = flt(row.get(qty_field)), row.get("uom")
     text = f"{fmt_qty(qty)}"
     item = row.get("item") or row.get("item_code")
     if not item or not uom:
         return text
-    base, buy, factor = frappe.get_cached_value("SC Item", item, ["uom", "buy_uom", "uom_conversion_factor"]) or (None, None, 0)
-    if base and uom != base and flt(factor) and uom == buy:
-        text += f" (= {fmt_qty(qty * flt(factor))} {base})"
+    base = frappe.get_cached_value("SC Item", item, "uom")
+    if not base or uom == base:
+        return text
+    f = flt(row.get("conversion_factor"))
+    if not f or f == 1:
+        from supplycore.utils.item_master import conversion_map
+        f = flt(conversion_map(item).get(uom))
+    if f and f != 1:
+        text += f" {uom} ({fmt_qty(qty * f)} {base})"
     return text
 
 

@@ -514,6 +514,9 @@ def assign_bin(assignments):
         if bin_wh != sle.warehouse:
             frappe.throw(_("Bin {0} không thuộc kho {1}").format(
                 a["bin_location"], sle.warehouse))
+        from supplycore.utils.item_master import check_storage  # F08-BR04
+        check_storage([(a["sle_name"], frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "item"),
+                        sle.warehouse, a["bin_location"])])
         frappe.db.sql("""
             UPDATE `tabSC Stock Ledger Entry`
             SET bin_location = %s
@@ -538,7 +541,9 @@ def item_eligible_uoms(item=None):
                                 ["uom", "buy_uom", "use_uom"], as_dict=True)
     if not row:
         return []
-    return [u for u in dict.fromkeys([row.uom, row.buy_uom, row.use_uom]).keys() if u]
+    conv = frappe.get_all("SC Item UOM Conversion", filters={"parent": item, "parenttype": "SC Item"},
+                          pluck="uom", order_by="conversion_factor desc")  # F08: bảng quy đổi nhiều cấp
+    return [u for u in dict.fromkeys([row.uom, row.buy_uom, row.use_uom, *conv]).keys() if u]
 
 
 @frappe.whitelist()
