@@ -51,7 +51,7 @@ export const STATUS_LABEL = {
   // Docstatus / workflow
   Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã gửi',
   Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã huỷ',
-  Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc',
+  Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',
   Investigating: 'Đang điều tra', Closed: 'Đã đóng',
@@ -866,3 +866,16 @@ DT['SC Award Decision'] = {
   listFields: ['name', 'decision_no', 'decision_date', 'package_name', 'total_amount', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Đã ghi nhận': 'sc-badge-success' })
+DT['SC Contract Amendment'] = {
+  module: 'm1', label: 'Phụ lục hợp đồng', icon: 'file-text',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'amendment_no', label: 'Số phụ lục' },
+    { key: 'framework_contract', label: 'Hợp đồng', mono: true },
+    { key: 'amendment_type', label: 'Loại' },
+    { key: 'effective_date', label: 'Hiệu lực', type: 'date' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'amendment_no', 'framework_contract', 'amendment_type', 'effective_date', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Có hiệu lực': 'sc-badge-success', 'Liquidated': 'sc-badge-neutral' })

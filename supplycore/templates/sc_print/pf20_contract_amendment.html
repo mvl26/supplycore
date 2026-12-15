@@ -1,0 +1,47 @@
+{#- PF-20 Phụ lục hợp đồng / Biên bản thanh lý hợp đồng -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+{% set fc = frappe.get_doc('Framework Contract', doc.framework_contract) %}
+{% set liq = doc.amendment_type == 'Thanh lý' %}
+<div class="sc-print">
+{{ header(doc, "Biên bản thanh lý hợp đồng" if liq else "Phụ lục hợp đồng", "PF-20",
+          "Số " ~ doc.amendment_no ~ " — kèm theo hợp đồng số " ~ (fc.contract_number or fc.name)) }}
+<div class="meta">
+  <div><span class="k">Bên A (bên mua):</span> {{ sc_print_header().hospital_name }}</div>
+  <div><span class="k">Bên B (bên bán):</span> {{ fc.supplier_name or fc.supplier }}</div>
+  <div><span class="k">Hợp đồng:</span> {{ fc.contract_number or fc.name }}, ký ngày {{ sc_fmt_date(fc.contract_date) }},
+    hiệu lực {{ sc_fmt_date(fc.valid_from) }} – {{ sc_fmt_date(fc.valid_to) }}</div>
+  <div><span class="k">Loại:</span> {{ doc.amendment_type }} &nbsp; <span class="k">Hiệu lực từ:</span> {{ sc_fmt_date(doc.effective_date) }}</div>
+  <div><span class="k">Căn cứ / lý do:</span> {{ doc.reason }}</div>
+</div>
+{% if doc.amendment_type == 'Gia hạn' %}
+<p>Hai bên thống nhất gia hạn thời gian thực hiện hợp đồng đến hết ngày <b>{{ sc_fmt_date(doc.new_end_date) }}</b>. Các điều khoản khác giữ nguyên.</p>
+{% elif liq %}
+<table class="lines">
+  <thead><tr><th>Nội dung</th><th>Giá trị (đồng)</th></tr></thead>
+  <tbody>
+    <tr><td>Giá trị hợp đồng</td><td class="n">{{ sc_fmt_money(fc.total_value) }}</td></tr>
+    <tr><td>Giá trị hàng đã nhận</td><td class="n">{{ sc_fmt_money(doc.liq_received_value) }}</td></tr>
+    <tr><td>Giá trị đã xuất hóa đơn</td><td class="n">{{ sc_fmt_money(doc.liq_invoiced_value) }}</td></tr>
+    <tr><td>Đã thanh toán</td><td class="n">{{ sc_fmt_money(doc.liq_paid_value) }}</td></tr>
+    <tr><td><b>Bên A còn phải thanh toán</b></td><td class="n"><b>{{ sc_fmt_money(doc.liq_outstanding) }}</b></td></tr>
+  </tbody>
+</table>
+<div class="meta"><b>Số lượng đã nhận theo dòng:</b><br>{{ (doc.liq_summary or '')|replace('\n', '<br>') }}</div>
+<p>Hai bên thống nhất thanh lý hợp đồng. Hợp đồng chấm dứt hiệu lực kể từ ngày {{ sc_fmt_date(doc.effective_date) }}.</p>
+{% else %}
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>Nội dung</th><th>Cũ</th><th>Mới</th><th>Vật tư thay thế</th></tr></thead>
+  <tbody>
+  {% for l in doc.lines %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ l.item_code }}</td><td>{{ sc_item(l.item_code, 'item_name') }}</td><td>{{ l.field_changed }}</td>
+    <td class="n">{{ sc_fmt_money(l.old_value) if l.field_changed in ('Đơn giá', 'Thay hàng') else sc_fmt_qty(l.old_value) }}</td>
+    <td class="n">{{ sc_fmt_money(l.new_value) if l.field_changed in ('Đơn giá', 'Thay hàng') else sc_fmt_qty(l.new_value) }}</td>
+    <td>{{ (l.new_item ~ ' — ' ~ sc_item(l.new_item, 'item_name')) if l.new_item else '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p>Các điều khoản khác của hợp đồng giữ nguyên. Phụ lục là bộ phận không tách rời của hợp đồng.</p>
+{% endif %}
+{{ signatures(["Đại diện bên B", "Đại diện bên A"], doc.effective_date) }}
+</div>

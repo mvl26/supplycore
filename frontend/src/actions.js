@@ -114,12 +114,20 @@ export const ACTIONS = {
     { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Active',
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'material_request' } },
-    { method: 'request_renewal',   label: 'Gia hạn HĐ',         icon: 'rotate-cw', variant: 'secondary',
-      when: (d) => d.docstatus === 1 && d.status === 'Active',
+    // F16: mọi thay đổi hợp đồng đã ký (gia hạn, đổi giá, số lượng, mua thêm, thay hàng, thanh lý) qua phụ lục có duyệt
+    { apiMethod: 'supplycore.utils.contract_amendment.make_amendment', apiNameArg: 'framework_contract', label: 'Lập phụ lục',
+      icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 1 && !['Liquidated', 'Terminated'].includes(d.status),
+      navigateOnSuccess: { type: 'doc', dt: 'SC Contract Amendment', from: 'result' },
       args: [
-        { key: 'new_valid_to', label: 'Hết hạn mới', type: 'date', required: true },
+        { key: 'amendment_type', label: 'Loại phụ lục', type: 'select', required: true,
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thanh lý', 'Khác'] },
+        { key: 'amendment_no', label: 'Số phụ lục', type: 'text', required: true },
         { key: 'reason', label: 'Lý do', type: 'textarea', required: true },
       ]},
+  ],
+  'SC Contract Amendment': [
+    { method: 'load_lines', label: 'Lấy dòng hợp đồng', icon: 'file-text', variant: 'secondary',
+      when: (d) => d.docstatus === 0 && ['Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng'].includes(d.amendment_type) },
   ],
 
   // === M2 Purchase Order — UC-08 (workflow đơn giản hoá) ===

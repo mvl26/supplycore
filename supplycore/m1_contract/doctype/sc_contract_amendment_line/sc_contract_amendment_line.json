@@ -1,0 +1,74 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:28:13",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "fc_item",
+  "item_code",
+  "field_changed",
+  "old_value",
+  "new_value",
+  "new_item"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "fc_item",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Dòng hợp đồng"
+  },
+  {
+   "columns": 2,
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "field_changed",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Nội dung",
+   "options": "\nĐơn giá\nSố lượng\nTùy chọn mua thêm\nThay hàng"
+  },
+  {
+   "columns": 1,
+   "fieldname": "old_value",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Giá trị cũ",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "description": "Đơn giá mới / SL mới / SL mua thêm / đơn giá hàng thay",
+   "fieldname": "new_value",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Giá trị mới"
+  },
+  {
+   "columns": 2,
+   "fieldname": "new_item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư thay thế",
+   "options": "SC Item"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:28:13",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Contract Amendment Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

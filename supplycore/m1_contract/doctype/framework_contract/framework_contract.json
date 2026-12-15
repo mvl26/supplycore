@@ -28,6 +28,9 @@
   "award_decision_no",
   "award_decision_date",
   "is_central_procurement",
+  "contract_type",
+  "rate_history",
+  "liquidated_on",
   "performance_bond_amount",
   "performance_bond_bank",
   "performance_bond_expiry",
@@ -280,7 +283,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Draft\nActive\nExpired\nExhausted\nTerminated",
+   "options": "Draft\nActive\nExpired\nExhausted\nTerminated\nLiquidated",
    "label": "Trạng thái",
    "default": "Draft",
    "in_list_view": 1,
@@ -491,6 +494,28 @@
    "fetch_from": "award_decision.is_central",
    "fetch_if_empty": 1,
    "description": "F06-BR04: vật tư thuộc mua sắm tập trung chỉ đặt theo hợp đồng này"
+  },
+  {
+   "fieldname": "contract_type",
+   "fieldtype": "Select",
+   "label": "Loại hợp đồng",
+   "options": "\nTrọn gói\nTheo đơn giá cố định\nTheo đơn giá điều chỉnh",
+   "fetch_from": "tender_package.contract_type",
+   "fetch_if_empty": 1
+  },
+  {
+   "fieldname": "rate_history",
+   "fieldtype": "Table",
+   "label": "Lịch sử giá",
+   "options": "SC Contract Rate History",
+   "read_only": 1
+  },
+  {
+   "fieldname": "liquidated_on",
+   "fieldtype": "Date",
+   "label": "Ngày thanh lý",
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [
@@ -562,7 +587,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:24:33",
+ "modified": "2026-12-15 14:28:14",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

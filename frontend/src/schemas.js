@@ -370,6 +370,8 @@ export const FORM_SCHEMAS = {
         { name: 'performance_bond_amount', label: 'Bảo đảm thực hiện HĐ', type: 'Currency' },
         { name: 'performance_bond_bank', label: 'Ngân hàng bảo lãnh', type: 'Data' },
         { name: 'performance_bond_expiry', label: 'Hạn bảo lãnh', type: 'Date' },
+        { name: 'contract_type', label: 'Loại hợp đồng', type: 'Select', options: ['', 'Trọn gói', 'Theo đơn giá cố định', 'Theo đơn giá điều chỉnh'] },
+        { name: 'liquidated_on', label: 'Ngày thanh lý', type: 'Date', readonly: true },
       ]},
       { title: 'Tệp đính kèm & người tạo', fields: [
         { name: 'attachments', label: 'Tài liệu hợp đồng (1 hoặc nhiều tệp)', type: 'AttachMultiple',
@@ -392,6 +394,17 @@ export const FORM_SCHEMAS = {
           compute: { from: ['contract_qty', 'unit_price'], op: 'mul' } },
       ],
     },
+    // F16: lịch sử giá theo phụ lục (giá tra cho PO theo ngày đặt)
+    tables: [
+      { field: 'rate_history', label: 'Lịch sử giá (theo phụ lục)', readonly: true,
+        columns: [
+          { name: 'item_code', label: 'Vật tư', type: 'Data', readonly: true, width: '30%' },
+          { name: 'rate', label: 'Đơn giá', type: 'Currency', readonly: true, width: '18%' },
+          { name: 'valid_from', label: 'Từ ngày', type: 'Date', readonly: true, width: '17%' },
+          { name: 'valid_to', label: 'Đến ngày', type: 'Date', readonly: true, width: '17%' },
+          { name: 'amendment', label: 'Phụ lục', type: 'Link', linkTo: 'SC Contract Amendment', readonly: true, width: '18%' },
+        ] },
+    ],
   },
 
   // ============================================================
@@ -510,6 +523,44 @@ export const FORM_SCHEMAS = {
         { name: 'expiry_date', label: 'HD', type: 'Date', width: '15%' },
       ],
     },
+  },
+
+  // F16 — Phụ lục hợp đồng
+  'SC Contract Amendment': {
+    sections: [
+      { title: 'Phụ lục', fields: [
+        { name: 'framework_contract', label: 'Hợp đồng', type: 'Link', linkTo: 'Framework Contract', required: true },
+        { name: 'amendment_no', label: 'Số phụ lục', type: 'Data', required: true },
+        { name: 'amendment_type', label: 'Loại phụ lục', type: 'Select', required: true,
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thanh lý', 'Khác'] },
+        { name: 'effective_date', label: 'Hiệu lực từ', type: 'Date', required: true, default: 'today' },
+        { name: 'new_end_date', label: 'Ngày hết hạn mới (gia hạn)', type: 'Date' },
+        { name: 'apply_to_undelivered', label: 'Áp dụng giá mới cho hàng chưa giao', type: 'Check' },
+        { name: 'attachment', label: 'Phụ lục (scan)', type: 'Attach' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+      ]},
+      { title: 'Lý do', fields: [
+        { name: 'reason', label: 'Lý do', type: 'Small Text', required: true },
+        { name: 'affected_pos', label: 'Đơn hàng bị ảnh hưởng', type: 'Small Text', readonly: true },
+      ]},
+      { title: 'Thanh lý', fields: [
+        { name: 'liq_received_value', label: 'Giá trị hàng đã nhận', type: 'Currency', readonly: true },
+        { name: 'liq_paid_value', label: 'Đã thanh toán', type: 'Currency', readonly: true },
+        { name: 'liq_outstanding', label: 'Công nợ còn lại', type: 'Currency', readonly: true },
+        { name: 'liq_summary', label: 'SL đã nhận theo dòng', type: 'Small Text', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'lines', label: 'Dòng thay đổi',
+        columns: [
+          { name: 'item_code', label: 'Vật tư', type: 'Data', readonly: true, width: '22%' },
+          { name: 'field_changed', label: 'Nội dung', type: 'Data', readonly: true, width: '14%' },
+          { name: 'old_value', label: 'Cũ', type: 'Float', readonly: true, width: '14%' },
+          { name: 'new_value', label: 'Mới', type: 'Float', width: '16%' },
+          { name: 'new_item', label: 'Vật tư thay thế', type: 'Link', linkTo: 'SC Item', width: '22%' },
+          { name: 'fc_item', label: 'Dòng HĐ', type: 'Data', readonly: true, width: '12%' },
+        ] },
+    ],
   },
 
   // F15 — Kết quả trúng thầu

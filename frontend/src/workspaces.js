@@ -47,7 +47,7 @@ export const WORKSPACES = [
   {
     id: 'dau-thau', law: true, title: 'Đấu thầu & HĐ khung', icon: 'gavel', legacy: ['m1'],
     desc: 'Kết quả trúng thầu, hợp đồng khung, phụ lục, gia hạn, thanh lý.',
-    items: [{ dt: 'SC Tender Plan' }, { dt: 'SC Tender Package' }, { dt: 'SC Award Decision' }, { dt: 'Framework Contract' }],
+    items: [{ dt: 'SC Tender Plan' }, { dt: 'SC Tender Package' }, { dt: 'SC Award Decision' }, { dt: 'Framework Contract' }, { dt: 'SC Contract Amendment' }],
     tools: [{ to: '/tender-plans', label: 'Kế hoạch lựa chọn nhà thầu', icon: 'file-text', needDt: 'SC Tender Plan' },
       { to: '/award-prices', label: 'So sánh giá trúng thầu qua các kỳ', icon: 'bar-chart', needDt: 'SC Award Decision' },
       { to: '/contract-execution', label: 'Tình hình thực hiện hợp đồng', icon: 'bar-chart', needDt: 'Framework Contract' }],

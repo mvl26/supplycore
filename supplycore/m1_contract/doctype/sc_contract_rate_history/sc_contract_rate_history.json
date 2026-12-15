@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:28:14",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "fc_item",
+  "item_code",
+  "rate",
+  "valid_from",
+  "valid_to",
+  "amendment"
+ ],
+ "fields": [
+  {
+   "fieldname": "fc_item",
+   "fieldtype": "Data",
+   "label": "Dòng hợp đồng",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đơn giá",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Từ ngày",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Đến ngày",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "amendment",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Phụ lục",
+   "options": "SC Contract Amendment",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:28:14",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Contract Rate History",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

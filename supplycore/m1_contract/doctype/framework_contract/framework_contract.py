@@ -114,6 +114,8 @@ class FrameworkContract(Document):
             self.status = "Draft"
         elif self.docstatus == 2:
             self.status = "Terminated"
+        elif self.status in ("Terminated", "Liquidated"):
+            pass  # F16: đã chấm dứt / thanh lý giữ nguyên
         else:
             self.status = self._compute_active_or_expired()
         # Cờ sắp hết hạn

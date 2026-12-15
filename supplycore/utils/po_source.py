@@ -26,6 +26,7 @@ def fc_row(name):
         return None
     r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.item_code, fi.contract_qty, fi.ordered_qty, fi.unit_price,
             IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used,
+            IFNULL(fi.original_qty, 0) original_qty, IFNULL(fi.option_activated_qty, 0) option_activated_qty,
             fc.supplier, fc.status, fc.docstatus, fc.valid_from, fc.valid_to, fc.contract_number
         FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent WHERE fi.name = %s""", name, as_dict=True)
     return r[0] if r else None
@@ -91,8 +92,9 @@ def prepare_po(doc, method=None):
                 r.sc_fc_item = suggest_fc_item(r.item, doc.supplier, on, doc.get("framework_contract"))
                 row = fc_row(r.sc_fc_item)
             if row:
+                from supplycore.utils.contract_amendment import rate_on
                 r.sc_framework_contract = row.fc
-                r.sc_contract_rate = flt(row.unit_price)
+                r.sc_contract_rate = rate_on(row.name, on)  # F16-BR04: giá theo phụ lục có hiệu lực tại ngày PO
                 r.rate = r.sc_contract_rate  # BR02: đơn giá = đơn giá nguồn
             else:
                 r.sc_framework_contract = r.sc_contract_rate = None
@@ -150,7 +152,9 @@ def validate_po(doc, method=None):
         row = fc_row(fc_item)
         done, opt_used = ordered_elsewhere(fc_item, doc.name)
         base_left = max(0.0, flt(row.contract_qty) - (done - opt_used))
-        opt_cap = flt(row.contract_qty) * flt(row.option_pct) / 100 - opt_used if law else 0
+        # F16-BR01: phần tùy chọn tính trên SL gốc, trừ phần đã kích hoạt bằng phụ lục
+        opt_cap = (flt(row.original_qty) or flt(row.contract_qty)) * flt(row.option_pct) / 100 - opt_used \
+            - flt(row.option_activated_qty) if law else 0
         need = sum(flt(x.qty) for x in rows)
         for x in rows:
             x.sc_remaining_before = base_left
