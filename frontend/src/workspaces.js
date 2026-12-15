@@ -61,9 +61,9 @@ export const WORKSPACES = [
   {
     id: 'goi-hang', title: 'Dự trù & gọi hàng', icon: 'shopping-cart', legacy: ['m2'],
     desc: 'Dự trù của khoa, yêu cầu mua, đơn mua hàng gắn hợp đồng khung.',
-    items: [{ dt: 'SC Material Request' }, { dt: 'SC Purchase Order' }, { dt: 'SC Supplier Quotation' },
-      { dt: 'SC Quotation Comparison' }],
-    tools: [],
+    items: [{ dt: 'SC Department Forecast' }, { dt: 'SC Forecast Consolidation' }, { dt: 'Procurement Plan' },
+      { dt: 'SC Material Request' }, { dt: 'SC Purchase Order' }, { dt: 'SC Supplier Quotation' }, { dt: 'SC Quotation Comparison' }],
+    tools: [{ to: '/forecast-matrix', label: 'Bảng tổng hợp dự trù', icon: 'bar-chart', needDt: 'SC Forecast Consolidation' }],
     flow: [
       'Khoa lập dự trù; Trưởng khoa rồi Trưởng khoa Dược duyệt',
       'Sinh yêu cầu mua từ dự trù hoặc khi tồn dưới điểm đặt lại',

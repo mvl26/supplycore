@@ -58,6 +58,8 @@ REGISTRY = {
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
                             "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+    "SC Forecast Consolidation": {"label": "Tổng hợp dự trù", "amount": "total_amount", "auto_submit": True,
+                                  "party": "period_type"},  # F18
     "SC Contract Amendment": {"label": "Phụ lục hợp đồng", "auto_submit": True, "party": "supplier"},  # F16
     "SC Tender Plan": {"label": "Kế hoạch lựa chọn nhà thầu", "amount": "total_value", "auto_submit": True,
                        "party": "funding_source"},  # F14

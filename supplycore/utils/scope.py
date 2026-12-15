@@ -32,6 +32,7 @@ MULTI_SIDE_DOCTYPES = {
     "SC Transfer Request": {"warehouse": ["from_warehouse", "to_warehouse"], "department": ["requested_for_department"]},
     "SC Dispensing Request": {"warehouse": ["from_warehouse"], "department": ["department"]},
     "SC Material Request": {"warehouse": ["warehouse"], "department": ["department"]},
+    "SC Department Forecast": {"warehouse": [], "department": ["department"]},  # F18-BR03
 }
 
 

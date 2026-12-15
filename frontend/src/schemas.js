@@ -525,6 +525,73 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F18 — Dự trù của khoa, tổng hợp dự trù
+  'SC Department Forecast': {
+    sections: [
+      { title: 'Phiếu dự trù', fields: [
+        { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department', required: true },
+        { name: 'period_type', label: 'Loại dự trù', type: 'Select', options: ['Năm', 'Quý', 'Bổ sung'], required: true, default: 'Năm' },
+        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true },
+        { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm' },
+        { name: 'deadline', label: 'Hạn nộp', type: 'Date', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'total_amount', label: 'Tổng tiền dự kiến', type: 'Currency', readonly: true },
+        { name: 'approved_amount', label: 'Tổng tiền duyệt', type: 'Currency', readonly: true },
+      ]},
+    ],
+    items: {
+      field: 'items', label: 'Danh mục dự trù (vượt kỳ trước quá ngưỡng phải giải trình)',
+      columns: [
+        { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true, width: '20%' },
+        { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', width: '7%' },
+        { name: 'used_last_period', label: 'SD kỳ trước', type: 'Float', readonly: true, width: '9%' },
+        { name: 'stock_on_hand', label: 'Tồn khoa', type: 'Float', readonly: true, width: '8%' },
+        { name: 'requested_qty', label: 'Dự trù', type: 'Float', width: '9%' },
+        { name: 'variance_pct', label: 'Chênh %', type: 'Float', readonly: true, width: '7%' },
+        { name: 'justification', label: 'Giải trình', type: 'Data', width: '15%' },
+        { name: 'approved_qty', label: 'Duyệt', type: 'Float', width: '8%' },
+        { name: 'adjust_reason', label: 'Lý do điều chỉnh', type: 'Data', width: '10%' },
+        { name: 'est_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '7%' },
+      ],
+    },
+  },
+  'SC Forecast Consolidation': {
+    sections: [
+      { title: 'Đợt dự trù', fields: [
+        { name: 'title', label: 'Tên đợt', type: 'Data', required: true },
+        { name: 'period_type', label: 'Loại', type: 'Select', options: ['Năm', 'Quý'], required: true, default: 'Năm' },
+        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true },
+        { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm' },
+        { name: 'deadline', label: 'Hạn nộp', type: 'Date', required: true },
+        { name: 'budget_limit', label: 'Hạn mức kinh phí', type: 'Currency' },
+        { name: 'over_budget', label: 'Vượt hạn mức', type: 'Check', readonly: true },
+        { name: 'total_amount', label: 'Tổng đề xuất mua', type: 'Currency', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'procurement_plan', label: 'Procurement Plan', type: 'Link', linkTo: 'Procurement Plan', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'forecasts', label: 'Phiếu dự trù các khoa', readonly: true,
+        columns: [
+          { name: 'forecast', label: 'Phiếu', type: 'Link', linkTo: 'SC Department Forecast', readonly: true, width: '30%' },
+          { name: 'department', label: 'Khoa', type: 'Data', readonly: true, width: '30%' },
+          { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true, width: '20%' },
+          { name: 'total_amount', label: 'Tiền', type: 'Currency', readonly: true, width: '20%' },
+        ] },
+      { field: 'lines', label: 'Tổng hợp theo vật tư', readonly: true,
+        columns: [
+          { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '22%' },
+          { name: 'requested_total', label: 'Σ dự trù', type: 'Float', readonly: true, width: '11%' },
+          { name: 'approved_total', label: 'Σ duyệt', type: 'Float', readonly: true, width: '11%' },
+          { name: 'main_stock', label: 'Tồn kho chính', type: 'Float', readonly: true, width: '11%' },
+          { name: 'safety_stock', label: 'Dự trữ AT', type: 'Float', readonly: true, width: '10%' },
+          { name: 'proposed_qty', label: 'Đề xuất mua', type: 'Float', readonly: true, width: '11%' },
+          { name: 'est_rate', label: 'Đơn giá', type: 'Currency', readonly: true, width: '11%' },
+          { name: 'est_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '13%' },
+        ] },
+    ],
+  },
+
   // F16 — Phụ lục hợp đồng
   'SC Contract Amendment': {
     sections: [

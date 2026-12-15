@@ -879,3 +879,29 @@ DT['SC Contract Amendment'] = {
   listFields: ['name', 'amendment_no', 'framework_contract', 'amendment_type', 'effective_date', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Có hiệu lực': 'sc-badge-success', 'Liquidated': 'sc-badge-neutral' })
+DT['SC Department Forecast'] = {
+  module: 'm2', label: 'Dự trù của khoa', icon: 'file-text',
+  listColumns: [
+    { key: 'name', label: 'Số phiếu', mono: true },
+    { key: 'department', label: 'Khoa' },
+    { key: 'period_type', label: 'Loại' },
+    { key: 'fiscal_year', label: 'Năm' },
+    { key: 'total_amount', label: 'Tiền dự kiến', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'department', 'period_type', 'fiscal_year', 'total_amount', 'status', 'docstatus'],
+}
+DT['SC Forecast Consolidation'] = {
+  module: 'm2', label: 'Tổng hợp dự trù', icon: 'bar-chart',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'title', label: 'Đợt' },
+    { key: 'fiscal_year', label: 'Năm' },
+    { key: 'deadline', label: 'Hạn nộp', type: 'date' },
+    { key: 'total_amount', label: 'Đề xuất mua', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'title', 'fiscal_year', 'deadline', 'total_amount', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Trưởng khoa duyệt': 'sc-badge-info', 'Đã gửi phòng VT': 'sc-badge-info', 'Đã điều chỉnh': 'sc-badge-warning',
+  'Đã tạo kế hoạch': 'sc-badge-success' })

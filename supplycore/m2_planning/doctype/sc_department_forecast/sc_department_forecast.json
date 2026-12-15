@@ -1,0 +1,284 @@
+{
+ "actions": [],
+ "autoname": "format:SC-DTK-{YYYY}-{#####}",
+ "creation": "2026-12-15 14:33:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "department",
+  "period_type",
+  "fiscal_year",
+  "period",
+  "column_break_1",
+  "consolidation",
+  "deadline",
+  "status",
+  "head_approved_by",
+  "head_approved_on",
+  "auto_filled",
+  "ref_from",
+  "ref_to",
+  "section_items",
+  "items",
+  "total_amount",
+  "approved_amount",
+  "remarks",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Phiếu dự trù"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Khoa",
+   "options": "SC Department",
+   "reqd": 1
+  },
+  {
+   "default": "Năm",
+   "fieldname": "period_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Loại dự trù",
+   "options": "Năm\nQuý\nBổ sung",
+   "reqd": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Năm",
+   "reqd": 1
+  },
+  {
+   "default": "Cả năm",
+   "fieldname": "period",
+   "fieldtype": "Select",
+   "label": "Kỳ",
+   "options": "\nCả năm\nQuý 1\nQuý 2\nQuý 3\nQuý 4"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "consolidation",
+   "fieldtype": "Link",
+   "label": "Đợt tổng hợp",
+   "options": "SC Forecast Consolidation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deadline",
+   "fieldtype": "Date",
+   "label": "Hạn nộp",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nTrưởng khoa duyệt\nĐã gửi phòng VT\nĐã điều chỉnh\nĐã duyệt\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "head_approved_by",
+   "fieldtype": "Link",
+   "label": "Trưởng khoa duyệt",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "head_approved_on",
+   "fieldtype": "Datetime",
+   "label": "Lúc duyệt",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_filled",
+   "fieldtype": "Check",
+   "label": "Phòng VT lấy số tự động thay khoa",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_items",
+   "fieldtype": "Section Break",
+   "label": "Danh mục dự trù"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Vật tư",
+   "options": "SC Department Forecast Item"
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Tổng tiền dự kiến",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_amount",
+   "fieldtype": "Currency",
+   "label": "Tổng tiền duyệt",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Department Forecast",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ref_from",
+   "fieldtype": "Date",
+   "label": "Kỳ tham chiếu từ",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ref_to",
+   "fieldtype": "Date",
+   "label": "Kỳ tham chiếu đến",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 14:33:45",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Department Forecast",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Department Requester",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "department",
+ "track_changes": 1
+}

@@ -1,0 +1,316 @@
+{
+ "actions": [],
+ "autoname": "format:SC-THDT-{YYYY}-{###}",
+ "creation": "2026-12-15 14:33:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "title",
+  "period_type",
+  "fiscal_year",
+  "period",
+  "column_break_1",
+  "deadline",
+  "budget_limit",
+  "over_budget",
+  "status",
+  "procurement_plan",
+  "section_depts",
+  "forecasts",
+  "section_lines",
+  "lines",
+  "total_amount",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Đợt dự trù và tổng hợp"
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên đợt",
+   "reqd": 1
+  },
+  {
+   "default": "Năm",
+   "fieldname": "period_type",
+   "fieldtype": "Select",
+   "label": "Loại dự trù",
+   "options": "Năm\nQuý",
+   "reqd": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Năm",
+   "reqd": 1
+  },
+  {
+   "default": "Cả năm",
+   "fieldname": "period",
+   "fieldtype": "Select",
+   "label": "Kỳ",
+   "options": "\nCả năm\nQuý 1\nQuý 2\nQuý 3\nQuý 4"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "deadline",
+   "fieldtype": "Date",
+   "label": "Hạn nộp",
+   "reqd": 1
+  },
+  {
+   "fieldname": "budget_limit",
+   "fieldtype": "Currency",
+   "label": "Hạn mức kinh phí",
+   "options": "VND"
+  },
+  {
+   "fieldname": "over_budget",
+   "fieldtype": "Check",
+   "label": "Vượt hạn mức (bắt buộc GĐ duyệt)",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nĐã tạo kế hoạch\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "procurement_plan",
+   "fieldtype": "Link",
+   "label": "Procurement Plan",
+   "no_copy": 1,
+   "options": "Procurement Plan",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_depts",
+   "fieldtype": "Section Break",
+   "label": "Phiếu dự trù các khoa"
+  },
+  {
+   "fieldname": "forecasts",
+   "fieldtype": "Table",
+   "label": "Phiếu dự trù",
+   "options": "SC Forecast Consolidation Dept",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_lines",
+   "fieldtype": "Section Break",
+   "label": "Tổng hợp theo vật tư"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Tổng hợp",
+   "options": "SC Forecast Consolidation Line",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Tổng tiền đề xuất mua",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Forecast Consolidation",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 14:33:23",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Forecast Consolidation",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

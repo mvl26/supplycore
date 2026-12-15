@@ -69,6 +69,22 @@ CONFIGS: dict[str, dict] = {
         "link_item": {"item_code": "SC Item", "uom": "SC UOM"},
         "editable_stage_field": "approval_stage", "editable_stages": {"", "Draft", "Rejected"},
     },
+    "SC Department Forecast": {  # F18: khoa nhập dự trù từ Excel
+        "label": "Dự trù của khoa",
+        "sheet_parent": "Phiếu",
+        "header_cols": [("Mã phiếu", "name"), ("Khoa", "department"), ("Loại", "period_type"), ("Năm", "fiscal_year"),
+                        ("Kỳ", "period"), ("Ghi chú", "remarks")],
+        "header_writable": {"department", "period_type", "fiscal_year", "period", "remarks"},
+        "child_field": "items", "child_doctype": "SC Department Forecast Item", "item_key": "item",
+        "item_cols": [("Mã phiếu", "parent"), ("Mã VT", "item"), ("Tên VT", "item_name"), ("ĐVT", "uom"),
+                      ("SD kỳ trước", "used_last_period"), ("Tồn khoa", "stock_on_hand"), ("SL dự trù", "requested_qty"),
+                      ("Giải trình", "justification")],
+        "item_writable": {"item", "uom", "requested_qty", "justification"},
+        "required_create": ["department", "period_type", "fiscal_year"],
+        "link_header": {"department": "SC Department"},
+        "link_item": {"item": "SC Item", "uom": "SC UOM"},
+        "editable_stage_field": "status", "editable_stages": {"", "Nháp"},
+    },
     "SC Award Decision": {  # F15: nhập kết quả trúng thầu từ Excel
         "label": "Kết quả lựa chọn nhà thầu",
         "sheet_parent": "Quyết định",
@@ -271,6 +287,7 @@ CONFIGS: dict[str, dict] = {
 ITEM_QTY_FIELD = {
     "Framework Contract": "contract_qty",
     "SC Award Decision": "qty",
+    "SC Department Forecast": "requested_qty",
     "SC Material Request": "qty",
     "SC Purchase Order": "qty",
     "SC Purchase Receipt": "qty",
@@ -279,7 +296,7 @@ ITEM_QTY_FIELD = {
     "SC Patient Dispensing": "qty",
     "SC Inventory Count Sheet": "actual_qty",
 }
-ALLOW_ZERO_QTY = {"SC Inventory Count Sheet", "SC Award Decision"}  # kiểm kê: SL thực tế = 0 hợp lệ
+ALLOW_ZERO_QTY = {"SC Inventory Count Sheet", "SC Award Decision", "SC Department Forecast"}  # kiểm kê: SL thực tế = 0 hợp lệ
 
 
 def _cfg(doctype: str) -> dict:

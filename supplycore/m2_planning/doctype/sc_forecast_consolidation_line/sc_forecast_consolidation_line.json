@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:33:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "uom",
+  "requested_total",
+  "approved_total",
+  "main_stock",
+  "safety_stock",
+  "proposed_qty",
+  "est_rate",
+  "est_amount"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên vật tư",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "requested_total",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Σ dự trù",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "approved_total",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Σ duyệt",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "main_stock",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tồn kho chính",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "safety_stock",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Dự trữ an toàn",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "proposed_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Đề xuất mua",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "est_rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đơn giá",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "est_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Thành tiền",
+   "options": "VND",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:33:23",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Forecast Consolidation Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

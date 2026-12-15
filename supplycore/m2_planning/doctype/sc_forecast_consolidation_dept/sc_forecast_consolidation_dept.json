@@ -1,0 +1,59 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:33:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "forecast",
+  "department",
+  "status",
+  "total_amount"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "forecast",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Phiếu dự trù",
+   "options": "SC Department Forecast",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Khoa",
+   "options": "SC Department",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tiền",
+   "options": "VND",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:33:23",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Forecast Consolidation Dept",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -87,7 +87,7 @@ _APPROVAL_EVENTS = {
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
-            "SC Tender Plan", "SC Contract Amendment"):
+            "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -158,6 +158,7 @@ scheduler_events = {
         "supplycore.utils.batch_status.daily_check",  # F23: lô hết hạn → Tạm khóa, quá hạn kiểm nhập
         "supplycore.utils.receipt_docs.daily_check",  # F20-E2: quá hạn bổ sung chứng từ → lô Tạm khóa
         "supplycore.utils.disposal.daily_check",  # F24: đề xuất danh sách lô cần hủy
+        "supplycore.utils.dept_forecast.daily_check",  # F18-E1: nhắc hạn nộp dự trù
         "supplycore.utils.contract_amendment.daily_sync",  # F16: giá phụ lục có hiệu lực hôm nay
         "supplycore.utils.supplier_onboarding.daily_check",  # F12-AC03: đến hạn đánh giá lại NCC
         "supplycore.utils.item_request.daily_check",  # F09: ngừng mã hết tồn, phiếu khẩn chưa phê chuẩn
@@ -195,7 +196,8 @@ website_redirects = [
 # ---------------------------------------------------------------------------
 # F02: chứng từ nhiều phía — thấy nếu kho xuất HOẶC kho nhận / khoa thuộc phạm vi (BR04).
 # Các field kho/khoa của những doctype này đặt ignore_user_permissions để Frappe không AND chúng.
-_MULTI_SIDE = ("SC Stock Entry", "SC Transfer Request", "SC Dispensing Request", "SC Material Request")
+_MULTI_SIDE = ("SC Stock Entry", "SC Transfer Request", "SC Dispensing Request", "SC Material Request",
+               "SC Department Forecast")
 permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for dt in _MULTI_SIDE}
 permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"
 has_permission = {dt: "supplycore.utils.scope.multi_side_has_permission" for dt in _MULTI_SIDE}

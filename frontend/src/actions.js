@@ -6,6 +6,22 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F18: dự trù khoa — Trưởng khoa duyệt gửi, phòng VT điều chỉnh; đợt dự trù — mở đợt, tổng hợp, tạo kế hoạch ===
+  'SC Department Forecast': [
+    { method: 'refresh_reference', label: 'Cập nhật số liệu tham chiếu', icon: 'rotate-cw', variant: 'secondary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    { method: 'head_approve', label: 'Trưởng khoa duyệt và gửi phòng VT', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    { method: 'autofill', label: 'Lấy số theo sử dụng kỳ trước (thay khoa)', icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    { method: 'mark_adjusted', label: 'Phòng VT điều chỉnh xong', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
+    { method: 'approve_supplement', label: 'Duyệt dự trù bổ sung', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.period_type === 'Bổ sung' && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
+    { route: () => '/doc/SC Item Request/new', label: 'Đề nghị vật tư ngoài danh mục (F09)', icon: 'tag', variant: 'secondary', when: (d) => d.docstatus === 0 },
+  ],
+  'SC Forecast Consolidation': [
+    { method: 'open_round', label: 'Mở đợt — tạo phiếu nháp cho các khoa', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 0 && !(d.forecasts || []).length },
+    { method: 'consolidate', label: 'Tổng hợp', icon: 'bar-chart', variant: 'primary', when: (d) => d.docstatus === 0 },
+    { route: (d) => `/forecast-matrix?c=${encodeURIComponent(d.name)}`, label: 'Bảng vật tư × khoa', icon: 'bar-chart', variant: 'secondary' },
+    { method: 'make_procurement_plan', label: 'Tạo Procurement Plan', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 1 && !d.procurement_plan,
+      navigateOnSuccess: { type: 'doc', dt: 'Procurement Plan', from: 'result' } },
+  ],
   // === F14: gói thầu — gợi ý giá, cập nhật tiến độ, hủy thầu (cả gói / từng phần) ===
   'SC Tender Package': [
     { method: 'suggest_prices', label: 'Lấy giá từ báo giá / kết quả kỳ trước', icon: 'tag', variant: 'secondary',

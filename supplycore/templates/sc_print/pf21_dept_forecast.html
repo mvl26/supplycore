@@ -1,0 +1,22 @@
+{#- PF-21 Phiếu dự trù vật tư của khoa -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Phiếu dự trù vật tư", "PF-21", doc.department ~ " — " ~ doc.period_type ~ " " ~ doc.fiscal_year ~ ((" (" ~ doc.period ~ ")") if doc.period and doc.period != "Cả năm" else "")) }}
+<div class="meta"><span class="k">Kỳ tham chiếu sử dụng:</span> {{ sc_fmt_date(doc.ref_from) }} – {{ sc_fmt_date(doc.ref_to) }}</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>SD kỳ trước</th><th>Tồn khoa</th><th>Dự trù</th><th>Chênh %</th>
+    <th>Duyệt</th><th>Đơn giá</th><th>Thành tiền</th><th>Giải trình</th></tr></thead>
+  <tbody>
+  {% for r in doc.items if (r.requested_qty or r.approved_qty) %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name or sc_item(r.item, 'item_name') }}</td><td class="c">{{ r.uom }}</td>
+    <td class="n">{{ sc_fmt_qty(r.used_last_period) }}</td><td class="n">{{ sc_fmt_qty(r.stock_on_hand) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.requested_qty) }}</td><td class="n">{{ '%.0f'|format(r.variance_pct or 0) }}%</td>
+    <td class="n">{{ sc_fmt_qty(r.approved_qty) if r.approved_qty is not none else '' }}</td><td class="n">{{ sc_fmt_money(r.est_rate) }}</td>
+    <td class="n">{{ sc_fmt_money(r.est_amount) }}</td><td>{{ r.justification or '' }}</td></tr>
+  {% endfor %}
+  <tr><td colspan="10"><b>Tổng cộng</b></td><td class="n"><b>{{ sc_fmt_money(doc.total_amount) }}</b></td><td></td></tr>
+  </tbody>
+</table>
+{{ signatures(["Người lập", "Trưởng khoa", "Phòng Vật tư"]) }}
+</div>

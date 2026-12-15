@@ -1,0 +1,129 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:33:23",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "uom",
+  "used_last_period",
+  "norm_qty",
+  "stock_on_hand",
+  "requested_qty",
+  "variance_pct",
+  "justification",
+  "approved_qty",
+  "adjust_reason",
+  "est_rate",
+  "est_amount"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên vật tư",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "ĐVT",
+   "options": "SC UOM"
+  },
+  {
+   "columns": 1,
+   "fieldname": "used_last_period",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Sử dụng kỳ trước",
+   "read_only": 1
+  },
+  {
+   "fieldname": "norm_qty",
+   "fieldtype": "Float",
+   "label": "Theo định mức",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "stock_on_hand",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tồn tại khoa",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "requested_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL dự trù"
+  },
+  {
+   "columns": 1,
+   "fieldname": "variance_pct",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Chênh so kỳ trước",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "justification",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Giải trình"
+  },
+  {
+   "columns": 1,
+   "fieldname": "approved_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL duyệt"
+  },
+  {
+   "fieldname": "adjust_reason",
+   "fieldtype": "Data",
+   "label": "Lý do điều chỉnh"
+  },
+  {
+   "fieldname": "est_rate",
+   "fieldtype": "Currency",
+   "label": "Đơn giá dự kiến",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "est_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Thành tiền dự kiến",
+   "options": "VND",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:33:23",
+ "modified_by": "Administrator",
+ "module": "M2 Planning",
+ "name": "SC Department Forecast Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

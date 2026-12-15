@@ -127,6 +127,11 @@ def stock_movement(from_date, to_date, warehouse=None, item_group=None, by_batch
 @frappe.whitelist()
 def department_usage(from_date, to_date, department=None, item_group=None):
     _check()
+    return usage_rows(from_date, to_date, department, item_group)
+
+
+def usage_rows(from_date, to_date, department=None, item_group=None, scoped=True):
+    """R-03 lõi (F18 dùng cùng số liệu cho cột "Sử dụng kỳ trước")."""
     params = {"f": getdate(from_date), "t": getdate(to_date)}
     cond = "sle.is_cancelled = 0 AND sle.posting_date BETWEEN %(f)s AND %(t)s AND IFNULL(w.department, '') != ''"
     if department:
@@ -145,7 +150,7 @@ def department_usage(from_date, to_date, department=None, item_group=None):
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         JOIN `tabSC Item` i ON i.name = sle.item
         LEFT JOIN `tabSC Stock Entry` se ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
-        WHERE {cond}{warehouse_condition('sle.warehouse')}
+        WHERE {cond}{warehouse_condition('sle.warehouse') if scoped else ''}
         GROUP BY w.department, sle.item ORDER BY w.department, consumed_value DESC""", params, as_dict=True)
 
 
