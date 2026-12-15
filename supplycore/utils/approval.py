@@ -58,6 +58,7 @@ REGISTRY = {
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
                             "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+    "SC Cabinet Par Level": {"label": "Cơ số tủ trực", "auto_submit": True, "party": "cabinet"},  # F29
     "SC Stock Count Campaign": {"label": "Xử lý chênh lệch kiểm kê", "amount": "total_abs_diff_value", "auto_submit": True,
                                 "party": "campaign_type"},  # F26
     "SC Forecast Consolidation": {"label": "Tổng hợp dự trù", "amount": "total_amount", "auto_submit": True,

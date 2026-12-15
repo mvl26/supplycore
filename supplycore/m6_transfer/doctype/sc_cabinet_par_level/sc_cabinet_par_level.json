@@ -1,0 +1,250 @@
+{
+ "actions": [],
+ "autoname": "format:SC-COSO-{YYYY}-{###}",
+ "creation": "2026-12-15 15:14:11",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "cabinet",
+  "department",
+  "effective_from",
+  "c1",
+  "status",
+  "replaced_by",
+  "reason",
+  "s2",
+  "items",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "cabinet",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Tủ trực",
+   "options": "SC Warehouse",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "cabinet.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Khoa",
+   "options": "SC Department",
+   "read_only": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "effective_from",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Hiệu lực từ",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ hiệu lực\nHiệu lực\nHết hiệu lực",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "replaced_by",
+   "fieldtype": "Link",
+   "label": "Được thay bởi",
+   "no_copy": 1,
+   "options": "SC Cabinet Par Level",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do đề nghị / điều chỉnh"
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Danh mục và cơ số"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Vật tư",
+   "options": "SC Cabinet Par Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Cabinet Par Level",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 15:14:11",
+ "modified_by": "Administrator",
+ "module": "M6 Transfer",
+ "name": "SC Cabinet Par Level",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

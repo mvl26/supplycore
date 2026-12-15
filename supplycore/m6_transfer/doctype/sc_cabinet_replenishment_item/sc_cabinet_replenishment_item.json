@@ -1,0 +1,136 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:14:11",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "uom",
+  "par_qty",
+  "min_qty",
+  "max_qty",
+  "current_qty",
+  "consumed_qty_since_last",
+  "his_consumed_qty",
+  "replenish_qty",
+  "issued_qty",
+  "batch",
+  "near_expiry_qty",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item.uom",
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "par_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Cơ số",
+   "read_only": 1
+  },
+  {
+   "fieldname": "min_qty",
+   "fieldtype": "Float",
+   "label": "Tối thiểu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "max_qty",
+   "fieldtype": "Float",
+   "label": "Tối đa",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "current_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tồn tủ",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "consumed_qty_since_last",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Đã dùng từ lần bù trước",
+   "read_only": 1
+  },
+  {
+   "fieldname": "his_consumed_qty",
+   "fieldtype": "Float",
+   "label": "Tiêu hao theo HIS",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "replenish_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL bù"
+  },
+  {
+   "columns": 1,
+   "fieldname": "issued_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL đã cấp",
+   "read_only": 1
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "label": "Lô",
+   "options": "SC Batch"
+  },
+  {
+   "columns": 1,
+   "fieldname": "near_expiry_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL sắp hết hạn cần đổi",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:14:11",
+ "modified_by": "Administrator",
+ "module": "M6 Transfer",
+ "name": "SC Cabinet Replenishment Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

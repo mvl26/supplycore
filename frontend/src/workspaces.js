@@ -112,8 +112,10 @@ export const WORKSPACES = [
   {
     id: 'luan-chuyen', title: 'Luân chuyển nội bộ', icon: 'arrow-left-right', legacy: ['m6'],
     desc: 'Yêu cầu chuyển kho, phiếu chuyển, xác nhận nhận hàng.',
-    items: [{ dt: 'SC Transfer Request' }, { dt: 'SC Transfer Receipt' }, { dt: 'SC Stock Entry' }],
-    tools: [{ to: '/transfer-receiving', label: 'Hàng chuyển đến chờ nhận', icon: 'check', needDt: 'SC Transfer Receipt' }],
+    items: [{ dt: 'SC Transfer Request' }, { dt: 'SC Transfer Receipt' }, { dt: 'SC Stock Entry' },
+      { dt: 'SC Cabinet Par Level' }, { dt: 'SC Cabinet Replenishment' }],
+    tools: [{ to: '/transfer-receiving', label: 'Hàng chuyển đến chờ nhận', icon: 'check', needDt: 'SC Transfer Receipt' },
+      { to: '/ward-cabinets', label: 'Tủ trực tại khoa', icon: 'layers', needDt: 'SC Cabinet Replenishment' }],
     flow: [
       'Kho lẻ, khoa lập yêu cầu chuyển',
       'Trưởng khoa Dược / Phòng Vật tư duyệt',

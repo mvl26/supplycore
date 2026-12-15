@@ -6,6 +6,10 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F29: bù tủ trực ===
+  'SC Cabinet Replenishment': [
+    { method: 'refresh_lines', label: 'Tính lại theo tồn tủ', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
+  ],
   // === F26: đợt kiểm kê ===
   'SC Stock Count Campaign': [
     { method: 'start', label: 'Mở đợt — chốt sổ, sinh phiếu đếm', icon: 'play', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Lập kế hoạch' },

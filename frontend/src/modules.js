@@ -113,6 +113,11 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Inventory Count Sheet', 'SC Stock Reconciliation',
   'SC Recall Notice', 'SC Investigation Report',
   'SC Purchase Invoice', 'SC Payment Entry',
+  // Medcons F03–F29: doctype submit được (chứng từ dùng duyệt F03 chỉ hiện nút khi đã duyệt)
+  'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
+  'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
+  'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt',
 ])
 
 export function isSubmittable(doctype) {
@@ -964,3 +969,22 @@ DT['SC Stock Count Campaign'] = {
 }
 Object.assign(STATUS_BADGE, { 'Lập kế hoạch': 'sc-badge-neutral', 'Đang đếm': 'sc-badge-info', 'Đếm lại': 'sc-badge-warning',
   'Chờ ký biên bản': 'sc-badge-warning', 'Chờ duyệt xử lý': 'sc-badge-warning', 'Hoàn tất': 'sc-badge-success' })
+DT['SC Cabinet Par Level'] = {
+  module: 'm6', label: 'Cơ số tủ trực', icon: 'layers',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'cabinet', label: 'Tủ trực' }, { key: 'department', label: 'Khoa' },
+    { key: 'effective_from', label: 'Hiệu lực từ', type: 'date' }, { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'cabinet', 'department', 'effective_from', 'status', 'docstatus'],
+}
+DT['SC Cabinet Replenishment'] = {
+  module: 'm6', label: 'Phiếu bù tủ trực', icon: 'refresh-ccw',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'cabinet', label: 'Tủ trực' }, { key: 'posting_date', label: 'Ngày', type: 'date' },
+    { key: 'mode', label: 'Hình thức' }, { key: 'total_replenish_qty', label: 'Tổng SL bù' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'cabinet', 'posting_date', 'mode', 'total_replenish_qty', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Chờ hiệu lực': 'sc-badge-info', 'Hết hiệu lực': 'sc-badge-neutral', 'Chờ cấp': 'sc-badge-warning',
+  'Đang chuyển': 'sc-badge-info', 'Đã nhận': 'sc-badge-success' })

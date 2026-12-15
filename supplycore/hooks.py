@@ -87,7 +87,8 @@ _APPROVAL_EVENTS = {
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
-            "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign"):
+            "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign",
+            "SC Cabinet Par Level"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -137,12 +138,19 @@ doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = ["supplyco
                                                                      "supplycore.utils.stock_count.check_freeze"]  # F26
 doc_events.setdefault("SC GL Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_gl"
 
+# F29-BR01/AC02: chỉ cấp vào tủ trực vật tư có trong cơ số hiệu lực
+for _dt, _fn in (("SC Transfer Request", "guard_transfer"), ("SC Stock Entry", "guard_stock_entry")):
+    _ev = doc_events.setdefault(_dt, {})
+    _cur = _ev.get("validate")
+    _ev["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + [f"supplycore.utils.ward_cabinet.{_fn}"]
+
 
 # ---------------------------------------------------------------------------
 # Scheduler
 # ---------------------------------------------------------------------------
 scheduler_events = {
     "daily": [
+        "supplycore.utils.ward_cabinet.daily_replenish",  # F29
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
         "supplycore.m3_receiving.tasks.check_return_responses",
@@ -201,7 +209,7 @@ website_redirects = [
 # ---------------------------------------------------------------------------
 # F02: chứng từ nhiều phía — thấy nếu kho xuất HOẶC kho nhận / khoa thuộc phạm vi (BR04).
 # Các field kho/khoa của những doctype này đặt ignore_user_permissions để Frappe không AND chúng.
-_MULTI_SIDE = ("SC Stock Entry", "SC Transfer Request", "SC Dispensing Request", "SC Material Request",
+_MULTI_SIDE = ("SC Cabinet Replenishment", "SC Stock Entry", "SC Transfer Request", "SC Dispensing Request", "SC Material Request",
                "SC Department Forecast")
 permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for dt in _MULTI_SIDE}
 permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"

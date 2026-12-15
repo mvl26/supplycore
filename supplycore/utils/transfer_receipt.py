@@ -125,6 +125,8 @@ def on_submit(doc):
                                                               "status": "Received"})
     frappe.db.set_value("SC Alert", {"alert_type": "transfer_unconfirmed", "reference_name": doc.transfer, "resolved": 0},
                         "resolved", 1)
+    from supplycore.utils.ward_cabinet import on_transfer_progress
+    on_transfer_progress(doc.transfer)  # F29: phiếu bù tủ → Đã nhận
     if doc.result != FULL:
         lines = "; ".join(f"{r.item} lô {r.batch_no or '—'}: thiếu {flt(r.qty_short):g}, hỏng {flt(r.qty_damaged):g}"
                           for r in doc.items if flt(r.qty_short) or flt(r.qty_damaged))

@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:14:11",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "uom",
+  "par_qty",
+  "min_qty",
+  "max_qty",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fetch_from": "item.uom",
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "par_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Cơ số",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "min_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tối thiểu"
+  },
+  {
+   "columns": 1,
+   "fieldname": "max_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tối đa"
+  },
+  {
+   "columns": 2,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:14:11",
+ "modified_by": "Administrator",
+ "module": "M6 Transfer",
+ "name": "SC Cabinet Par Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

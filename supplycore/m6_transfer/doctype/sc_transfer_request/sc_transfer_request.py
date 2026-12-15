@@ -37,7 +37,8 @@ class SCTransferRequest(Document):
         # UC-18 step 5: cross-tier → enforce Manager role.
         # UC-18B: phiếu nhập từ HIS là GHI NHẬN việc đã xuất kho thực tế bên HIS
         # (nguồn sự thật), không phải yêu cầu cần Manager phê duyệt → bỏ qua check.
-        if self.requires_manager_approval and self.import_source != "HIS Import":
+        # F29: phiếu bù tủ trực sinh từ cơ số đã duyệt (F03) → không duyệt lại từng lần bù
+        if self.requires_manager_approval and self.import_source != "HIS Import" and not self.flags.from_cabinet:
             user_roles = set(frappe.get_roles(frappe.session.user))
             if not (user_roles & {"SupplyCore Manager", "System Manager"}):
                 frappe.throw(_(
@@ -250,9 +251,10 @@ def update_tr_on_se_submit(se_doc):
             tr_row.db_set("transferred_qty", flt(se_qty_per_item[tr_row.item]),
                            update_modified=False)
     from supplycore.utils.transfer_receipt import on_se_submitted
-    if on_se_submitted(tr.name):  # F28: hai bước → Chờ nhận
-        return
-    tr.db_set("status", "Received")
+    from supplycore.utils.ward_cabinet import on_transfer_progress
+    if not on_se_submitted(tr.name):  # F28: hai bước → Chờ nhận
+        tr.db_set("status", "Received")
+    on_transfer_progress(tr.name)  # F29
 
 
 def update_tr_on_se_cancel(se_doc):

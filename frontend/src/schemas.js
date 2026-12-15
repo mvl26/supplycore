@@ -224,6 +224,68 @@ export const FORM_SCHEMAS = {
         { name: 'phone', label: 'Điện thoại', type: 'Data' },
         { name: 'in_charge', label: 'Phụ trách', type: 'Link', linkTo: 'User' },
       ]},
+      { title: 'Tủ trực tại khoa', fields: [
+        { name: 'sc_is_ward_cabinet', label: 'Là tủ trực tại khoa', type: 'Check' },
+        { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department', dependsOn: 'sc_is_ward_cabinet' },
+        { name: 'sc_supplying_store', label: 'Kho cấp bù', type: 'Link', linkTo: 'SC Warehouse', required: true, dependsOn: 'sc_is_ward_cabinet' },
+        { name: 'sc_replenish_cycle', label: 'Chu kỳ bù', type: 'Select', options: ['Hằng ngày', 'Hằng tuần', 'Khi dưới mức'], dependsOn: 'sc_is_ward_cabinet' },
+        { name: 'sc_cabinet_owner', label: 'Điều dưỡng phụ trách tủ', type: 'Link', linkTo: 'User', dependsOn: 'sc_is_ward_cabinet' },
+        { name: 'sc_cabinet_deduct_mode', label: 'Ghi chi phí (ghi đè cấu hình chung)', type: 'Select', options: ['', 'Khi bù cơ số', 'Theo tiêu hao HIS'], dependsOn: 'sc_is_ward_cabinet' },
+        { name: 'sc_last_replenished', label: 'Bù lần cuối', type: 'Datetime', readonly: true, dependsOn: 'sc_is_ward_cabinet' },
+      ]},
+    ],
+  },
+  // F29 — Cơ số tủ trực, phiếu bù tủ
+  'SC Cabinet Par Level': {
+    sections: [
+      { title: 'Cơ số tủ trực', fields: [
+        { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true },
+        { name: 'effective_from', label: 'Hiệu lực từ', type: 'Date', required: true },
+        { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'replaced_by', label: 'Được thay bởi', type: 'Link', linkTo: 'SC Cabinet Par Level', readonly: true },
+        { name: 'reason', label: 'Lý do đề nghị / điều chỉnh', type: 'Small Text' },
+      ]},
+    ],
+    tables: [
+      { field: 'items', label: 'Danh mục và cơ số', required: true,
+        columns: [
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true, width: '30%' },
+          { name: 'uom', label: 'ĐVT', type: 'Data', readonly: true, width: '8%' },
+          { name: 'par_qty', label: 'Cơ số', type: 'Float', required: true, width: '12%' },
+          { name: 'min_qty', label: 'Tối thiểu', type: 'Float', width: '12%' },
+          { name: 'max_qty', label: 'Tối đa', type: 'Float', width: '12%' },
+          { name: 'note', label: 'Ghi chú', type: 'Data', width: '26%' },
+        ] },
+    ],
+  },
+  'SC Cabinet Replenishment': {
+    sections: [
+      { title: 'Phiếu bù tủ trực', fields: [
+        { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true },
+        { name: 'supplying_store', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'posting_date', label: 'Ngày', type: 'Date', required: true },
+        { name: 'mode', label: 'Hình thức', type: 'Select', options: ['Tự động', 'Tay'], required: true, default: 'Tay' },
+        { name: 'swap_near_expiry', label: 'Đổi lô sắp hết hạn (≤ 60 ngày) cùng lần bù', type: 'Check', default: 1 },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'par_level', label: 'Cơ số áp dụng', type: 'Link', linkTo: 'SC Cabinet Par Level', readonly: true },
+        { name: 'linked_transfer', label: 'Phiếu chuyển kho', type: 'Link', linkTo: 'SC Transfer Request', readonly: true },
+        { name: 'total_replenish_qty', label: 'Tổng SL bù', type: 'Float', readonly: true },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+    tables: [
+      { field: 'items', label: 'Vật tư cần bù (SL bù = cơ số − tồn tủ)',
+        columns: [
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', readonly: true, width: '22%' },
+          { name: 'par_qty', label: 'Cơ số', type: 'Float', readonly: true, width: '8%' },
+          { name: 'current_qty', label: 'Tồn tủ', type: 'Float', readonly: true, width: '8%' },
+          { name: 'consumed_qty_since_last', label: 'Đã dùng', type: 'Float', readonly: true, width: '8%' },
+          { name: 'replenish_qty', label: 'SL bù', type: 'Float', width: '9%' },
+          { name: 'issued_qty', label: 'Đã cấp', type: 'Float', readonly: true, width: '8%' },
+          { name: 'near_expiry_qty', label: 'Đổi lô', type: 'Float', readonly: true, width: '8%' },
+          { name: 'note', label: 'Ghi chú', type: 'Data', width: '29%' },
+        ] },
     ],
   },
   'Bin Location': {

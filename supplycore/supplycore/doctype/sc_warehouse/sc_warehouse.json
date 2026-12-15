@@ -19,6 +19,13 @@
   "sc_warehouse_role",
   "sc_parent_store",
   "sc_is_usable",
+  "sc_cabinet_sec",
+  "sc_is_ward_cabinet",
+  "sc_supplying_store",
+  "sc_replenish_cycle",
+  "sc_cabinet_owner",
+  "sc_cabinet_deduct_mode",
+  "sc_last_replenished",
   "section_hierarchy",
   "parent_warehouse",
   "department",
@@ -231,6 +238,54 @@
    "default": "1",
    "read_only": 1,
    "description": "Chỉ kho Bình thường được xuất, cấp phát (F23-BR01)"
+  },
+  {
+   "fieldname": "sc_cabinet_sec",
+   "fieldtype": "Section Break",
+   "label": "Tủ trực (F29)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "sc_is_ward_cabinet",
+   "fieldtype": "Check",
+   "label": "Là tủ trực tại khoa"
+  },
+  {
+   "fieldname": "sc_supplying_store",
+   "fieldtype": "Link",
+   "label": "Kho cấp bù",
+   "options": "SC Warehouse",
+   "depends_on": "sc_is_ward_cabinet",
+   "mandatory_depends_on": "sc_is_ward_cabinet"
+  },
+  {
+   "fieldname": "sc_replenish_cycle",
+   "fieldtype": "Select",
+   "label": "Chu kỳ bù",
+   "options": "Hằng ngày\nHằng tuần\nKhi dưới mức",
+   "default": "Hằng ngày",
+   "depends_on": "sc_is_ward_cabinet"
+  },
+  {
+   "fieldname": "sc_cabinet_owner",
+   "fieldtype": "Link",
+   "label": "Điều dưỡng phụ trách tủ",
+   "options": "User",
+   "depends_on": "sc_is_ward_cabinet"
+  },
+  {
+   "fieldname": "sc_cabinet_deduct_mode",
+   "fieldtype": "Select",
+   "label": "Ghi chi phí (ghi đè cấu hình chung)",
+   "options": "\nKhi bù cơ số\nTheo tiêu hao HIS",
+   "depends_on": "sc_is_ward_cabinet"
+  },
+  {
+   "fieldname": "sc_last_replenished",
+   "fieldtype": "Datetime",
+   "label": "Bù lần cuối",
+   "read_only": 1,
+   "depends_on": "sc_is_ward_cabinet"
   }
  ],
  "permissions": [
@@ -274,7 +329,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:28:19",
+ "modified": "2026-12-15 15:14:11",
  "module": "Supplycore",
  "name": "SC Warehouse",
  "title_field": "warehouse_name",

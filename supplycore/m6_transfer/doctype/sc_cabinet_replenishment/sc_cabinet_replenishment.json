@@ -1,0 +1,224 @@
+{
+ "actions": [],
+ "autoname": "format:SC-BUTU-{YYYY}-{#####}",
+ "creation": "2026-12-15 15:14:11",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "cabinet",
+  "department",
+  "supplying_store",
+  "posting_date",
+  "c1",
+  "mode",
+  "par_level",
+  "status",
+  "linked_transfer",
+  "swap_near_expiry",
+  "s2",
+  "items",
+  "total_replenish_qty",
+  "remarks",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "cabinet",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Tủ trực",
+   "options": "SC Warehouse",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "cabinet.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Khoa",
+   "options": "SC Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "cabinet.sc_supplying_store",
+   "fetch_if_empty": 1,
+   "fieldname": "supplying_store",
+   "fieldtype": "Link",
+   "label": "Kho cấp",
+   "options": "SC Warehouse",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Tay",
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Hình thức",
+   "options": "Tự động\nTay",
+   "reqd": 1
+  },
+  {
+   "fieldname": "par_level",
+   "fieldtype": "Link",
+   "label": "Cơ số áp dụng",
+   "options": "SC Cabinet Par Level",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ cấp\nĐang chuyển\nĐã nhận\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "linked_transfer",
+   "fieldtype": "Link",
+   "label": "Phiếu chuyển kho",
+   "no_copy": 1,
+   "options": "SC Transfer Request",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "swap_near_expiry",
+   "fieldtype": "Check",
+   "label": "Đổi lô sắp hết hạn cùng lần bù"
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Vật tư cần bù"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Vật tư",
+   "options": "SC Cabinet Replenishment Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "total_replenish_qty",
+   "fieldtype": "Float",
+   "label": "Tổng SL bù",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Cabinet Replenishment",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 15:14:11",
+ "modified_by": "Administrator",
+ "module": "M6 Transfer",
+ "name": "SC Cabinet Replenishment",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
