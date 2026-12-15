@@ -1,0 +1,97 @@
+{
+ "actions": [],
+ "autoname": "field:class_name",
+ "creation": "2026-12-15 16:44:43",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "class_name",
+  "pictogram",
+  "incompatible_with",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "class_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nhóm nguy hại GHS",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "GHS01 nổ · GHS02 dễ cháy · GHS03 ôxy hóa · GHS04 khí nén · GHS05 ăn mòn · GHS06 độc cấp tính · GHS07 cảnh báo · GHS08 nguy hại sức khỏe · GHS09 môi trường",
+   "fieldname": "pictogram",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Hình đồ cảnh báo",
+   "options": "\nGHS01\nGHS02\nGHS03\nGHS04\nGHS05\nGHS06\nGHS07\nGHS08\nGHS09"
+  },
+  {
+   "fieldname": "incompatible_with",
+   "fieldtype": "Table MultiSelect",
+   "label": "Không cất chung với",
+   "options": "SC GHS Class Link"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Mô tả"
+  }
+ ],
+ "modified": "2026-12-15 16:44:43",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC GHS Class",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Chemical Safety Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

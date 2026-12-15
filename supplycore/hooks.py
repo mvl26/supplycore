@@ -46,7 +46,8 @@ doc_events = {
                      "supplycore.utils.supplier_docs.warn_pr",  # F11-E1
                      "supplycore.utils.supplier_onboarding.warn_pr"],  # F12-AC02
         "before_submit": ["supplycore.utils.legal.block_lines_on_submit",
-                          "supplycore.utils.receipt_docs.before_submit"],  # F20: thiếu chặn
+                          "supplycore.utils.receipt_docs.before_submit",  # F20: thiếu chặn
+                          "supplycore.utils.chemical.receipt_check"],  # F37: SDS, ngưỡng, Bin tương kỵ
     },
     "SC Supplier": {
         "validate": ["supplycore.utils.supplier_onboarding.validate_supplier",  # F12
@@ -57,7 +58,8 @@ doc_events = {
         "validate": ["supplycore.utils.item_request.validate_unique",  # F09-BR01
                      "supplycore.utils.legal.validate_item",  # F06
                      "supplycore.utils.bhyt_catalog.validate_item",  # F07
-                     "supplycore.utils.item_master.validate_item"],  # F08
+                     "supplycore.utils.item_master.validate_item",  # F08
+                     "supplycore.utils.chemical.item_validate"],  # F37
     },
     "Release Order": {
         "validate": "supplycore.utils.legal.block_lines",  # F06-BR01/BR02
@@ -67,6 +69,7 @@ doc_events = {
         "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
         "validate": ["supplycore.utils.item_master.check_doc_storage",  # F08-BR04
                      "supplycore.utils.batch_status.check_source_warehouse"],  # F23-BR01
+        "before_submit": "supplycore.utils.chemical.stock_entry_check",  # F37: KSĐB mục đích/người nhận, ngưỡng, Bin
     },
 
     "SC Batch": {
@@ -104,6 +107,7 @@ for _dt in ("SC Purchase Order", "SC Supplier Quotation", "Framework Contract"):
     doc_events[_dt]["validate"] = ["supplycore.utils.supplier_onboarding.check_doc"] + (_v if isinstance(_v, list) else [_v])
 # F06-BR04: vật tư mua sắm tập trung — PO chỉ theo hợp đồng tập trung (F15), cấm báo giá
 doc_events["SC Purchase Order"]["validate"].insert(0, "supplycore.utils.legal.check_central_po")
+doc_events["SC Purchase Order"]["validate"].append("supplycore.utils.chemical.block_banned")  # F37-E3
 doc_events["SC Supplier Quotation"]["validate"].insert(0, "supplycore.utils.legal.block_central_quotation")
 doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
                                               doc_events["SC Payment Entry"]["validate"]]
@@ -174,6 +178,7 @@ scheduler_events = {
         "supplycore.utils.consumption_norm.refresh_status",  # F30-BR01: phiên bản định mức đến ngày hiệu lực
         "supplycore.utils.consumption_norm.monthly_norm_check",  # F30-E1: đầu tháng, tiêu hao vượt định mức tháng trước
         "supplycore.utils.his_consumption.purge_logs",  # F31-BR03: log tích hợp HIS giữ 90 ngày
+        "supplycore.utils.chemical.daily_check",  # F37-E1/E2: ngưỡng tồn trữ, SDS cũ
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
         "supplycore.m3_receiving.tasks.check_return_responses",
@@ -274,5 +279,5 @@ webhooks = []
 jinja = {
     "methods": [f"supplycore.utils.printing.{fn}" for fn in (
         "sc_money_in_words", "sc_fmt_money", "sc_fmt_qty", "sc_fmt_date", "sc_date_line", "sc_print_header",
-        "sc_signer", "sc_watermark", "sc_qty", "sc_item", "sc_setting", "sc_code128")],
+        "sc_signer", "sc_watermark", "sc_qty", "sc_item", "sc_setting", "sc_code128", "sc_ghs")],
 }

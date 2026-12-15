@@ -58,3 +58,4 @@ supplycore.patches.v0_6.f13_scorecard
 supplycore.patches.v0_6.f30_consumption_norm
 supplycore.patches.v0_6.f31_his_consumption
 supplycore.patches.v0_6.f36_journal_export
+supplycore.patches.v0_6.f37_chemical

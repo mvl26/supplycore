@@ -77,6 +77,8 @@
   "scorecard_period_months",
   "his_log_retention_days",
   "pii_removal_confirmation",
+  "sds_max_age_years",
+  "chem_block_over_threshold",
   "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
@@ -842,10 +844,21 @@
    "fieldtype": "Data",
    "label": "Văn bản bệnh viện xác nhận xóa dữ liệu cá nhân người bệnh (F31)",
    "description": "Số, ngày văn bản. Chỉ khi có giá trị này mới chạy được bước xóa dữ liệu cá nhân (không đảo ngược)."
+  },
+  {
+   "fieldname": "sds_max_age_years",
+   "fieldtype": "Int",
+   "label": "SDS quá số năm thì nhắc cập nhật (F37)",
+   "default": "5"
+  },
+  {
+   "fieldname": "chem_block_over_threshold",
+   "fieldtype": "Check",
+   "label": "Chặn nhập hóa chất khi vượt tồn trữ tối đa (F37)"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 16:26:33",
+ "modified": "2026-12-15 16:44:43",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

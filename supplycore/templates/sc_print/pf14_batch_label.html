@@ -11,4 +11,5 @@
   <div class="nm">{{ doc.item_name or sc_item(doc.item, 'item_name') }}</div>
   {{ sc_code128(doc.barcode or doc.name) }}
   <div class="row"><span>Lô NCC: <b>{{ doc.supplier_batch_no or '' }}</b></span><span>HD: <b>{{ sc_fmt_date(doc.expiry_date) }}</b></span></div>
+  {{ sc_ghs(doc.item) }}
 </div>

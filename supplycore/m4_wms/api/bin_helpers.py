@@ -25,14 +25,14 @@ def suggest_bin(item: str, warehouse: str, qty: float = 0) -> dict:
     """, (item, warehouse))
     if rule:
         bin_name = rule[0][0]
-        if _bin_has_capacity(bin_name, qty):
+        if _bin_has_capacity(bin_name, qty) and _chem_ok(item, bin_name):
             return {"bin": bin_name, "source": "rule_item_wh"}
 
     # 2. SC Item.default_bin_location
     default_bin = frappe.db.get_value("SC Item", item, "default_bin_location")
     if default_bin:
         b_wh = frappe.db.get_value("Bin Location", default_bin, "warehouse")
-        if b_wh == warehouse and _bin_has_capacity(default_bin, qty):
+        if b_wh == warehouse and _bin_has_capacity(default_bin, qty) and _chem_ok(item, default_bin):
             return {"bin": default_bin, "source": "item_default"}
 
     # 3+4. Item Group rules
@@ -45,7 +45,7 @@ def suggest_bin(item: str, warehouse: str, qty: float = 0) -> dict:
         """, (item_group, warehouse))
         if rule:
             bin_name = rule[0][0]
-            if _bin_has_capacity(bin_name, qty):
+            if _bin_has_capacity(bin_name, qty) and _chem_ok(item, bin_name):
                 return {"bin": bin_name, "source": "rule_group_wh"}
 
         rule = frappe.db.sql("""
@@ -57,10 +57,16 @@ def suggest_bin(item: str, warehouse: str, qty: float = 0) -> dict:
         if rule:
             bin_name = rule[0][0]
             b_wh = frappe.db.get_value("Bin Location", bin_name, "warehouse")
-            if b_wh == warehouse and _bin_has_capacity(bin_name, qty):
+            if b_wh == warehouse and _bin_has_capacity(bin_name, qty) and _chem_ok(item, bin_name):
                 return {"bin": bin_name, "source": "rule_group_global"}
 
     return {"bin": None, "source": "no_match"}
+
+
+def _chem_ok(item, bin_name) -> bool:
+    """F37-AC02: không đề xuất Bin đang chứa hóa chất tương kỵ."""
+    from supplycore.utils.chemical import bin_ok
+    return bin_ok(item, bin_name)
 
 
 def _bin_has_capacity(bin_name: str, qty: float) -> bool:
@@ -74,7 +80,7 @@ def _bin_has_capacity(bin_name: str, qty: float) -> bool:
 
 
 @frappe.whitelist()
-def get_alternative_bin(bin_name: str, qty: float = 0) -> dict:
+def get_alternative_bin(bin_name: str, qty: float = 0, item: str = None) -> dict:
     """UC-12 3a: bin đầy → tìm bin thay thế gần nhất (cùng warehouse, cùng zone)."""
     qty = flt(qty)
     b = frappe.db.get_value("Bin Location", bin_name,
@@ -95,7 +101,9 @@ def get_alternative_bin(bin_name: str, qty: float = 0) -> dict:
           CASE WHEN zone = %(zone)s OR (zone IS NULL AND %(zone)s IS NULL) THEN 0 ELSE 1 END,
           CASE WHEN aisle = %(aisle)s OR (aisle IS NULL AND %(aisle)s IS NULL) THEN 0 ELSE 1 END,
           bin_code
-        LIMIT 5
+        LIMIT 20
     """, {"self_name": bin_name, "warehouse": b.warehouse,
            "zone": b.zone, "aisle": b.aisle, "qty": qty}, as_dict=True)
-    return {"alternatives": candidates}
+    if item:  # F37-AC02
+        candidates = [c for c in candidates if _chem_ok(item, c.name)]
+    return {"alternatives": candidates[:5]}

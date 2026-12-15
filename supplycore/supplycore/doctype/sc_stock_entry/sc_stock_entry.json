@@ -15,6 +15,8 @@
   "from_warehouse",
   "to_warehouse",
   "purpose",
+  "sc_chem_purpose",
+  "sc_chem_receiver",
   "section_link",
   "transfer_request",
   "recall_notice",
@@ -163,6 +165,16 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_chem_purpose",
+   "fieldtype": "Small Text",
+   "label": "Mục đích sử dụng hóa chất kiểm soát đặc biệt"
+  },
+  {
+   "fieldname": "sc_chem_receiver",
+   "fieldtype": "Data",
+   "label": "Người nhận hóa chất kiểm soát đặc biệt"
   }
  ],
  "permissions": [
@@ -229,7 +241,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-05-07 00:00:00",
+ "modified": "2026-12-15 16:44:43",
  "module": "Supplycore",
  "name": "SC Stock Entry",
  "search_fields": "entry_type,from_warehouse,to_warehouse",

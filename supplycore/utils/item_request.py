@@ -134,6 +134,9 @@ def decide(doc, decision, note=None):
         frappe.get_doc({"doctype": "ToDo", "allocated_to": doc.owner, "reference_type": doc.doctype, "reference_name": doc.name,
                         "description": _("Bổ sung đề nghị mã {0}: {1}").format(doc.name, note or "")}).insert(ignore_permissions=True)
         return doc.status
+    if decision == "Đồng ý" and doc.request_type == "Mã mới":
+        from supplycore.utils.chemical import check_request
+        check_request(doc)  # F37 (1)
     doc.decision = decision
     doc.status = APPROVED if decision == "Đồng ý" else REJECTED
     if decision == "Đồng ý" and doc.is_urgent and "SupplyCore Council Member" not in roles:
@@ -162,7 +165,8 @@ def on_submit(doc):
     """(6) Đồng ý → tạo / sửa / ngừng mã, liên kết hai chiều (AC02, BR03), báo người đề nghị."""
     if doc.status == APPROVED:
         if doc.request_type == "Mã mới":
-            item = _create_item(doc)
+            from supplycore.utils.chemical import item_extra
+            item = _create_item(doc, extra=item_extra(doc))
         elif doc.request_type == "Sửa thông tin":
             item = _update_item(doc)
         else:

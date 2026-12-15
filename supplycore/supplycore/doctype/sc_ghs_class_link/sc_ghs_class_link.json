@@ -1,0 +1,29 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:44:43",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "ghs_class"
+ ],
+ "fields": [
+  {
+   "fieldname": "ghs_class",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Nhóm GHS",
+   "options": "SC GHS Class",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:44:43",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC GHS Class Link",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

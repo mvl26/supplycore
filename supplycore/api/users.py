@@ -262,6 +262,21 @@ ROLE_GUIDE: dict[str, dict] = {
         "modules": ["M2", "M6"],
         "danger_level": "low",
     },
+    "Chemical Safety Officer": {
+        "vn_name": "An toàn hóa chất (ATHC)",
+        "scope": "Danh mục hóa chất, SDS, GHS, ngưỡng tồn trữ, sự cố hóa chất (F37)",
+        "duties": [
+            "Khai báo CAS, phân loại GHS, từ cảnh báo, SDS khi duyệt mã hóa chất",
+            "Cập nhật danh mục kiểm soát và ngưỡng theo văn bản (SC Chemical Regulation List)",
+            "Theo dõi R-11 Sổ hóa chất, R-12 Tồn trữ so với ngưỡng; xử lý sự cố",
+        ],
+        "limits": [
+            "Không nhập / xuất kho",
+            "Không duyệt mua sắm, không kế toán",
+        ],
+        "modules": ["M0", "M4"],
+        "danger_level": "low",
+    },
 }
 
 

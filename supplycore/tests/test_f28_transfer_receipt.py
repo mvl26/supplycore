@@ -12,6 +12,8 @@ from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry i
 class TestF28TransferReceipt(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
+        # F37-BR01: hóa chất cần SDS mới nhập kho được — gán SDS tạm cho fixture (rollback ở tearDown)
+        frappe.db.sql("UPDATE `tabSC Item` SET sc_sds_file = IFNULL(sc_sds_file, '/private/files/_t_sds.pdf'), sc_sds_version_date = CURDATE() WHERE sc_is_chemical = 1")
         for k, v in {"receiving_mode": "Nhập kho Chờ kiểm nhập", "enforce_receipt_docs": 0, "require_supplier_docs": 0}.items():
             frappe.db.set_single_value("SupplyCore Settings", k, v)
         frappe.cache.delete_value("supplycore:settings")

@@ -116,15 +116,17 @@ def lookup_bin_for_item(item_code: str, warehouse: str = None) -> dict:
     if default_bin and frappe.db.exists("Bin Location", default_bin):
         bin_info = frappe.db.get_value("Bin Location", default_bin,
                                         ["name", "bin_code", "warehouse"], as_dict=True)
-        if not warehouse or bin_info.warehouse == warehouse:
+        from supplycore.utils.chemical import bin_ok
+        if (not warehouse or bin_info.warehouse == warehouse) and bin_ok(item_code, bin_info.name):
             return {"source": "item_default", "bin_location": bin_info.name,
                     "warehouse": bin_info.warehouse, "bin_code": bin_info.bin_code}
 
     # 2. Bin enabled đầu tiên trong warehouse
     if warehouse:
-        bin_first = frappe.db.get_value("Bin Location",
-                                         {"warehouse": warehouse, "enabled": 1, "is_quarantine": 0},
-                                         ["name", "bin_code"], as_dict=True)
+        from supplycore.utils.chemical import bin_ok  # F37-AC02: bỏ Bin chứa hóa chất tương kỵ
+        bin_first = next((b for b in frappe.get_all("Bin Location", filters={"warehouse": warehouse, "enabled": 1, "is_quarantine": 0},
+                                                    fields=["name", "bin_code"], order_by="bin_code")
+                          if bin_ok(item_code, b.name)), None)
         if bin_first:
             return {"source": "first_available", "bin_location": bin_first.name,
                     "warehouse": warehouse, "bin_code": bin_first.bin_code}

@@ -75,6 +75,19 @@
   "registration_status_ref",
   "risk_class",
   "is_hazardous",
+  "sc_chem_section",
+  "sc_is_chemical",
+  "sc_signal_word",
+  "sc_control_list",
+  "sc_control_refs",
+  "sc_kg_per_uom",
+  "sc_chem_col",
+  "sc_sds_file",
+  "sc_sds_version_date",
+  "sc_ghs_classes",
+  "sc_storage_incompatible",
+  "sc_cas_nos",
+  "sc_max_storage",
   "device_group",
   "is_central_procurement",
   "section_legal_import",
@@ -669,6 +682,94 @@
    "fieldtype": "Int",
    "label": "Dự trữ an toàn (ngày tiêu hao)",
    "description": "Dùng khi vật tư không có mức đặt hàng cố định: ngưỡng = số ngày × tiêu hao bình quân ngày 90 ngày gần nhất"
+  },
+  {
+   "fieldname": "sc_chem_section",
+   "fieldtype": "Section Break",
+   "label": "Hóa chất (Luật Hóa chất 2025)",
+   "depends_on": "eval:doc.sc_is_chemical",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "sc_is_chemical",
+   "fieldtype": "Check",
+   "label": "Là hóa chất",
+   "read_only": 1,
+   "description": "Theo loại vật tư (Hóa chất IVD / khử khuẩn / thí nghiệm)"
+  },
+  {
+   "fieldname": "sc_signal_word",
+   "fieldtype": "Select",
+   "label": "Từ cảnh báo",
+   "options": "\nNguy hiểm\nCảnh báo\nKhông",
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_control_list",
+   "fieldtype": "Select",
+   "label": "Danh mục kiểm soát",
+   "options": "Không\nCó điều kiện\nKiểm soát đặc biệt\nCấm",
+   "default": "Không",
+   "depends_on": "eval:doc.sc_is_chemical",
+   "description": "Tự cập nhật theo SC Chemical Regulation List khi khớp số CAS"
+  },
+  {
+   "fieldname": "sc_control_refs",
+   "fieldtype": "Small Text",
+   "label": "Văn bản áp dụng",
+   "read_only": 1,
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_kg_per_uom",
+   "fieldtype": "Float",
+   "label": "Quy đổi kg / đơn vị tính",
+   "depends_on": "eval:doc.sc_is_chemical",
+   "description": "Dùng so tồn trữ với ngưỡng kế hoạch ứng phó (R-12)"
+  },
+  {
+   "fieldname": "sc_chem_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sc_sds_file",
+   "fieldtype": "Attach",
+   "label": "Phiếu an toàn hóa chất (SDS)",
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_sds_version_date",
+   "fieldtype": "Date",
+   "label": "Ngày phiên bản SDS",
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_ghs_classes",
+   "fieldtype": "Table MultiSelect",
+   "label": "Phân loại nguy hại GHS",
+   "options": "SC GHS Class Link",
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_storage_incompatible",
+   "fieldtype": "Table MultiSelect",
+   "label": "Không cất chung với (thêm ngoài mặc định của nhóm GHS)",
+   "options": "SC GHS Class Link",
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_cas_nos",
+   "fieldtype": "Table",
+   "label": "Số CAS (hỗn hợp: nhiều dòng)",
+   "options": "SC Item CAS",
+   "depends_on": "eval:doc.sc_is_chemical"
+  },
+  {
+   "fieldname": "sc_max_storage",
+   "fieldtype": "Table",
+   "label": "Tồn trữ tối đa theo kho",
+   "options": "SC Item Max Storage",
+   "depends_on": "eval:doc.sc_is_chemical"
   }
  ],
  "permissions": [
@@ -734,7 +835,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 16:10:15",
+ "modified": "2026-12-15 16:44:43",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

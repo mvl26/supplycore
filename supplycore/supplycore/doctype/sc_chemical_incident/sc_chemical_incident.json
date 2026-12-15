@@ -1,0 +1,206 @@
+{
+ "actions": [],
+ "autoname": "format:SC-SCHC-{YYYY}-{#####}",
+ "creation": "2026-12-15 16:44:43",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "incident_date",
+  "incident_type",
+  "warehouse",
+  "item",
+  "batch_no",
+  "qty",
+  "c1",
+  "status",
+  "injured_count",
+  "reported_to",
+  "reported_on",
+  "disposal_request",
+  "s2",
+  "description",
+  "actions",
+  "attachment"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Sự cố hóa chất"
+  },
+  {
+   "fieldname": "incident_date",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Thời điểm",
+   "reqd": 1
+  },
+  {
+   "fieldname": "incident_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Loại sự cố",
+   "options": "Tràn đổ\nRò rỉ\nPhơi nhiễm\nCháy nổ\nKhác",
+   "reqd": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Kho / vị trí",
+   "options": "SC Warehouse"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Hóa chất",
+   "options": "SC Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "label": "Lô",
+   "options": "SC Batch"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Lượng liên quan"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Mới",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Mới\nĐang xử lý\nĐã khắc phục"
+  },
+  {
+   "fieldname": "injured_count",
+   "fieldtype": "Int",
+   "label": "Số người bị ảnh hưởng"
+  },
+  {
+   "fieldname": "reported_to",
+   "fieldtype": "Data",
+   "label": "Đã báo cáo cho"
+  },
+  {
+   "fieldname": "reported_on",
+   "fieldtype": "Datetime",
+   "label": "Báo cáo lúc"
+  },
+  {
+   "fieldname": "disposal_request",
+   "fieldtype": "Link",
+   "label": "Phiếu hủy (F24)",
+   "options": "SC Disposal Request"
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Diễn biến, xử lý"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text",
+   "label": "Diễn biến",
+   "reqd": 1
+  },
+  {
+   "fieldname": "actions",
+   "fieldtype": "Text",
+   "label": "Biện pháp đã xử lý"
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Hình ảnh / biên bản"
+  }
+ ],
+ "modified": "2026-12-15 16:44:43",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC Chemical Incident",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Chemical Safety Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "item",
+ "track_changes": 1
+}

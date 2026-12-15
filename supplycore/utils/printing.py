@@ -227,3 +227,35 @@ def sc_setting(field):
 
 def sc_code128(value):
     return code128_svg(value)
+
+
+# F37-BR03: hình đồ cảnh báo GHS trên nhãn lô (khung thoi viền đỏ + mã hình đồ + tên nhóm)
+_GHS_SYMBOL = {"GHS01": "💥", "GHS02": "🔥", "GHS03": "⭕", "GHS04": "⬭", "GHS05": "⚗", "GHS06": "☠", "GHS07": "!",
+               "GHS08": "✸", "GHS09": "♣"}
+
+
+def sc_ghs(item, size_mm=7):
+    """HTML các hình đồ GHS + từ cảnh báo của vật tư hóa chất; rỗng nếu không phải hóa chất."""
+    if not item or not frappe.db.get_value("SC Item", item, "sc_is_chemical"):
+        return ""
+    from markupsafe import Markup, escape
+
+    from supplycore.utils.chemical import label_pictograms
+    pics = [p for p in label_pictograms(item) if p.get("pictogram")]
+    word = frappe.db.get_value("SC Item", item, "sc_signal_word")
+    parts = []
+    seen = set()
+    for p in pics:
+        if p["pictogram"] in seen:
+            continue
+        seen.add(p["pictogram"])
+        sym = _GHS_SYMBOL.get(p["pictogram"], "!")
+        parts.append(
+            f'<svg viewBox="0 0 100 100" style="width:{size_mm}mm;height:{size_mm}mm" aria-label="{escape(p["pictogram"])} {escape(p["class"])}">'
+            '<polygon points="50,3 97,50 50,97 3,50" fill="#fff" stroke="#d00" stroke-width="7"/>'
+            f'<text x="50" y="60" font-size="34" text-anchor="middle">{escape(sym)}</text>'
+            f'<text x="50" y="84" font-size="13" text-anchor="middle" font-family="Arial">{escape(p["pictogram"])}</text></svg>')
+    if not parts and not word:
+        return ""
+    w = f'<b style="font-size:8pt;margin-left:1mm">{escape(word.upper())}</b>' if word and word != "Không" else ""
+    return Markup(f'<div class="ghs" style="display:flex;align-items:center;gap:0.5mm">{"".join(parts)}{w}</div>')

@@ -1,0 +1,139 @@
+{
+ "actions": [],
+ "autoname": "format:QD-HC-{#####}",
+ "creation": "2026-12-15 16:44:43",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "cas_no",
+  "chemical_name",
+  "list_type",
+  "legal_reference",
+  "c1",
+  "threshold_kg",
+  "report_required",
+  "effective_from",
+  "disabled",
+  "note"
+ ],
+ "fields": [
+  {
+   "fieldname": "cas_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Số CAS",
+   "reqd": 1
+  },
+  {
+   "fieldname": "chemical_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên hóa chất",
+   "reqd": 1
+  },
+  {
+   "fieldname": "list_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Danh mục",
+   "options": "Có điều kiện\nKiểm soát đặc biệt\nCấm\nPhải lập kế hoạch ứng phó",
+   "reqd": 1
+  },
+  {
+   "fieldname": "legal_reference",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Văn bản (số, phụ lục)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Tồn trữ toàn viện từ ngưỡng này phải có kế hoạch phòng ngừa, ứng phó sự cố",
+   "fieldname": "threshold_kg",
+   "fieldtype": "Float",
+   "label": "Ngưỡng tồn trữ (kg)"
+  },
+  {
+   "fieldname": "report_required",
+   "fieldtype": "Check",
+   "label": "Thuộc diện báo cáo định kỳ"
+  },
+  {
+   "fieldname": "effective_from",
+   "fieldtype": "Date",
+   "label": "Hiệu lực từ"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Ngừng áp dụng"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "modified": "2026-12-15 16:44:43",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC Chemical Regulation List",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Chemical Safety Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "chemical_name",
+ "track_changes": 1
+}

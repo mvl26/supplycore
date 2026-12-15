@@ -1109,3 +1109,26 @@ Object.assign(STATUS_BADGE, { 'Đã xuất': 'sc-badge-success', 'Đã hủy': '
 
 // Nhãn nút submit khác "Gửi duyệt" cho chứng từ mà submit là hành động nghiệp vụ, không phải trình duyệt
 export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho' }
+
+// F37 — Hóa chất
+DT['SC Chemical Incident'] = {
+  module: 'm4', label: 'Sự cố hóa chất', icon: 'alert-triangle',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'incident_date', label: 'Thời điểm', type: 'date' },
+    { key: 'incident_type', label: 'Loại' }, { key: 'item', label: 'Hóa chất' }, { key: 'warehouse', label: 'Kho' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'incident_date', 'incident_type', 'item', 'warehouse', 'status'],
+}
+DT['SC Chemical Regulation List'] = {
+  module: 'm0', label: 'Danh mục hóa chất theo văn bản', icon: 'list',
+  listColumns: [{ key: 'cas_no', label: 'CAS', mono: true }, { key: 'chemical_name', label: 'Tên' }, { key: 'list_type', label: 'Danh mục' },
+    { key: 'threshold_kg', label: 'Ngưỡng (kg)', align: 'right' }, { key: 'legal_reference', label: 'Văn bản' }],
+  listFields: ['name', 'cas_no', 'chemical_name', 'list_type', 'threshold_kg', 'legal_reference'],
+}
+DT['SC GHS Class'] = {
+  module: 'm0', label: 'Nhóm nguy hại GHS', icon: 'alert-triangle',
+  listColumns: [{ key: 'name', label: 'Nhóm' }, { key: 'pictogram', label: 'Hình đồ', mono: true }],
+  listFields: ['name', 'pictogram'],
+}
+Object.assign(STATUS_BADGE, { 'Mới': 'sc-badge-critical', 'Đang xử lý': 'sc-badge-warning', 'Đã khắc phục': 'sc-badge-success' })

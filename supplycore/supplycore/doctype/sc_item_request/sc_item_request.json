@@ -26,6 +26,12 @@
   "column_break_2",
   "item_group",
   "uom",
+  "item_type",
+  "chem_cas_nos",
+  "chem_ghs_classes",
+  "chem_signal_word",
+  "chem_sds_file",
+  "chem_sds_version_date",
   "tbyt_class",
   "reg_no",
   "common_code",
@@ -305,10 +311,48 @@
    "no_copy": 1,
    "options": "SC Item Request",
    "read_only": 1
+  },
+  {
+   "fieldname": "item_type",
+   "fieldtype": "Select",
+   "label": "Loại vật tư",
+   "options": "\nVTYT tiêu hao\nHóa chất IVD\nHóa chất khử khuẩn\nHóa chất thí nghiệm\nVật tư khác"
+  },
+  {
+   "fieldname": "chem_cas_nos",
+   "fieldtype": "Small Text",
+   "label": "Số CAS (mỗi dòng: CAS; thành phần; %)",
+   "depends_on": "eval:(doc.item_type || '').startsWith('Hóa chất')"
+  },
+  {
+   "fieldname": "chem_ghs_classes",
+   "fieldtype": "Table MultiSelect",
+   "label": "Phân loại GHS",
+   "options": "SC GHS Class Link",
+   "depends_on": "eval:(doc.item_type || '').startsWith('Hóa chất')"
+  },
+  {
+   "fieldname": "chem_signal_word",
+   "fieldtype": "Select",
+   "label": "Từ cảnh báo",
+   "options": "\nNguy hiểm\nCảnh báo\nKhông",
+   "depends_on": "eval:(doc.item_type || '').startsWith('Hóa chất')"
+  },
+  {
+   "fieldname": "chem_sds_file",
+   "fieldtype": "Attach",
+   "label": "SDS",
+   "depends_on": "eval:(doc.item_type || '').startsWith('Hóa chất')"
+  },
+  {
+   "fieldname": "chem_sds_version_date",
+   "fieldtype": "Date",
+   "label": "Ngày phiên bản SDS",
+   "depends_on": "eval:(doc.item_type || '').startsWith('Hóa chất')"
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-15 14:05:12",
+ "modified": "2026-12-15 16:44:43",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Item Request",

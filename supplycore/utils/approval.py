@@ -25,7 +25,8 @@ ALERT_TYPE = "approval_overdue"
 MANAGER, EXECUTIVE = "SupplyCore Manager", "SupplyCore Executive"
 ROLE_LABELS = {MANAGER: "Quản lý (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán",
                "SupplyCore Purchaser": "Mua sắm", "SupplyCore Council Member": "Hội đồng", "SupplyCore Storekeeper": "Thủ kho",
-               "SupplyCore Ward Staff": "Điều dưỡng khoa", "QC Officer": "Kiểm nhập (QC)"}
+               "SupplyCore Ward Staff": "Điều dưỡng khoa", "QC Officer": "Kiểm nhập (QC)",
+               "Chemical Safety Officer": "An toàn hóa chất"}
 
 
 def role_label(role):
