@@ -1,0 +1,52 @@
+{#- PF-06 Biên bản kiểm nhập (TT 22/2011): thành phần hội đồng, kết quả theo dòng, chứng từ, ý kiến bảo lưu, chữ ký. -#}
+{% from "templates/sc_print/_layout.html" import styles, header %}
+{{ styles(landscape=True) }}
+{% set council = frappe.get_doc('SC Council', doc.council) if doc.council else None %}
+<div class="sc-print">
+{{ header(doc, "Biên bản kiểm nhập vật tư, hóa chất", "PF-06") }}
+<div class="meta">
+  <div>Hôm nay, ngày {{ sc_fmt_date(doc.inspection_date) }}, tại kho, hội đồng kiểm nhập
+    {% if council %}<b>{{ council.council_name }}</b> (Quyết định số {{ council.decision_no or '…' }}{% if council.decision_date %} ngày {{ sc_fmt_date(council.decision_date) }}{% endif %}){% endif %} gồm:</div>
+  <ol style="margin:4px 0 4px 18px">
+  {% for m in doc.members %}
+    <li>{{ m.full_name or m.member }} — {{ m.position or '' }} — {{ m.role_in_council or '' }}{% if m.substitute_for %} (thay {{ frappe.db.get_value('User', m.substitute_for, 'full_name') or m.substitute_for }}){% endif %}</li>
+  {% endfor %}
+  </ol>
+  <div><span class="k">Nhà cung cấp:</span> {{ doc.supplier_name or doc.supplier }}</div>
+  <div><span class="k">Theo phiếu nhận:</span> {% for r in doc.receipts %}{{ r.purchase_receipt }} ({{ sc_fmt_date(r.posting_date) }}){{ ', ' if not loop.last }}{% endfor %}</div>
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Tên vật tư, quy cách</th><th>ĐVT</th><th>Số lô</th><th>Hạn dùng</th><th>SL nhận</th><th>SL đạt</th><th>SL không đạt</th>
+    <th>Bao bì</th><th>Nhãn TV</th><th>Hạn dùng</th><th>Chứng từ</th><th>Chất lượng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
+  <tbody>
+  {% for i in doc.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ i.item_name or sc_item(i.item, 'item_name') }}<br><small>{{ i.item }}</small></td>
+    <td class="c">{{ i.uom or '' }}</td><td>{{ i.batch_no or '' }}</td>
+    <td class="c">{{ sc_fmt_date(i.expiry_date) }}</td>
+    <td class="n">{{ sc_fmt_qty(i.qty_received) }}</td><td class="n">{{ sc_fmt_qty(i.qty_accepted) }}</td><td class="n">{{ sc_fmt_qty(i.qty_rejected) }}</td>
+    {% for c in [i.check_packaging, i.check_label_vn, i.check_expiry_min, i.check_docs, i.check_quality] %}<td class="c">{{ 'Đạt' if c else 'Không' }}</td>{% endfor %}
+    <td class="c"><b>{{ i.result or '' }}</b></td>
+    <td>{{ i.reject_reason or '' }}{% if i.conditional_reason %} Có điều kiện: {{ i.conditional_reason }}{% endif %}{% if i.note %} {{ i.note }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% set docs = [] %}
+{% for r in doc.receipts %}{% for c in frappe.get_all('SC Receipt Doc Checklist', filters={'parent': r.purchase_receipt, 'parenttype': 'SC Purchase Receipt'}, fields=['doc_type', 'batch_no', 'received', 'doc_no'], order_by='idx') %}{% set _ = docs.append(c) %}{% endfor %}{% endfor %}
+{% if docs %}
+<div class="meta"><b>Chứng từ kèm theo:</b>
+  {% for c in docs %}{{ c.doc_type }}{% if c.batch_no %} (lô {{ c.batch_no }}){% endif %}: {{ ('có, số ' ~ (c.doc_no or '…')) if c.received else 'chưa có' }}{{ '; ' if not loop.last }}{% endfor %}</div>
+{% endif %}
+<div class="meta"><b>Kết luận chung:</b> {{ doc.conclusion or '' }}{% if doc.remarks %}. {{ doc.remarks }}{% endif %}</div>
+{% set dissent = doc.members | selectattr('dissent') | list %}
+{% if dissent %}
+<div class="meta"><b>Ý kiến bảo lưu:</b>
+  {% for m in dissent %}<div>– {{ m.full_name or m.member }} ({{ m.role_in_council }}): {{ m.opinion }}</div>{% endfor %}</div>
+{% endif %}
+<div class="date">{{ sc_date_line(doc.inspection_date) }}</div>
+<div class="sig">
+  {% for m in doc.members %}
+  <div><div class="t">{{ m.role_in_council or 'Thành viên' }}</div><div class="h">{{ m.position or '' }}</div>
+    <div class="nm">{% if m.confirmed %}<small style="font-weight:normal;font-style:italic">Đã xác nhận {{ sc_fmt_date(m.confirmed_on) }}</small><br>{% endif %}{{ m.full_name or m.member }}</div></div>
+  {% endfor %}
+</div>
+</div>

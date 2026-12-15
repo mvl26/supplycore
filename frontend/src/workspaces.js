@@ -72,8 +72,9 @@ export const WORKSPACES = [
   {
     id: 'nhan-hang', title: 'Nhận hàng & chứng từ', icon: 'truck', legacy: ['m3'],
     desc: 'Nhận hàng theo đơn, chứng từ đi kèm, kiểm tra chất lượng, kiểm nhập.',
-    items: [{ dt: 'SC Purchase Receipt' }, { dt: 'SC Quality Inspection' }, { dt: 'SC Receipt Doc Type' }],
-    tools: [{ to: '/putaway', label: 'Xếp hàng lên kệ', icon: 'package-plus', feature: 'putaway' },
+    items: [{ dt: 'SC Purchase Receipt' }, { dt: 'SC Receiving Inspection Record' }, { dt: 'SC Quality Inspection' }, { dt: 'SC Receipt Doc Type' }],
+    tools: [{ to: '/inspection-pending', label: 'Chờ kiểm nhập: lập biên bản hội đồng', icon: 'check', needDt: 'SC Receiving Inspection Record' },
+            { to: '/putaway', label: 'Xếp hàng lên kệ', icon: 'package-plus', feature: 'putaway' },
             { to: '/receipt-docs', label: 'Chứng từ nhận hàng còn thiếu', icon: 'file-text', needDt: 'SC Purchase Receipt' }],
     flow: [
       'Thủ kho nhận theo đơn, quét mã hoặc nhập lô, hạn dùng',

@@ -6,6 +6,20 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F21: biên bản kiểm nhập — gửi hội đồng, thành viên xác nhận (Chủ tịch xác nhận cuối = ký), duyệt có điều kiện ===
+  'SC Receiving Inspection Record': [
+    { method: 'send_for_confirmation', label: 'Gửi hội đồng xác nhận', icon: 'check', variant: 'primary',
+      when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    { method: 'confirm', label: 'Xác nhận biên bản', icon: 'check', variant: 'primary',
+      when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng'
+        && (d.members || []).some(m => m.member === me && !m.confirmed),
+      args: [
+        { key: 'dissent', label: 'Ý kiến', type: 'select', options: ['Đồng ý', 'Bảo lưu ý kiến'], default: 'Đồng ý' },
+        { key: 'opinion', label: 'Nội dung ý kiến (bắt buộc khi bảo lưu)', type: 'textarea' },
+      ] },
+    { method: 'approve_conditional', label: 'Duyệt chấp nhận có điều kiện', icon: 'shield', variant: 'secondary',
+      when: (d) => d.docstatus === 0 && (d.items || []).some(i => i.result === 'Đạt có điều kiện' && !i.conditional_approved_by) },
+  ],
   // === F11: kế toán xác nhận tài khoản ngân hàng NCC sau khi đổi ===
   'SC Supplier': [
     { method: 'confirm_bank_account', label: 'Xác nhận tài khoản ngân hàng', icon: 'check', variant: 'primary',

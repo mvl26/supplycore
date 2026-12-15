@@ -496,6 +496,62 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F21 — Biên bản kiểm nhập theo hội đồng
+  'SC Receiving Inspection Record': {
+    sections: [
+      { title: 'Biên bản', fields: [
+        { name: 'inspection_date', label: 'Ngày kiểm nhập', type: 'Date', required: true, default: 'today' },
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'council', label: 'Hội đồng kiểm nhập', type: 'Link', linkTo: 'SC Council', required: true,
+          filters: { council_type: 'Kiểm nhập', docstatus: 1 } },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'conclusion', label: 'Kết luận chung', type: 'Data', readonly: true },
+        { name: 'return_receipt', label: 'Phiếu trả NCC', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true },
+      ]},
+      { title: 'Ý kiến hội đồng', fields: [
+        { name: 'remarks', label: 'Ý kiến hội đồng', type: 'Small Text' },
+        { name: 'attachments', label: 'Ảnh, tài liệu', type: 'AttachMultiple' },
+      ]},
+    ],
+    tables: [
+      { field: 'receipts', label: 'Phiếu nhận',
+        columns: [
+          { name: 'purchase_receipt', label: 'Phiếu nhận', type: 'Link', linkTo: 'SC Purchase Receipt', required: true, width: '40%' },
+          { name: 'posting_date', label: 'Ngày nhận', type: 'Date', readonly: true, width: '25%' },
+          { name: 'to_warehouse', label: 'Kho', type: 'Data', readonly: true, width: '35%' },
+        ] },
+      { field: 'members', label: 'Thành viên tham dự', hint: 'Thành viên vắng: thêm người dự khuyết cùng hội đồng, ghi "Thay cho" (E1)',
+        columns: [
+          { name: 'member', label: 'Thành viên', type: 'Link', linkTo: 'User', required: true, width: '22%' },
+          { name: 'position', label: 'Chức danh', type: 'Data', width: '18%' },
+          { name: 'role_in_council', label: 'Vai trò', type: 'Select', options: ['Chủ tịch', 'Phó chủ tịch', 'Thư ký', 'Ủy viên'], width: '13%' },
+          { name: 'substitute_for', label: 'Thay cho', type: 'Link', linkTo: 'User', width: '17%' },
+          { name: 'confirmed', label: 'Đã xác nhận', type: 'Check', readonly: true, width: '10%' },
+          { name: 'opinion', label: 'Ý kiến', type: 'Data', readonly: true, width: '20%' },
+        ] },
+    ],
+    items: {
+      field: 'items', label: 'Kết quả theo dòng', noAdd: true,
+      columns: [
+        { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '11%' },
+        { name: 'batch_no', label: 'Lô', type: 'Data', readonly: true, width: '10%' },
+        { name: 'expiry_date', label: 'HD', type: 'Date', readonly: true, width: '8%' },
+        { name: 'qty_received', label: 'SL nhận', type: 'Float', readonly: true, width: '6%' },
+        { name: 'qty_accepted', label: 'SL đạt', type: 'Float', width: '6%' },
+        { name: 'qty_rejected', label: 'Không đạt', type: 'Float', width: '6%' },
+        { name: 'check_packaging', label: 'Bao bì', type: 'Check', width: '4%' },
+        { name: 'check_label_vn', label: 'Nhãn TV', type: 'Check', width: '4%' },
+        { name: 'check_quality', label: 'Chất lượng', type: 'Check', width: '4%' },
+        { name: 'check_expiry_min', label: 'Hạn đủ', type: 'Check', readonly: true, width: '4%' },
+        { name: 'check_docs', label: 'Chứng từ', type: 'Check', readonly: true, width: '4%' },
+        { name: 'result', label: 'Kết quả', type: 'Select', options: ['', 'Đạt', 'Đạt có điều kiện', 'Không đạt'], width: '10%' },
+        { name: 'reject_reason', label: 'Lý do không đạt', type: 'Select', width: '10%',
+          options: ['', 'Sai quy cách', 'Hư hỏng', 'Thiếu chứng từ', 'Hạn dùng ngắn', 'Không đúng hãng-nước sản xuất', 'Khác'] },
+        { name: 'conditional_reason', label: 'Lý do có điều kiện', type: 'Data', width: '9%' },
+      ],
+    },
+  },
+
   // ============================================================
   // M3 Quality Inspection — sửa kết quả KCS
   // ============================================================

@@ -1,0 +1,97 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:40:16",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "member",
+  "full_name",
+  "position",
+  "role_in_council",
+  "substitute_for",
+  "confirmed",
+  "confirmed_on",
+  "dissent",
+  "opinion"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "member",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Thành viên",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "member.full_name",
+   "fieldname": "full_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Họ tên",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "position",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Chức danh"
+  },
+  {
+   "columns": 1,
+   "fieldname": "role_in_council",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Vai trò",
+   "options": "Chủ tịch\nPhó chủ tịch\nThư ký\nỦy viên"
+  },
+  {
+   "description": "Thành viên vắng được thay (E1)",
+   "fieldname": "substitute_for",
+   "fieldtype": "Link",
+   "label": "Thay cho",
+   "options": "User"
+  },
+  {
+   "columns": 1,
+   "fieldname": "confirmed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Đã xác nhận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Lúc",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "dissent",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Bảo lưu ý kiến",
+   "read_only": 1
+  },
+  {
+   "fieldname": "opinion",
+   "fieldtype": "Small Text",
+   "label": "Ý kiến",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:40:16",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Inspection Record Member",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

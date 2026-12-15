@@ -747,3 +747,16 @@ DT['SC Receipt Doc Type'] = {
   ],
   listFields: ['name', 'doc_name', 'apply_rule', 'level', 'is_blocking', 'allow_later_days', 'enabled'],
 }
+DT['SC Receiving Inspection Record'] = {
+  module: 'm3', label: 'Biên bản kiểm nhập', icon: 'check',
+  listColumns: [
+    { key: 'name', label: 'Số biên bản', mono: true },
+    { key: 'inspection_date', label: 'Ngày', type: 'date' },
+    { key: 'supplier_name', label: 'NCC' },
+    { key: 'conclusion', label: 'Kết luận', type: 'badge', badgeMap: STATUS_BADGE },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'inspection_date', 'supplier', 'supplier_name', 'conclusion', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Đạt': 'sc-badge-success', 'Đạt một phần': 'sc-badge-warning', 'Không đạt': 'sc-badge-critical',
+  'Chờ xác nhận hội đồng': 'sc-badge-warning', 'Đã ký': 'sc-badge-success' })

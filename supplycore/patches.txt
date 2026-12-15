@@ -34,3 +34,4 @@ supplycore.patches.v0_6.f11_supplier_docs
 supplycore.patches.v0_6.f17_po_source
 supplycore.patches.v0_6.f23_batch_status
 supplycore.patches.v0_6.f20_receipt_docs
+supplycore.patches.v0_6.f21_inspection_record

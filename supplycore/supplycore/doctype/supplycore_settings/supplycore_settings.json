@@ -34,6 +34,8 @@
   "section_receiving",
   "receiving_mode",
   "inspection_deadline_days",
+  "council_inspection",
+  "min_inspection_members",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -644,10 +646,24 @@
    "label": "Chặn nhập kho khi thiếu chứng từ bắt buộc (F20)",
    "default": "0",
    "description": "Tắt: vẫn sinh danh mục và cảnh báo, không chặn submit phiếu nhận"
+  },
+  {
+   "fieldname": "council_inspection",
+   "fieldtype": "Check",
+   "label": "Kiểm nhập theo hội đồng (F21)",
+   "default": "1",
+   "description": "Tắt (cơ sở nhỏ): biên bản kiểm nhập một người ký (F21-E6)"
+  },
+  {
+   "fieldname": "min_inspection_members",
+   "fieldtype": "Int",
+   "label": "Số thành viên tối thiểu xác nhận biên bản kiểm nhập",
+   "default": "3",
+   "depends_on": "council_inspection"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 13:34:15",
+ "modified": "2026-12-15 13:40:16",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

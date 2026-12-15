@@ -72,7 +72,7 @@ function allowedByScope(a, d) {
 const visible = computed(() => {
   const list = ACTIONS[props.doctype] || []
   const d = props.doc || {}
-  return list.filter(a => (!a.when || a.when(d)) && allowedByScope(a, d))
+  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && allowedByScope(a, d))
 })
 
 function openAction(a) {

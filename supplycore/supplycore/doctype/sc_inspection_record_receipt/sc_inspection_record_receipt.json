@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:40:16",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "purchase_receipt",
+  "posting_date",
+  "to_warehouse"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "purchase_receipt",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Phiếu nhận",
+   "options": "SC Purchase Receipt",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "purchase_receipt.posting_date",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày nhận",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fetch_from": "purchase_receipt.to_warehouse",
+   "fieldname": "to_warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Kho",
+   "options": "SC Warehouse",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:40:16",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Inspection Record Receipt",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

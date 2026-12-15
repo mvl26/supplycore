@@ -220,6 +220,10 @@ def on_qi_update(doc, method=None):
     from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import FINALIZED_STATUSES
     if not doc.batch or doc.overall_status not in FINALIZED_STATUSES or doc.flags.sc_released:
         return
+    # F21: kiểm nhập theo hội đồng → chỉ biên bản kiểm nhập mới chuyển hàng sang kho chính; phiếu KCS là checklist (BR05)
+    from supplycore.utils.inspection_record import active_record_for, council_mode
+    if council_mode() or (doc.purchase_receipt and active_record_for(doc.purchase_receipt)):
+        return
     if not any(wh_role(s.warehouse) == PENDING for s in stock_by_wh(doc.batch)):
         return
     doc.flags.sc_released = True

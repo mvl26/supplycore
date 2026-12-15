@@ -1,0 +1,198 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:40:16",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "purchase_receipt",
+  "receipt_item",
+  "item",
+  "item_name",
+  "batch_no",
+  "expiry_date",
+  "warehouse",
+  "uom",
+  "qty_received",
+  "qty_accepted",
+  "qty_rejected",
+  "column_break_checks",
+  "check_packaging",
+  "check_label_vn",
+  "check_expiry_min",
+  "check_docs",
+  "check_quality",
+  "quality_inspection",
+  "result",
+  "reject_reason",
+  "conditional_reason",
+  "conditional_approved_by",
+  "note"
+ ],
+ "fields": [
+  {
+   "fieldname": "purchase_receipt",
+   "fieldtype": "Link",
+   "label": "Phiếu nhận",
+   "options": "SC Purchase Receipt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receipt_item",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Dòng phiếu nhận",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên vật tư",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Lô",
+   "options": "SC Batch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "label": "Hạn dùng",
+   "read_only": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Kho đang chứa",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_received",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL nhận",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_accepted",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL đạt"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_rejected",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL không đạt"
+  },
+  {
+   "fieldname": "column_break_checks",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "check_packaging",
+   "fieldtype": "Check",
+   "label": "Bao bì, quy cách đạt"
+  },
+  {
+   "default": "1",
+   "fieldname": "check_label_vn",
+   "fieldtype": "Check",
+   "label": "Nhãn tiếng Việt đạt"
+  },
+  {
+   "fieldname": "check_expiry_min",
+   "fieldtype": "Check",
+   "label": "Hạn dùng còn đủ",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_docs",
+   "fieldtype": "Check",
+   "label": "Đủ chứng từ (F20)",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "check_quality",
+   "fieldtype": "Check",
+   "label": "Chất lượng cảm quan đạt"
+  },
+  {
+   "description": "Checklist chất lượng chi tiết (BR05)",
+   "fieldname": "quality_inspection",
+   "fieldtype": "Link",
+   "label": "Phiếu KCS",
+   "options": "SC Quality Inspection",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Kết quả",
+   "options": "\nĐạt\nĐạt có điều kiện\nKhông đạt"
+  },
+  {
+   "fieldname": "reject_reason",
+   "fieldtype": "Select",
+   "label": "Lý do không đạt",
+   "options": "\nSai quy cách\nHư hỏng\nThiếu chứng từ\nHạn dùng ngắn\nKhông đúng hãng-nước sản xuất\nKhác"
+  },
+  {
+   "description": "E4: hạn dùng ngắn nhưng khoa cần dùng ngay",
+   "fieldname": "conditional_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do chấp nhận có điều kiện"
+  },
+  {
+   "fieldname": "conditional_approved_by",
+   "fieldtype": "Link",
+   "label": "Trưởng phòng VT duyệt",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:40:16",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Inspection Record Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
