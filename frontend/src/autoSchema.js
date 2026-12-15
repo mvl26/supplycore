@@ -8,7 +8,14 @@ import { registerLabels } from './i18n'
 export const AUTO_SCHEMAS = reactive({})
 const pending = {}
 
+const labelsLoaded = new Set()
+
 export function ensureSchema(doctype) {
+  if (doctype && FORM_SCHEMAS[doctype] && !labelsLoaded.has(doctype)) {
+    // Schema viết tay: vẫn nạp nhãn tiếng Việt từ meta cho khối "Chi tiết khác"
+    labelsLoaded.add(doctype)
+    call('supplycore.api.frontend.form_schema', { doctype }).then(registerLabels).catch(() => {})
+  }
   if (!doctype || FORM_SCHEMAS[doctype] || AUTO_SCHEMAS[doctype] || pending[doctype]) return
   pending[doctype] = call('supplycore.api.frontend.form_schema', { doctype })
     .then((s) => { if (s) { registerLabels(s); AUTO_SCHEMAS[doctype] = s } })

@@ -38,6 +38,7 @@ export const STATUS_BADGE = {
   High: 'sc-badge-critical', Medium: 'sc-badge-warning', Low: 'sc-badge-info',
   // F03 approval_status (giá trị tiếng Việt)
   'Hiệu lực': 'sc-badge-success', 'Hết hiệu lực': 'sc-badge-neutral', 'Thay thế': 'sc-badge-neutral',
+  'Còn hiệu lực': 'sc-badge-success', 'Bị thu hồi': 'sc-badge-critical', 'Tạm đình chỉ': 'sc-badge-warning',
   'Nháp': 'sc-badge-neutral', 'Chờ duyệt': 'sc-badge-warning', 'Đã duyệt': 'sc-badge-success', 'Từ chối': 'sc-badge-critical',
 }
 
@@ -143,11 +144,13 @@ export const DT = {
       { key: 'item_group', label: 'Nhóm' },
       { key: 'uom', label: 'ĐVT' },
       { key: 'is_stock_item', label: 'Tồn kho', type: 'check' },
+      { key: 'item_type', label: 'Loại hàng' },
+      { key: 'registration_status', label: 'Số lưu hành', type: 'badge' },
       { key: 'has_batch_no', label: 'Có lô', type: 'check' },
       { key: 'safety_stock', label: 'Tồn an toàn', type: 'int', align: 'right' },
       { key: 'disabled', label: 'Vô hiệu', type: 'check' },
     ],
-    listFields: ['name', 'item_code', 'item_name', 'item_group', 'uom',
+    listFields: ['name', 'item_code', 'item_name', 'item_group', 'uom', 'item_type', 'registration_status',
                   'is_stock_item', 'has_batch_no', 'safety_stock', 'reorder_level', 'disabled'],
   },
   'SC Item Group': {

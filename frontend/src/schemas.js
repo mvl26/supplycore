@@ -4,6 +4,9 @@
 //
 // Item schemas dùng cho child table
 
+const ITEM_TYPES = ['VTYT tiêu hao', 'Hóa chất IVD', 'Hóa chất khử khuẩn', 'Hóa chất thí nghiệm', 'Vật tư khác']
+const REGULATED = "eval:['VTYT tiêu hao','Hóa chất IVD'].includes(doc.item_type)"
+
 export const FORM_SCHEMAS = {
   // ============================================================
   // M0 Master Data
@@ -29,6 +32,36 @@ export const FORM_SCHEMAS = {
         { name: 'use_uom', label: 'Đơn vị sử dụng/BHYT', type: 'Link', linkTo: 'SC UOM' },
         { name: 'uom_conversion_factor', label: 'Hệ số quy đổi', type: 'Float' },
       ]},
+      // F06 — hồ sơ pháp lý (NĐ 98/2021 sửa đổi; TT 57/2025)
+      { title: 'Pháp lý', fields: [
+        { name: 'item_type', label: 'Loại hàng', type: 'Select', options: ITEM_TYPES,
+          hint: 'Bỏ trống thì lấy theo nhóm hàng' },
+        { name: 'registration_status', label: 'Tình trạng số lưu hành', type: 'Select',
+          options: ['Còn hiệu lực', 'Bị thu hồi', 'Tạm đình chỉ'], default: 'Còn hiệu lực' },
+        { name: 'registration_no', label: 'Số lưu hành', type: 'Data', dependsOn: REGULATED },
+        { name: 'registration_type', label: 'Loại số lưu hành', type: 'Select', dependsOn: REGULATED,
+          options: ['', 'Số lưu hành', 'Giấy phép nhập khẩu', 'Cấp khẩn cấp', 'Công bố tiêu chuẩn áp dụng (loại A)'] },
+        { name: 'registration_expiry', label: 'Hạn (cấp khẩn cấp)', type: 'Date', required: true,
+          dependsOn: "eval:doc.registration_type=='Cấp khẩn cấp'" },
+        { name: 'registration_status_ref', label: 'Văn bản căn cứ đổi tình trạng', type: 'Data', required: true,
+          dependsOn: "eval:doc.registration_status && doc.registration_status!='Còn hiệu lực'" },
+        { name: 'risk_class', label: 'Phân loại rủi ro', type: 'Select', options: ['', 'A', 'B', 'C', 'D'], dependsOn: REGULATED },
+        { name: 'device_group', label: 'Nhóm TBYT (TT 57/2025)', type: 'Select', options: ['', '1', '2', '3', '4', '5', '6'],
+          dependsOn: REGULATED, hint: 'Bắt buộc với VTYT, IVD từ 01/01/2027' },
+        { name: 'registration_holder', label: 'Chủ sở hữu số lưu hành', type: 'Data' },
+        { name: 'is_central_procurement', label: 'Thuộc mua sắm tập trung', type: 'Select',
+          options: ['Không', 'Quốc gia', 'Địa phương'], default: 'Không' },
+        { name: 'registration_doc', label: 'Tệp số lưu hành, giấy phép', type: 'Attach' },
+      ]},
+      { title: 'Nhập khẩu, hãng sản xuất', fields: [
+        { name: 'import_license_no', label: 'Số giấy phép nhập khẩu', type: 'Data' },
+        { name: 'import_license_expiry', label: 'Hạn giấy phép nhập khẩu', type: 'Date', required: true,
+          dependsOn: 'import_license_no' },
+        { name: 'manufacturer', label: 'Hãng sản xuất', type: 'Data' },
+        { name: 'country_of_origin', label: 'Nước sản xuất', type: 'Link', linkTo: 'Country' },
+        { name: 'brand_name', label: 'Tên thương mại', type: 'Data' },
+        { name: 'specification', label: 'Quy cách đóng gói', type: 'Small Text' },
+      ]},
     ],
   },
   'SC Item Group': {
@@ -37,6 +70,8 @@ export const FORM_SCHEMAS = {
         { name: 'group_name', label: 'Tên nhóm', type: 'Data', required: true },
         { name: 'parent_group', label: 'Nhóm cha', type: 'Link', linkTo: 'SC Item Group' },
         { name: 'is_group', label: 'Là nhóm chứa nhóm con', type: 'Check' },
+        { name: 'default_item_type', label: 'Loại hàng mặc định', type: 'Select', options: ['', ...ITEM_TYPES],
+          hint: 'Vật tư mới trong nhóm (và nhóm con) lấy loại hàng này' },
         { name: 'description', label: 'Mô tả', type: 'Small Text' },
       ]},
     ],

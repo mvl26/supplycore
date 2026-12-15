@@ -592,7 +592,7 @@ function displayField(value, key) {
   return value
 }
 // Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
-const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx'])
+const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx', 'uom_conversion_factor', 'conversion_factor', 'lead_time_days', 'min_shelf_life_days', 'bhyt_payment_rate'])
 </script>
 
 <template>

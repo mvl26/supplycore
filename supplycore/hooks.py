@@ -23,7 +23,14 @@ doc_events = {
         "on_update": "supplycore.utils.scope.on_warehouse_update",  # F02-BR02
     },
     "SC Purchase Receipt": {
-        # Logic auto QI + SLE đã nằm trong sc_purchase_receipt.py controller
+        "validate": "supplycore.utils.legal.block_lines",  # F06-BR01
+        "before_submit": "supplycore.utils.legal.block_lines_on_submit",
+    },
+    "SC Item": {
+        "validate": "supplycore.utils.legal.validate_item",  # F06
+    },
+    "Release Order": {
+        "validate": "supplycore.utils.legal.block_lines",  # F06-BR01/BR02
     },
     "SC Stock Entry": {
         # Logic FEFO + SLE đã nằm trong sc_stock_entry.py controller
@@ -46,6 +53,11 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
             "SC Material Request", "SC Council"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
+# F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt
+for _dt in ("SC Purchase Order", "SC Material Request"):
+    _v = doc_events[_dt]["validate"]
+    doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (_v if isinstance(_v, list) else [_v])
+
 # ---------------------------------------------------------------------------
 # Scheduler
 # ---------------------------------------------------------------------------
@@ -62,6 +74,7 @@ scheduler_events = {
         "supplycore.m11_dashboard.tasks.escalate_overdue_alerts",
         "supplycore.utils.scope.daily_sync_scopes",  # F02-E2: phạm vi hết hạn
         "supplycore.utils.council.daily_update_status",  # F05: hết hiệu lực, thu hồi vai trò
+        "supplycore.utils.legal.daily_check",  # F06: GPNK sắp hết hạn, số lưu hành bị thu hồi còn tồn
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

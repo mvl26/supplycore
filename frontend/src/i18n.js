@@ -1,3 +1,4 @@
+import { reactive } from 'vue'
 // Dịch field-key (snake_case từ backend) sang nhãn tiếng Việt.
 // Dùng cho phần xem chi tiết DocView khi không có schema label sẵn.
 
@@ -127,7 +128,7 @@ const FIELD_LABEL = {
 }
 
 // Nhãn lấy từ DocType meta (schema tự sinh) — dùng khi FIELD_LABEL chưa có
-export const DYNAMIC_LABEL = {}
+export const DYNAMIC_LABEL = reactive({})
 export function registerLabels(schema) {
   const put = (f) => { if (f?.name && f.label && !FIELD_LABEL[f.name]) DYNAMIC_LABEL[f.name] = f.label }
   for (const s of schema?.sections || []) (s.fields || []).forEach(put)

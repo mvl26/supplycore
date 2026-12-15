@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getList, count, runDocMethod } from '../api'
+import { getList, count, runDocMethod, call } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
@@ -121,6 +121,14 @@ async function performAction() {
   }
 }
 
+// F06-E1: vật tư bị thu hồi số lưu hành còn tồn → SC Recall Notice nháp
+async function makeRecall(a) {
+  try {
+    const name = await call('supplycore.utils.legal.make_recall', { item: a.reference_name })
+    router.push(`/doc/SC%20Recall%20Notice/${encodeURIComponent(name)}`)
+  } catch (e) { toast.error(e.message) }
+}
+
 function openRef(a) {
   if (a.reference_doctype && a.reference_name) {
     router.push(`/doc/${encodeURIComponent(a.reference_doctype)}/${encodeURIComponent(a.reference_name)}`)
@@ -203,6 +211,8 @@ function openRef(a) {
           </div>
         </div>
         <div v-if="!a.resolved" class="flex gap-2 flex-wrap">
+          <button v-if="a.alert_type === 'registration_revoked' && !a.resolved" @click="makeRecall(a)" class="sc-btn-danger text-xs">
+            <Icon name="alert-triangle" :size="14" /> Lập lệnh thu hồi</button>
           <button @click="openAction(a, 'resolve')" class="sc-btn-primary text-xs"><Icon name="check" :size="14" /> Xử lý</button>
           <button @click="openAction(a, 'snooze')" class="sc-btn-secondary text-xs"><Icon name="alarm-clock" :size="14" /> Tạm ẩn</button>
           <button @click="openAction(a, 'assign')" class="sc-btn-secondary text-xs"><Icon name="user" :size="14" /> Phân công</button>
