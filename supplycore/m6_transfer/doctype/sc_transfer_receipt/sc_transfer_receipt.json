@@ -1,0 +1,277 @@
+{
+ "actions": [],
+ "autoname": "format:SC-NCK-{YYYY}-{#####}",
+ "creation": "2026-12-15 13:59:43",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "transfer",
+  "stock_entry",
+  "from_warehouse",
+  "to_warehouse",
+  "in_transit_wh",
+  "column_break_1",
+  "received_by",
+  "received_on",
+  "result",
+  "shortage_action",
+  "shortage_resolved_by",
+  "section_items",
+  "items",
+  "section_more",
+  "photo",
+  "remarks",
+  "stock_entries",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "transfer",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Phiếu chuyển",
+   "options": "SC Transfer Request",
+   "reqd": 1
+  },
+  {
+   "fieldname": "stock_entry",
+   "fieldtype": "Link",
+   "label": "Phiếu xuất chuyển",
+   "options": "SC Stock Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_warehouse",
+   "fieldtype": "Link",
+   "label": "Kho xuất",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Kho nhận",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "in_transit_wh",
+   "fieldtype": "Link",
+   "label": "Kho Đang chuyển",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "received_by",
+   "fieldtype": "Link",
+   "label": "Người nhận",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Lúc nhận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Kết quả",
+   "options": "\nĐã nhận đủ\nNhận có chênh lệch\nTừ chối",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "shortage_action",
+   "fieldtype": "Select",
+   "label": "Xử lý phần thiếu",
+   "no_copy": 1,
+   "options": "\nTrả về kho xuất\nGhi giảm",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "shortage_resolved_by",
+   "fieldtype": "Link",
+   "label": "Người xử lý thiếu",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_items",
+   "fieldtype": "Section Break",
+   "label": "Hàng nhận"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Hàng nhận",
+   "options": "SC Transfer Receipt Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_more",
+   "fieldtype": "Section Break",
+   "label": "Ghi nhận"
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Ảnh hàng nhận"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "stock_entries",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Phiếu kho đã sinh",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Transfer Receipt",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 13:59:43",
+ "modified_by": "Administrator",
+ "module": "M6 Transfer",
+ "name": "SC Transfer Receipt",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Warehouse Officer",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Pharmacy Officer",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "to_warehouse",
+ "track_changes": 1
+}

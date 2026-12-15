@@ -421,8 +421,9 @@ export const DT = {
       { key: 'from_warehouse', label: 'Từ' },
       { key: 'to_warehouse', label: 'Đến' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'sc_receive_status', label: 'Nhận', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'request_date', 'from_warehouse', 'to_warehouse', 'status', 'docstatus'],
+    listFields: ['name', 'request_date', 'from_warehouse', 'to_warehouse', 'status', 'sc_receive_status', 'docstatus'],
   },
   'SC Stock Entry': {
     module: 'm6', label: 'Phiếu chuyển kho', icon: 'arrow-left-right',
@@ -786,3 +787,15 @@ DT['SC Period Closing'] = {
   listFields: ['name', 'period_type', 'from_date', 'to_date', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Đã khóa': 'sc-badge-critical', 'Mở lại': 'sc-badge-warning', 'Mở': 'sc-badge-neutral' })
+DT['SC Transfer Receipt'] = {
+  module: 'm6', label: 'Xác nhận nhận chuyển kho', icon: 'check',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'transfer', label: 'Phiếu chuyển', mono: true },
+    { key: 'to_warehouse', label: 'Kho nhận' },
+    { key: 'received_on', label: 'Lúc nhận', type: 'date' },
+    { key: 'result', label: 'Kết quả', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'transfer', 'to_warehouse', 'received_on', 'result', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Chờ nhận': 'sc-badge-warning', 'Đã nhận đủ': 'sc-badge-success', 'Nhận có chênh lệch': 'sc-badge-warning' })

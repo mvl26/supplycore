@@ -496,6 +496,33 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F28 — Xác nhận nhận hàng chuyển kho
+  'SC Transfer Receipt': {
+    sections: [
+      { title: 'Phiếu nhận', fields: [
+        { name: 'transfer', label: 'Phiếu chuyển', type: 'Link', linkTo: 'SC Transfer Request', required: true },
+        { name: 'from_warehouse', label: 'Kho xuất', type: 'Data', readonly: true },
+        { name: 'to_warehouse', label: 'Kho nhận', type: 'Data', readonly: true },
+        { name: 'result', label: 'Kết quả', type: 'Data', readonly: true },
+        { name: 'shortage_action', label: 'Xử lý phần thiếu', type: 'Data', readonly: true },
+        { name: 'photo', label: 'Ảnh hàng nhận', type: 'Attach' },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+    items: {
+      field: 'items', label: 'Hàng nhận',
+      columns: [
+        { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '20%' },
+        { name: 'batch_no', label: 'Lô', type: 'Data', readonly: true, width: '18%' },
+        { name: 'qty_sent', label: 'SL gửi', type: 'Float', readonly: true, width: '10%' },
+        { name: 'qty_received', label: 'Thực nhận', type: 'Float', width: '11%' },
+        { name: 'qty_damaged', label: 'Hỏng', type: 'Float', width: '10%' },
+        { name: 'qty_short', label: 'Thiếu', type: 'Float', readonly: true, width: '9%' },
+        { name: 'note', label: 'Ghi chú', type: 'Data', width: '22%' },
+      ],
+    },
+  },
+
   // F24 — Đề nghị hủy vật tư, hóa chất
   'SC Disposal Request': {
     sections: [

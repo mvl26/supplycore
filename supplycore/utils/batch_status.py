@@ -58,8 +58,11 @@ def temp_warehouse(store, role):
     """Kho con vai trò `role` của kho chính; kho dùng chung (không thuộc kho chính nào) nếu không có."""
     store = main_store(store)
     w = frappe.db.get_value("SC Warehouse", {"sc_parent_store": store, "sc_warehouse_role": role, "disabled": 0}) if store else None
-    return w or frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": role, "disabled": 0,
-                                                     "sc_parent_store": ["in", ["", None]]})
+    if w:
+        return w
+    shared = frappe.db.sql("""SELECT name FROM `tabSC Warehouse` WHERE sc_warehouse_role = %s AND disabled = 0
+        AND IFNULL(sc_parent_store, '') = '' ORDER BY creation LIMIT 1""", role)
+    return shared[0][0] if shared else None
 
 
 def create_temp_children(doc, method=None):

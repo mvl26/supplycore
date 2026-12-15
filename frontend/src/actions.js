@@ -6,6 +6,12 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F28: quản lý kho xử lý phần thiếu khi chuyển kho ===
+  'SC Transfer Receipt': [
+    { method: 'resolve_shortage', label: 'Xử lý phần thiếu', icon: 'alert-triangle', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && !d.shortage_action && (d.items || []).some(i => i.qty_short > 0),
+      args: [{ key: 'action', label: 'Cách xử lý', type: 'select', options: ['Trả về kho xuất', 'Ghi giảm'], required: true }] },
+  ],
   // === F27: kế toán trưởng mở lại / khóa lại kỳ ===
   'SC Period Closing': [
     { method: 'reopen', label: 'Mở lại kỳ', icon: 'rotate-cw', variant: 'secondary',

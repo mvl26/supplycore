@@ -28,6 +28,8 @@ class SCTransferRequest(Document):
         self._fill_available_qty()
         self._compute_total()
         self._detect_cross_tier()
+        from supplycore.utils.transfer_receipt import tr_validate
+        tr_validate(self)  # F28: một bước / hai bước qua kho Đang chuyển
         if self.docstatus == 0:
             self.status = "Draft"
 
@@ -145,7 +147,8 @@ class SCTransferRequest(Document):
         se.entry_type = "Material Transfer"
         se.posting_date = today()
         se.from_warehouse = self.from_warehouse
-        se.to_warehouse = self.to_warehouse
+        from supplycore.utils.transfer_receipt import se_target
+        se.to_warehouse = se_target(self)  # F28: hai bước → kho Đang chuyển
         se.transfer_request = self.name
         se.purpose = f"Transfer Request {self.name}"
 
@@ -246,6 +249,9 @@ def update_tr_on_se_submit(se_doc):
         if tr_row.item in se_qty_per_item:
             tr_row.db_set("transferred_qty", flt(se_qty_per_item[tr_row.item]),
                            update_modified=False)
+    from supplycore.utils.transfer_receipt import on_se_submitted
+    if on_se_submitted(tr.name):  # F28: hai bước → Chờ nhận
+        return
     tr.db_set("status", "Received")
 
 
@@ -255,8 +261,11 @@ def update_tr_on_se_cancel(se_doc):
     if not frappe.db.exists("SC Transfer Request", se_doc.transfer_request):
         return
     tr = frappe.get_doc("SC Transfer Request", se_doc.transfer_request)
+    if tr.get("sc_transfer_receipt"):
+        frappe.throw(_("Bên nhận đã xác nhận ({0}) — không hủy phiếu xuất chuyển").format(tr.sc_transfer_receipt))
     for tr_row in tr.items:
         tr_row.db_set("transferred_qty", 0, update_modified=False)
+    tr.db_set("sc_receive_status", None)
     if tr.docstatus == 1:
         tr.db_set("status", "Approved")
     frappe.db.set_value("SC Transfer Request", tr.name, "stock_entry", None)

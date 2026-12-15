@@ -1,0 +1,24 @@
+{#- PF-12 Biên bản chênh lệch chuyển kho -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Biên bản giao nhận và chênh lệch chuyển kho", "PF-12") }}
+<div class="meta">
+  <div><span class="k">Phiếu chuyển:</span> {{ doc.transfer }} &nbsp; <span class="k">Phiếu xuất:</span> {{ doc.stock_entry or '' }}</div>
+  <div><span class="k">Kho giao:</span> {{ doc.from_warehouse }} &nbsp; <span class="k">Kho nhận:</span> {{ doc.to_warehouse }}</div>
+  <div><span class="k">Thời điểm nhận:</span> {{ sc_fmt_date(doc.received_on) }} &nbsp; <span class="k">Kết quả:</span> <b>{{ doc.result }}</b></div>
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>Lô</th><th>SL gửi</th><th>Thực nhận</th><th>Hỏng</th><th>Thiếu</th><th>Ghi chú</th></tr></thead>
+  <tbody>
+  {% for r in doc.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name or sc_item(r.item, 'item_name') }}</td><td class="c">{{ r.uom or '' }}</td><td>{{ r.batch_no or '' }}</td>
+    <td class="n">{{ sc_fmt_qty(r.qty_sent) }}</td><td class="n">{{ sc_fmt_qty(r.qty_received) }}</td><td class="n">{{ sc_fmt_qty(r.qty_damaged) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.qty_short) }}</td><td>{{ r.note or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if doc.shortage_action %}<div class="meta"><b>Xử lý phần thiếu:</b> {{ doc.shortage_action }}</div>{% endif %}
+{% if doc.remarks %}<div class="meta">{{ doc.remarks }}</div>{% endif %}
+{{ signatures(["Bên giao", "Bên nhận", "Quản lý kho"], doc.received_on) }}
+</div>

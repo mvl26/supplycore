@@ -4,7 +4,8 @@
 {{ header(doc, "Phiếu chuyển kho") }}
 <div class="meta">
   <div><span class="k">Kho xuất:</span> {{ doc.from_warehouse or '' }}</div>
-  <div><span class="k">Kho nhận:</span> {{ doc.to_warehouse or '' }}</div>
+  {% set tr = frappe.get_doc('SC Transfer Request', doc.transfer_request) if doc.transfer_request else None %}
+  <div><span class="k">Kho nhận:</span> {{ (tr.to_warehouse if tr else doc.to_warehouse) or '' }}{% if tr and tr.sc_transfer_mode == 'Hai bước' %} (qua {{ doc.to_warehouse }}, chờ bên nhận xác nhận){% endif %}</div>
   {% if doc.transfer_request %}<div><span class="k">Yêu cầu chuyển:</span> {{ doc.transfer_request }}</div>{% endif %}
 </div>
 <table class="lines">
@@ -12,9 +13,10 @@
   <tbody>
   {% for r in doc.items %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
-    <td>{{ r.batch or '' }}</td><td class="n">{{ sc_qty(r) }}</td><td class="n">{{ sc_fmt_qty(r.get('received_qty')) if r.get('received_qty') is not none else '' }}</td><td></td></tr>
+    <td>{{ r.batch or '' }}</td><td class="n">{{ sc_qty(r) }}</td>{% set rc = frappe.db.get_value('SC Transfer Receipt Item', {'parent': tr.sc_transfer_receipt, 'item': r.item, 'batch_no': r.batch}, 'qty_received') if tr and tr.sc_transfer_receipt else None %}
+    <td class="n">{{ sc_fmt_qty(rc) if rc is not none else '' }}</td><td></td></tr>
   {% endfor %}
   </tbody>
 </table>
-{{ signatures(["Người xuất", "Người nhận", "Trưởng khoa Dược"], doc.posting_date) }}
+{{ signatures(["Bên giao", "Bên nhận", "Trưởng khoa Dược"], doc.posting_date) }}
 </div>

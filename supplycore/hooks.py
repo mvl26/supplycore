@@ -151,6 +151,7 @@ scheduler_events = {
     "hourly": [
         "supplycore.api.webhook.flush_outbound_queue",
         "supplycore.utils.approval.check_overdue_approvals",  # F03-E2: quá SLA duyệt
+        "supplycore.utils.transfer_receipt.hourly_check",  # F28-E3: chuyển kho chưa xác nhận nhận
     ],
     "cron": {
         "0 1 * * *": ["supplycore.m9_stocktake.tasks.create_periodic_count"],

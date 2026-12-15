@@ -38,6 +38,7 @@
   "min_inspection_members",
   "disposal_expense_account",
   "disposal_inventory_account",
+  "transfer_confirm_hours",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -676,10 +677,16 @@
    "label": "Tài khoản hàng tồn kho khi hủy",
    "options": "SC GL Account",
    "description": "Trống = 152"
+  },
+  {
+   "fieldname": "transfer_confirm_hours",
+   "fieldtype": "Int",
+   "label": "Cảnh báo chuyển kho chưa xác nhận sau (giờ) (F28)",
+   "default": "24"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 13:48:52",
+ "modified": "2026-12-15 14:00:39",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

@@ -18,6 +18,10 @@
   "section_warehouse",
   "from_warehouse",
   "to_warehouse",
+  "sc_transfer_mode",
+  "sc_in_transit_wh",
+  "sc_receive_status",
+  "sc_transfer_receipt",
   "section_items",
   "items",
   "section_status",
@@ -253,6 +257,41 @@
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_transfer_mode",
+   "fieldtype": "Select",
+   "label": "Cách chuyển",
+   "options": "\nHai bước\nMột bước",
+   "description": "Hai bước: hàng qua kho Đang chuyển, bên nhận xác nhận (mặc định khi khác kho chính)"
+  },
+  {
+   "fieldname": "sc_in_transit_wh",
+   "fieldtype": "Link",
+   "label": "Kho Đang chuyển",
+   "options": "SC Warehouse",
+   "read_only": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "sc_receive_status",
+   "fieldtype": "Select",
+   "label": "Tình trạng nhận",
+   "options": "\nChờ nhận\nĐã nhận đủ\nNhận có chênh lệch\nTừ chối",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_transfer_receipt",
+   "fieldtype": "Link",
+   "label": "Phiếu xác nhận nhận",
+   "options": "SC Transfer Receipt",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [
@@ -326,7 +365,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-05-07 00:00:00",
+ "modified": "2026-12-15 13:59:43",
  "module": "M6 Transfer",
  "name": "SC Transfer Request",
  "search_fields": "from_warehouse,to_warehouse,status",

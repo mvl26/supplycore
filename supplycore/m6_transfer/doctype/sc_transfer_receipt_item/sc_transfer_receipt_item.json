@@ -1,0 +1,98 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:59:43",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "batch_no",
+  "uom",
+  "qty_sent",
+  "qty_received",
+  "qty_damaged",
+  "qty_short",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên vật tư",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Lô",
+   "options": "SC Batch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_sent",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL gửi",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_received",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL thực nhận"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_damaged",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL hỏng"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty_short",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL thiếu",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:59:43",
+ "modified_by": "Administrator",
+ "module": "M6 Transfer",
+ "name": "SC Transfer Receipt Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,197 @@
+"""F28 — Xác nhận nhận hàng khi chuyển kho (hai bước qua kho Đang chuyển, F23)."""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, now, nowdate, time_diff_in_hours, now_datetime
+
+from supplycore.utils import batch_status as bs
+from supplycore.utils import settings
+
+TWO, ONE = "Hai bước", "Một bước"
+WAITING, FULL, DIFF, REFUSED = "Chờ nhận", "Đã nhận đủ", "Nhận có chênh lệch", "Từ chối"
+
+
+def default_mode(from_wh, to_wh):
+    """Hai bước khi kho nhận khác kho chính của kho xuất; Một bước khi cùng kho cha (E5)."""
+    if not from_wh or not to_wh:
+        return ONE
+    return ONE if bs.main_store(from_wh) == bs.main_store(to_wh) else TWO
+
+
+def in_transit_for(from_wh):
+    return bs.temp_warehouse(from_wh, bs.IN_TRANSIT)
+
+
+# ---------------------------------------------------------------------------
+# Phiếu chuyển (SC Transfer Request)
+# ---------------------------------------------------------------------------
+def tr_validate(doc, method=None):
+    if doc.docstatus == 0:
+        doc.sc_transfer_mode = doc.sc_transfer_mode or default_mode(doc.from_warehouse, doc.to_warehouse)
+        doc.sc_in_transit_wh = in_transit_for(doc.from_warehouse) if doc.sc_transfer_mode == TWO else None
+        if doc.sc_transfer_mode == TWO and not doc.sc_in_transit_wh:
+            doc.sc_transfer_mode = ONE  # kho xuất chưa có kho Đang chuyển → một bước
+
+
+def se_target(tr):
+    """make_stock_entry: hai bước → hàng xuất sang kho Đang chuyển."""
+    return tr.sc_in_transit_wh if tr.get("sc_transfer_mode") == TWO and tr.get("sc_in_transit_wh") else tr.to_warehouse
+
+
+def on_se_submitted(tr_name):
+    tr = frappe.db.get_value("SC Transfer Request", tr_name, ["sc_transfer_mode", "sc_in_transit_wh"], as_dict=True)
+    if tr and tr.sc_transfer_mode == TWO and tr.sc_in_transit_wh:
+        frappe.db.set_value("SC Transfer Request", tr_name, {"status": "In Transit", "sc_receive_status": WAITING})
+        return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Phiếu xác nhận nhận
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def make_receipt(transfer):
+    """(2)(3): bên nhận mở phiếu Chờ nhận → phiếu xác nhận nháp, SL thực nhận mặc định = SL gửi."""
+    tr = frappe.get_doc("SC Transfer Request", transfer)
+    if tr.sc_receive_status != WAITING:
+        frappe.throw(_("Phiếu chuyển {0} không ở trạng thái Chờ nhận").format(transfer))
+    existing = frappe.db.get_value("SC Transfer Receipt", {"transfer": transfer, "docstatus": 0})
+    if existing:
+        return existing
+    se = frappe.get_doc("SC Stock Entry", tr.stock_entry)
+    doc = frappe.get_doc({"doctype": "SC Transfer Receipt", "transfer": tr.name, "stock_entry": se.name,
+                          "items": [{"item": r.item, "batch_no": r.batch, "uom": r.uom,
+                                     "qty_sent": flt(r.get("stock_qty") or r.qty), "qty_received": flt(r.get("stock_qty") or r.qty)}
+                                    for r in se.items]})
+    doc.insert()
+    return doc.name
+
+
+def validate(doc):
+    tr = frappe.get_doc("SC Transfer Request", doc.transfer)
+    if tr.sc_transfer_mode != TWO or not tr.sc_in_transit_wh:
+        frappe.throw(_("Phiếu chuyển {0} là chuyển một bước, không cần xác nhận").format(tr.name))
+    if doc.is_new() or doc.docstatus == 0:
+        other = frappe.db.get_value("SC Transfer Receipt", {"transfer": tr.name, "docstatus": 1, "name": ["!=", doc.name]})
+        if other:
+            frappe.throw(_("Phiếu chuyển đã được xác nhận ở {0}").format(other))
+    from supplycore.utils.scope import assert_warehouse_scope
+    assert_warehouse_scope(tr.to_warehouse, _("nhận hàng vào kho này"))  # BR02
+    doc.stock_entry, doc.from_warehouse, doc.to_warehouse = tr.stock_entry, tr.from_warehouse, tr.to_warehouse
+    doc.in_transit_wh = tr.sc_in_transit_wh
+    short = dmg = recv = 0
+    for r in doc.items:
+        if flt(r.qty_received) < 0 or flt(r.qty_damaged) < 0:
+            frappe.throw(_("Dòng {0}: số lượng không âm").format(r.idx))
+        if flt(r.qty_received) + flt(r.qty_damaged) > flt(r.qty_sent) + 1e-9:  # BR01
+            frappe.throw(_("Dòng {0}: nhận + hỏng vượt SL gửi ({1:g})").format(r.idx, flt(r.qty_sent)), title=_("F28-BR01"))
+        r.qty_short = flt(r.qty_sent) - flt(r.qty_received) - flt(r.qty_damaged)
+        short += r.qty_short
+        dmg += flt(r.qty_damaged)
+        recv += flt(r.qty_received)
+    doc.result = REFUSED if not recv and not dmg else (FULL if short < 1e-9 and dmg < 1e-9 else DIFF)
+
+
+def _move(item, batch, uom, src, dst, qty, reason, entry_type="Material Transfer"):
+    if flt(qty) <= 0:
+        return None
+    if batch and entry_type == "Material Transfer":
+        return bs.transfer(batch, src, dst, qty, reason)
+    se = frappe.get_doc({"doctype": "SC Stock Entry", "entry_type": entry_type, "posting_date": nowdate(),
+                         "from_warehouse": src, "to_warehouse": dst if entry_type == "Material Transfer" else None,
+                         "purpose": reason[:140], "remarks": reason[:500],
+                         "items": [{"item": item, "uom": uom or frappe.db.get_value("SC Item", item, "uom"), "qty": qty, "batch": batch}]})
+    se.flags.sc_status_change = True
+    se.flags.ignore_permissions = True
+    se.insert()
+    se.submit()
+    return se.name
+
+
+def on_submit(doc):
+    """(3)(4): thực nhận → kho nhận; hỏng → Biệt trữ của kho nhận (E2); thiếu ở lại Đang chuyển + alert (E1)."""
+    reason = _("Xác nhận nhận {0} ({1})").format(doc.name, doc.transfer)
+    quarantine = bs.temp_warehouse(doc.to_warehouse, bs.QUARANTINE) or doc.to_warehouse
+    entries = []
+    for r in doc.items:
+        entries.append(_move(r.item, r.batch_no, r.uom, doc.in_transit_wh, doc.to_warehouse, r.qty_received, reason))
+        entries.append(_move(r.item, r.batch_no, r.uom, doc.in_transit_wh, quarantine, r.qty_damaged, reason + _(" — hỏng")))
+        if flt(r.qty_damaged) and r.batch_no:
+            bs.refresh(r.batch_no, reason)
+    doc.db_set({"stock_entries": json.dumps([e for e in entries if e]), "received_by": frappe.session.user, "received_on": now()})
+    frappe.db.set_value("SC Transfer Request", doc.transfer, {"sc_receive_status": doc.result, "sc_transfer_receipt": doc.name,
+                                                              "status": "Received"})
+    frappe.db.set_value("SC Alert", {"alert_type": "transfer_unconfirmed", "reference_name": doc.transfer, "resolved": 0},
+                        "resolved", 1)
+    if doc.result != FULL:
+        lines = "; ".join(f"{r.item} lô {r.batch_no or '—'}: thiếu {flt(r.qty_short):g}, hỏng {flt(r.qty_damaged):g}"
+                          for r in doc.items if flt(r.qty_short) or flt(r.qty_damaged))
+        for u in _managers():
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": "transfer_discrepancy", "severity": "Warning", "alert_date": now(),
+                            "reference_doctype": "SC Transfer Receipt", "reference_name": doc.name, "assigned_to": u,
+                            "title": _("Chênh lệch chuyển kho {0} → {1}").format(doc.from_warehouse, doc.to_warehouse)[:140],
+                            "message": lines[:1000]}).insert(ignore_permissions=True)
+
+
+def _managers():
+    return [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Manager", "parenttype": "User"}, pluck="parent",
+                                      distinct=True) if u not in ("Administrator", "Guest")][:3] or [None]
+
+
+def resolve_shortage(doc, action):
+    """E1: QL kho trả phần thiếu về kho xuất hoặc ghi giảm (xuất khỏi kho Đang chuyển)."""
+    if "SupplyCore Manager" not in frappe.get_roles() and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ quản lý kho xử lý chênh lệch"), frappe.PermissionError)
+    if doc.docstatus != 1 or doc.shortage_action:
+        frappe.throw(_("Phiếu chưa xác nhận hoặc đã xử lý phần thiếu"))
+    if action not in ("Trả về kho xuất", "Ghi giảm"):
+        frappe.throw(_("Chọn Trả về kho xuất hoặc Ghi giảm"))
+    reason = _("Xử lý thiếu chuyển kho {0}: {1}").format(doc.name, action)
+    entries = json.loads(doc.stock_entries or "[]")
+    for r in doc.items:
+        if flt(r.qty_short) <= 0:
+            continue
+        if action == "Trả về kho xuất":
+            entries.append(_move(r.item, r.batch_no, r.uom, doc.in_transit_wh, doc.from_warehouse, r.qty_short, reason))
+        else:
+            entries.append(_move(r.item, r.batch_no, r.uom, doc.in_transit_wh, None, r.qty_short, reason, "Material Issue"))
+    doc.db_set({"shortage_action": action, "shortage_resolved_by": frappe.session.user,
+                "stock_entries": json.dumps([e for e in entries if e])})
+    frappe.db.set_value("SC Alert", {"alert_type": "transfer_discrepancy", "reference_name": doc.name, "resolved": 0}, "resolved", 1)
+    return action
+
+
+@frappe.whitelist()
+def waiting_list():
+    """Danh sách Chờ nhận trong phạm vi kho nhận của người dùng (F02)."""
+    from supplycore.utils.scope import warehouse_condition
+    return frappe.db.sql(f"""SELECT tr.name, tr.from_warehouse, tr.to_warehouse, tr.stock_entry, tr.total_qty, se.modified sent_on,
+            TIMESTAMPDIFF(HOUR, se.modified, NOW()) hours, tr.requested_for_department
+        FROM `tabSC Transfer Request` tr JOIN `tabSC Stock Entry` se ON se.name = tr.stock_entry AND se.docstatus = 1
+        WHERE tr.sc_receive_status = 'Chờ nhận'{warehouse_condition('tr.to_warehouse')}
+        ORDER BY se.modified""", as_dict=True)
+
+
+def hourly_check():
+    """E3: quá 24 giờ chưa xác nhận → alert bên nhận và kho xuất; quá 72 giờ → QL kho."""
+    warn = cint(settings.get("transfer_confirm_hours")) or 24
+    n = 0
+    for r in frappe.db.sql("""SELECT tr.name, tr.owner, tr.requested_by, tr.to_warehouse, se.modified sent_on, se.owner se_owner
+            FROM `tabSC Transfer Request` tr JOIN `tabSC Stock Entry` se ON se.name = tr.stock_entry AND se.docstatus = 1
+            WHERE tr.sc_receive_status = 'Chờ nhận'""", as_dict=True):
+        hours = time_diff_in_hours(now_datetime(), r.sent_on)
+        if hours < warn:
+            continue
+        level = "Critical" if hours >= 72 else "Warning"
+        if frappe.db.exists("SC Alert", {"alert_type": "transfer_unconfirmed", "reference_name": r.name, "severity": level, "resolved": 0}):
+            continue
+        users = {r.requested_by or r.owner, r.se_owner} | (set(_managers()) if level == "Critical" else set())
+        for u in [u for u in users if u and u != "Administrator"] or [None]:
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": "transfer_unconfirmed", "severity": level, "alert_date": now(),
+                            "reference_doctype": "SC Transfer Request", "reference_name": r.name, "assigned_to": u,
+                            "title": _("Phiếu chuyển {0} chưa xác nhận nhận sau {1:.0f} giờ").format(r.name, hours)[:140],
+                            "message": _("Kho nhận {0}").format(r.to_warehouse)}).insert(ignore_permissions=True)
+            n += 1
+    return n
