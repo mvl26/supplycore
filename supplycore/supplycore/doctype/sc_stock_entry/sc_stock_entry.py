@@ -352,7 +352,11 @@ class SCStockEntry(Document):
             demand[key] = demand.get(key, 0) + _sq(row)
 
         for (item, batch), need in demand.items():
-            avail = SCStockLedgerEntry.get_available_qty(item, self.from_warehouse, batch)
+            # F23: chuyển giữa kho tạm / đổi trạng thái lô → tồn thực tế (lô ở kho tạm vốn không "khả dụng")
+            from supplycore.utils.batch_status import is_usable
+            avail = (SCStockLedgerEntry.get_available_qty(item, self.from_warehouse, batch)
+                     if is_usable(self.from_warehouse) and not self.flags.sc_status_change
+                     else SCStockLedgerEntry.get_qty(item, self.from_warehouse, batch))
             if need > avail:
                 batch_label = f" lô {batch}" if batch else ""
                 frappe.throw(

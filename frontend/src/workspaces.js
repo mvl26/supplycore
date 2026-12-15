@@ -85,7 +85,7 @@ export const WORKSPACES = [
     id: 'kho', create: 'SC Stock Entry', title: 'Kho', icon: 'warehouse', legacy: ['m4', 'm5', 'm9', 'm10'],
     desc: 'Tồn theo lô và hạn dùng, sổ kho, kiểm kê, thu hồi, truy xuất.',
     items: [
-      { dt: 'SC Batch' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
+      { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
       { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' },
       { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' },
     ],

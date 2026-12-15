@@ -21,6 +21,18 @@ doctype_js = {}
 doc_events = {
     "SC Warehouse": {
         "on_update": "supplycore.utils.scope.on_warehouse_update",  # F02-BR02
+        "validate": "supplycore.utils.batch_status.validate_warehouse",  # F23
+        "after_insert": "supplycore.utils.batch_status.create_temp_children",  # F23-AC04
+    },
+    "SC Quality Inspection": {
+        "on_update": "supplycore.utils.batch_status.on_qi_update",  # F23: kiểm nhập xong → kho chính / biệt trữ
+    },
+    "SC Recall Notice": {
+        "on_submit": "supplycore.utils.batch_status.on_recall_submit",  # F23: Thu hồi → Biệt trữ
+        "on_cancel": "supplycore.utils.batch_status.on_recall_cancel",
+    },
+    "SC Dispensing Request": {
+        "validate": "supplycore.utils.batch_status.check_source_warehouse",  # F23-BR01
     },
     "SC Purchase Receipt": {
         "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
@@ -43,14 +55,14 @@ doc_events = {
     "SC Stock Entry": {
         # Logic FEFO + SLE đã nằm trong sc_stock_entry.py controller
         "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
-        "validate": "supplycore.utils.item_master.check_doc_storage",  # F08-BR04
+        "validate": ["supplycore.utils.item_master.check_doc_storage",  # F08-BR04
+                     "supplycore.utils.batch_status.check_source_warehouse"],  # F23-BR01
     },
-    "SC Quality Inspection": {
-        # Logic rollup PR.qc_status đã nằm trong sc_quality_inspection.py controller
-    },
+
     "SC Batch": {
         "after_insert": "supplycore.m5_fefo.api.fefo_picker.register_batch",
-        "validate": "supplycore.utils.item_master.validate_batch_doc",  # F08-BR01
+        "validate": ["supplycore.utils.item_master.validate_batch_doc",  # F08-BR01
+                     "supplycore.utils.batch_status.guard_batch_fields"],  # F23-BR02
     },
     "Bin Location": {
         "validate": "supplycore.utils.item_master.bin_validate",  # F08: đồng bộ nhiệt độ từ điều kiện bảo quản
@@ -83,7 +95,8 @@ doc_events["SC Purchase Order"]["before_validate"].append("supplycore.utils.po_s
 doc_events["SC Purchase Order"]["validate"].insert(1, "supplycore.utils.po_source.validate_po")
 doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source.on_po_change",
                                         "on_cancel": "supplycore.utils.po_source.on_po_change"})
-doc_events["SC Purchase Receipt"].update({"on_submit": "supplycore.utils.po_source.on_pr_change",
+doc_events["SC Purchase Receipt"].update({"on_submit": ["supplycore.utils.po_source.on_pr_change",
+                                                        "supplycore.utils.batch_status.after_pr_submit"],  # F23
                                           "on_cancel": "supplycore.utils.po_source.on_pr_change"})
 doc_events.setdefault("Framework Contract", {}).setdefault("validate", [])
 if isinstance(doc_events["Framework Contract"]["validate"], str):
@@ -110,6 +123,7 @@ scheduler_events = {
         "supplycore.utils.bhyt_catalog.daily_check",  # F07-E2: mã BHYT sắp hết hiệu lực
         "supplycore.utils.supplier_docs.daily_check",  # F11: giấy tờ NCC sắp hết hạn, trạng thái hồ sơ
         "supplycore.utils.po_source.daily_check",  # F17: PO khẩn cấp chưa gắn nguồn, HĐ sắp hết, báo giá hết hạn
+        "supplycore.utils.batch_status.daily_check",  # F23: lô hết hạn → Tạm khóa, quá hạn kiểm nhập
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

@@ -1,0 +1,236 @@
+{
+ "actions": [],
+ "autoname": "format:SC-DTL-{YYYY}-{#####}",
+ "creation": "2026-12-15 13:28:19",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "batch",
+  "item",
+  "from_status",
+  "to_status",
+  "column_break_1",
+  "warehouse",
+  "qty",
+  "target_warehouse",
+  "stock_entry",
+  "section_reason",
+  "reason",
+  "attachment",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Đề nghị"
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Lô",
+   "options": "SC Batch",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "batch.item",
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Từ trạng thái",
+   "options": "\nChờ kiểm nhập\nKhả dụng\nBiệt trữ\nTạm khóa\nThu hồi\nChờ hủy\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Sang trạng thái",
+   "options": "\nChờ kiểm nhập\nKhả dụng\nBiệt trữ\nTạm khóa\nThu hồi\nChờ hủy\nĐã hủy",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Kho đang chứa",
+   "options": "SC Warehouse",
+   "reqd": 1
+  },
+  {
+   "description": "Bỏ trống = toàn bộ tồn của lô tại kho",
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Số lượng"
+  },
+  {
+   "fieldname": "target_warehouse",
+   "fieldtype": "Link",
+   "label": "Kho chuyển đến",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stock_entry",
+   "fieldtype": "Link",
+   "label": "Phiếu chuyển kho",
+   "no_copy": 1,
+   "options": "SC Stock Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_reason",
+   "fieldtype": "Section Break",
+   "label": "Lý do"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do",
+   "reqd": 1
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Tệp đính kèm"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Sửa từ",
+   "no_copy": 1,
+   "options": "SC Batch Status Change",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 13:28:19",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Batch Status Change",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "QC Officer",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Warehouse Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Pharmacy Officer",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "batch",
+ "track_changes": 1
+}

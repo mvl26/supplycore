@@ -63,8 +63,11 @@ const totals = computed(() => {
   return { availQty, availValue, heldQty, distinctItems, distinctBatches }
 })
 
+const statusFilter = ref('')
 const sortedRows = computed(() => {
-  const arr = [...rows.value]
+  const arr = rows.value.filter(r => !statusFilter.value
+    || (statusFilter.value === 'avail' ? r.available : statusFilter.value === 'held' ? !r.available
+        : (r.sc_batch_status === statusFilter.value || r.warehouse_role === statusFilter.value)))
   const k = sortKey.value, d = sortDir.value === 'asc' ? 1 : -1
   arr.sort((a, b) => {
     const va = a[k], vb = b[k]
@@ -123,7 +126,7 @@ const qcLabel = (s) => ({
 
   <!-- Filters -->
   <div class="sc-card p-4 mb-4">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Vật tư</label>
         <select v-model="filters.item" @change="load" class="sc-input">
@@ -144,6 +147,15 @@ const qcLabel = (s) => ({
         <label class="text-xs text-sc-text-muted block mb-1">Lô</label>
         <input v-model="filters.batch" @keyup.enter="load"
           class="sc-input" placeholder="Nhập mã lô (Enter để tìm)" />
+      </div>
+      <div>
+        <label class="text-xs text-sc-text-muted block mb-1">Trạng thái</label>
+        <select v-model="statusFilter" class="sc-input">
+          <option value="">Tất cả</option>
+          <option value="avail">Khả dụng</option>
+          <option value="held">Không khả dụng</option>
+          <option v-for="s in ['Chờ kiểm nhập','Biệt trữ','Tạm khóa','Thu hồi','Chờ hủy','Đang chuyển']" :key="s" :value="s">{{ s }}</option>
+        </select>
       </div>
     </div>
   </div>
@@ -224,7 +236,12 @@ const qcLabel = (s) => ({
               <span v-if="r.qc_status" :class="['sc-badge', r.qc_status === 'Accepted' ? 'sc-badge-success' : r.qc_status === 'Rejected' ? 'sc-badge-critical' : 'sc-badge-warning']">
                 {{ qcLabel(r.qc_status) }}
               </span>
-              <span v-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khoá</span>
+              <span v-if="r.sc_batch_status && r.sc_batch_status !== 'Khả dụng'"
+                :class="['sc-badge ml-1', ['Thu hồi','Chờ hủy','Đã hủy','Tạm khóa'].includes(r.sc_batch_status) ? 'sc-badge-critical' : 'sc-badge-warning']">
+                {{ r.sc_batch_status }}</span>
+              <span v-else-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khoá</span>
+              <span v-if="r.warehouse_role && r.warehouse_role !== 'Bình thường'" class="sc-badge sc-badge-warning ml-1"
+                :title="'Kho tạm — không cấp phát (F23)'">Kho {{ r.warehouse_role }}</span>
             </td>
             <td>
               <span :class="{ 'text-sc-danger font-semibold': isExpired(r.expiry_date),

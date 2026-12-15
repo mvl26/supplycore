@@ -434,15 +434,18 @@ class SCPurchaseReceipt(Document):
 
     def _post_stock_ledger(self):
         from supplycore.utils.item_master import base_rate, stock_qty
+        from supplycore.utils.batch_status import receiving_warehouse
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
         for r in self.items:
             qty_sign = -1 if self.is_return else 1
+            # F23: nhập vào kho Chờ kiểm nhập khi cấu hình bật (vị trí kệ dùng khi chuyển sang kho chính)
+            wh = receiving_warehouse(self, r)
             SCStockLedgerEntry.post(
-                item=r.item, warehouse=r.warehouse or self.to_warehouse,
+                item=r.item, warehouse=wh,
                 # F08-BR03: sổ kho theo ĐVT gốc — SL × hệ số, đơn giá ÷ hệ số
                 qty_change=qty_sign * stock_qty(r), valuation_rate=base_rate(r),
                 voucher_type="SC Purchase Receipt", voucher_no=self.name, voucher_detail_no=r.name,
-                batch=r.batch_no, bin_location=r.target_bin,
+                batch=r.batch_no, bin_location=r.target_bin if wh == (r.warehouse or self.to_warehouse) else None,
                 posting_date=self.posting_date,
             )
 

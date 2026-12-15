@@ -16,6 +16,9 @@
   "is_group",
   "disabled",
   "storage_condition",
+  "sc_warehouse_role",
+  "sc_parent_store",
+  "sc_is_usable",
   "section_hierarchy",
   "parent_warehouse",
   "department",
@@ -205,6 +208,29 @@
    "fieldtype": "Link",
    "label": "Điều kiện bảo quản",
    "options": "SC Storage Condition"
+  },
+  {
+   "fieldname": "sc_warehouse_role",
+   "fieldtype": "Select",
+   "label": "Vai trò kho",
+   "options": "Bình thường\nChờ kiểm nhập\nBiệt trữ\nChờ hủy\nĐang chuyển",
+   "default": "Bình thường",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_parent_store",
+   "fieldtype": "Link",
+   "label": "Thuộc kho chính",
+   "options": "SC Warehouse",
+   "depends_on": "eval:doc.sc_warehouse_role!='Bình thường'"
+  },
+  {
+   "fieldname": "sc_is_usable",
+   "fieldtype": "Check",
+   "label": "Hàng được dùng",
+   "default": "1",
+   "read_only": 1,
+   "description": "Chỉ kho Bình thường được xuất, cấp phát (F23-BR01)"
   }
  ],
  "permissions": [
@@ -248,7 +274,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:10:24",
+ "modified": "2026-12-15 13:28:19",
  "module": "Supplycore",
  "name": "SC Warehouse",
  "title_field": "warehouse_name",

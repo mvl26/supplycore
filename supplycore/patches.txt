@@ -32,3 +32,4 @@ supplycore.patches.v0_6.f07_bhyt_codes
 supplycore.patches.v0_6.f08_item_master
 supplycore.patches.v0_6.f11_supplier_docs
 supplycore.patches.v0_6.f17_po_source
+supplycore.patches.v0_6.f23_batch_status

@@ -313,13 +313,15 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         SELECT sle.item, i.item_name, sle.warehouse, sle.batch,
                COALESCE(SUM(sle.qty_change), 0) AS qty,
                COALESCE(SUM(sle.qty_change * sle.valuation_rate), 0) AS value,
-               b.expiry_date, b.qc_status, b.blocked,
+               b.expiry_date, b.qc_status, b.blocked, b.sc_batch_status,
+               IFNULL(w.sc_warehouse_role, 'Bình thường') AS warehouse_role,
                MIN(CASE WHEN sle.qty_change > 0 THEN sle.posting_date END) AS received_date,
                b.supplier, sup.supplier_name
         FROM `tabSC Stock Ledger Entry` sle
         LEFT JOIN `tabSC Item` i ON i.name = sle.item
         LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         LEFT JOIN `tabSC Supplier` sup ON sup.name = b.supplier
+        LEFT JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         WHERE {' AND '.join(conds)}
         GROUP BY sle.item, sle.warehouse, sle.batch
         HAVING qty > 0
@@ -331,7 +333,9 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     # khoá KHÔNG tính vào tồn khả dụng — frontend cộng riêng để không thổi phồng
     # tồn. Vẫn trả về mọi dòng để hiển thị nhóm riêng kèm badge trạng thái.
     for r in rows:
-        r["available"] = 1 if (r.get("qc_status") == "Accepted" and not r.get("blocked")) else 0
+        # F23-BR03: hàng ở kho tạm vẫn trong tồn kế toán nhưng là cột Không khả dụng
+        r["available"] = 1 if (r.get("qc_status") == "Accepted" and not r.get("blocked")
+                               and r.get("warehouse_role") == "Bình thường") else 0
     return rows
 
 

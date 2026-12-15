@@ -1,0 +1,328 @@
+"""F23 — Trạng thái lô và kho tạm (Chờ kiểm nhập, Biệt trữ, Chờ hủy, Đang chuyển).
+
+Thiết kế: trạng thái theo VỊ TRÍ do kho tạm thể hiện (mỗi kho chính có 4 kho con, sc_is_usable = 0), trạng thái
+KHÓA (Tạm khóa / Thu hồi / Chờ hủy / Đã hủy) đặt trên SC Batch và bật cờ `blocked` có sẵn — nhờ đó mọi truy vấn
+tồn khả dụng, FEFO, cấp phát đang lọc `blocked` / `qc_status` tự loại trừ. Lô nằm ở nhiều kho (E1): phần ở kho
+tạm không dùng được vì kho không khả dụng; SC Batch hiển thị trạng thái xấu nhất.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, getdate, now, nowdate
+
+from supplycore.utils import settings
+
+PENDING, AVAILABLE, QUARANTINE, LOCKED, RECALLED, TO_DESTROY, DESTROYED = (
+    "Chờ kiểm nhập", "Khả dụng", "Biệt trữ", "Tạm khóa", "Thu hồi", "Chờ hủy", "Đã hủy")
+NORMAL, IN_TRANSIT = "Bình thường", "Đang chuyển"
+TEMP_ROLES = (PENDING, QUARANTINE, TO_DESTROY, IN_TRANSIT)
+LOCK_STATUSES = (LOCKED, RECALLED, TO_DESTROY, DESTROYED)  # bật blocked
+RANK = {AVAILABLE: 0, PENDING: 1, QUARANTINE: 2, LOCKED: 3, TO_DESTROY: 4, RECALLED: 5, DESTROYED: 6}
+STORE_TYPES = ("Main", "Sub", "Transit")
+CHILD_TYPE = {PENDING: "Quarantine", QUARANTINE: "Quarantine", TO_DESTROY: "Quarantine", IN_TRANSIT: "Transit"}
+
+# Chuyển đổi cho phép: (từ, sang) → (vai trò duyệt, vai trò kho đích hoặc None = không chuyển kho)
+TRANSITIONS = {
+    (PENDING, AVAILABLE): ({"QC Officer", "SupplyCore Manager"}, NORMAL),
+    (PENDING, QUARANTINE): ({"QC Officer", "SupplyCore Manager"}, QUARANTINE),
+    (AVAILABLE, QUARANTINE): ({"QC Officer", "SupplyCore Manager"}, QUARANTINE),
+    (AVAILABLE, LOCKED): ({"QC Officer", "SupplyCore Manager"}, None),
+    (QUARANTINE, AVAILABLE): ({"SupplyCore Manager"}, NORMAL),
+    (LOCKED, AVAILABLE): ({"SupplyCore Manager"}, None),
+    (QUARANTINE, TO_DESTROY): ({"SupplyCore Manager"}, TO_DESTROY),
+    (RECALLED, TO_DESTROY): ({"SupplyCore Manager"}, TO_DESTROY),
+    (LOCKED, TO_DESTROY): ({"SupplyCore Manager"}, TO_DESTROY),
+}
+
+
+# ---------------------------------------------------------------------------
+# Kho tạm
+# ---------------------------------------------------------------------------
+def wh_role(warehouse):
+    return (frappe.get_cached_value("SC Warehouse", warehouse, "sc_warehouse_role") or NORMAL) if warehouse else NORMAL
+
+
+def is_usable(warehouse) -> bool:
+    return wh_role(warehouse) == NORMAL
+
+
+def main_store(warehouse):
+    if not warehouse:
+        return None
+    if wh_role(warehouse) == NORMAL:
+        return warehouse
+    return frappe.get_cached_value("SC Warehouse", warehouse, "sc_parent_store")
+
+
+def temp_warehouse(store, role):
+    """Kho con vai trò `role` của kho chính; kho dùng chung (không thuộc kho chính nào) nếu không có."""
+    store = main_store(store)
+    w = frappe.db.get_value("SC Warehouse", {"sc_parent_store": store, "sc_warehouse_role": role, "disabled": 0}) if store else None
+    return w or frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": role, "disabled": 0,
+                                                     "sc_parent_store": ["in", ["", None]]})
+
+
+def create_temp_children(doc, method=None):
+    """F23-AC04: kho chính mới → 4 kho con. Kho con ngang cấp kho chính (không đổi kho chính thành nhóm)."""
+    if doc.is_group or doc.get("sc_warehouse_role", NORMAL) != NORMAL or doc.warehouse_type not in STORE_TYPES:
+        return
+    for role in TEMP_ROLES:
+        if frappe.db.exists("SC Warehouse", {"sc_parent_store": doc.name, "sc_warehouse_role": role}):
+            continue
+        frappe.get_doc({"doctype": "SC Warehouse", "warehouse_name": f"{doc.warehouse_name} - {role}",
+                        "warehouse_type": CHILD_TYPE[role], "parent_warehouse": doc.parent_warehouse,
+                        "sc_warehouse_role": role, "sc_parent_store": doc.name, "storage_condition": doc.get("storage_condition"),
+                        "department": doc.department}).insert(ignore_permissions=True)
+
+
+def validate_warehouse(doc, method=None):
+    doc.sc_warehouse_role = doc.sc_warehouse_role or NORMAL
+    doc.sc_is_usable = 1 if doc.sc_warehouse_role == NORMAL else 0
+    if doc.sc_warehouse_role == NORMAL:
+        doc.sc_parent_store = None
+
+
+# ---------------------------------------------------------------------------
+# Trạng thái lô
+# ---------------------------------------------------------------------------
+def stock_by_wh(batch):
+    return frappe.db.sql("""SELECT warehouse, SUM(qty_change) qty FROM `tabSC Stock Ledger Entry`
+        WHERE batch = %s AND is_cancelled = 0 GROUP BY warehouse HAVING qty > 0.0000001""", batch, as_dict=True)
+
+
+def computed_status(batch):
+    b = frappe.db.get_value("SC Batch", batch, ["sc_batch_status", "qc_status"], as_dict=True)
+    if b and b.sc_batch_status in LOCK_STATUSES:
+        return b.sc_batch_status
+    worst = AVAILABLE
+    for s in stock_by_wh(batch):
+        role = wh_role(s.warehouse)
+        st = {PENDING: PENDING, QUARANTINE: QUARANTINE, TO_DESTROY: TO_DESTROY}.get(role, AVAILABLE)
+        if RANK[st] > RANK[worst]:
+            worst = st
+    if worst == AVAILABLE and b and b.qc_status == "Pending":
+        worst = PENDING
+    return worst
+
+
+def set_status(batch, status, reason=None):
+    """Đặt trạng thái lô (chỉ gọi từ chứng từ nguồn — BR02). Trạng thái khóa bật blocked."""
+    upd = {"sc_batch_status": status, "sc_status_since": now(), "sc_status_reason": (reason or "")[:500]}
+    if status in LOCK_STATUSES:
+        upd.update({"blocked": 1, "block_reason": (reason or status)[:500], "blocked_by": frappe.session.user, "blocked_at": now()})
+    else:
+        prev = frappe.db.get_value("SC Batch", batch, "sc_batch_status")
+        if prev in LOCK_STATUSES:
+            upd.update({"blocked": 0, "block_reason": None})
+    frappe.db.set_value("SC Batch", batch, upd)
+
+
+def refresh(batch, reason=None):
+    """Trạng thái theo vị trí (không ghi đè trạng thái khóa)."""
+    cur = frappe.db.get_value("SC Batch", batch, "sc_batch_status")
+    if cur in LOCK_STATUSES:
+        return cur
+    st = computed_status(batch)
+    if st != cur:
+        set_status(batch, st, reason)
+    return st
+
+
+def guard_batch_fields(doc, method=None):
+    """F23-BR02 / AC05: không sửa tay trạng thái lô."""
+    if doc.is_new() or doc.flags.sc_status_change:
+        if doc.is_new() and not doc.sc_batch_status:
+            doc.sc_batch_status = PENDING if _pending_mode() else AVAILABLE
+            doc.sc_status_since = now()
+        return
+    before = doc.get_doc_before_save()
+    if before and (before.sc_batch_status or "") != (doc.sc_batch_status or ""):
+        frappe.throw(_("Trạng thái lô chỉ đổi qua Phiếu đổi trạng thái lô, biên bản kiểm nhập, thu hồi hoặc hủy"),
+                     title=_("F23-BR02"))
+
+
+def _pending_mode():
+    return (settings.get("receiving_mode") or "") == "Nhập kho Chờ kiểm nhập"
+
+
+# ---------------------------------------------------------------------------
+# Chuyển kho có kiểm soát
+# ---------------------------------------------------------------------------
+def transfer(batch, from_wh, to_wh, qty=None, reason=None, posting_date=None):
+    """Sinh SC Stock Entry Material Transfer cho lô giữa hai kho (bỏ qua kiểm tra kho tạm — BR01)."""
+    if from_wh == to_wh:
+        return None
+    avail = next((flt(s.qty) for s in stock_by_wh(batch) if s.warehouse == from_wh), 0)
+    qty = min(flt(qty) or avail, avail)
+    if qty <= 0:
+        return None
+    item = frappe.db.get_value("SC Batch", batch, "item")
+    uom = frappe.db.get_value("SC Item", item, "uom")
+    se = frappe.get_doc({"doctype": "SC Stock Entry", "entry_type": "Material Transfer", "posting_date": posting_date or nowdate(),
+                         "from_warehouse": from_wh, "to_warehouse": to_wh, "purpose": _("Đổi trạng thái lô"),
+                         "remarks": (reason or "")[:500],
+                         "items": [{"item": item, "uom": uom, "qty": qty, "batch": batch}]})
+    se.flags.sc_status_change = True
+    se.flags.ignore_permissions = True
+    se.insert()
+    se.submit()
+    return se.name
+
+
+def check_source_warehouse(doc, method=None):
+    """F23-BR01: không xuất, cấp phát, chuyển đi từ kho tạm — trừ sang kho tạm khác, trả NCC, chứng từ đổi trạng thái."""
+    if doc.flags.sc_status_change or doc.docstatus == 2:
+        return
+    src = doc.get("from_warehouse") or doc.get("source_warehouse")
+    if not src or is_usable(src):
+        return
+    dst = doc.get("to_warehouse")
+    if doc.doctype == "SC Stock Entry" and doc.get("entry_type") == "Material Transfer" and dst and not is_usable(dst):
+        return
+    frappe.throw(_("{0} là kho {1}: hàng chưa được phép dùng. Đổi trạng thái lô bằng Phiếu đổi trạng thái lô "
+                   "hoặc biên bản kiểm nhập.").format(src, wh_role(src)), title=_("Xuất từ kho tạm (F23-BR01)"))
+
+
+def receiving_warehouse(pr, row):
+    """Phiếu nhận: nhập vào kho Chờ kiểm nhập của kho đích khi cấu hình bật và phiếu cần kiểm nhập."""
+    wh = row.get("warehouse") or pr.to_warehouse
+    if pr.get("is_return") or not cint(pr.get("qc_required")) or not _pending_mode() or not is_usable(wh):
+        return wh
+    return temp_warehouse(wh, PENDING) or wh
+
+
+def after_pr_submit(doc, method=None):
+    if doc.get("is_return"):
+        return
+    for b in {r.batch_no for r in doc.items if r.batch_no}:
+        refresh(b, _("Nhận theo {0}").format(doc.name))
+
+
+def release_after_inspection(batch, accepted, reason=None, qty=None):
+    """Kiểm nhập xong (QI / biên bản kiểm nhập F21): Chờ kiểm nhập → kho chính (Khả dụng) hoặc → Biệt trữ."""
+    entries = []
+    for s in stock_by_wh(batch):
+        if wh_role(s.warehouse) != PENDING:
+            continue
+        store = main_store(s.warehouse)
+        to = store if accepted else (temp_warehouse(store, QUARANTINE) or s.warehouse)
+        se = transfer(batch, s.warehouse, to, qty=qty, reason=reason)
+        if se:
+            entries.append(se)
+    if accepted:
+        refresh(batch, reason)
+    else:
+        set_status(batch, QUARANTINE, reason)
+    return entries
+
+
+def on_qi_update(doc, method=None):
+    from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import FINALIZED_STATUSES
+    if not doc.batch or doc.overall_status not in FINALIZED_STATUSES or doc.flags.sc_released:
+        return
+    if not any(wh_role(s.warehouse) == PENDING for s in stock_by_wh(doc.batch)):
+        return
+    doc.flags.sc_released = True
+    release_after_inspection(doc.batch, doc.overall_status == "Accepted", _("Kết quả kiểm nhập {0}").format(doc.name))
+
+
+# ---------------------------------------------------------------------------
+# Phiếu đổi trạng thái lô
+# ---------------------------------------------------------------------------
+def validate_change(doc):
+    doc.from_status = frappe.db.get_value("SC Batch", doc.batch, "sc_batch_status") or computed_status(doc.batch)
+    key = (doc.from_status, doc.to_status)
+    if doc.to_status in (RECALLED, DESTROYED):
+        frappe.throw(_("{0} chỉ đặt từ lệnh thu hồi / biên bản hủy").format(doc.to_status))
+    if key not in TRANSITIONS:
+        frappe.throw(_("Không được chuyển {0} → {1}").format(doc.from_status, doc.to_status))
+    have = next((flt(s.qty) for s in stock_by_wh(doc.batch) if s.warehouse == doc.warehouse), 0)
+    if have <= 0 and TRANSITIONS[key][1]:
+        frappe.throw(_("Lô {0} không có tồn tại {1}").format(doc.batch, doc.warehouse))
+    if flt(doc.qty) > have + 1e-9:
+        frappe.throw(_("Số lượng vượt tồn của lô tại kho ({0:g})").format(have))
+    target_role = TRANSITIONS[key][1]
+    doc.target_warehouse = None
+    if target_role:
+        store = main_store(doc.warehouse)
+        doc.target_warehouse = store if target_role == NORMAL else temp_warehouse(store, target_role)
+        if not doc.target_warehouse:
+            frappe.throw(_("Chưa có kho {0} cho {1}").format(target_role, store))
+
+
+def check_change_approver(doc):
+    roles, _t = TRANSITIONS[(doc.from_status, doc.to_status)]
+    if frappe.session.user != "Administrator" and not (roles | {"System Manager"}) & set(frappe.get_roles()):
+        frappe.throw(_("Chuyển {0} → {1} cần {2} duyệt").format(doc.from_status, doc.to_status, ", ".join(sorted(roles))),
+                     frappe.PermissionError)
+
+
+def apply_change(doc):
+    reason = _("{0}: {1}").format(doc.name, doc.reason)
+    if doc.target_warehouse:
+        se = transfer(doc.batch, doc.warehouse, doc.target_warehouse, doc.qty, reason)
+        doc.db_set("stock_entry", se)
+    if doc.to_status in LOCK_STATUSES:
+        set_status(doc.batch, doc.to_status, reason)
+    else:
+        if frappe.db.get_value("SC Batch", doc.batch, "sc_batch_status") in LOCK_STATUSES:
+            set_status(doc.batch, doc.to_status, reason)
+        refresh(doc.batch, reason)
+        if doc.to_status == AVAILABLE and frappe.db.get_value("SC Batch", doc.batch, "qc_status") == "Pending":
+            frappe.db.set_value("SC Batch", doc.batch, "qc_status", "Accepted")
+            refresh(doc.batch, reason)
+
+
+# ---------------------------------------------------------------------------
+# Thu hồi, hết hạn, quá hạn kiểm nhập
+# ---------------------------------------------------------------------------
+def on_recall_submit(doc, method=None):
+    if not doc.batch_no:
+        return
+    reason = _("Lệnh thu hồi {0}").format(doc.name)
+    for s in stock_by_wh(doc.batch_no):
+        if is_usable(s.warehouse):
+            q = temp_warehouse(s.warehouse, QUARANTINE)
+            if q and q != s.warehouse:
+                try:
+                    transfer(doc.batch_no, s.warehouse, q, reason=reason)
+                except Exception:
+                    frappe.log_error(frappe.get_traceback(), "F23 recall transfer")
+    set_status(doc.batch_no, RECALLED, reason)
+
+
+def on_recall_cancel(doc, method=None):
+    if doc.batch_no and frappe.db.get_value("SC Batch", doc.batch_no, "sc_batch_status") == RECALLED:
+        set_status(doc.batch_no, QUARANTINE, _("Hủy lệnh thu hồi {0}").format(doc.name))
+        frappe.db.set_value("SC Batch", doc.batch_no, "sc_batch_status", AVAILABLE)
+        refresh(doc.batch_no)
+
+
+def daily_check():
+    """BR04: lô hết hạn → Tạm khóa. E2: quá hạn kiểm nhập → pending_inspection."""
+    n = 0
+    for b in frappe.db.sql("""SELECT name FROM `tabSC Batch` WHERE expiry_date < CURDATE()
+            AND IFNULL(sc_batch_status, '') NOT IN %s""", (LOCK_STATUSES,), pluck=True):
+        if stock_by_wh(b):
+            set_status(b, LOCKED, _("Hết hạn dùng"))
+            n += 1
+    days = cint(settings.get("inspection_deadline_days")) or 7
+    cutoff = add_days(nowdate(), -days)
+    rows = frappe.db.sql("""SELECT sle.batch, sle.warehouse, MIN(sle.posting_date) since, SUM(sle.qty_change) qty
+        FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+        WHERE sle.is_cancelled = 0 AND w.sc_warehouse_role = 'Chờ kiểm nhập' AND IFNULL(sle.batch, '') != ''
+        GROUP BY sle.batch, sle.warehouse HAVING qty > 0 AND since <= %s""", cutoff, as_dict=True)
+    managers = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Manager", "parenttype": "User"},
+                                          pluck="parent", distinct=True)
+                if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")][:5] or [None]
+    for r in rows:
+        if frappe.db.exists("SC Alert", {"alert_type": "pending_inspection", "resolved": 0, "reference_name": r.batch}):
+            continue
+        for u in managers:
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": "pending_inspection", "severity": "Warning", "alert_date": now(),
+                            "reference_doctype": "SC Batch", "reference_name": r.batch, "assigned_to": u,
+                            "title": _("Lô {0} chờ kiểm nhập quá {1} ngày").format(r.batch, days),
+                            "message": _("Tại {0} từ {1}, {2:g} đơn vị. TT 22/2011: kiểm nhập trong 1 tuần.").format(
+                                r.warehouse, getdate(r.since).strftime("%d/%m/%Y"), flt(r.qty))}).insert(ignore_permissions=True)
+            n += 1
+    return n

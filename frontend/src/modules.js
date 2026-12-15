@@ -402,13 +402,13 @@ export const DT = {
       { key: 'manufacturing_date', label: 'SX', type: 'date' },
       { key: 'expiry_date', label: 'HD', type: 'date' },
       { key: 'qc_status', label: 'QC', type: 'badge', badgeMap: STATUS_BADGE },
-      { key: 'blocked', label: 'Khoá', type: 'check' },
+      { key: 'sc_batch_status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     dateRangePairs: [
       { start: 'manufacturing_date', end: 'expiry_date', label: 'Vòng đời lô (SX → HD)' },
     ],
     listFields: ['name', 'barcode', 'item', 'supplier_batch_no', 'manufacturing_date', 'expiry_date',
-                  'qc_status', 'blocked', 'supplier'],
+                  'qc_status', 'blocked', 'supplier', 'sc_batch_status'],
   },
 
   // === M6 ===
@@ -717,3 +717,19 @@ DT['SC Quotation Comparison'] = {
   ],
   listFields: ['name', 'title', 'comparison_date', 'selected_supplier', 'selected_quotation', 'docstatus'],
 }
+DT['SC Batch Status Change'] = {
+  module: 'm4', label: 'Phiếu đổi trạng thái lô', icon: 'shield',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'batch', label: 'Lô', mono: true },
+    { key: 'item', label: 'Vật tư' },
+    { key: 'from_status', label: 'Từ', type: 'badge', badgeMap: STATUS_BADGE },
+    { key: 'to_status', label: 'Sang', type: 'badge', badgeMap: STATUS_BADGE },
+    { key: 'warehouse', label: 'Kho' },
+  ],
+  listFields: ['name', 'batch', 'item', 'from_status', 'to_status', 'warehouse', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, {
+  'Chờ kiểm nhập': 'sc-badge-warning', 'Khả dụng': 'sc-badge-success', 'Biệt trữ': 'sc-badge-warning',
+  'Tạm khóa': 'sc-badge-critical', 'Thu hồi': 'sc-badge-critical', 'Chờ hủy': 'sc-badge-critical', 'Đã hủy': 'sc-badge-neutral',
+})
