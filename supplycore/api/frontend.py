@@ -900,3 +900,97 @@ def global_search(q, limit_per_doctype=5):
         for r in rows:
             out.append({"doctype": dt, "name": r.name, "label": r.label if r.label != r.name else ""})
     return out
+
+
+# ---------------------------------------------------------------------------
+# Schema form tự sinh từ metadata (doctype chưa có schema viết tay trong SPA)
+# ---------------------------------------------------------------------------
+_SKIP_FIELDS = {"amended_from", "section_approval", "approval_status", "current_step", "column_break_approval",
+                "approval_rule", "step_started_at", "approval_steps", "approval_log"}
+_TYPE_MAP = {"Text Editor": "Long Text", "Code": "Long Text", "Markdown Editor": "Long Text", "HTML Editor": "Long Text",
+             "Attach Image": "Attach", "Dynamic Link": "Data", "Read Only": "Data", "Duration": "Int",
+             "Rating": "Float", "Phone": "Data", "Autocomplete": "Data", "Barcode": "Data"}
+_PLAIN = {"Data", "Small Text", "Text", "Long Text", "Int", "Float", "Currency", "Percent", "Date", "Datetime",
+          "Time", "Check", "Select", "Link", "Attach"}
+
+
+def _field_schema(df):
+    t = _TYPE_MAP.get(df.fieldtype, df.fieldtype)
+    if t not in _PLAIN and t != "Table MultiSelect":
+        return None
+    out = {"name": df.fieldname, "label": _(df.label or df.fieldname), "type": t}
+    if df.reqd:
+        out["required"] = True
+    if df.read_only or df.fetch_from:
+        out["readonly"] = True
+    if df.default not in (None, ""):
+        d = df.default
+        out["default"] = "today" if d == "Today" else (int(d) if t in ("Check", "Int") and str(d).lstrip("-").isdigit() else d)
+    if df.description:
+        out["hint"] = _(df.description)
+    if df.depends_on:
+        out["dependsOn"] = df.depends_on
+    if t == "Select":
+        out["options"] = [{"value": o, "label": _(o) if o else "—"} for o in (df.options or "").split("\n")]
+    elif t == "Link":
+        out["linkTo"] = df.options
+    elif t == "Table MultiSelect":
+        child = frappe.get_meta(df.options)
+        link = next((c for c in child.fields if c.fieldtype == "Link"), None)
+        if not link:
+            return None
+        out.update({"type": "MultiLink", "linkTo": link.options, "childField": link.fieldname})
+    if df.fieldtype in ("Small Text", "Text", "Long Text", "Text Editor", "Code"):
+        out["wide"] = True
+    return out
+
+
+def _table_schema(df):
+    child = frappe.get_meta(df.options)
+    cols = []
+    for c in child.fields:
+        if c.hidden or c.fieldtype in ("Section Break", "Column Break", "Tab Break", "Table", "HTML", "Button"):
+            continue
+        s = _field_schema(c)
+        if s and s["type"] != "MultiLink":
+            s.pop("hint", None)  # mô tả dài không hợp ô bảng
+            cols.append(s)
+    listed = [c for c in cols if child.get_field(c["name"]).in_list_view] or cols[:6]
+    return {"field": df.fieldname, "label": _(df.label or df.fieldname), "columns": listed,
+            "required": bool(df.reqd)}
+
+
+@frappe.whitelist()
+def form_schema(doctype):
+    """Schema form cho SPA, sinh từ DocType meta: section theo Section/Tab Break, bảng con thứ nhất là
+    items, các bảng con khác ở tables, Table MultiSelect thành MultiLink."""
+    if not frappe.has_permission(doctype, "read"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    meta = frappe.get_meta(doctype)
+    sections, tables = [], []
+    cur = {"title": _("Thông tin chính"), "fields": []}
+    for df in meta.fields:
+        if df.fieldname in _SKIP_FIELDS or df.hidden:
+            continue
+        if df.fieldtype in ("Section Break", "Tab Break"):
+            if cur["fields"]:
+                sections.append(cur)
+            cur = {"title": _(df.label) if df.label else (cur["title"] if not cur["fields"] else ""), "fields": []}
+            if df.depends_on:
+                cur["dependsOn"] = df.depends_on
+            continue
+        if df.fieldtype == "Table":
+            tables.append(_table_schema(df))
+            continue
+        s = _field_schema(df)
+        if s:
+            cur["fields"].append(s)
+    if cur["fields"]:
+        sections.append(cur)
+    for s in sections:
+        s["title"] = s["title"] or _("Thông tin thêm")
+    out = {"sections": sections, "auto": True}
+    if tables:
+        out["items"] = tables[0]
+        out["tables"] = tables[1:]
+    return out

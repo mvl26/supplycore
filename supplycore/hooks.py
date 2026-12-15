@@ -43,7 +43,7 @@ _APPROVAL_EVENTS = {
     "before_submit": "supplycore.utils.approval.before_submit",  # F03-BR01
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
-            "SC Material Request"):
+            "SC Material Request", "SC Council"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # ---------------------------------------------------------------------------
@@ -61,6 +61,7 @@ scheduler_events = {
         "supplycore.m11_dashboard.tasks.auto_resolve_alerts",
         "supplycore.m11_dashboard.tasks.escalate_overdue_alerts",
         "supplycore.utils.scope.daily_sync_scopes",  # F02-E2: phạm vi hết hạn
+        "supplycore.utils.council.daily_update_status",  # F05: hết hiệu lực, thu hồi vai trò
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",
@@ -109,6 +110,7 @@ fixtures = [
         "SupplyCore Storekeeper", "SupplyCore Ward Staff",
         "SupplyCore Accountant", "SupplyCore Executive", "SupplyCore Purchaser",
         "Warehouse Officer", "QC Officer", "Pharmacy Officer", "BHYT Officer", "Department Requester",
+        "SupplyCore Council Member",
     ]]]},
     {"dt": "Workflow",       "filters": [["name", "like", "SupplyCore%"]]},
     {"dt": "Workflow State", "filters": [["name", "like", "SupplyCore%"]]},

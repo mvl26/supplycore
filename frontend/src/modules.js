@@ -37,6 +37,7 @@ export const STATUS_BADGE = {
   Open: 'sc-badge-warning', 'On Hold': 'sc-badge-warning',
   High: 'sc-badge-critical', Medium: 'sc-badge-warning', Low: 'sc-badge-info',
   // F03 approval_status (giá trị tiếng Việt)
+  'Hiệu lực': 'sc-badge-success', 'Hết hiệu lực': 'sc-badge-neutral', 'Thay thế': 'sc-badge-neutral',
   'Nháp': 'sc-badge-neutral', 'Chờ duyệt': 'sc-badge-warning', 'Đã duyệt': 'sc-badge-success', 'Từ chối': 'sc-badge-critical',
 }
 
@@ -584,6 +585,21 @@ export const DT = {
     listFields: ['name', 'title', 'alert_type', 'severity', 'frequency', 'enabled',
                   'channel_email', 'channel_inapp', 'channel_sms'],
   },
+}
+
+// F05 — Hội đồng
+DT['SC Council'] = {
+  module: 'm9', label: 'Hội đồng', icon: 'users',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'council_type', label: 'Loại' },
+    { key: 'council_name', label: 'Tên hội đồng' },
+    { key: 'decision_no', label: 'Số QĐ' },
+    { key: 'valid_from', label: 'Hiệu lực từ', type: 'date' },
+    { key: 'valid_to', label: 'Đến', type: 'date' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'council_type', 'council_name', 'decision_no', 'valid_from', 'valid_to', 'status', 'docstatus', 'approval_status'],
 }
 
 // F03 — bộ máy duyệt (đăng ký để DocList/DocView mở được)

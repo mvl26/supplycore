@@ -16,7 +16,7 @@ export const WORKSPACES = [
     desc: 'Vật tư, nhóm hàng, đơn vị tính, kho và vị trí, khoa phòng, mã BHYT.',
     items: [
       { dt: 'SC Item' }, { dt: 'SC Item Group' }, { dt: 'SC UOM' },
-      { dt: 'SC Warehouse' }, { dt: 'Bin Location' }, { dt: 'SC Department' },
+      { dt: 'SC Warehouse' }, { dt: 'Bin Location' }, { dt: 'SC Department' }, { dt: 'SC Council' },
       { dt: 'SC BHYT Code Config', bhyt: true },
     ],
     tools: [

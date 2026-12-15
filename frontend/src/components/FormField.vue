@@ -214,6 +214,21 @@ function removeAttachAt(idx) {
       @update:model-value="update" @selected="(r) => emit('selected', r)"
       @create-new="(payload) => emit('createNew', { field, ...(payload || {}) })" />
 
+    <!-- Table MultiSelect → chip + ô chọn -->
+    <div v-else-if="field.type === 'MultiLink'">
+      <div class="flex flex-wrap gap-1.5 mb-1.5">
+        <span v-for="(r, i) in (modelValue || [])" :key="i" class="sc-pill b">
+          {{ r[field.childField] }}
+          <button v-if="!isReadonly()" type="button" :aria-label="`Bỏ ${r[field.childField]}`"
+            @click="update((modelValue || []).filter((_, j) => j !== i))">×</button>
+        </span>
+        <span v-if="!(modelValue || []).length" class="text-xs text-sc-text-muted py-1">Chưa chọn</span>
+      </div>
+      <LinkAutocomplete v-if="!isReadonly()" :model-value="''" :link-to="field.linkTo" :size="size"
+        @update:model-value="v => v && !(modelValue || []).some(r => r[field.childField] === v)
+          && update([...(modelValue || []), { [field.childField]: v }])" />
+    </div>
+
     <!-- Select -->
     <select v-else-if="field.type === 'Select'"
       :value="modelValue ?? ''" :required="field.required" :disabled="isReadonly()"

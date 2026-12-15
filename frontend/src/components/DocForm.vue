@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import { FORM_SCHEMAS } from '../schemas'
+import { schemaFor, ensureSchema, evalDepends } from '../autoSchema'
 import FormField from './FormField.vue'
 import ChildTable from './ChildTable.vue'
 import { today } from '../utils'
@@ -18,7 +18,8 @@ const emit = defineEmits(['update:modelValue', 'submit', 'createNew'])
 
 const access = useAccessStore()
 // F01-BR05: bệnh viện không BHYT → bỏ trường BHYT
-const schema = computed(() => bhytOn(access) ? FORM_SCHEMAS[props.doctype] : stripBhytSchema(FORM_SCHEMAS[props.doctype]))
+watch(() => props.doctype, ensureSchema, { immediate: true })
+const schema = computed(() => bhytOn(access) ? schemaFor(props.doctype) : stripBhytSchema(schemaFor(props.doctype)))
 const doc = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) })
 const toast = useToastStore()
 
@@ -132,6 +133,9 @@ async function handleLinkSelected(field, linked) {
 }
 
 function isVisible(field) {
+  // Schema tự sinh: trường chỉ đọc (trạng thái, giá trị tính) không cần khi tạo mới
+  if (schema.value?.auto && field.readonly && field.name && !doc.value.name) return false
+  if (field.dependsOn && !evalDepends(field.dependsOn, doc.value)) return false
   if (!field.dependOn) return true
   return !!doc.value[field.dependOn]
 }
@@ -150,7 +154,7 @@ function fieldReadonly(field) {
     Chưa có form schema cho {{ doctype }}
   </div>
   <form v-else @submit.prevent="validateAndSubmit">
-    <div v-for="(section, si) in schema.sections" :key="si"
+    <div v-for="(section, si) in schema.sections" :key="si" v-show="isVisible(section)"
       class="sc-card p-5 mb-4">
       <h3 class="font-semibold text-sc-navy mb-4">{{ section.title }}</h3>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -158,7 +162,7 @@ function fieldReadonly(field) {
           <div v-if="isVisible(f)"
             :data-field="f.name"
             :class="[
-              ['Small Text','Long Text','Text'].includes(f.type) ? 'md:col-span-2' : '',
+              ['Small Text','Long Text','Text','MultiLink'].includes(f.type) || f.wide ? 'md:col-span-2' : '',
               isFieldInvalid(f) ? 'sc-field-invalid' : '',
             ]">
             <FormField :model-value="doc[f.name]"
@@ -178,6 +182,14 @@ function fieldReadonly(field) {
       <ChildTable :model-value="doc[schema.items.field] || []"
         :schema="schema.items" :readonly="readonly" :parent-doc="doc" :doctype="doctype"
         @update:model-value="v => updateField(schema.items.field, v)"
+        @create-new="(p) => emit('createNew', p)" />
+    </div>
+
+    <!-- Bảng con thứ 2 trở đi (schema tự sinh) -->
+    <div v-for="t in schema.tables || []" :key="t.field" class="sc-card p-5 mb-4">
+      <ChildTable :model-value="doc[t.field] || []"
+        :schema="t" :readonly="readonly" :parent-doc="doc" :doctype="doctype"
+        @update:model-value="v => updateField(t.field, v)"
         @create-new="(p) => emit('createNew', p)" />
     </div>
   </form>

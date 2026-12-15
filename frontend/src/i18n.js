@@ -110,6 +110,11 @@ const FIELD_LABEL = {
   // Misc
   items: 'Chi tiết', readings: 'Chỉ tiêu kiểm', tests: 'Phép thử',
   is_return: 'Là trả hàng', posting_date: 'Ngày hạch toán',
+  // F05 — hội đồng
+  council_type: 'Loại hội đồng', council_name: 'Tên hội đồng', decision_no: 'Số quyết định',
+  decision_date: 'Ngày quyết định', valid_from: 'Hiệu lực từ', valid_to: 'Hiệu lực đến',
+  is_year_end: 'Kiểm kê cuối năm', decision_file: 'Tệp quyết định', members: 'Thành viên',
+  position: 'Chức danh', council_role: 'Vai trò', required_signature: 'Bắt buộc ký', replaced_by: 'Thay thế bởi',
   // F03 — bộ máy duyệt
   rule_name: 'Tên quy tắc', document_type: 'Chứng từ', priority: 'Ưu tiên',
   condition_amount_field: 'Trường số tiền', condition_python: 'Điều kiện thêm',
@@ -121,9 +126,22 @@ const FIELD_LABEL = {
   delegate: 'Người được ủy quyền', delegator_name: 'Họ tên người ủy quyền', delegate_name: 'Họ tên người được ủy quyền',
 }
 
+// Nhãn lấy từ DocType meta (schema tự sinh) — dùng khi FIELD_LABEL chưa có
+export const DYNAMIC_LABEL = {}
+export function registerLabels(schema) {
+  const put = (f) => { if (f?.name && f.label && !FIELD_LABEL[f.name]) DYNAMIC_LABEL[f.name] = f.label }
+  for (const s of schema?.sections || []) (s.fields || []).forEach(put)
+  for (const t of [schema?.items, ...(schema?.tables || [])]) {
+    if (!t) continue
+    put({ name: t.field, label: t.label });
+    (t.columns || []).forEach(put)
+  }
+}
+
 export function fieldLabel(key) {
   if (key == null) return ''
   if (FIELD_LABEL[key]) return FIELD_LABEL[key]
+  if (DYNAMIC_LABEL[key]) return DYNAMIC_LABEL[key]
   return key.replace(/_/g, ' ')
 }
 
@@ -137,7 +155,7 @@ const DOCTYPE_LABEL = {
   'SC Quality Inspection': 'Phiếu KCS', 'SC Purchase Invoice': 'Hoá đơn mua',
   'SC Payment Entry': 'Phiếu thanh toán', 'Procurement Plan': 'Kế hoạch mua sắm',
   'Release Order': 'Lệnh xuất', 'SC GL Account': 'Tài khoản', 'User': 'Người dùng',
-  'SC Approval Rule': 'Quy tắc duyệt', 'SC Approval Delegation': 'Ủy quyền duyệt',
+  'SC Council': 'Hội đồng', 'SC Approval Rule': 'Quy tắc duyệt', 'SC Approval Delegation': 'Ủy quyền duyệt',
 }
 
 export function doctypeLabel(dt) {

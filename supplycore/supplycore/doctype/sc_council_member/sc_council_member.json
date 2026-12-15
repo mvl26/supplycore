@@ -1,0 +1,70 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 12:48:02",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "full_name",
+  "position",
+  "council_role",
+  "required_signature"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Người dùng",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "user.full_name",
+   "fieldname": "full_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Họ tên",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "description": "Ví dụ: Trưởng khoa Dược, Trưởng phòng TCKT, Thủ kho, Thống kê, Cán bộ cung ứng",
+   "fieldname": "position",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Chức danh",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "council_role",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Vai trò trong hội đồng",
+   "options": "Chủ tịch\nPhó chủ tịch\nThư ký\nỦy viên",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "default": "1",
+   "fieldname": "required_signature",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Bắt buộc ký"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 12:48:02",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Council Member",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

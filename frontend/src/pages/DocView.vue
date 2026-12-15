@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import ActionPanel from '../components/ActionPanel.vue'
 import ApprovalCard from '../components/ApprovalCard.vue'
+import { schemaFor, ensureSchema } from '../autoSchema'
 import { APPROVAL_DOCTYPES } from '../api'
 import DocForm from '../components/DocForm.vue'
 import RelatedDocs from '../components/RelatedDocs.vue'
@@ -40,7 +41,8 @@ const name = computed(() => decodeURIComponent(route.params.name))
 const cfg = computed(() => DT[doctype.value])
 const _access = useAccessStore()
 // F01-BR05: bệnh viện không BHYT → bỏ trường BHYT
-const schema = computed(() => bhytOn(_access) ? FORM_SCHEMAS[doctype.value] : stripBhytSchema(FORM_SCHEMAS[doctype.value]))
+watch(doctype, ensureSchema, { immediate: true })
+const schema = computed(() => bhytOn(_access) ? schemaFor(doctype.value) : stripBhytSchema(schemaFor(doctype.value)))
 const isNew = computed(() => name.value === 'new')
 
 const doc = ref(null)

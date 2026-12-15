@@ -26,3 +26,4 @@ supplycore.patches.v0_5.backfill_bin_status
 supplycore.patches.v0_6.f01_settings_switches
 supplycore.patches.v0_6.f02_initial_user_scope
 supplycore.patches.v0_6.f03_approval_engine
+supplycore.patches.v0_6.f05_council

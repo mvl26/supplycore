@@ -53,6 +53,7 @@ REGISTRY = {
     "SC Purchase Invoice": {"label": "Hóa đơn mua", "amount": "grand_total", "items": ("items", "item"),
                             "auto_submit": True, "party": "supplier"},
     "SC Payment Entry": {"label": "Phiếu chi", "amount": "amount", "auto_submit": True, "party": "supplier"},
+    "SC Council": {"label": "Hội đồng", "auto_submit": True, "party": "council_type"},
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }
