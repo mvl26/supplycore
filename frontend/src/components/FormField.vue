@@ -82,7 +82,7 @@ watch(() => {
 }, resolveScope, { immediate: true })
 
 function update(v) {
-  if (props.readonly || props.field.readonly) return
+  if (isReadonly()) return
   if (props.field.type === 'Int' || props.field.type === 'Float' || props.field.type === 'Currency' || props.field.type === 'Percent') {
     emit('update:modelValue', v === '' || v == null ? null : Number(v))
   } else if (props.field.type === 'Check') {
@@ -92,7 +92,9 @@ function update(v) {
   }
 }
 
-const isReadonly = () => props.readonly || !!props.field.readonly
+// field.readonly có thể là hàm (dòng) → chỉ đọc theo điều kiện, vd đơn giá khóa khi dòng lấy theo hợp đồng (F17-AC03)
+const isReadonly = () => props.readonly ||
+  (typeof props.field.readonly === 'function' ? !!props.field.readonly(props.context || {}) : !!props.field.readonly)
 const inputClass = props.size === 'sm' ? 'sc-input py-1.5 text-sm' : 'sc-input'
 
 // Currency (VND, precision 0) → hiển thị dấu '.' ngăn hàng nghìn cho dễ đọc.

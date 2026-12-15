@@ -127,6 +127,8 @@ class SCPurchaseOrder(Document):
     def _validate_against_framework_contract(self):
         if not self.framework_contract:
             return
+        if any(r.get("sc_source_type") for r in self.items):
+            return  # F17: kiểm soát theo từng dòng nguồn (supplycore.utils.po_source.validate_po)
         fc = frappe.db.get_value("Framework Contract", self.framework_contract,
                                   ["docstatus", "status", "remaining_value", "valid_to", "supplier"], as_dict=True)
         if not fc:

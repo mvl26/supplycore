@@ -48,7 +48,7 @@ export const WORKSPACES = [
     id: 'dau-thau', law: true, title: 'Đấu thầu & HĐ khung', icon: 'gavel', legacy: ['m1'],
     desc: 'Kết quả trúng thầu, hợp đồng khung, phụ lục, gia hạn, thanh lý.',
     items: [{ dt: 'Framework Contract' }],
-    tools: [],
+    tools: [{ to: '/contract-execution', label: 'Tình hình thực hiện hợp đồng', icon: 'bar-chart', needDt: 'Framework Contract' }],
     flow: [
       'Tổng hợp dự trù năm thành nhu cầu, tách gói thầu',
       'Giám đốc duyệt kế hoạch lựa chọn nhà thầu',
@@ -59,7 +59,8 @@ export const WORKSPACES = [
   {
     id: 'goi-hang', title: 'Dự trù & gọi hàng', icon: 'shopping-cart', legacy: ['m2'],
     desc: 'Dự trù của khoa, yêu cầu mua, đơn mua hàng gắn hợp đồng khung.',
-    items: [{ dt: 'SC Material Request' }, { dt: 'SC Purchase Order' }],
+    items: [{ dt: 'SC Material Request' }, { dt: 'SC Purchase Order' }, { dt: 'SC Supplier Quotation' },
+      { dt: 'SC Quotation Comparison' }],
     tools: [],
     flow: [
       'Khoa lập dự trù; Trưởng khoa rồi Trưởng khoa Dược duyệt',

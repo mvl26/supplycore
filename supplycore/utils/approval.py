@@ -54,6 +54,8 @@ REGISTRY = {
                             "auto_submit": True, "party": "supplier"},
     "SC Payment Entry": {"label": "Phiếu chi", "amount": "amount", "auto_submit": True, "party": "supplier"},
     "SC Council": {"label": "Hội đồng", "auto_submit": True, "party": "council_type"},
+    "SC Supplier Quotation": {"label": "Báo giá", "amount": "grand_total", "items": ("items", "item"),
+                              "auto_submit": True, "party": "supplier"},  # F17
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }
@@ -167,11 +169,23 @@ def find_rule(doc):
     return None
 
 
-def applicable_steps(rule, amount) -> list:
+def _forced(step, doc) -> bool:
+    """F17: bậc có force_condition đúng thì áp dụng bất kể khoảng tiền (vd PO dùng tùy chọn / khẩn cấp → GĐ)."""
+    expr = (step.get("force_condition") or "").strip()
+    if not expr or doc is None:
+        return False
+    try:
+        return bool(frappe.safe_eval(expr, None, {"doc": doc, "flt": flt, "cint": cint}))
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), f"Approval force_condition {step.parent}")
+        return False
+
+
+def applicable_steps(rule, amount, doc=None) -> list:
     out = []
     for s in sorted(rule.steps or [], key=lambda x: cint(x.step_no)):
         lo, hi = flt(s.amount_from), flt(s.amount_to)
-        if amount < lo or (hi and amount >= hi):
+        if (amount < lo or (hi and amount >= hi)) and not _forced(s, doc):
             continue
         out.append({"step_no": cint(s.step_no), "role": s.role, "amount_from": lo, "amount_to": hi,
                     "use_item_group_scope": cint(s.use_item_group_scope),
@@ -188,7 +202,7 @@ def _plan(doc, rule=None):
         rule = find_rule(doc)
     if not rule:
         return None, []
-    return rule, applicable_steps(rule, doc_amount(doc, rule))
+    return rule, applicable_steps(rule, doc_amount(doc, rule), doc)
 
 
 # ---------------------------------------------------------------------------

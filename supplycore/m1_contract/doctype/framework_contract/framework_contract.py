@@ -323,49 +323,11 @@ class FrameworkContract(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def recalculate_used_value(self):
-        """Tính lại used_value (PO submit) + committed_value (RO Approved chưa convert)."""
-        used = frappe.db.sql("""
-            SELECT COALESCE(SUM(grand_total), 0)
-            FROM `tabSC Purchase Order`
-            WHERE framework_contract = %s AND docstatus = 1
-        """, self.name)[0][0]
-
-        committed = frappe.db.sql("""
-            SELECT COALESCE(SUM(total_amount), 0)
-            FROM `tabRelease Order`
-            WHERE framework_contract = %s
-              AND docstatus = 1
-              AND status = 'Approved'
-        """, self.name)[0][0]
-
-        self.db_set("used_value", flt(used))
-        self.db_set("committed_value", flt(committed))
-        self.db_set("remaining_value", flt(self.total_value) - flt(used) - flt(committed))
-
-        # Per-item: ordered_qty = SL từ PO submit + SL từ RO Approved chưa convert
-        for row in self.items:
-            po_qty = frappe.db.sql("""
-                SELECT COALESCE(SUM(poi.qty), 0)
-                FROM `tabSC Purchase Order Item` poi
-                JOIN `tabSC Purchase Order` po ON po.name = poi.parent
-                WHERE po.framework_contract = %s
-                  AND po.docstatus = 1
-                  AND poi.item = %s
-            """, (self.name, row.item_code))[0][0]
-            ro_qty = frappe.db.sql("""
-                SELECT COALESCE(SUM(roi.qty), 0)
-                FROM `tabRO Item` roi
-                JOIN `tabRelease Order` ro ON ro.name = roi.parent
-                WHERE ro.framework_contract = %s
-                  AND ro.docstatus = 1
-                  AND ro.status = 'Approved'
-                  AND roi.item_code = %s
-            """, (self.name, row.item_code))[0][0]
-            committed_qty = flt(po_qty) + flt(ro_qty)
-            frappe.db.set_value("FC Item", row.name, {
-                "ordered_qty": committed_qty,
-                "remaining_qty": flt(row.contract_qty) - committed_qty,
-            })
+        """Tính lại used_value, committed_value, ordered_qty / remaining_qty / qty_received / option_qty_used.
+        F17: một chỗ duy nhất — supplycore.utils.po_source.recalc_fc (dòng PO trỏ dòng HĐ + PO cũ theo header)."""
+        from supplycore.utils.po_source import recalc_fc
+        recalc_fc(self.name)
+        self.reload()
 
     def get_item_unit_price(self, item_code: str) -> float:
         """Tra đơn giá HĐK cho 1 item — gọi từ Release Order."""

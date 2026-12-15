@@ -52,10 +52,17 @@ class TestF03Approval(FrappeTestCase):
     def _po(self, amount, owner=OWNER):
         src = frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1})
         row = src.items[0]
+        # F17: đơn giá khóa theo nguồn → dùng báo giá đã duyệt với đúng đơn giá cần thử ngưỡng
+        q = frappe.get_doc({"doctype": "SC Supplier Quotation", "supplier": src.supplier, "quotation_date": today(),
+                            "valid_till": add_days(today(), 30), "purchase_method": "Mua lẻ",
+                            "attachment": "/private/files/bg.pdf",
+                            "items": [{"item": row.item, "uom": row.uom, "qty": 1, "rate": amount}]}).insert()
+        q.submit()
         po = frappe.get_doc({
             "doctype": "SC Purchase Order", "supplier": src.supplier, "to_warehouse": src.to_warehouse,
             "transaction_date": today(), "schedule_date": add_days(today(), 7),
-            "items": [{"item": row.item, "qty": 1, "uom": row.uom, "rate": amount}],
+            "items": [{"item": row.item, "qty": 1, "uom": row.uom, "rate": amount,
+                       "sc_source_type": "Báo giá", "sc_supplier_quotation": q.name}],
         }).insert()
         frappe.db.set_value("SC Purchase Order", po.name, "owner", owner, update_modified=False)
         return frappe.get_doc("SC Purchase Order", po.name)

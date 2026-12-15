@@ -64,19 +64,31 @@ _APPROVAL_EVENTS = {
     "before_submit": "supplycore.utils.approval.before_submit",  # F03-BR01
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
-            "SC Material Request", "SC Council"):
+            "SC Material Request", "SC Council", "SC Supplier Quotation"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt
 for _dt in ("SC Purchase Order", "SC Material Request"):
-    doc_events[_dt]["before_validate"] = "supplycore.utils.item_master.set_stock_qty"  # F08-BR03
+    doc_events[_dt]["before_validate"] = ["supplycore.utils.item_master.set_stock_qty"]  # F08-BR03
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (_v if isinstance(_v, list) else [_v])
 doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
                                               doc_events["SC Payment Entry"]["validate"]]
 # F11-E1/E4: NCC thiếu / hết hạn giấy tờ bắt buộc → chặn (hoặc cảnh báo) submit PO; chạy trước bộ máy duyệt
 doc_events["SC Purchase Order"]["before_submit"] = ["supplycore.utils.supplier_docs.check_po",
+                                                    "supplycore.utils.po_source.before_submit_po",  # F17-BR01
                                                     doc_events["SC Purchase Order"]["before_submit"]]
+# F17: nguồn của dòng PO (hợp đồng / báo giá / khẩn cấp)
+doc_events["SC Purchase Order"]["before_validate"].append("supplycore.utils.po_source.prepare_po")
+doc_events["SC Purchase Order"]["validate"].insert(1, "supplycore.utils.po_source.validate_po")
+doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source.on_po_change",
+                                        "on_cancel": "supplycore.utils.po_source.on_po_change"})
+doc_events["SC Purchase Receipt"].update({"on_submit": "supplycore.utils.po_source.on_pr_change",
+                                          "on_cancel": "supplycore.utils.po_source.on_pr_change"})
+doc_events.setdefault("Framework Contract", {}).setdefault("validate", [])
+if isinstance(doc_events["Framework Contract"]["validate"], str):
+    doc_events["Framework Contract"]["validate"] = [doc_events["Framework Contract"]["validate"]]
+doc_events["Framework Contract"]["validate"].append("supplycore.utils.po_source.validate_fc")
 
 # ---------------------------------------------------------------------------
 # Scheduler
@@ -97,6 +109,7 @@ scheduler_events = {
         "supplycore.utils.legal.daily_check",  # F06: GPNK sắp hết hạn, số lưu hành bị thu hồi còn tồn
         "supplycore.utils.bhyt_catalog.daily_check",  # F07-E2: mã BHYT sắp hết hiệu lực
         "supplycore.utils.supplier_docs.daily_check",  # F11: giấy tờ NCC sắp hết hạn, trạng thái hồ sơ
+        "supplycore.utils.po_source.daily_check",  # F17: PO khẩn cấp chưa gắn nguồn, HĐ sắp hết, báo giá hết hạn
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

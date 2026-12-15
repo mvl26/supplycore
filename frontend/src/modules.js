@@ -39,6 +39,7 @@ export const STATUS_BADGE = {
   // F03 approval_status (giá trị tiếng Việt)
   'Hiệu lực': 'sc-badge-success', 'Hết hiệu lực': 'sc-badge-neutral', 'Thay thế': 'sc-badge-neutral',
   'Đủ': 'sc-badge-success', 'Thiếu': 'sc-badge-warning', 'Sắp hết hạn': 'sc-badge-warning', 'Hết hạn': 'sc-badge-critical',
+  'Hủy': 'sc-badge-neutral',
   'Chờ xác minh': 'sc-badge-warning', 'Đã xác minh': 'sc-badge-success',
   'Còn hiệu lực': 'sc-badge-success', 'Bị thu hồi': 'sc-badge-critical', 'Tạm đình chỉ': 'sc-badge-warning',
   'Nháp': 'sc-badge-neutral', 'Chờ duyệt': 'sc-badge-warning', 'Đã duyệt': 'sc-badge-success', 'Từ chối': 'sc-badge-critical',
@@ -689,4 +690,30 @@ DT['SC Supplier Doc Type'] = {
     { key: 'warn_days', label: 'Báo trước (ngày)', align: 'right' },
   ],
   listFields: ['name', 'applies_to', 'is_mandatory', 'has_expiry', 'warn_days'],
+}
+
+// F17 — báo giá, so sánh báo giá (mua ngoài thầu)
+DT['SC Supplier Quotation'] = {
+  module: 'm2', label: 'Báo giá NCC', icon: 'file-text',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'supplier_name', label: 'NCC' },
+    { key: 'purchase_method', label: 'Hình thức' },
+    { key: 'quotation_date', label: 'Ngày', type: 'date' },
+    { key: 'valid_till', label: 'Hiệu lực đến', type: 'date' },
+    { key: 'grand_total', label: 'Tổng tiền', type: 'currency', align: 'right' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'supplier', 'supplier_name', 'purchase_method', 'quotation_date', 'valid_till', 'grand_total',
+               'status', 'docstatus', 'approval_status'],
+}
+DT['SC Quotation Comparison'] = {
+  module: 'm2', label: 'So sánh báo giá', icon: 'scale',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'title', label: 'Nội dung' },
+    { key: 'comparison_date', label: 'Ngày', type: 'date' },
+    { key: 'selected_supplier', label: 'NCC được chọn' },
+  ],
+  listFields: ['name', 'title', 'comparison_date', 'selected_supplier', 'selected_quotation', 'docstatus'],
 }

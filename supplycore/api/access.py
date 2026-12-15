@@ -110,6 +110,8 @@ TRACKED_DOCTYPES: list[str] = [
     "SC Code Format Rule",
     "SC Storage Condition",
     "SC Supplier Doc Type",
+    "SC Supplier Quotation",
+    "SC Quotation Comparison",
 ]
 
 

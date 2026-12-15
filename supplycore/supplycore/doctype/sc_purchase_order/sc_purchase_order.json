@@ -28,6 +28,7 @@
   "total_qty",
   "grand_total",
   "has_price_variance",
+  "sc_requires_executive",
   "column_break_total",
   "status",
   "amended_from",
@@ -363,6 +364,14 @@
    "no_copy": 1,
    "options": "SC Approval Log",
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_requires_executive",
+   "fieldtype": "Check",
+   "label": "Cần Giám đốc duyệt",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Có dòng dùng tùy chọn mua thêm hoặc mua khẩn cấp (F17-E1, E3)"
   }
  ],
  "permissions": [
@@ -432,7 +441,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 16:30:00",
+ "modified": "2026-12-15 13:21:20",
  "module": "Supplycore",
  "name": "SC Purchase Order",
  "sort_field": "modified",

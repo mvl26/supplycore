@@ -1,0 +1,175 @@
+{
+ "actions": [],
+ "autoname": "format:SC-SSBG-{YYYY}-{####}",
+ "creation": "2026-12-15 13:21:20",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "comparison_date",
+  "column_break_1",
+  "selected_quotation",
+  "selected_supplier",
+  "section_rows",
+  "quotations",
+  "selection_reason",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nội dung mua",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "comparison_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày so sánh",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "selected_quotation",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Báo giá được chọn",
+   "options": "SC Supplier Quotation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "selected_supplier",
+   "fieldtype": "Link",
+   "label": "NCC được chọn",
+   "options": "SC Supplier",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_rows",
+   "fieldtype": "Section Break",
+   "label": "Các báo giá"
+  },
+  {
+   "fieldname": "quotations",
+   "fieldtype": "Table",
+   "label": "Báo giá so sánh",
+   "options": "SC Quotation Comparison Row",
+   "reqd": 1
+  },
+  {
+   "fieldname": "selection_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do chọn",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Sửa từ",
+   "no_copy": 1,
+   "options": "SC Quotation Comparison",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 13:21:20",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Quotation Comparison",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

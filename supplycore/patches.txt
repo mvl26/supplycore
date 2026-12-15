@@ -31,3 +31,4 @@ supplycore.patches.v0_6.f06_item_legal
 supplycore.patches.v0_6.f07_bhyt_codes
 supplycore.patches.v0_6.f08_item_master
 supplycore.patches.v0_6.f11_supplier_docs
+supplycore.patches.v0_6.f17_po_source

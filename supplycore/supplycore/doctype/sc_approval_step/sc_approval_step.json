@@ -11,7 +11,8 @@
   "amount_to",
   "use_item_group_scope",
   "require_comment_on_reject",
-  "sla_hours"
+  "sla_hours",
+  "force_condition"
  ],
  "fields": [
   {
@@ -68,10 +69,16 @@
    "fieldtype": "Int",
    "in_list_view": 1,
    "label": "SLA (giờ)"
+  },
+  {
+   "fieldname": "force_condition",
+   "fieldtype": "Small Text",
+   "label": "Luôn áp dụng khi",
+   "description": "Biểu thức Python trên doc, vd doc.sc_requires_executive — đúng thì bậc này áp dụng bất kể khoảng tiền"
   }
  ],
  "istable": 1,
- "modified": "2026-12-15 16:00:00",
+ "modified": "2026-12-15 13:21:20",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Approval Step",

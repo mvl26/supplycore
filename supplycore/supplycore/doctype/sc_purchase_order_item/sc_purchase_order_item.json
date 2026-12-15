@@ -11,6 +11,16 @@
   "uom",
   "conversion_factor",
   "stock_qty",
+  "sc_source_type",
+  "sc_fc_item",
+  "sc_framework_contract",
+  "sc_quotation_item",
+  "sc_supplier_quotation",
+  "sc_contract_rate",
+  "sc_remaining_before",
+  "sc_use_option",
+  "sc_option_qty",
+  "sc_emergency_reason",
   "rate",
   "amount",
   "warehouse",
@@ -130,11 +140,80 @@
    "label": "SL theo ĐVT gốc",
    "read_only": 1,
    "description": "= Số lượng × hệ số; sổ kho ghi theo ĐVT gốc"
+  },
+  {
+   "fieldname": "sc_source_type",
+   "fieldtype": "Select",
+   "label": "Nguồn mua",
+   "options": "Hợp đồng\nBáo giá\nKhẩn cấp\nChưa xác định nguồn",
+   "default": "Hợp đồng",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "sc_fc_item",
+   "fieldtype": "Data",
+   "label": "Dòng hợp đồng",
+   "read_only": 1,
+   "no_copy": 0,
+   "depends_on": "eval:doc.sc_source_type=='Hợp đồng'",
+   "description": "Hệ thống gợi ý dòng hợp đồng cùng NCC, vật tư, còn hiệu lực, còn số lượng (hết hạn sớm hơn trước)"
+  },
+  {
+   "fieldname": "sc_framework_contract",
+   "fieldtype": "Link",
+   "label": "Hợp đồng",
+   "options": "Framework Contract",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_quotation_item",
+   "fieldtype": "Data",
+   "label": "Dòng báo giá",
+   "read_only": 1,
+   "depends_on": "eval:doc.sc_source_type=='Báo giá'"
+  },
+  {
+   "fieldname": "sc_supplier_quotation",
+   "fieldtype": "Link",
+   "label": "Báo giá",
+   "options": "SC Supplier Quotation",
+   "depends_on": "eval:doc.sc_source_type=='Báo giá'"
+  },
+  {
+   "fieldname": "sc_contract_rate",
+   "fieldtype": "Currency",
+   "label": "Đơn giá theo nguồn",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_remaining_before",
+   "fieldtype": "Float",
+   "label": "Còn lại trước đơn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_use_option",
+   "fieldtype": "Check",
+   "label": "Dùng tùy chọn mua thêm"
+  },
+  {
+   "fieldname": "sc_option_qty",
+   "fieldtype": "Float",
+   "label": "SL dùng tùy chọn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_emergency_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do khẩn cấp",
+   "depends_on": "eval:doc.sc_source_type=='Khẩn cấp'"
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:10:24",
+ "modified": "2026-12-15 13:21:20",
  "module": "Supplycore",
  "name": "SC Purchase Order Item",
  "permissions": [],

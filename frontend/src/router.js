@@ -41,6 +41,7 @@ const router = createRouter({
     { path: '/putaway', name: 'putaway', component: Putaway, meta: { title: 'Phiếu xếp hàng', requireFeature: 'putaway' } },
     { path: '/list/:dt', name: 'docList', component: DocList, meta: { title: 'Danh sách', requireDoctype: true } },
     { path: '/doc/:dt/:name', name: 'docView', component: DocView, meta: { title: 'Chi tiết', requireDoctype: true } },
+    { path: '/contract-execution', name: 'contractExecution', component: () => import('./pages/ContractExecution.vue'), meta: { title: 'Tình hình thực hiện hợp đồng' } },
     { path: '/supplier-docs', name: 'supplierDocs', component: () => import('./pages/SupplierDocs.vue'), meta: { title: 'Hồ sơ NCC' } },
     { path: '/item-review', name: 'itemReview', component: () => import('./pages/ItemReview.vue'), meta: { title: 'Rà soát danh mục' } },
     { path: '/bhyt-catalog', name: 'bhytCatalog', component: () => import('./pages/BhytCatalog.vue'), meta: { title: 'Xuất danh mục BHYT' } },

@@ -1,0 +1,403 @@
+"""F17 — Kiểm soát đơn đặt hàng theo hợp đồng và báo giá.
+
+Mỗi dòng PO có nguồn: Hợp đồng (dòng FC Item) / Báo giá (dòng SC Supplier Quotation Item) / Khẩn cấp.
+- prepare_po (before_validate): gợi ý dòng hợp đồng, khóa đơn giá theo nguồn (BR02), tính phần tùy chọn (E1)
+- validate_po (validate): cùng NCC (BR04, BR07), lượng còn lại (BR03, AC01), hiệu lực (E2), báo giá còn hạn (BR06)
+- before_submit_po: không submit dòng thiếu nguồn (BR01)
+- recalc_fc: ordered_qty / remaining_qty / qty_received / option_qty_used của dòng hợp đồng (AC02, AC04)
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, getdate, nowdate, now
+
+from supplycore.utils import settings
+
+CONTRACT, QUOTE, EMERGENCY, UNKNOWN = "Hợp đồng", "Báo giá", "Khẩn cấp", "Chưa xác định nguồn"
+EMERGENCY_DAYS = 15
+MAX_OPTION_PCT = 30
+
+
+# ---------------------------------------------------------------------------
+# Dòng hợp đồng
+# ---------------------------------------------------------------------------
+def fc_row(name):
+    if not name:
+        return None
+    r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.item_code, fi.contract_qty, fi.ordered_qty, fi.unit_price,
+            IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used,
+            fc.supplier, fc.status, fc.docstatus, fc.valid_from, fc.valid_to, fc.contract_number
+        FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent WHERE fi.name = %s""", name, as_dict=True)
+    return r[0] if r else None
+
+
+def ordered_elsewhere(fc_item, exclude_po=None):
+    """SL đã đặt trên PO đã submit (không tính PO hủy, không tính PO đang sửa) + RO Approved chưa chuyển."""
+    q = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty), 0), COALESCE(SUM(poi.sc_option_qty), 0)
+        FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
+        WHERE poi.sc_fc_item = %s AND po.docstatus = 1 AND po.name != %s""", (fc_item, exclude_po or ""))[0]
+    return flt(q[0]), flt(q[1])
+
+
+def suggest_fc_item(item, supplier, on_date, framework_contract=None):
+    """Luồng chính (2): cùng vật tư, NCC, còn hiệu lực, còn số lượng; nhiều HĐ thì hết hạn sớm hơn trước."""
+    cond = "AND fc.name = %(fc)s" if framework_contract else ""
+    rows = frappe.db.sql(f"""SELECT fi.name FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
+        WHERE fi.item_code = %(item)s AND fc.supplier = %(sup)s AND fc.docstatus = 1 AND fc.status = 'Active'
+          AND fc.valid_from <= %(d)s AND fc.valid_to >= %(d)s
+          AND (fi.contract_qty - IFNULL(fi.ordered_qty, 0) > 0
+               OR IFNULL(fi.option_pct, 0) > 0) {cond}
+        ORDER BY fc.valid_to ASC, fc.name ASC LIMIT 1""",
+                         {"item": item, "sup": supplier, "d": on_date, "fc": framework_contract})
+    return rows[0][0] if rows else None
+
+
+def quotation_row(name):
+    if not name:
+        return None
+    r = frappe.db.sql("""SELECT qi.name, qi.parent quotation, qi.item, qi.rate, qi.qty, q.supplier, q.docstatus,
+            q.approval_status, q.valid_till, q.status FROM `tabSC Supplier Quotation Item` qi
+        JOIN `tabSC Supplier Quotation` q ON q.name = qi.parent WHERE qi.name = %s""", name, as_dict=True)
+    return r[0] if r else None
+
+
+def quotation_status(q):
+    if q.docstatus == 2:
+        return "Hủy"
+    if q.docstatus == 1:
+        return "Hết hạn" if q.valid_till and getdate(q.valid_till) < getdate(nowdate()) else "Đã duyệt"
+    return {"Chờ duyệt": "Chờ duyệt"}.get(q.get("approval_status"), "Nháp")
+
+
+# ---------------------------------------------------------------------------
+# PO
+# ---------------------------------------------------------------------------
+def _law():
+    return settings.apply_procurement_law()
+
+
+def prepare_po(doc, method=None):
+    if doc.docstatus != 0:
+        return
+    on = doc.transaction_date or nowdate()
+    for r in doc.get("items") or []:
+        if not r.item:
+            continue
+        if not r.sc_source_type or r.sc_source_type == UNKNOWN and doc.is_new():
+            r.sc_source_type = QUOTE if r.sc_supplier_quotation else CONTRACT
+        if r.sc_source_type == CONTRACT:
+            row = fc_row(r.sc_fc_item)
+            if not row or row.item_code != r.item or row.supplier != doc.supplier:
+                r.sc_fc_item = suggest_fc_item(r.item, doc.supplier, on, doc.get("framework_contract"))
+                row = fc_row(r.sc_fc_item)
+            if row:
+                r.sc_framework_contract = row.fc
+                r.sc_contract_rate = flt(row.unit_price)
+                r.rate = r.sc_contract_rate  # BR02: đơn giá = đơn giá nguồn
+            else:
+                r.sc_framework_contract = r.sc_contract_rate = None
+        elif r.sc_source_type == QUOTE:
+            r.sc_fc_item = r.sc_framework_contract = None
+            q = quotation_row(r.sc_quotation_item)
+            if not q or q.item != r.item or (r.sc_supplier_quotation and q.quotation != r.sc_supplier_quotation):
+                r.sc_quotation_item = frappe.db.get_value("SC Supplier Quotation Item",
+                                                          {"parent": r.sc_supplier_quotation, "item": r.item}) \
+                    if r.sc_supplier_quotation else None
+                q = quotation_row(r.sc_quotation_item)
+            if q:
+                r.sc_supplier_quotation = q.quotation
+                r.sc_contract_rate = flt(q.rate)
+                r.rate = r.sc_contract_rate
+        else:
+            r.sc_fc_item = r.sc_framework_contract = r.sc_quotation_item = None
+            r.sc_contract_rate = None
+    # một hợp đồng duy nhất → điền header (tương thích báo cáo cũ dùng framework_contract)
+    fcs = {r.sc_framework_contract for r in doc.items if r.sc_framework_contract}
+    if len(fcs) == 1 and not doc.get("framework_contract"):
+        doc.framework_contract = fcs.pop()
+
+
+def validate_po(doc, method=None):
+    if doc.docstatus != 0:
+        return
+    on = getdate(doc.transaction_date or nowdate())
+    law = _law()
+    by_fc = {}
+    for r in doc.get("items") or []:
+        if not r.item:
+            continue
+        r.sc_option_qty = 0
+        if r.sc_source_type == CONTRACT and r.sc_fc_item:
+            row = fc_row(r.sc_fc_item)
+            if row.supplier != doc.supplier:  # BR04 / BR07
+                frappe.throw(_("Dòng {0}: NCC của hợp đồng {1} là {2}, khác NCC của PO").format(r.idx, row.contract_number, row.supplier))
+            if row.docstatus != 1 or row.status != "Active" or not (getdate(row.valid_from) <= on <= getdate(row.valid_to)):
+                frappe.throw(_("Dòng {0}: hợp đồng {1} không còn hiệu lực (F17-E2)").format(r.idx, row.contract_number))
+            by_fc.setdefault(r.sc_fc_item, []).append(r)
+        elif r.sc_source_type == QUOTE and r.sc_quotation_item:
+            q = quotation_row(r.sc_quotation_item)
+            if q.supplier != doc.supplier:
+                frappe.throw(_("Dòng {0}: báo giá {1} của NCC khác").format(r.idx, q.quotation))
+            if q.docstatus != 1:
+                frappe.throw(_("Dòng {0}: báo giá {1} chưa được duyệt").format(r.idx, q.quotation))
+            if q.valid_till and getdate(q.valid_till) < on:  # BR06
+                frappe.throw(_("Dòng {0}: báo giá {1} hết hiệu lực từ {2}").format(
+                    r.idx, q.quotation, getdate(q.valid_till).strftime("%d/%m/%Y")))
+        elif r.sc_source_type == EMERGENCY and not (r.sc_emergency_reason or "").strip():
+            frappe.throw(_("Dòng {0}: mua khẩn cấp phải nhập lý do").format(r.idx))
+    # BR03 / E1 / AC01: gộp theo dòng hợp đồng
+    for fc_item, rows in by_fc.items():
+        row = fc_row(fc_item)
+        done, opt_used = ordered_elsewhere(fc_item, doc.name)
+        base_left = max(0.0, flt(row.contract_qty) - (done - opt_used))
+        opt_cap = flt(row.contract_qty) * flt(row.option_pct) / 100 - opt_used if law else 0
+        need = sum(flt(x.qty) for x in rows)
+        for x in rows:
+            x.sc_remaining_before = base_left
+        if need <= base_left + 1e-9:
+            continue
+        over = need - base_left
+        if flt(row.option_pct) > 0 and law and any(x.sc_use_option for x in rows):
+            if over > opt_cap + 1e-9:
+                frappe.throw(_("Vật tư {0} vượt cả phần tùy chọn của hợp đồng {1}: còn {2:g}, tùy chọn còn {3:g}, đặt {4:g}")
+                             .format(row.item_code, row.contract_number, base_left, max(opt_cap, 0), need))
+            rows[-1].sc_option_qty = over
+            continue
+        frappe.throw(_("Vật tư {0}: hợp đồng {1} còn {2:g}, đặt {3:g}{4}").format(
+            row.item_code, row.contract_number, base_left, need,
+            _(" — tích \"Dùng tùy chọn mua thêm\" để dùng phần tùy chọn {0:g}%").format(row.option_pct)
+            if flt(row.option_pct) > 0 and law else ""), title=_("Vượt số lượng hợp đồng (F17-BR03)"))
+    doc.sc_requires_executive = 1 if any(flt(r.sc_option_qty) > 0 or r.sc_source_type == EMERGENCY
+                                         for r in doc.items) else 0
+    _warn_off_contract_limit(doc)
+
+
+def _warn_off_contract_limit(doc):
+    """Ngoài thầu (4): cộng dồn giá trị mua theo báo giá của vật tư trong năm, cảnh báo vượt hạn mức."""
+    limit = flt(settings.get("off_contract_annual_limit"))
+    if not limit:
+        return
+    year = getdate(doc.transaction_date or nowdate()).year
+    for r in doc.items:
+        if r.sc_source_type not in (QUOTE, EMERGENCY):
+            continue
+        done = flt(frappe.db.sql("""SELECT COALESCE(SUM(poi.amount), 0) FROM `tabSC Purchase Order Item` poi
+            JOIN `tabSC Purchase Order` po ON po.name = poi.parent WHERE poi.item = %s AND po.docstatus = 1
+            AND poi.sc_source_type IN ('Báo giá', 'Khẩn cấp') AND YEAR(po.transaction_date) = %s AND po.name != %s""",
+                                   (r.item, year, doc.name or ""))[0][0])
+        if done + flt(r.amount) > limit:
+            frappe.msgprint(_("Vật tư {0}: mua ngoài thầu năm {1} lên {2:,.0f} đ, vượt hạn mức {3:,.0f} đ").format(
+                r.item, year, done + flt(r.amount), limit), indicator="orange", alert=True)
+
+
+def before_submit_po(doc, method=None):
+    """BR01: không submit PO có dòng thiếu nguồn (trừ Khẩn cấp)."""
+    bad = [r for r in doc.items if r.sc_source_type == UNKNOWN
+           or (r.sc_source_type == CONTRACT and not r.sc_fc_item)
+           or (r.sc_source_type == QUOTE and not r.sc_quotation_item)]
+    if bad:
+        frappe.throw("<br>".join(_("Dòng {0} {1}: chưa có nguồn ({2})").format(
+            r.idx, r.item, _("không tìm thấy dòng hợp đồng còn hiệu lực, còn số lượng")
+            if r.sc_source_type == CONTRACT else r.sc_source_type) for r in bad), title=_("Dòng PO thiếu nguồn (F17-BR01)"))
+
+
+def on_po_change(doc, method=None):
+    """Submit / hủy PO → tính lại dòng hợp đồng (AC02, AC04) và SL đã đặt của báo giá."""
+    for fc in {r.sc_framework_contract for r in doc.items if r.sc_framework_contract}:
+        recalc_fc(fc)
+    for q in {r.sc_supplier_quotation for r in doc.items if r.sc_supplier_quotation}:
+        for qi in frappe.get_all("SC Supplier Quotation Item", filters={"parent": q}, pluck="name"):
+            n = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty), 0) FROM `tabSC Purchase Order Item` poi
+                JOIN `tabSC Purchase Order` po ON po.name = poi.parent WHERE poi.sc_quotation_item = %s AND po.docstatus = 1""", qi)[0][0]
+            frappe.db.set_value("SC Supplier Quotation Item", qi, "qty_ordered", flt(n), update_modified=False)
+
+
+def on_pr_change(doc, method=None):
+    fcs = set(frappe.db.sql_list("""SELECT DISTINCT poi.sc_framework_contract FROM `tabSC Purchase Order Item` poi
+        WHERE poi.name IN %s AND IFNULL(poi.sc_framework_contract, '') != ''""",
+                                 (tuple(r.po_item_ref for r in doc.items if r.get("po_item_ref")) or ("",),)))
+    if doc.get("purchase_order"):
+        fcs |= set(frappe.db.sql_list("""SELECT DISTINCT sc_framework_contract FROM `tabSC Purchase Order Item`
+            WHERE parent = %s AND IFNULL(sc_framework_contract, '') != ''""", doc.purchase_order))
+    for fc in fcs:
+        recalc_fc(fc)
+
+
+def recalc_fc(fc_name):
+    """ordered_qty (PO submit + RO Approved), remaining_qty (phần cơ bản), qty_received, option_qty_used."""
+    fc = frappe.get_doc("Framework Contract", fc_name)
+    for row in fc.items:
+        po_qty, opt = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty), 0), COALESCE(SUM(poi.sc_option_qty), 0)
+            FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
+            WHERE po.docstatus = 1 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
+                  AND po.framework_contract = %(fc)s AND poi.item = %(item)s))""",
+                                     {"r": row.name, "fc": fc_name, "item": row.item_code})[0]
+        ro_qty = frappe.db.sql("""SELECT COALESCE(SUM(roi.qty), 0) FROM `tabRO Item` roi JOIN `tabRelease Order` ro
+            ON ro.name = roi.parent WHERE ro.framework_contract = %s AND ro.docstatus = 1 AND ro.status = 'Approved'
+            AND roi.item_code = %s""", (fc_name, row.item_code))[0][0]
+        recv = frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) FROM `tabSC Purchase Receipt Item` pri
+            JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
+            JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref
+            WHERE pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
+                  AND poi.item = %(item)s AND poi.parent IN (SELECT name FROM `tabSC Purchase Order` WHERE framework_contract = %(fc)s)))""",
+                             {"r": row.name, "fc": fc_name, "item": row.item_code})[0][0]
+        ordered = flt(po_qty) + flt(ro_qty)
+        frappe.db.set_value("FC Item", row.name, {
+            "ordered_qty": ordered, "option_qty_used": flt(opt), "qty_received": flt(recv),
+            "remaining_qty": max(0.0, flt(row.contract_qty) - (ordered - flt(opt)))}, update_modified=False)
+    used = frappe.db.sql("""SELECT COALESCE(SUM(poi.amount), 0) FROM `tabSC Purchase Order Item` poi
+        JOIN `tabSC Purchase Order` po ON po.name = poi.parent WHERE po.docstatus = 1 AND (poi.sc_framework_contract = %(fc)s
+        OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))""", {"fc": fc_name})[0][0]
+    committed = frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`
+        WHERE framework_contract = %s AND docstatus = 1 AND status = 'Approved'""", fc_name)[0][0]
+    frappe.db.set_value("Framework Contract", fc_name, {"used_value": flt(used), "committed_value": flt(committed),
+                                                        "remaining_value": flt(fc.total_value) - flt(used) - flt(committed)},
+                        update_modified=False)
+
+
+def validate_fc(doc, method=None):
+    for r in doc.get("items") or []:
+        if flt(r.get("option_pct")) < 0 or flt(r.get("option_pct")) > MAX_OPTION_PCT:
+            frappe.throw(_("Dòng {0}: tùy chọn mua thêm từ 0 đến {1}%").format(r.idx, MAX_OPTION_PCT))
+        cap = flt(settings.get("option_purchase_max_pct")) or MAX_OPTION_PCT
+        if flt(r.get("option_pct")) > cap:
+            frappe.throw(_("Dòng {0}: tùy chọn vượt mức cấu hình {1}%").format(r.idx, cap))
+
+
+# ---------------------------------------------------------------------------
+# Báo giá, so sánh báo giá
+# ---------------------------------------------------------------------------
+def validate_comparison(doc):
+    rows = doc.quotations or []
+    sel = [r for r in rows if r.selected]
+    if len({r.supplier_quotation for r in rows}) != len(rows):
+        frappe.throw(_("Một báo giá chỉ được đưa vào một lần"))
+    threshold = flt(settings.get("quotation_compare_threshold"))
+    top = max((flt(r.grand_total) for r in rows), default=0)
+    if threshold and top > threshold and len({r.supplier for r in rows}) < 3:
+        frappe.throw(_("Giá trị trên {0:,.0f} đ: cần ít nhất 3 báo giá của 3 NCC khác nhau").format(threshold))
+    if doc.docstatus == 0 and len(sel) > 1:
+        frappe.throw(_("Chỉ chọn một báo giá"))
+    if sel:
+        doc.selected_quotation, doc.selected_supplier = sel[0].supplier_quotation, sel[0].supplier
+    else:
+        doc.selected_quotation = doc.selected_supplier = None
+    if doc.flags.in_submit or doc._action == "submit":
+        if not sel:
+            frappe.throw(_("Chọn một báo giá trước khi gửi"))
+
+
+def daily_check():
+    """E3/AC05: PO khẩn cấp đã submit quá 15 ngày chưa gắn nguồn → SC Alert cho Trưởng phòng VT;
+    báo giá hết hạn → Hết hạn."""
+    created = 0
+    cutoff = add_days(nowdate(), -EMERGENCY_DAYS)
+    rows = frappe.db.sql("""SELECT DISTINCT po.name, po.supplier, po.transaction_date FROM `tabSC Purchase Order` po
+        JOIN `tabSC Purchase Order Item` poi ON poi.parent = po.name
+        WHERE po.docstatus = 1 AND poi.sc_source_type = 'Khẩn cấp' AND po.transaction_date <= %s""", cutoff, as_dict=True)
+    managers = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Manager", "parenttype": "User"},
+                                          pluck="parent", distinct=True)
+                if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")] or [None]
+    for po in rows:
+        if frappe.db.exists("SC Alert", {"alert_type": "po_emergency_unsourced", "resolved": 0, "reference_name": po.name}):
+            continue
+        for u in managers[:10]:
+            frappe.get_doc({"doctype": "SC Alert", "alert_type": "po_emergency_unsourced", "severity": "Warning",
+                            "alert_date": now(), "reference_doctype": "SC Purchase Order", "reference_name": po.name,
+                            "assigned_to": u, "title": _("PO khẩn cấp {0} quá {1} ngày chưa gắn hợp đồng / báo giá").format(
+                                po.name, EMERGENCY_DAYS),
+                            "message": _("Ngày PO {0}, NCC {1}. Gắn nguồn cho các dòng Khẩn cấp.").format(
+                                getdate(po.transaction_date).strftime("%d/%m/%Y"), po.supplier)}).insert(ignore_permissions=True)
+            created += 1
+    created += contract_low_alerts()
+    for q in frappe.get_all("SC Supplier Quotation", filters={"docstatus": 1, "status": "Đã duyệt",
+                                                               "valid_till": ["<", nowdate()]}, pluck="name"):
+        frappe.db.set_value("SC Supplier Quotation", q, "status", "Hết hạn", update_modified=False)
+    return created
+
+
+def contract_low_alerts():
+    """HĐ còn < 20% số lượng hoặc < 30 ngày hiệu lực → SC Alert contract_expiry (một cảnh báo mở mỗi HĐ)."""
+    created = 0
+    today = getdate(nowdate())
+    for fc in frappe.get_all("Framework Contract", filters={"docstatus": 1, "status": "Active"},
+                             fields=["name", "contract_number", "supplier_name", "valid_to", "owner"]):
+        low = frappe.db.sql("""SELECT item_code FROM `tabFC Item` WHERE parent = %s AND contract_qty > 0
+            AND IFNULL(remaining_qty, 0) < 0.2 * contract_qty""", fc.name, pluck=True)
+        days = (getdate(fc.valid_to) - today).days if fc.valid_to else 999
+        if not low and days >= 30:
+            continue
+        if frappe.db.exists("SC Alert", {"alert_type": "contract_expiry", "resolved": 0, "reference_name": fc.name}):
+            continue
+        parts = []
+        if days < 30:
+            parts.append(_("còn {0} ngày hiệu lực").format(max(days, 0)))
+        if low:
+            parts.append(_("{0} vật tư còn dưới 20% số lượng: {1}").format(len(low), ", ".join(low[:8])))
+        frappe.get_doc({"doctype": "SC Alert", "alert_type": "contract_expiry", "severity": "Warning", "alert_date": now(),
+                        "reference_doctype": "Framework Contract", "reference_name": fc.name, "due_date": fc.valid_to,
+                        "assigned_to": fc.owner if fc.owner != "Administrator" else None,
+                        "title": _("Hợp đồng {0} ({1}) sắp hết").format(fc.contract_number, fc.supplier_name),
+                        "message": "; ".join(parts)}).insert(ignore_permissions=True)
+        created += 1
+    return created
+
+
+@frappe.whitelist(methods=["POST"])
+def attach_source(po, row, sc_supplier_quotation=None, sc_fc_item=None):
+    """E3: gắn nguồn cho dòng Khẩn cấp của PO đã submit (trong 15 ngày). Đóng cảnh báo khi đủ."""
+    doc = frappe.get_doc("SC Purchase Order", po)
+    if not frappe.has_permission("SC Purchase Order", "write", doc=doc):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    r = next((x for x in doc.items if x.name == row), None)
+    if not r or r.sc_source_type != EMERGENCY:
+        frappe.throw(_("Chỉ gắn nguồn cho dòng Khẩn cấp"))
+    if sc_fc_item:
+        fr = fc_row(sc_fc_item)
+        if not fr or fr.item_code != r.item or fr.supplier != doc.supplier:
+            frappe.throw(_("Dòng hợp đồng không khớp vật tư / NCC"))
+        upd = {"sc_source_type": CONTRACT, "sc_fc_item": sc_fc_item, "sc_framework_contract": fr.fc,
+               "sc_contract_rate": fr.unit_price}
+    elif sc_supplier_quotation:
+        qi = frappe.db.get_value("SC Supplier Quotation Item", {"parent": sc_supplier_quotation, "item": r.item})
+        q = quotation_row(qi)
+        if not q or q.supplier != doc.supplier or q.docstatus != 1:
+            frappe.throw(_("Báo giá không hợp lệ cho dòng này"))
+        upd = {"sc_source_type": QUOTE, "sc_quotation_item": qi, "sc_supplier_quotation": sc_supplier_quotation,
+               "sc_contract_rate": q.rate}
+    else:
+        frappe.throw(_("Chọn hợp đồng hoặc báo giá"))
+    frappe.db.set_value("SC Purchase Order Item", r.name, upd)
+    doc.add_comment("Info", _("Gắn nguồn cho dòng {0} {1}: {2}").format(r.idx, r.item, sc_fc_item or sc_supplier_quotation))
+    doc.reload()
+    on_po_change(doc)
+    if not any(x.sc_source_type == EMERGENCY for x in doc.items):
+        for a in frappe.get_all("SC Alert", filters={"alert_type": "po_emergency_unsourced", "resolved": 0,
+                                                     "reference_name": po}, pluck="name"):
+            frappe.db.set_value("SC Alert", a, {"resolved": 1, "resolution_action": "Acted Upon",
+                                                "resolved_by": frappe.session.user, "resolved_at": now()})
+    return True
+
+
+@frappe.whitelist()
+def contract_execution(framework_contract=None, supplier=None):
+    """Báo cáo "Tình hình thực hiện hợp đồng" theo HĐ, vật tư."""
+    if not frappe.has_permission("Framework Contract", "read"):
+        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    cond, params = ["fc.docstatus = 1"], {}
+    if framework_contract:
+        cond.append("fc.name = %(fc)s"); params["fc"] = framework_contract
+    if supplier:
+        cond.append("fc.supplier = %(sup)s"); params["sup"] = supplier
+    rows = frappe.db.sql(f"""SELECT fc.name framework_contract, fc.contract_number, fc.supplier_name, fc.valid_to, fc.status,
+            fi.name fc_item, fi.item_code, fi.item_name, fi.uom, fi.contract_qty, IFNULL(fi.ordered_qty, 0) ordered_qty,
+            IFNULL(fi.qty_received, 0) qty_received, IFNULL(fi.remaining_qty, 0) remaining_qty, fi.unit_price,
+            IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used
+        FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
+        WHERE {' AND '.join(cond)} ORDER BY fc.valid_to, fc.name, fi.idx""", params, as_dict=True)
+    today = getdate(nowdate())
+    for r in rows:
+        r.value_pct = round(100 * flt(r.ordered_qty) / flt(r.contract_qty), 1) if flt(r.contract_qty) else 0
+        r.days_left = (getdate(r.valid_to) - today).days if r.valid_to else None
+        r.low = flt(r.contract_qty) and flt(r.remaining_qty) < 0.2 * flt(r.contract_qty)
+    return rows

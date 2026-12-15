@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:21:20",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "supplier_quotation",
+  "supplier",
+  "grand_total",
+  "valid_till",
+  "selected",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "supplier_quotation",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Báo giá",
+   "options": "SC Supplier Quotation",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "supplier_quotation.supplier",
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "NCC",
+   "options": "SC Supplier",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "supplier_quotation.grand_total",
+   "fieldname": "grand_total",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tổng tiền",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fetch_from": "supplier_quotation.valid_till",
+   "fieldname": "valid_till",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Hiệu lực đến",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "selected",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Chọn"
+  },
+  {
+   "columns": 2,
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Nhận xét"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:21:20",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Quotation Comparison Row",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

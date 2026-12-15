@@ -20,6 +20,8 @@
   "po_response_reminder_days",
   "fc_executive_threshold",
   "option_purchase_max_pct",
+  "quotation_compare_threshold",
+  "off_contract_annual_limit",
   "column_break_procurement",
   "quota_enforcement",
   "supplier_doc_warning_days",
@@ -618,10 +620,26 @@
    "label": "Bắt buộc hồ sơ NCC khi đặt hàng",
    "default": "0",
    "description": "Bật: chặn submit PO cho NCC thiếu / hết hạn giấy tờ bắt buộc. Tắt: chỉ cảnh báo (F11-E4)"
+  },
+  {
+   "fieldname": "quotation_compare_threshold",
+   "fieldtype": "Currency",
+   "label": "Giá trị phải so sánh ≥ 3 báo giá",
+   "options": "VND",
+   "default": "0",
+   "description": "0 = không bắt buộc"
+  },
+  {
+   "fieldname": "off_contract_annual_limit",
+   "fieldtype": "Currency",
+   "label": "Hạn mức mua ngoài thầu / vật tư / năm",
+   "options": "VND",
+   "default": "0",
+   "description": "Cảnh báo khi tổng mua theo báo giá của một vật tư trong năm vượt mức này (0 = không cảnh báo)"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 13:14:57",
+ "modified": "2026-12-15 13:21:20",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",
