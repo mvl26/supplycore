@@ -371,6 +371,45 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F36 — Xuất bút toán
+  'SC Journal Export': {
+    sections: [
+      { title: 'Kỳ xuất', fields: [
+        { name: 'from_date', label: 'Từ ngày', type: 'Date', required: true },
+        { name: 'to_date', label: 'Đến ngày', type: 'Date', required: true },
+        { name: 'regime', label: 'Chế độ kế toán', type: 'Select', options: ['TT 24/2024/TT-BTC', 'TT 99/2025/TT-BTC', 'Khác'] },
+        { name: 'export_type', label: 'Loại xuất', type: 'Select', options: ['Chính thức', 'Bổ sung', 'Bản sao', 'Tạm'], default: 'Chính thức' },
+        { name: 'original_export', label: 'Bản xuất gốc (bản sao)', type: 'Link', linkTo: 'SC Journal Export', dependsOn: "eval:doc.export_type === 'Bản sao'" },
+        { name: 'format', label: 'Định dạng', type: 'Select', options: ['Excel', 'CSV', 'XML'], default: 'Excel', required: true },
+        { name: 'grouping', label: 'Gộp', type: 'Select', options: ['Theo chứng từ', 'Tổng hợp theo ngày', 'Tổng hợp theo kỳ'], default: 'Theo chứng từ', required: true },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+      { title: 'Kết quả', fields: [
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'check_result', label: 'Kiểm tra', type: 'Small Text', readonly: true },
+        { name: 'entry_count', label: 'Số bút toán', type: 'Int', readonly: true },
+        { name: 'line_count', label: 'Số dòng trong file', type: 'Int', readonly: true },
+        { name: 'total_debit', label: 'Tổng Nợ', type: 'Currency', readonly: true },
+        { name: 'total_credit', label: 'Tổng Có', type: 'Currency', readonly: true },
+        { name: 'file', label: 'File xuất', type: 'Attach', readonly: true },
+        { name: 'exported_by', label: 'Người xuất', type: 'Data', readonly: true },
+        { name: 'exported_on', label: 'Xuất lúc', type: 'Datetime', readonly: true },
+      ]},
+    ],
+  },
+  'SC Account Mapping': {
+    sections: [
+      { title: 'Ánh xạ tài khoản', fields: [
+        { name: 'regime', label: 'Chế độ kế toán', type: 'Select', options: ['TT 24/2024/TT-BTC', 'TT 99/2025/TT-BTC', 'Khác'], required: true },
+        { name: 'sc_account', label: 'Tài khoản SupplyCore', type: 'Link', linkTo: 'SC GL Account', required: true },
+        { name: 'external_account_code', label: 'Số hiệu TK phần mềm kế toán', type: 'Data', required: true },
+        { name: 'external_sub_code', label: 'Mã chi tiết (nguồn KP, MLNS)', type: 'Data' },
+        { name: 'dimension_rules', label: 'Chiều phân tích (khoa:<Khoa>=<mã>)', type: 'Small Text' },
+        { name: 'confirmed', label: 'KTT đã xác nhận', type: 'Check', readonly: true },
+        { name: 'note', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+  },
   'SC Integration Source': {
     sections: [
       { title: 'Nguồn tích hợp', fields: [

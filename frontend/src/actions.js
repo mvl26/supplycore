@@ -6,6 +6,13 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F36: xuất bút toán ===
+  'SC Journal Export': [
+    { method: 'precheck', label: 'Kiểm tra kỳ khóa, ánh xạ, Nợ = Có', icon: 'clipboard-check', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
+  ],
+  'SC Account Mapping': [
+    { method: 'confirm', label: 'KTT xác nhận ánh xạ', icon: 'check', variant: 'primary', when: (d) => !d.__islocal && !d.confirmed },
+  ],
   // === F31: tiêu hao từ HIS — xử lý lại sau khi sửa ánh xạ (E1) / bù tồn (E2) ===
   'SC Consumption Record': [
     { method: 'retry', label: 'Xử lý lại (ánh xạ, trừ kho)', icon: 'refresh-ccw', variant: 'primary',

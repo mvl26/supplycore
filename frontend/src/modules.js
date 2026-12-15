@@ -117,7 +117,7 @@ export const SUBMITTABLE_DOCTYPES = new Set([
   'SC Award Decision', 'SC Batch Status Change', 'SC Cabinet Par Level', 'SC Cabinet Replenishment', 'SC Contract Amendment',
   'SC Council', 'SC Department Forecast', 'SC Disposal Request', 'SC Environment Incident', 'SC Forecast Consolidation',
   'SC Item Request', 'SC Period Closing', 'SC Quotation Comparison', 'SC Receiving Inspection Record', 'SC Stock Count Campaign',
-  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Consumption Record',
+  'SC Supplier Onboarding', 'SC Supplier Quotation', 'SC Tender Plan', 'SC Transfer Receipt', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Consumption Record', 'SC Journal Export',
 ])
 
 export function isSubmittable(doctype) {
@@ -1086,3 +1086,26 @@ DT['SC Integration Source'] = {
 }
 Object.assign(STATUS_BADGE, { 'Đã trừ kho': 'sc-badge-success', 'Lỗi ánh xạ': 'sc-badge-critical', 'Thiếu tồn': 'sc-badge-warning',
   'Đã hủy theo HIS': 'sc-badge-neutral', 'Chờ xử lý': 'sc-badge-warning' })
+
+// F36 — Xuất bút toán cho phần mềm kế toán
+DT['SC Journal Export'] = {
+  module: 'm8', label: 'Xuất bút toán', icon: 'download',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'from_date', label: 'Từ', type: 'date' }, { key: 'to_date', label: 'Đến', type: 'date' },
+    { key: 'export_type', label: 'Loại' }, { key: 'format', label: 'Định dạng' },
+    { key: 'total_debit', label: 'Tổng Nợ', type: 'currency', align: 'right' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'from_date', 'to_date', 'export_type', 'format', 'total_debit', 'status', 'docstatus'],
+}
+DT['SC Account Mapping'] = {
+  module: 'm8', label: 'Ánh xạ tài khoản', icon: 'layers',
+  listColumns: [{ key: 'regime', label: 'Chế độ' }, { key: 'sc_account', label: 'TK SupplyCore', mono: true },
+    { key: 'external_account_code', label: 'TK đích', mono: true }, { key: 'external_sub_code', label: 'Mã chi tiết' },
+    { key: 'confirmed', label: 'KTT xác nhận', type: 'check' }],
+  listFields: ['name', 'regime', 'sc_account', 'external_account_code', 'external_sub_code', 'confirmed'],
+}
+Object.assign(STATUS_BADGE, { 'Đã xuất': 'sc-badge-success', 'Đã hủy': 'sc-badge-neutral' })
+
+// Nhãn nút submit khác "Gửi duyệt" cho chứng từ mà submit là hành động nghiệp vụ, không phải trình duyệt
+export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho' }

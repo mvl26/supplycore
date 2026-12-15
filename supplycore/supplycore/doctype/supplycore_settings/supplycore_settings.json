@@ -452,10 +452,10 @@
    "fieldname": "chart_of_accounts_template",
    "fieldtype": "Select",
    "label": "Hệ thống tài khoản",
-   "options": "TT 24/2024/TT-BTC\nTT 99/2025/TT-BTC",
+   "options": "TT 24/2024/TT-BTC\nTT 99/2025/TT-BTC\nKhác",
    "default": "TT 24/2024/TT-BTC",
    "reqd": 1,
-   "description": "Chỉ đổi được khi chưa có bút toán (SC GL Entry)"
+   "description": "Chỉ đổi được khi chưa có bút toán (SC GL Entry) Cũng là chế độ kế toán dùng khi xuất bút toán (F36)."
   },
   {
    "fieldname": "tab_hospital_info",

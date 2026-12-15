@@ -30,7 +30,7 @@ import DetailViewGeneric from '../components/DetailViewGeneric.vue'
 import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
 import { fmtDate, fmtDateTime, fmtNumber, today } from '../utils'
-import { statusLabel, isSubmittable } from '../modules'
+import { statusLabel, isSubmittable, SUBMIT_LABELS } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
 import { fieldLabel } from '../i18n'
@@ -638,7 +638,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !dirty && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm"
             title="Gửi bản ghi vào quy trình duyệt. Sau khi gửi sẽ không sửa được trừ khi Huỷ duyệt.">
-            <Icon name="upload" :size="14" /> Gửi duyệt
+            <Icon name="upload" :size="14" /> {{ SUBMIT_LABELS[doctype] || 'Gửi duyệt' }}
           </button>
           <span v-else-if="doc.docstatus === 0 && isSubmittable(doctype) && dirty"
             class="text-xs text-sc-text-muted self-center italic">Lưu để hiện nút Gửi duyệt</span>

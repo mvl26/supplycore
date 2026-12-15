@@ -1,0 +1,249 @@
+{
+ "actions": [],
+ "autoname": "format:SC-XBT-{YYYY}-{#####}",
+ "creation": "2026-12-15 16:37:33",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "from_date",
+  "to_date",
+  "regime",
+  "export_type",
+  "original_export",
+  "c1",
+  "format",
+  "grouping",
+  "status",
+  "exported_by",
+  "exported_on",
+  "s2",
+  "entry_count",
+  "line_count",
+  "total_debit",
+  "total_credit",
+  "c2",
+  "file",
+  "check_result",
+  "remarks",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Kỳ xuất"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Từ ngày",
+   "reqd": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Đến ngày",
+   "reqd": 1
+  },
+  {
+   "fieldname": "regime",
+   "fieldtype": "Select",
+   "label": "Chế độ kế toán",
+   "options": "TT 24/2024/TT-BTC\nTT 99/2025/TT-BTC\nKhác",
+   "reqd": 1
+  },
+  {
+   "default": "Chính thức",
+   "description": "Bổ sung: chỉ phần phát sinh / hủy sau lần xuất trước. Bản sao: in lại lần xuất cũ. Tạm: kỳ chưa khóa, không đánh dấu đã xuất.",
+   "fieldname": "export_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Loại xuất",
+   "options": "Chính thức\nBổ sung\nBản sao\nTạm"
+  },
+  {
+   "depends_on": "eval:doc.export_type=='Bản sao'",
+   "fieldname": "original_export",
+   "fieldtype": "Link",
+   "label": "Bản xuất gốc (bản sao)",
+   "options": "SC Journal Export"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Excel",
+   "fieldname": "format",
+   "fieldtype": "Select",
+   "label": "Định dạng",
+   "options": "Excel\nCSV\nXML",
+   "reqd": 1
+  },
+  {
+   "default": "Theo chứng từ",
+   "fieldname": "grouping",
+   "fieldtype": "Select",
+   "label": "Gộp",
+   "options": "Theo chứng từ\nTổng hợp theo ngày\nTổng hợp theo kỳ",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "options": "Nháp\nĐã xuất\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "exported_by",
+   "fieldtype": "Link",
+   "label": "Người xuất",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "exported_on",
+   "fieldtype": "Datetime",
+   "label": "Xuất lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Kết quả"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "entry_count",
+   "fieldtype": "Int",
+   "label": "Số bút toán",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "line_count",
+   "fieldtype": "Int",
+   "label": "Số dòng trong file",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "total_debit",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tổng Nợ",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "total_credit",
+   "fieldtype": "Currency",
+   "label": "Tổng Có",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "c2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "File xuất",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "check_result",
+   "fieldtype": "Small Text",
+   "label": "Kiểm tra",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Journal Export",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 16:37:33",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC Journal Export",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

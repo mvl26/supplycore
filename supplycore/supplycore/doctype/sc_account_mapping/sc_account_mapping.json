@@ -1,0 +1,144 @@
+{
+ "actions": [],
+ "autoname": "format:{regime}-{sc_account}",
+ "creation": "2026-12-15 16:37:33",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "regime",
+  "sc_account",
+  "sc_account_name",
+  "external_account_code",
+  "external_sub_code",
+  "c1",
+  "dimension_rules",
+  "confirmed",
+  "confirmed_by",
+  "confirmed_on",
+  "note"
+ ],
+ "fields": [
+  {
+   "fieldname": "regime",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Chế độ kế toán",
+   "options": "TT 24/2024/TT-BTC\nTT 99/2025/TT-BTC\nKhác",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sc_account",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Tài khoản SupplyCore",
+   "options": "SC GL Account",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "sc_account.account_name",
+   "fieldname": "sc_account_name",
+   "fieldtype": "Data",
+   "label": "Tên tài khoản",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_account_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số hiệu TK phần mềm kế toán",
+   "reqd": 1
+  },
+  {
+   "fieldname": "external_sub_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mã chi tiết (nguồn kinh phí, mục lục NS)"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Mỗi dòng một quy tắc: khoa:<Khoa SupplyCore>=<mã bộ phận> hoặc nguon:<nguồn vốn>=<mã nguồn>",
+   "fieldname": "dimension_rules",
+   "fieldtype": "Small Text",
+   "label": "Quy tắc chiều phân tích"
+  },
+  {
+   "fieldname": "confirmed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "KTT đã xác nhận",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_by",
+   "fieldtype": "Link",
+   "label": "Người xác nhận",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Xác nhận lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "modified": "2026-12-15 16:37:33",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC Account Mapping",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "sc_account_name",
+ "track_changes": 1
+}
