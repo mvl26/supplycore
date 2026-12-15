@@ -450,6 +450,10 @@ export const users = {
     call('supplycore.api.users.set_user_enabled', { name, enabled: enabled ? 1 : 0 }),
   resetPassword: (name) =>
     call('supplycore.api.users.reset_password', { name }),
+  // F02: phạm vi kho / khoa / nhóm hàng
+  scopeOptions: () => call('supplycore.api.users.scope_options'),
+  getScope: (name) => call('supplycore.api.users.get_scope', { name }),
+  saveScope: (name, scope) => call('supplycore.api.users.save_scope', { name, scope: JSON.stringify(scope) }),
 }
 
 // Trigger browser download từ {filename, content_b64, content_type}

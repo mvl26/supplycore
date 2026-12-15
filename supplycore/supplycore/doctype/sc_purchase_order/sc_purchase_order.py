@@ -62,6 +62,9 @@ class SCPurchaseOrder(Document):
 
     @frappe.whitelist()
     def approve_as_manager(self, comment: str = None):
+        from supplycore.utils.scope import assert_not_self_approval
+
+        assert_not_self_approval(self)  # F02-BR01
         if self.approval_stage != "Manager Review":
             frappe.throw(_(
                 "SC-E-PO-WRONG-STAGE: PO không ở Manager Review (hiện: {0})"
@@ -77,6 +80,9 @@ class SCPurchaseOrder(Document):
 
     @frappe.whitelist()
     def approve_as_executive(self, comment: str = None):
+        from supplycore.utils.scope import assert_not_self_approval
+
+        assert_not_self_approval(self)  # F02-BR01
         if self.approval_stage != "Executive Review":
             frappe.throw(_(
                 "SC-E-PO-WRONG-STAGE-EXEC: PO không ở Executive Review (hiện: {0})"

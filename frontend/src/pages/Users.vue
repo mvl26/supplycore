@@ -77,7 +77,46 @@ function openCreate() {
   editing.value = {}
   form.value = { email: '', full_name: '', password: '', send_welcome: 1, roles: [] }
 }
+// ---- F02: tab Phạm vi ----
+const modalTab = ref('roles')          // 'roles' | 'scope'
+const scope = ref(null)
+const scopeOpts = ref(null)
+const scopeLoading = ref(false)
+const EMPTY_SCOPE = { all_warehouses: 0, all_departments: 0, warehouses: [], departments: [],
+  approval_item_groups: [], valid_from: '', valid_to: '' }
+async function loadScope(name) {
+  scopeLoading.value = true
+  try {
+    const [opts, sc] = await Promise.all([
+      scopeOpts.value ? Promise.resolve(scopeOpts.value) : usersApi.scopeOptions(),
+      usersApi.getScope(name),
+    ])
+    scopeOpts.value = opts
+    scope.value = { ...EMPTY_SCOPE, ...sc, valid_from: sc.valid_from || '', valid_to: sc.valid_to || '' }
+  } catch (e) { toast.error(e.message) } finally { scopeLoading.value = false }
+}
+function toggleIn(list, v) {
+  const i = list.indexOf(v)
+  if (i >= 0) list.splice(i, 1); else list.push(v)
+}
+// BR02: kho thuộc khoa đã chọn — tự vào phạm vi (chỉ để hiển thị)
+const autoWarehouses = computed(() => {
+  if (!scope.value || scope.value.all_warehouses || scope.value.all_departments) return []
+  return (scopeOpts.value?.warehouses || []).filter(w => w.department && scope.value.departments.includes(w.department)).map(w => w.name)
+})
+async function saveScope() {
+  formBusy.value = true
+  try {
+    const r = await usersApi.saveScope(editing.value.name, scope.value)
+    scope.value = { ...EMPTY_SCOPE, ...r, valid_from: r.valid_from || '', valid_to: r.valid_to || '' }
+    toast.success(`Đã lưu phạm vi · ${r.synced_summary || ''}`)
+    loadAll()
+  } catch (e) { toast.error(e.message) } finally { formBusy.value = false }
+}
+
 function openEdit(u) {
+  modalTab.value = 'roles'
+  scope.value = null
   editing.value = u
   form.value = {
     email: u.email,
@@ -88,6 +127,10 @@ function openEdit(u) {
   }
 }
 function closeModal() { editing.value = null }
+function switchTab(t) {
+  modalTab.value = t
+  if (t === 'scope' && !scope.value && editing.value?.name) loadScope(editing.value.name)
+}
 
 async function submitForm() {
   formBusy.value = true
@@ -196,6 +239,7 @@ const tickedRoleInfo = computed(() =>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Email / Username</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Họ tên</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">SupplyCore Roles</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Phạm vi</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Trạng thái</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Đăng nhập gần nhất</th>
             <th class="px-4 py-2 text-right text-xs font-medium text-sc-text-muted">Thao tác</th>
@@ -203,10 +247,10 @@ const tickedRoleInfo = computed(() =>
         </thead>
         <tbody class="divide-y divide-sc-border">
           <tr v-if="loading">
-            <td colspan="6" class="px-4 py-6 text-center text-sc-text-muted">Đang tải…</td>
+            <td colspan="7" class="px-4 py-6 text-center text-sc-text-muted">Đang tải…</td>
           </tr>
           <tr v-else-if="!userList.length">
-            <td colspan="6" class="px-4 py-6 text-center text-sc-text-muted">Không có user nào</td>
+            <td colspan="7" class="px-4 py-6 text-center text-sc-text-muted">Không có user nào</td>
           </tr>
           <tr v-for="u in userList" :key="u.name" class="hover:bg-sc-bg">
             <td class="px-4 py-2 font-mono text-xs">{{ u.name }}</td>
@@ -220,6 +264,10 @@ const tickedRoleInfo = computed(() =>
                 <span v-if="!u.sc_roles.length" class="text-xs text-sc-text-muted">—</span>
               </div>
             </td>
+            <td class="px-4 py-2 text-xs whitespace-nowrap"
+              :class="u.scope === 'Chưa gán' ? 'text-sc-warning font-semibold' : 'text-sc-text-muted'">
+              {{ u.scope || '—' }}
+            </td>
             <td class="px-4 py-2">
               <span class="sc-badge"
                 :class="u.enabled ? 'sc-badge-success' : 'sc-badge-neutral'">
@@ -231,6 +279,10 @@ const tickedRoleInfo = computed(() =>
             </td>
             <td class="px-4 py-2 text-right whitespace-nowrap">
               <button @click="openEdit(u)" class="sc-btn-secondary text-xs">Sửa quyền</button>
+              <button @click="openEdit(u); switchTab('scope')" class="sc-btn-secondary text-xs ml-1"
+                :disabled="u.name === 'Administrator'" title="Phạm vi kho, khoa, nhóm hàng">
+                <Icon name="warehouse" :size="14" /> Phạm vi
+              </button>
               <button @click="doReset(u)" class="sc-btn-secondary text-xs ml-1"
                 :disabled="u.name === 'Administrator'" title="Gửi email reset">
                 <Icon name="mail" :size="14" />
@@ -272,7 +324,73 @@ const tickedRoleInfo = computed(() =>
     <Modal :open="editing !== null" size="xl"
       :title="editing?.name ? `Phân quyền: ${editing.name}` : 'Tạo user mới'"
       @close="closeModal">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div v-if="editing?.name" class="sc-utabs" role="tablist">
+        <button role="tab" :aria-selected="modalTab === 'roles'" :class="{ on: modalTab === 'roles' }" @click="switchTab('roles')">Vai trò</button>
+        <button role="tab" :aria-selected="modalTab === 'scope'" :class="{ on: modalTab === 'scope' }"
+          :disabled="editing.name === 'Administrator'" @click="switchTab('scope')">Phạm vi</button>
+      </div>
+
+      <!-- ===== Tab Phạm vi (F02) ===== -->
+      <div v-if="modalTab === 'scope'" class="space-y-5">
+        <div v-if="scopeLoading || !scope" class="text-sm text-sc-text-muted py-8 text-center">Đang tải…</div>
+        <template v-else>
+          <p class="text-[13px] text-sc-text-muted">
+            Người dùng chỉ thấy và thao tác trên kho, khoa được giao. Lưu thì hệ thống tạo/xóa User Permission tương ứng.
+            <span v-if="scope.synced_summary" class="block mt-1">Lần đồng bộ gần nhất: {{ scope.synced_summary }}</span>
+          </p>
+
+          <section>
+            <label class="sc-uswitch"><input type="checkbox" v-model="scope.all_warehouses" :true-value="1" :false-value="0" /> <b>Mọi kho</b></label>
+            <div v-if="!scope.all_warehouses" class="sc-ugrid mt-2">
+              <label v-for="w in scopeOpts.warehouses" :key="w.name" class="sc-uchk"
+                :class="{ on: scope.warehouses.includes(w.name) || autoWarehouses.includes(w.name) }">
+                <input type="checkbox" :checked="scope.warehouses.includes(w.name) || autoWarehouses.includes(w.name)"
+                  :disabled="autoWarehouses.includes(w.name) && !scope.warehouses.includes(w.name)"
+                  @change="toggleIn(scope.warehouses, w.name)" />
+                <span>{{ w.warehouse_name || w.name }}
+                  <small>{{ w.warehouse_type }}<template v-if="autoWarehouses.includes(w.name) && !scope.warehouses.includes(w.name)"> · theo khoa</template></small>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <section>
+            <label class="sc-uswitch"><input type="checkbox" v-model="scope.all_departments" :true-value="1" :false-value="0" /> <b>Mọi khoa</b></label>
+            <div v-if="!scope.all_departments" class="sc-ugrid mt-2">
+              <label v-for="d in scopeOpts.departments" :key="d.name" class="sc-uchk" :class="{ on: scope.departments.includes(d.name) }">
+                <input type="checkbox" :checked="scope.departments.includes(d.name)" @change="toggleIn(scope.departments, d.name)" />
+                <span>{{ d.name }}</span>
+              </label>
+            </div>
+            <p v-if="!scope.all_departments" class="text-[12px] text-sc-text-muted mt-1">Kho thuộc khoa đã chọn tự vào phạm vi kho.</p>
+          </section>
+
+          <section>
+            <div class="font-semibold text-[14px] mb-1">Nhóm hàng được duyệt</div>
+            <p class="text-[12px] text-sc-text-muted mb-2">Để trống = mọi nhóm. Chỉ áp cho bước duyệt, không lọc danh sách.</p>
+            <div class="sc-ugrid">
+              <label v-for="g in scopeOpts.item_groups.filter(x => !x.is_group)" :key="g.name" class="sc-uchk" :class="{ on: scope.approval_item_groups.includes(g.name) }">
+                <input type="checkbox" :checked="scope.approval_item_groups.includes(g.name)" @change="toggleIn(scope.approval_item_groups, g.name)" />
+                <span>{{ g.name }}</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="grid grid-cols-2 gap-4 max-w-md">
+            <div>
+              <label class="sc-label" for="sc-vf">Hiệu lực từ</label>
+              <input id="sc-vf" v-model="scope.valid_from" type="date" class="sc-input" />
+            </div>
+            <div>
+              <label class="sc-label" for="sc-vt">Hiệu lực đến</label>
+              <input id="sc-vt" v-model="scope.valid_to" type="date" class="sc-input" />
+            </div>
+            <p class="col-span-2 text-[12px] text-sc-text-muted -mt-2">Dùng cho người thay thế khi nghỉ phép; hết hạn thì phạm vi tự thu hồi.</p>
+          </section>
+        </template>
+      </div>
+
+      <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <!-- LEFT: form -->
         <div class="space-y-3">
           <div v-if="!editing?.name">
@@ -383,7 +501,10 @@ const tickedRoleInfo = computed(() =>
         <button @click="closeModal" class="sc-btn-secondary text-sm" :disabled="formBusy">
           Huỷ
         </button>
-        <button @click="submitForm" class="sc-btn-primary text-sm" :disabled="formBusy">
+        <button v-if="modalTab === 'scope'" @click="saveScope" class="sc-btn-primary text-sm" :disabled="formBusy || !scope">
+          <Icon name="save" :size="14" /> {{ formBusy ? 'Đang lưu…' : 'Lưu phạm vi' }}
+        </button>
+        <button v-else @click="submitForm" class="sc-btn-primary text-sm" :disabled="formBusy">
           <Icon v-if="!formBusy && editing?.name" name="save" :size="14" />
           {{ formBusy ? 'Đang lưu…' : (editing?.name ? 'Lưu phân quyền' : '+ Tạo user') }}
         </button>
@@ -391,3 +512,16 @@ const tickedRoleInfo = computed(() =>
     </Modal>
   </div>
 </template>
+
+<style scoped>
+.sc-utabs { display: flex; gap: 4px; border-bottom: 1px solid rgb(var(--c-border)); margin: -4px 0 16px; }
+.sc-utabs button { padding: 8px 14px; font-size: 14px; color: rgb(var(--c-text-muted)); border-bottom: 2px solid transparent; background: none; }
+.sc-utabs button.on { color: rgb(var(--c-text)); font-weight: 600; border-bottom-color: rgb(var(--c-royal)); }
+.sc-utabs button:disabled { opacity: .4; }
+.sc-uswitch { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.sc-ugrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; }
+.sc-uchk { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border: 1px solid rgb(var(--c-border)); border-radius: 8px; font-size: 13px; cursor: pointer; }
+.sc-uchk.on { border-color: rgb(var(--c-royal) / .6); background: rgb(var(--c-royal-50)); }
+.sc-uchk small { display: block; color: rgb(var(--c-text-muted)); font-size: 11.5px; }
+.sc-uchk input { margin-top: 2px; }
+</style>

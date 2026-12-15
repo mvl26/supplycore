@@ -125,6 +125,9 @@ class SCTransferRequest(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def make_stock_entry(self):
+        from supplycore.utils.scope import assert_warehouse_scope
+
+        assert_warehouse_scope(self.from_warehouse, _("xuất kho cho phiếu chuyển này"))  # F02-BR04
         if self.docstatus != 1:
             frappe.throw(_("TR phải submit trước khi tạo Stock Entry"))
         if self.status not in ("Approved",):

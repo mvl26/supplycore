@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { ACTIONS } from '../actions'
 import { runDocMethod, call } from '../api'
 import { useToastStore } from '../stores/toast'
+import { useAccessStore } from '../stores/access'
+import { useAuthStore } from '../stores/auth'
 import Modal from './Modal.vue'
 import FieldInput from './FieldInput.vue'
 import Icon from './Icon.vue'
@@ -55,9 +57,22 @@ function goToDoc(dt, name) {
   router.push(`/doc/${encodeURIComponent(dt)}/${encodeURIComponent(name)}`)
 }
 
+const access = useAccessStore()
+const auth = useAuthStore()
+// F02: ẩn nút duyệt với người lập (BR01) và nút thao tác kho ngoài phạm vi (BR04) — server vẫn kiểm tra
+function allowedByScope(a, d) {
+  const me = auth.user?.name
+  if (a.selfApproval && me && me !== 'Administrator' && d.owner === me) return false
+  if (a.scopeWarehouse) {
+    const whs = access.scope?.warehouses
+    if (Array.isArray(whs) && !whs.includes(d[a.scopeWarehouse])) return false
+  }
+  return true
+}
 const visible = computed(() => {
   const list = ACTIONS[props.doctype] || []
-  return list.filter(a => !a.when || a.when(props.doc || {}))
+  const d = props.doc || {}
+  return list.filter(a => (!a.when || a.when(d)) && allowedByScope(a, d))
 })
 
 function openAction(a) {

@@ -1,4 +1,6 @@
 // Per-DocType custom actions (whitelisted methods từ Python backend)
+// selfApproval: true   → ẩn khi người xem là người lập (F02-BR01; server cũng chặn)
+// scopeWarehouse: 'f'  → ẩn khi kho ở field f nằm ngoài phạm vi của người xem (F02-BR04)
 // Method names verified từ doctype.py thực tế (UC-01..34)
 
 export const ACTIONS = {
@@ -6,10 +8,10 @@ export const ACTIONS = {
   'Framework Contract': [
     { method: 'submit_for_review', label: 'Gửi duyệt',          icon: 'upload', variant: 'primary',
       when: (d) => d.docstatus === 0 && (d.approval_stage === 'Draft' || !d.approval_stage || d.approval_stage === 'Rejected') },
-    { method: 'approve_as_manager', label: 'Manager duyệt',     icon: 'check',  variant: 'success',
+    { method: 'approve_as_manager', selfApproval: true, label: 'Manager duyệt',     icon: 'check',  variant: 'success',
       when: (d) => d.approval_stage === 'Manager Review',
       args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
-    { method: 'approve_as_executive', label: 'Executive duyệt', icon: 'check-circle', variant: 'success',
+    { method: 'approve_as_executive', selfApproval: true, label: 'Executive duyệt', icon: 'check-circle', variant: 'success',
       when: (d) => d.approval_stage === 'Executive Review',
       args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
     { method: 'reject_approval',   label: 'Từ chối',            icon: 'x',  variant: 'danger',
@@ -33,10 +35,10 @@ export const ACTIONS = {
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'purchase_receipt' } },
     { method: 'submit_for_review',   label: 'Gửi duyệt (Optional)', icon: 'upload', variant: 'secondary',
       when: (d) => d.docstatus === 0 && (d.approval_stage === 'Draft' || !d.approval_stage) },
-    { method: 'approve_as_manager',  label: 'Manager duyệt',     icon: 'check',  variant: 'success',
+    { method: 'approve_as_manager', selfApproval: true,  label: 'Manager duyệt',     icon: 'check',  variant: 'success',
       when: (d) => d.docstatus === 0 && d.approval_stage === 'Manager Review',
       args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
-    { method: 'approve_as_executive', label: 'Executive duyệt',  icon: 'check-circle', variant: 'success',
+    { method: 'approve_as_executive', selfApproval: true, label: 'Executive duyệt',  icon: 'check-circle', variant: 'success',
       when: (d) => d.docstatus === 0 && d.approval_stage === 'Executive Review',
       args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
     { method: 'reject',              label: 'Từ chối',           icon: 'x',  variant: 'danger',
@@ -46,7 +48,7 @@ export const ACTIONS = {
 
   // === M2 Material Request — UC-07 ===
   'SC Material Request': [
-    { method: 'approve', label: 'Duyệt MR',  icon: 'check', variant: 'success',
+    { method: 'approve', selfApproval: true, label: 'Duyệt MR',  icon: 'check', variant: 'success',
       when: (d) => d.docstatus === 1 && (d.status === 'Pending' || !d.status) },
     { method: 'reject',  label: 'Từ chối',   icon: 'x', variant: 'danger',
       when: (d) => d.docstatus === 1 && (d.status === 'Pending' || !d.status),
@@ -110,7 +112,7 @@ export const ACTIONS = {
 
   // === M6 Transfer Request — UC-18 ===
   'SC Transfer Request': [
-    { method: 'make_stock_entry', label: 'Tạo phiếu chuyển kho', icon: 'truck', variant: 'primary',
+    { method: 'make_stock_entry', scopeWarehouse: 'from_warehouse', label: 'Xuất kho (tạo phiếu chuyển)', icon: 'truck', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' && !d.stock_entry,
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'result' } },
     { method: 'get_transfer_slip_data', label: 'Xem phiếu chuyển', icon: 'file', variant: 'secondary',

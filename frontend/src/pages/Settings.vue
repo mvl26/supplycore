@@ -64,7 +64,8 @@ async function load() {
     for (const f of r.fields) {
       if (LAYOUT.includes(f.fieldtype)) continue
       const v = r.doc[f.fieldname]
-      vals[f.fieldname] = f.fieldtype === 'Table' ? (v || []).map(x => ({ chuc_danh: x.chuc_danh, ho_ten: x.ho_ten, user: x.user }))
+      vals[f.fieldname] = f.fieldtype === 'Table MultiSelect' ? (v || []).map(x => x.document_type)
+        : f.fieldtype === 'Table' ? (v || []).map(x => ({ chuc_danh: x.chuc_danh, ho_ten: x.ho_ten, user: x.user }))
         : f.fieldtype === 'Check' ? (Number(v) ? 1 : 0) : (v ?? '')
     }
     form.value = vals
@@ -92,6 +93,12 @@ async function onLogo(e) {
   } catch (x) { toast.error(x.message) }
 }
 
+const msPick = ref('')
+function addMulti(fn) {
+  const v = (msPick.value || '').trim()
+  if (v && !form.value[fn].includes(v)) form.value[fn].push(v)
+  msPick.value = ''
+}
 const addSigner = () => form.value.signers.push({ chuc_danh: '', ho_ten: '', user: '' })
 const removeSigner = (i) => form.value.signers.splice(i, 1)
 
@@ -103,7 +110,10 @@ async function save() {
   saving.value = true
   try {
     const values = {}
-    for (const k of changed.value) values[k] = form.value[k]
+    for (const k of changed.value) {
+      const f = meta.value.fields.find(x => x.fieldname === k)
+      values[k] = f?.fieldtype === 'Table MultiSelect' ? form.value[k].map(v => ({ document_type: v })) : form.value[k]
+    }
     await call('supplycore.api.settings.save', { values })
     toast.success('Đã lưu cấu hình')
     await load()
@@ -156,7 +166,7 @@ onMounted(load)
 
         <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
           <template v-for="f in sec.fields" :key="f.fieldname">
-            <div v-if="visible(f)" :class="{ 'md:col-span-2': ['Table', 'Small Text'].includes(f.fieldtype) }">
+            <div v-if="visible(f)" :class="{ 'md:col-span-2': ['Table', 'Table MultiSelect', 'Small Text'].includes(f.fieldtype) }">
               <!-- Check = công tắc -->
               <label v-if="f.fieldtype === 'Check'" class="sc-switch-row">
                 <input type="checkbox" class="sc-switch" :checked="!!form[f.fieldname]" :disabled="isDisabled(f)"
@@ -166,6 +176,23 @@ onMounted(load)
                   <small v-if="f.description">{{ f.description }}</small>
                 </span>
               </label>
+
+              <!-- Danh sách loại chứng từ (Table MultiSelect) -->
+              <div v-else-if="f.fieldtype === 'Table MultiSelect'">
+                <div class="sc-label">{{ f.label }}</div>
+                <div class="flex flex-wrap gap-2 mb-2">
+                  <span v-for="v in form[f.fieldname]" :key="v" class="sc-pill b">
+                    {{ v }}
+                    <button v-if="!isDisabled(f)" :aria-label="`Bỏ ${v}`" @click="form[f.fieldname].splice(form[f.fieldname].indexOf(v), 1)">×</button>
+                  </span>
+                  <span v-if="!form[f.fieldname]?.length" class="text-[13px] text-sc-text-muted">Không có (mặc định)</span>
+                </div>
+                <div v-if="!isDisabled(f)" class="flex gap-2 max-w-md">
+                  <LinkAutocomplete v-model="msPick" :link-to="meta.fields.find(x => x.fieldname === f.fieldname).options === 'SC Self Approval Doctype' ? 'DocType' : f.options" />
+                  <button class="sc-btn-secondary" @click="addMulti(f.fieldname)">Thêm</button>
+                </div>
+                <p v-if="f.description" class="sc-help">{{ f.description }}</p>
+              </div>
 
               <!-- Bảng người ký -->
               <div v-else-if="f.fieldtype === 'Table'">

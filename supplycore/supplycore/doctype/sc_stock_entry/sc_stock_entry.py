@@ -82,6 +82,16 @@ class SCStockEntry(Document):
         self._enforce_fefo_rules()
         self._enforce_no_negative_stock()
 
+    def before_submit(self):
+        # F02-BR04: xuất/chuyển → người submit phải phụ trách kho xuất; nhập → kho nhập.
+        # (Bước "xác nhận nhận" riêng cho chuyển kho thuộc F28, dùng assert_warehouse_scope(to_warehouse).)
+        from supplycore.utils.scope import assert_warehouse_scope
+
+        if self.entry_type == "Material Receipt":
+            assert_warehouse_scope(self.to_warehouse, _("nhập kho"))
+        elif self.from_warehouse:
+            assert_warehouse_scope(self.from_warehouse, _("xuất kho"))
+
     def on_submit(self):
         self._post_stock_ledger()
         self._notify_linked_transfer_request("submit")

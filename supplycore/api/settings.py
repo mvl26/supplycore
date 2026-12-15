@@ -77,8 +77,9 @@ def save(values) -> dict:
             continue
         if df.fieldtype == "Table":
             doc.set(k, [])
+            child_fields = [d.fieldname for d in frappe.get_meta(df.options).fields]
             for row in v or []:
-                doc.append(k, {f: row.get(f) for f in ("chuc_danh", "ho_ten", "user")})
+                doc.append(k, {f: row.get(f) for f in child_fields})
         else:
             doc.set(k, v)
     doc.save()

@@ -36,6 +36,10 @@ class SCPaymentEntry(Document):
                 frappe.throw(_(
                     "SC-E-PE-MANAGER-REQUIRED: Submit PE yêu cầu role SupplyCore Manager"
                 ))
+        if self.approval_level in ("Manager", "Executive"):
+            from supplycore.utils.scope import assert_not_self_approval
+
+            assert_not_self_approval(self)  # F02-BR01: submit PE = duyệt chi
         # UC-25 ngoại lệ: bank balance warning (không block)
         self._check_bank_balance()
 

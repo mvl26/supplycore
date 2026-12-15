@@ -1,0 +1,170 @@
+{
+ "actions": [],
+ "autoname": "field:user",
+ "creation": "2026-12-15 14:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "full_name",
+  "column_break_user",
+  "valid_from",
+  "valid_to",
+  "section_warehouses",
+  "all_warehouses",
+  "warehouses",
+  "section_departments",
+  "all_departments",
+  "departments",
+  "section_item_groups",
+  "approval_item_groups",
+  "section_sync",
+  "synced_at",
+  "synced_summary"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Người dùng",
+   "options": "User",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "full_name",
+   "fieldtype": "Data",
+   "label": "Họ tên",
+   "fetch_from": "user.full_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_user",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "Hiệu lực từ"
+  },
+  {
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "label": "Hiệu lực đến",
+   "description": "Dùng cho người thay thế khi nghỉ phép. Hết hạn thì tác vụ hằng ngày xóa User Permission đã sinh."
+  },
+  {
+   "fieldname": "section_warehouses",
+   "fieldtype": "Section Break",
+   "label": "Kho"
+  },
+  {
+   "fieldname": "all_warehouses",
+   "fieldtype": "Check",
+   "label": "Mọi kho",
+   "default": "0",
+   "description": "Bật thì bỏ qua bảng kho"
+  },
+  {
+   "fieldname": "warehouses",
+   "fieldtype": "Table MultiSelect",
+   "label": "Kho được thao tác",
+   "options": "SC User Scope Warehouse",
+   "depends_on": "eval:!doc.all_warehouses"
+  },
+  {
+   "fieldname": "section_departments",
+   "fieldtype": "Section Break",
+   "label": "Khoa"
+  },
+  {
+   "fieldname": "all_departments",
+   "fieldtype": "Check",
+   "label": "Mọi khoa",
+   "default": "0"
+  },
+  {
+   "fieldname": "departments",
+   "fieldtype": "Table MultiSelect",
+   "label": "Khoa",
+   "options": "SC User Scope Department",
+   "depends_on": "eval:!doc.all_departments",
+   "description": "Kho thuộc khoa (SC Warehouse.department) tự vào phạm vi kho"
+  },
+  {
+   "fieldname": "section_item_groups",
+   "fieldtype": "Section Break",
+   "label": "Nhóm hàng được duyệt"
+  },
+  {
+   "fieldname": "approval_item_groups",
+   "fieldtype": "Table MultiSelect",
+   "label": "Nhóm hàng được duyệt",
+   "options": "SC User Scope Item Group",
+   "description": "Rỗng = mọi nhóm. Chỉ áp cho bước duyệt (F03), không lọc danh sách."
+  },
+  {
+   "fieldname": "section_sync",
+   "fieldtype": "Section Break",
+   "label": "Đồng bộ",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "synced_at",
+   "fieldtype": "Datetime",
+   "label": "Đồng bộ User Permission lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "synced_summary",
+   "fieldtype": "Small Text",
+   "label": "Kết quả đồng bộ",
+   "read_only": 1
+  }
+ ],
+ "modified": "2026-12-15 14:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC User Scope",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "SupplyCore Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "All",
+   "read": 1,
+   "if_owner": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "full_name",
+ "track_changes": 1
+}

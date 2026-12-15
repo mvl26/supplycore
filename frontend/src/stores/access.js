@@ -12,6 +12,7 @@ const EMPTY = {
   modules: {},      // {m0: true, m1: false, ...}
   features: {},     // {data_io: true, users: false, ...}
   doctypes: {},     // {'SC Item': {read:1, write:1, create:1, submit:0, ...}}
+  scope: null,      // F02: {warehouses: [..]|null, departments: [..]|null, missing_warehouse: 0|1}
 }
 
 export const useAccessStore = defineStore('access', {
@@ -47,6 +48,7 @@ export const useAccessStore = defineStore('access', {
         this.is_admin = data.is_admin || 0
         this.modules = data.modules || {}
         this.features = data.features || {}
+        this.scope = data.scope || null
         this.doctypes = data.doctypes || {}
         this.loaded = true
       } catch (e) {

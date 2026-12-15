@@ -61,6 +61,9 @@ class SCMaterialRequest(Document):
 
     @frappe.whitelist()
     def approve(self):
+        from supplycore.utils.scope import assert_not_self_approval
+
+        assert_not_self_approval(self)  # F02-BR01
         if self.docstatus != 1:
             frappe.throw(_("Phải submit trước khi duyệt"))
         if self.status != "Pending":

@@ -322,7 +322,96 @@ def _user_to_row(u: dict) -> dict:
         "creation": u.get("creation"),
         "roles": [r["role"] for r in roles],
         "sc_roles": [r["role"] for r in roles if r["role"] in ROLE_GUIDE],
+        "scope": _scope_label(u["name"]),
     }
+
+
+# ---------------------------------------------------------------------------
+# F02: Phạm vi kho / khoa / nhóm hàng (SC User Scope)
+# ---------------------------------------------------------------------------
+SCOPE_DT = "SC User Scope"
+
+
+def _scope_label(user: str) -> str:
+    """Tóm tắt phạm vi cho cột "Phạm vi" trên danh sách user."""
+    if user == "Administrator":
+        return "Toàn quyền"
+    if not frappe.db.exists(SCOPE_DT, user):
+        return "Chưa gán"
+    s = frappe.db.get_value(SCOPE_DT, user, ["all_warehouses", "all_departments", "valid_to"], as_dict=True)
+    nw = frappe.db.count("SC User Scope Warehouse", {"parent": user, "parenttype": SCOPE_DT})
+    nd = frappe.db.count("SC User Scope Department", {"parent": user, "parenttype": SCOPE_DT})
+    wh = "mọi kho" if s.all_warehouses else f"{nw} kho"
+    dp = "mọi khoa" if s.all_departments else f"{nd} khoa"
+    out = f"{wh} · {dp}"
+    if s.valid_to:
+        out += f" · đến {frappe.utils.formatdate(s.valid_to, 'dd/MM/yyyy')}"
+    return out
+
+
+@frappe.whitelist()
+def scope_options() -> dict:
+    """Danh sách kho, khoa, nhóm hàng để chọn phạm vi."""
+    _require_user_admin()
+    return {
+        "warehouses": frappe.get_all("SC Warehouse", filters={"is_group": 0, "disabled": 0},
+                                     fields=["name", "warehouse_name", "warehouse_type", "department"],
+                                     order_by="warehouse_name asc"),
+        "departments": frappe.get_all("SC Department", filters={"disabled": 0} if frappe.get_meta("SC Department").has_field("disabled") else {},
+                                      fields=["name"], order_by="name asc"),
+        "item_groups": frappe.get_all("SC Item Group", fields=["name", "is_group"], order_by="lft asc"
+                                      if frappe.get_meta("SC Item Group").has_field("lft") else "name asc"),
+    }
+
+
+@frappe.whitelist()
+def get_scope(name: str) -> dict:
+    _require_user_admin()
+    if not frappe.db.exists(SCOPE_DT, name):
+        from supplycore.utils.scope import ALL_SCOPE_DEFAULT_ROLES
+
+        default_all = int(bool(set(frappe.get_roles(name)) & ALL_SCOPE_DEFAULT_ROLES))  # BR05
+        return {"exists": 0, "user": name, "all_warehouses": default_all, "all_departments": default_all,
+                "warehouses": [], "departments": [], "approval_item_groups": [], "valid_from": None, "valid_to": None}
+    d = frappe.get_doc(SCOPE_DT, name)
+    return {
+        "exists": 1, "user": name,
+        "all_warehouses": d.all_warehouses, "all_departments": d.all_departments,
+        "warehouses": [r.warehouse for r in d.warehouses], "departments": [r.department for r in d.departments],
+        "approval_item_groups": [r.item_group for r in d.approval_item_groups],
+        "valid_from": d.valid_from, "valid_to": d.valid_to,
+        "synced_at": d.synced_at, "synced_summary": d.synced_summary,
+    }
+
+
+@frappe.whitelist(methods=["POST"])
+def save_scope(name: str, scope) -> dict:
+    """Lưu SC User Scope → controller đồng bộ User Permission + xóa cache quyền."""
+    _require_user_admin()
+    scope = frappe.parse_json(scope) or {}
+    if not frappe.db.exists("User", name):
+        frappe.throw(_("User không tồn tại"))
+    doc = frappe.get_doc(SCOPE_DT, name) if frappe.db.exists(SCOPE_DT, name) else frappe.new_doc(SCOPE_DT)
+    doc.user = name
+    doc.all_warehouses = cint(scope.get("all_warehouses"))
+    doc.all_departments = cint(scope.get("all_departments"))
+    doc.valid_from = scope.get("valid_from") or None
+    doc.valid_to = scope.get("valid_to") or None
+    doc.set("warehouses", [{"warehouse": w} for w in scope.get("warehouses") or []])
+    doc.set("departments", [{"department": d} for d in scope.get("departments") or []])
+    doc.set("approval_item_groups", [{"item_group": g} for g in scope.get("approval_item_groups") or []])
+    doc.save()
+    return get_scope(name)
+
+
+@frappe.whitelist()
+def my_scope() -> dict:
+    """Mọi người: xem phạm vi của mình."""
+    from supplycore.utils.scope import user_scope_summary
+
+    out = user_scope_summary()
+    out["label"] = _scope_label(frappe.session.user)
+    return out
 
 
 @frappe.whitelist()

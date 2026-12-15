@@ -128,6 +128,11 @@ def menu() -> dict:
     features["bhyt"] = has_bhyt()
     features["procurement_law"] = apply_procurement_law()
 
+    # F02: phạm vi kho/khoa của user (None = mọi) + cờ E1 "chưa được phân kho"
+    from supplycore.utils.scope import user_scope_summary
+
+    scope = user_scope_summary(user)
+
     # Doctype perms — batch
     doctypes: dict[str, dict] = {}
     for dt in TRACKED_DOCTYPES:
@@ -152,6 +157,7 @@ def menu() -> dict:
                              "cancel": 0, "delete": 0, "is_submittable": 0}
 
     return {
+        "scope": scope,
         "user": user,
         "roles": sorted(user_roles),
         "is_admin": int(is_admin),

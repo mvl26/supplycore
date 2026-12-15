@@ -113,7 +113,12 @@ def get_executive_dashboard(period: str = "this_month",
             "SC-E-DSH-INVALID-WAREHOUSE: Warehouse {0} không tồn tại"
         ).format(warehouse))
 
-    key = _cache_key("exec", {"p": period, "wh": warehouse, "d": department})
+    # F02-BR03: số liệu kho chỉ trong phạm vi người dùng; cache tách theo phạm vi
+    from supplycore.utils.scope import allowed_warehouses
+
+    scope_whs = allowed_warehouses()
+    key = _cache_key("exec", {"p": period, "wh": warehouse, "d": department,
+                              "scope": sorted(scope_whs) if scope_whs is not None else None})
     if not int(force_refresh or 0):
         cached = _cache_get(key)
         if cached:
@@ -134,6 +139,9 @@ def get_executive_dashboard(period: str = "this_month",
         effective_whs = [warehouse]
     elif dept_whs:
         effective_whs = dept_whs
+    if scope_whs is not None:
+        base = effective_whs if effective_whs is not None else scope_whs
+        effective_whs = [w for w in base if w in scope_whs]
 
     # ---- 1. Stock value: SUM(qty × valuation_rate) hiện tại ----
     if effective_whs is not None:
@@ -167,9 +175,10 @@ def get_executive_dashboard(period: str = "this_month",
     """)[0][0])
 
     # ---- 4. Pending POs ----
-    pending_pos = frappe.db.count("SC Purchase Order",
-        {"docstatus": 1, "status": ["in",
-            ["Approved", "Sent to Supplier", "Partially Received"]]})
+    po_filters = {"docstatus": 1, "status": ["in", ["Approved", "Sent to Supplier", "Partially Received"]]}
+    if effective_whs is not None:
+        po_filters["to_warehouse"] = ["in", effective_whs or ["__none__"]]
+    pending_pos = frappe.db.count("SC Purchase Order", po_filters)
 
     # ---- 5. Expiring soon ≤30 days ----
     if effective_whs is not None:
@@ -206,13 +215,17 @@ def get_executive_dashboard(period: str = "this_month",
         """)[0][0])
 
     # ---- 6. Low stock items ----
-    low_stock = flt(frappe.db.sql("""
+    wh_join = ""
+    if effective_whs is not None:
+        wh_join = (" AND sle.warehouse IN (" + ", ".join(frappe.db.escape(w) for w in effective_whs) + ")"
+                   if effective_whs else " AND 1=0")
+    low_stock = flt(frappe.db.sql(f"""
         SELECT COUNT(*) FROM (
             SELECT i.name, COALESCE(SUM(sle.qty_change), 0) AS qty,
                    i.safety_stock
             FROM `tabSC Item` i
             LEFT JOIN `tabSC Stock Ledger Entry` sle
-                ON sle.item = i.name AND sle.is_cancelled = 0
+                ON sle.item = i.name AND sle.is_cancelled = 0{wh_join}
             WHERE i.disabled = 0 AND i.is_stock_item = 1
               AND i.safety_stock > 0
             GROUP BY i.name
@@ -229,12 +242,13 @@ def get_executive_dashboard(period: str = "this_month",
     """)[0][0])
 
     # ---- 8. UC-32: PO overdue (schedule_date < today, not fully received) ----
-    po_overdue_count = flt(frappe.db.sql("""
+    po_wh = wh_join.replace("sle.warehouse", "to_warehouse")
+    po_overdue_count = flt(frappe.db.sql(f"""
         SELECT COUNT(*) FROM `tabSC Purchase Order`
         WHERE docstatus = 1
           AND status IN ('Approved', 'Sent to Supplier', 'Partially Received')
           AND schedule_date IS NOT NULL
-          AND schedule_date < CURDATE()
+          AND schedule_date < CURDATE(){po_wh}
     """)[0][0])
 
     # ---- Top 10 items by consumption value ----

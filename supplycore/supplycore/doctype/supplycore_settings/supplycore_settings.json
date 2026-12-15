@@ -69,6 +69,8 @@
   "section_signers",
   "signers",
   "tab_system",
+  "section_approval",
+  "self_approval_doctypes",
   "section_alerts",
   "email_alert_recipients",
   "audit_log_retention_days",
@@ -343,6 +345,7 @@
    "reqd": 1
   },
   {
+   "ignore_user_permissions": 1,
    "fieldname": "default_warehouse",
    "fieldtype": "Link",
    "options": "SC Warehouse",
@@ -483,6 +486,18 @@
    "fieldname": "tab_system",
    "fieldtype": "Tab Break",
    "label": "Hệ thống"
+  },
+  {
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "fieldname": "self_approval_doctypes",
+   "fieldtype": "Table MultiSelect",
+   "label": "Cho phép người lập tự duyệt",
+   "options": "SC Self Approval Doctype",
+   "description": "Mặc định để trống: người lập không được tự duyệt chứng từ của mình (F02-BR01). Chỉ thêm khi đơn vị có quy định cho phép."
   },
   {
    "fieldname": "section_alerts",

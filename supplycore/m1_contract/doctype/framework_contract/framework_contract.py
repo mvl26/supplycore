@@ -176,6 +176,9 @@ class FrameworkContract(Document):
     def approve_as_manager(self, comment: str = None):
         """Bước 6 mid: Manager Review → Executive Review (nếu ≥ threshold) | Approved (nếu < threshold)."""
         _require_role("SupplyCore Manager")
+        from supplycore.utils.scope import assert_not_self_approval
+
+        assert_not_self_approval(self)  # F02-BR01
         if self.approval_stage != "Manager Review":
             frappe.throw(_("FC chưa ở stage Manager Review (hiện: {0})").format(self.approval_stage),
                           title="SC-E-FC-STAGE")
@@ -193,6 +196,9 @@ class FrameworkContract(Document):
     def approve_as_executive(self, comment: str = None):
         """Bước 6 final: Executive Review → Approved."""
         _require_role("SupplyCore Executive")
+        from supplycore.utils.scope import assert_not_self_approval
+
+        assert_not_self_approval(self)  # F02-BR01
         if self.approval_stage != "Executive Review":
             frappe.throw(_("FC chưa ở stage Executive Review (hiện: {0})").format(self.approval_stage),
                           title="SC-E-FC-STAGE")
@@ -275,6 +281,9 @@ class FrameworkContract(Document):
     @frappe.whitelist()
     def approve_renewal(self, row_idx: int, comment: str = None):
         """Manager (hoặc Executive nếu ≥ threshold) duyệt 1 renewal request Pending."""
+        from supplycore.utils.scope import assert_not_self_approval
+
+        assert_not_self_approval(self)  # F02-BR01
         idx = int(row_idx)
         target = None
         for r in (self.renewal_history or []):

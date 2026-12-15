@@ -208,6 +208,11 @@ watch(() => route.fullPath, () => { sidebarOpen.value = false })
 
       <!-- ============ Nội dung ============ -->
       <main class="sc-main">
+        <!-- F02-E1: thủ kho chưa được phân kho -->
+        <div v-if="access.scope?.missing_warehouse" class="sc-e1" role="alert">
+          <Icon name="alert-triangle" :size="18" />
+          <span><b>Chưa được phân kho, liên hệ quản trị.</b> Danh sách và số liệu kho sẽ trống cho tới khi được gán kho.</span>
+        </div>
         <slot />
       </main>
     </div>
@@ -305,6 +310,7 @@ html.dark .sc-side a.on :deep(.sc-icon) { color: rgb(var(--c-royal-light)); }
 .sc-side a:focus-visible { outline: 2px solid rgb(var(--c-royal)); outline-offset: 1px; }
 .sc-side .cnt { margin-left: auto; font-size: 11px; background: rgb(var(--c-danger) / .12); color: rgb(var(--c-danger)); border-radius: 10px; padding: 0 7px; font-weight: 600; }
 .sc-side-ver { margin-top: auto; display: flex; align-items: center; gap: 6px; padding: 12px 10px 0; font-size: 11px; color: rgb(var(--c-text-muted)); background: none; border: 0; }
+.sc-e1 { display: flex; gap: 10px; align-items: center; padding: 12px 16px; margin-bottom: 16px; border-radius: 10px; background: rgb(var(--c-warning) / .12); color: rgb(var(--c-warning)); font-size: 14px; }
 .sc-main { padding: 20px 24px 64px; max-width: 1400px; width: 100%; min-width: 0; }
 
 /* nút menu + nền mờ chỉ dùng dưới 900px */

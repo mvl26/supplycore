@@ -19,6 +19,9 @@ doctype_js = {}
 # Document Events — chỉ trên SC* DocTypes (không còn target ERPNext)
 # ---------------------------------------------------------------------------
 doc_events = {
+    "SC Warehouse": {
+        "on_update": "supplycore.utils.scope.on_warehouse_update",  # F02-BR02
+    },
     "SC Purchase Receipt": {
         # Logic auto QI + SLE đã nằm trong sc_purchase_receipt.py controller
     },
@@ -50,6 +53,7 @@ scheduler_events = {
         "supplycore.m11_dashboard.tasks.send_daily_kpi",
         "supplycore.m11_dashboard.tasks.auto_resolve_alerts",
         "supplycore.m11_dashboard.tasks.escalate_overdue_alerts",
+        "supplycore.utils.scope.daily_sync_scopes",  # F02-E2: phạm vi hết hạn
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",
@@ -80,12 +84,13 @@ website_redirects = [
 # ---------------------------------------------------------------------------
 # Permission hooks (target SC*)
 # ---------------------------------------------------------------------------
-permission_query_conditions = {
-    "SC Stock Entry": "supplycore.utils.permissions.stock_entry_query",
-}
-has_permission = {
-    "Patient Dispensing": "supplycore.utils.permissions.dispensing_perm",
-}
+# F02: chứng từ nhiều phía — thấy nếu kho xuất HOẶC kho nhận / khoa thuộc phạm vi (BR04).
+# Các field kho/khoa của những doctype này đặt ignore_user_permissions để Frappe không AND chúng.
+_MULTI_SIDE = ("SC Stock Entry", "SC Transfer Request", "SC Dispensing Request", "SC Material Request")
+permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for dt in _MULTI_SIDE}
+permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"
+has_permission = {dt: "supplycore.utils.scope.multi_side_has_permission" for dt in _MULTI_SIDE}
+has_permission["SC User Scope"] = "supplycore.utils.scope.scope_has_permission"
 
 # ---------------------------------------------------------------------------
 # Fixtures

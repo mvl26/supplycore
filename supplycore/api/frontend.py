@@ -1,13 +1,31 @@
 """Backend API cho SupplyCore SPA frontend.
 
 Frappe v15 strict field whitelist trên /api/resource/<dt> chặn nhiều custom
-fields. Frontend cần linh hoạt query bất kỳ field nào — wrap qua đây với
-frappe.db.get_all (bypass field validation, nhưng vẫn check role permissions).
+fields. Frontend cần linh hoạt query bất kỳ field nào — wrap qua đây.
+
+F02-BR03: đọc theo người dùng dùng frappe.get_list (áp quyền vai trò + User Permission
+theo kho/khoa + điều kiện phạm vi chứng từ nhiều phía); SQL thô thêm điều kiện
+supplycore.utils.scope.warehouse_condition.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import flt
+
+from supplycore.utils.scope import has_warehouse_link, scope_missing, warehouse_condition
+
+
+def _scoped_list(doctype, **kwargs):
+    """frappe.get_list (có quyền); không có quyền đọc doctype đó → []."""
+    try:
+        return frappe.get_list(doctype, **kwargs)
+    except frappe.PermissionError:
+        return []
+
+
+def _e1_empty(doctype) -> bool:
+    """F02-E1: thủ kho chưa được phân kho → danh sách dữ liệu kho trống."""
+    return scope_missing() and has_warehouse_link(doctype)
 
 
 @frappe.whitelist()
@@ -30,19 +48,22 @@ def list_docs(doctype, fields=None, filters=None, order_by=None, limit=20, start
 
     fields = fields or ["name"]
     filters = filters or {}
+    if _e1_empty(doctype):
+        return []
 
     try:
         kwargs = dict(
             fields=fields,
             filters=filters,
             order_by=order_by or "modified desc",
-            limit=int(limit) if limit else None,
-            start=int(start) if start else 0,
-            ignore_permissions=False,
+            limit_page_length=int(limit) if limit else 0,
+            limit_start=int(start) if start else 0,
         )
         if or_filters:
             kwargs["or_filters"] = or_filters
-        return frappe.db.get_all(doctype, **kwargs)
+        return frappe.get_list(doctype, **kwargs)
+    except frappe.PermissionError:
+        raise
     except Exception as e:
         frappe.log_error(message=f"list_docs({doctype}): {e}", title="frontend.list_docs")
         frappe.throw(_("Lỗi truy vấn {0}: {1}").format(doctype, str(e)[:200]))
@@ -93,7 +114,10 @@ def count_docs(doctype, filters=None):
     import json
     if isinstance(filters, str):
         filters = json.loads(filters)
-    return frappe.db.count(doctype, filters=filters or {})
+    if _e1_empty(doctype):
+        return 0
+    rows = frappe.get_list(doctype, filters=filters or {}, fields=["count(*) as n"], limit_page_length=0, order_by=None)
+    return int(rows[0].n) if rows else 0
 
 
 @frappe.whitelist()
@@ -142,7 +166,7 @@ def related_docs(doctype, name):
         frappe.throw(_("Không có quyền đọc {0}").format(doctype), frappe.PermissionError)
 
     if doctype == "Framework Contract":
-        out["purchase_orders"] = frappe.db.get_all("SC Purchase Order",
+        out["purchase_orders"] = _scoped_list("SC Purchase Order",
             filters={"framework_contract": name},
             fields=["name", "transaction_date", "supplier", "grand_total", "status", "docstatus"],
             order_by="transaction_date desc", limit=20)
@@ -151,13 +175,13 @@ def related_docs(doctype, name):
         out["material_requests"] = frappe.db.get_all("SC Material Request Item",
             filters={"po": name} if frappe.db.has_column("SC Material Request Item", "po") else {},
             fields=["parent"], limit=10) if frappe.db.has_column("SC Material Request Item", "po") else []
-        out["purchase_receipts"] = frappe.db.get_all("SC Purchase Receipt",
+        out["purchase_receipts"] = _scoped_list("SC Purchase Receipt",
             filters={"purchase_order": name},
             fields=["name", "posting_date", "supplier", "is_return", "qc_status", "docstatus"],
             order_by="posting_date desc", limit=20)
 
     elif doctype == "SC Purchase Receipt":
-        out["quality_inspections"] = frappe.db.get_all("SC Quality Inspection",
+        out["quality_inspections"] = _scoped_list("SC Quality Inspection",
             filters={"purchase_receipt": name},
             fields=["name", "inspection_date", "item", "supplier", "batch", "overall_status", "docstatus"],
             order_by="inspection_date desc", limit=50)
@@ -168,7 +192,7 @@ def related_docs(doctype, name):
             LEFT JOIN `tabSC Batch` b ON b.name = pri.batch_no
             WHERE pri.parent = %s AND pri.batch_no IS NOT NULL
         """, name, as_dict=True)
-        out["purchase_invoices"] = frappe.db.get_all("SC Purchase Invoice",
+        out["purchase_invoices"] = _scoped_list("SC Purchase Invoice",
             filters={"purchase_receipt": name},
             fields=["name", "invoice_date", "supplier", "grand_total", "outstanding_amount", "status", "docstatus"],
             limit=10)
@@ -178,7 +202,7 @@ def related_docs(doctype, name):
         pass
 
     elif doctype == "SC Item":
-        out["batches"] = frappe.db.get_all("SC Batch",
+        out["batches"] = _scoped_list("SC Batch",
             filters={"item": name, "disabled": 0},
             fields=["name", "supplier", "supplier_batch_no", "manufacturing_date",
                      "expiry_date", "qc_status", "blocked"],
@@ -188,54 +212,54 @@ def related_docs(doctype, name):
             SELECT warehouse, COALESCE(SUM(qty_change), 0) AS qty,
                    COALESCE(SUM(qty_change * valuation_rate), 0) AS value
             FROM `tabSC Stock Ledger Entry`
-            WHERE item = %s AND is_cancelled = 0
+            WHERE item = %s AND is_cancelled = 0{wh}
             GROUP BY warehouse
             HAVING qty > 0
             ORDER BY qty DESC
-        """, name, as_dict=True)
-        out["recent_movements"] = frappe.db.get_all("SC Stock Ledger Entry",
+        """.replace("{wh}", warehouse_condition("warehouse")), name, as_dict=True)
+        out["recent_movements"] = _scoped_list("SC Stock Ledger Entry",
             filters={"item": name, "is_cancelled": 0},
             fields=["name", "posting_date", "warehouse", "batch", "qty_change",
                      "balance_qty", "voucher_type", "voucher_no"],
             order_by="creation desc", limit=20)
 
     elif doctype == "SC Batch":
-        out["movements"] = frappe.db.get_all("SC Stock Ledger Entry",
+        out["movements"] = _scoped_list("SC Stock Ledger Entry",
             filters={"batch": name, "is_cancelled": 0},
             fields=["name", "posting_date", "warehouse", "qty_change", "balance_qty",
                      "voucher_type", "voucher_no"],
             order_by="creation desc", limit=50)
-        out["recalls"] = frappe.db.get_all("SC Recall Notice",
+        out["recalls"] = _scoped_list("SC Recall Notice",
             filters={"batch_no": name},
             fields=["name", "recall_date", "severity", "status", "docstatus"],
             limit=5)
         out["stock_balance"] = frappe.db.sql("""
             SELECT warehouse, COALESCE(SUM(qty_change), 0) AS qty
             FROM `tabSC Stock Ledger Entry`
-            WHERE batch = %s AND is_cancelled = 0
+            WHERE batch = %s AND is_cancelled = 0{wh}
             GROUP BY warehouse
             HAVING qty > 0
-        """, name, as_dict=True)
+        """.replace("{wh}", warehouse_condition("warehouse")), name, as_dict=True)
 
     elif doctype == "SC Patient":
-        out["dispensings"] = frappe.db.get_all("SC Patient Dispensing",
+        out["dispensings"] = _scoped_list("SC Patient Dispensing",
             filters={"patient": name, "docstatus": 1},
             fields=["name", "dispensing_date", "ward", "total_cost", "patient_pays"],
             order_by="dispensing_date desc", limit=20)
 
     elif doctype == "SC Dispensing Request":
-        out["patient_dispensings"] = frappe.db.get_all("SC Patient Dispensing",
+        out["patient_dispensings"] = _scoped_list("SC Patient Dispensing",
             filters={"dispensing_request": name},
             fields=["name", "dispensing_date", "patient", "patient_name", "total_cost"],
             limit=10)
 
     elif doctype == "SC Supplier":
-        out["framework_contracts"] = frappe.db.get_all("Framework Contract",
+        out["framework_contracts"] = _scoped_list("Framework Contract",
             filters={"supplier": name},
             fields=["name", "contract_number", "valid_from", "valid_to", "total_value",
                      "remaining_value", "status"],
             limit=20)
-        out["purchase_orders"] = frappe.db.get_all("SC Purchase Order",
+        out["purchase_orders"] = _scoped_list("SC Purchase Order",
             filters={"supplier": name, "docstatus": 1},
             fields=["name", "transaction_date", "grand_total", "status"],
             order_by="transaction_date desc", limit=10)
@@ -255,7 +279,7 @@ def related_docs(doctype, name):
             HAVING qty > 0
             ORDER BY value DESC LIMIT 30
         """, name, as_dict=True)
-        out["recent_movements"] = frappe.db.get_all("SC Stock Ledger Entry",
+        out["recent_movements"] = _scoped_list("SC Stock Ledger Entry",
             filters={"warehouse": name, "is_cancelled": 0},
             fields=["name", "posting_date", "item", "batch", "qty_change",
                      "voucher_type", "voucher_no"],
@@ -273,8 +297,8 @@ def related_docs(doctype, name):
 
 @frappe.whitelist()
 def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
-    """UC-16: tồn kho per item/warehouse/batch. Aggregate SLE."""
-    conds = ["sle.is_cancelled = 0"]
+    """UC-16: tồn kho per item/warehouse/batch. Aggregate SLE. F02: chỉ kho trong phạm vi."""
+    conds = ["sle.is_cancelled = 0" + warehouse_condition("sle.warehouse")]
     params = {}
     if item:
         conds.append("sle.item = %(item)s"); params["item"] = item
@@ -318,10 +342,10 @@ def items_in_warehouse(warehouse=None):
     Trả list[str] mã item; rỗng nếu kho không truyền hoặc không có tồn."""
     if not warehouse:
         return []
-    rows = frappe.db.sql("""
+    rows = frappe.db.sql(f"""
         SELECT sle.item
         FROM `tabSC Stock Ledger Entry` sle
-        WHERE sle.warehouse = %(wh)s AND sle.is_cancelled = 0
+        WHERE sle.warehouse = %(wh)s AND sle.is_cancelled = 0{warehouse_condition("sle.warehouse")}
         GROUP BY sle.item
         HAVING COALESCE(SUM(sle.qty_change), 0) > 0
     """, {"wh": warehouse})
@@ -335,7 +359,7 @@ def warehouse_stock_for_item(warehouse, item=None):
     """
     if not warehouse:
         return []
-    conds = ["sle.warehouse = %(wh)s", "sle.is_cancelled = 0"]
+    conds = ["sle.warehouse = %(wh)s", "sle.is_cancelled = 0" + warehouse_condition("sle.warehouse")]
     params = {"wh": warehouse}
     if item:
         conds.append("sle.item = %(item)s")
@@ -447,7 +471,7 @@ def pending_putaway(warehouse=None, limit=50):
     """List SLE recent (PR/SE Material Receipt) chưa có bin_location.
     UC: phiếu xếp hàng lên kệ.
     """
-    conds = ["sle.qty_change > 0", "sle.is_cancelled = 0",
+    conds = ["sle.qty_change > 0", "sle.is_cancelled = 0" + warehouse_condition("sle.warehouse"),
               "(sle.bin_location IS NULL OR sle.bin_location = '')",
               "sle.voucher_type IN ('SC Purchase Receipt', 'SC Stock Entry')"]
     params = {}
@@ -597,7 +621,7 @@ def bins_for_warehouse(warehouse=None):
     """List bins. Nếu warehouse=None → trả tất cả bins kèm warehouse
     để frontend có thể group + lọc theo từng row Putaway."""
     filters = {"warehouse": warehouse} if warehouse else {}
-    return frappe.db.get_all("Bin Location",
+    return _scoped_list("Bin Location",
         filters=filters,
         fields=["name", "bin_code", "warehouse"],
         order_by="warehouse asc, bin_code asc", limit=500)
@@ -605,8 +629,8 @@ def bins_for_warehouse(warehouse=None):
 
 @frappe.whitelist()
 def warehouse_summary():
-    """Liệt kê tất cả warehouse + tổng SL + tổng giá trị + số items."""
-    return frappe.db.sql("""
+    """Liệt kê warehouse trong phạm vi + tổng SL + tổng giá trị + số items."""
+    return frappe.db.sql(f"""
         SELECT
             w.name AS name,
             w.warehouse_name,
@@ -619,7 +643,7 @@ def warehouse_summary():
         FROM `tabSC Warehouse` w
         LEFT JOIN `tabSC Stock Ledger Entry` sle
             ON sle.warehouse = w.name AND sle.is_cancelled = 0
-        WHERE w.is_group = 0 AND w.disabled = 0
+        WHERE w.is_group = 0 AND w.disabled = 0{warehouse_condition("w.name")}
         GROUP BY w.name
         ORDER BY total_value DESC
     """, as_dict=True)

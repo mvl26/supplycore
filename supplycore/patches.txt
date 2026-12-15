@@ -24,3 +24,4 @@ supplycore.patches.v0_4.cleanup_test_data
 supplycore.patches.v0_5.cleanup_test_data_v3
 supplycore.patches.v0_5.backfill_bin_status
 supplycore.patches.v0_6.f01_settings_switches
+supplycore.patches.v0_6.f02_initial_user_scope

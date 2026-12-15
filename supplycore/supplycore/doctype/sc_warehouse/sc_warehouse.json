@@ -23,9 +23,9 @@
   {"fieldname": "disabled", "fieldtype": "Check", "label": "Disabled", "default": "0", "in_standard_filter": 1},
 
   {"fieldname": "section_hierarchy", "fieldtype": "Section Break", "label": "Phân cấp"},
-  {"fieldname": "parent_warehouse", "fieldtype": "Link", "options": "SC Warehouse", "label": "Kho cha", "search_index": 1, "in_list_view": 1,
+  {"fieldname": "parent_warehouse", "ignore_user_permissions": 1, "fieldtype": "Link", "options": "SC Warehouse", "label": "Kho cha", "search_index": 1, "in_list_view": 1,
    "description": "Cấu trúc 3 tầng: Kho tổng → Kho con → Kho khoa phòng"},
-  {"fieldname": "department", "fieldtype": "Link", "options": "SC Department", "label": "Khoa phòng",
+  {"fieldname": "department", "ignore_user_permissions": 1, "fieldtype": "Link", "options": "SC Department", "label": "Khoa phòng",
    "description": "Set nếu warehouse_type=Department"},
 
   {"fieldname": "section_map", "fieldtype": "Section Break", "label": "Bản đồ khuôn viên & Sơ đồ kho", "collapsible": 1},
