@@ -45,6 +45,17 @@
   "sent_to_supplier_at",
   "supplier_confirmation_received",
   "last_reminder_sent_at",
+  "sc_section_dispatch",
+  "sc_sent_to",
+  "sc_supplier_ack",
+  "sc_ack_on",
+  "sc_ack_source",
+  "sc_cb_dispatch",
+  "sc_promised_date",
+  "sc_ack_note",
+  "sc_ack_token",
+  "sc_ack_token_expires",
+  "sc_mr_links",
   "attachments",
   "section_approval",
   "approval_status",
@@ -372,6 +383,95 @@
    "read_only": 1,
    "no_copy": 1,
    "description": "Có dòng dùng tùy chọn mua thêm hoặc mua khẩn cấp (F17-E1, E3)"
+  },
+  {
+   "fieldname": "sc_section_dispatch",
+   "fieldtype": "Section Break",
+   "label": "Gửi đơn và phản hồi NCC (F19)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "sc_sent_to",
+   "fieldtype": "Data",
+   "label": "Gửi tới email",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_supplier_ack",
+   "fieldtype": "Select",
+   "label": "Phản hồi NCC",
+   "options": "Chưa phản hồi\nXác nhận đủ\nXác nhận một phần\nTừ chối",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_ack_on",
+   "fieldtype": "Datetime",
+   "label": "Phản hồi lúc",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_ack_source",
+   "fieldtype": "Select",
+   "label": "Nguồn phản hồi",
+   "options": "\nNCC qua link\nĐiện thoại\nEmail\nKhác",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_cb_dispatch",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sc_promised_date",
+   "fieldtype": "Date",
+   "label": "Ngày giao dự kiến (sớm nhất)",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sc_ack_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú NCC",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_ack_token",
+   "fieldtype": "Data",
+   "label": "Token xác nhận",
+   "hidden": 1,
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_ack_token_expires",
+   "fieldtype": "Datetime",
+   "label": "Token hết hạn",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_mr_links",
+   "fieldtype": "Table",
+   "label": "Liên kết đề nghị mua",
+   "options": "SC PO Request Link",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [
@@ -441,7 +541,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:21:20",
+ "modified": "2026-12-15 14:39:56",
  "module": "Supplycore",
  "name": "SC Purchase Order",
  "sort_field": "modified",

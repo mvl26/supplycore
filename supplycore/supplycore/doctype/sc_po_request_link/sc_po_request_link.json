@@ -1,0 +1,73 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:39:56",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "po_item",
+  "item",
+  "material_request",
+  "mr_item",
+  "qty",
+  "released_qty"
+ ],
+ "fields": [
+  {
+   "fieldname": "po_item",
+   "fieldtype": "Data",
+   "label": "Dòng PO",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "material_request",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Đề nghị mua",
+   "options": "SC Material Request",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mr_item",
+   "fieldtype": "Data",
+   "label": "Dòng đề nghị",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 2,
+   "fieldname": "released_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL đã trả lại (đóng phần còn lại)",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:39:56",
+ "modified_by": "Administrator",
+ "module": "SupplyCore",
+ "name": "SC PO Request Link",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -140,6 +140,7 @@ export const FORM_SCHEMAS = {
       ]},
       { title: 'Liên hệ', fields: [
         { name: 'email_id', label: 'Email', type: 'Data', required: true },
+        { name: 'sc_order_email', label: 'Email nhận đơn hàng', type: 'Data', hint: 'Nhiều email cách nhau dấu phẩy; trống thì gửi Email chung' },
         { name: 'mobile_no', label: 'Điện thoại', type: 'Data', required: true },
         { name: 'address', label: 'Địa chỉ', type: 'Small Text', required: true },
         { name: 'province', label: 'Tỉnh/Thành phố', type: 'Data',
@@ -464,6 +465,26 @@ export const FORM_SCHEMAS = {
         { name: 'attachments', label: 'Tệp đính kèm (1 hoặc nhiều)', type: 'AttachMultiple',
           hint: 'Báo giá, HĐ scan, phê duyệt…' },
       ]},
+      // F19: gửi đơn và phản hồi của NCC (qua link xác nhận hoặc MH nhập thay)
+      { title: 'Gửi đơn và phản hồi NCC', fields: [
+        { name: 'sc_sent_to', label: 'Đã gửi tới', type: 'Data', readonly: true },
+        { name: 'sent_to_supplier_at', label: 'Gửi lúc', type: 'Datetime', readonly: true },
+        { name: 'sc_supplier_ack', label: 'Phản hồi NCC', type: 'Data', readonly: true },
+        { name: 'sc_ack_on', label: 'Phản hồi lúc', type: 'Datetime', readonly: true },
+        { name: 'sc_ack_source', label: 'Nguồn phản hồi', type: 'Data', readonly: true },
+        { name: 'sc_promised_date', label: 'NCC hẹn giao', type: 'Date', readonly: true },
+        { name: 'sc_ack_token_expires', label: 'Link xác nhận hết hạn', type: 'Datetime', readonly: true },
+        { name: 'sc_ack_note', label: 'Ghi chú NCC', type: 'Small Text', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'sc_mr_links', label: 'Đề nghị mua đã gộp vào đơn', readonly: true,
+        columns: [
+          { name: 'material_request', label: 'Đề nghị', type: 'Link', linkTo: 'SC Material Request', readonly: true, width: '30%' },
+          { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '30%' },
+          { name: 'qty', label: 'SL', type: 'Float', readonly: true, width: '20%' },
+          { name: 'released_qty', label: 'Đã trả lại', type: 'Float', readonly: true, width: '20%' },
+        ] },
     ],
     items: {
       field: 'items', label: 'Chi tiết',
@@ -486,6 +507,8 @@ export const FORM_SCHEMAS = {
         { name: 'sc_emergency_reason', label: 'Lý do khẩn cấp', type: 'Data', width: '10%',
           readonly: (r) => r.sc_source_type !== 'Khẩn cấp' },
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', required: true, width: '10%' },
+        { name: 'sc_confirmed_qty', label: 'NCC xác nhận', type: 'Float', readonly: true, width: '7%' },
+        { name: 'sc_promised_date', label: 'NCC hẹn', type: 'Date', readonly: true, width: '8%' },
       ],
     },
   },

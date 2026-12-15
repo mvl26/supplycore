@@ -44,3 +44,4 @@ supplycore.patches.v0_6.f14_tender_plan
 supplycore.patches.v0_6.f15_award_decision
 supplycore.patches.v0_6.f16_contract_amendment
 supplycore.patches.v0_6.f18_dept_forecast
+supplycore.patches.v0_6.f19_po_dispatch

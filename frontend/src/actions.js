@@ -151,11 +151,25 @@ export const ACTIONS = {
     { method: 'make_purchase_receipt', label: 'Tạo Phiếu nhập (PR)', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled',
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'purchase_receipt' } },
+    // F19: gửi lại (token mới — link cũ vô hiệu), MH nhập phản hồi thay NCC, đóng phần NCC không giao
+    { method: 'resend_to_supplier', label: 'Gửi lại đơn cho NCC', icon: 'send', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) },
+    { method: 'record_supplier_ack', label: 'Ghi nhận NCC xác nhận đủ (thay NCC)', icon: 'check', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && (d.sc_supplier_ack || 'Chưa phản hồi') === 'Chưa phản hồi',
+      args: [
+        { name: 'source', label: 'Nguồn', type: 'select', options: ['Điện thoại', 'Email', 'Khác'], default: 'Điện thoại', required: true },
+        { name: 'note', label: 'Ghi chú', type: 'textarea' },
+      ] },
+    { method: 'close_remaining', label: 'Đóng phần NCC không giao', icon: 'x', variant: 'danger',
+      when: (d) => d.docstatus === 1 && ['Xác nhận một phần', 'Từ chối'].includes(d.sc_supplier_ack),
+      args: [{ name: 'reason', label: 'Lý do', type: 'text', required: true }] },
   ],
 
   // === M2 Material Request — UC-07 ===
   'SC Material Request': [
     { method: 'create_purchase_orders', label: 'Tạo Đơn mua (PO)', icon: 'shopping-cart', variant: 'primary',
+      when: (d) => d.docstatus === 1 && d.status === 'Approved' },
+    { route: () => '/po-consolidation', label: 'Gộp nhiều đề nghị thành PO', icon: 'layers', variant: 'secondary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },
     { method: 'get_po_suggestion', label: 'Gợi ý PO', icon: 'star', variant: 'secondary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },

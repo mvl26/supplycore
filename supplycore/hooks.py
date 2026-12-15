@@ -114,7 +114,9 @@ doc_events["SC Purchase Order"]["before_submit"] = ["supplycore.utils.supplier_d
 doc_events["SC Purchase Order"]["before_validate"].append("supplycore.utils.po_source.prepare_po")
 doc_events["SC Purchase Order"]["validate"].insert(1, "supplycore.utils.po_source.validate_po")
 doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source.on_po_change",
-                                        "on_cancel": "supplycore.utils.po_source.on_po_change"})
+                                        "on_cancel": ["supplycore.utils.po_source.on_po_change",
+                                                      "supplycore.utils.po_dispatch.on_po_cancel"],  # F19: trả dòng đề nghị
+                                        "on_trash": "supplycore.utils.po_dispatch.on_po_trash"})
 doc_events["SC Purchase Receipt"].update({"on_submit": ["supplycore.utils.po_source.on_pr_change",
                                                         "supplycore.utils.batch_status.after_pr_submit",  # F23
                                                         "supplycore.utils.receipt_docs.on_submit"],  # F20
@@ -142,7 +144,6 @@ scheduler_events = {
     "daily": [
         "supplycore.m1_contract.tasks.check_contract_expiry",
         "supplycore.m2_planning.tasks.check_reorder_levels",
-        "supplycore.m2_planning.tasks.check_po_response",
         "supplycore.m3_receiving.tasks.check_return_responses",
         "supplycore.m5_fefo.api.fefo_picker.scan_expiring_batches",
         "supplycore.m11_dashboard.tasks.scan_alerts",
@@ -170,6 +171,7 @@ scheduler_events = {
         "supplycore.api.webhook.flush_outbound_queue",
         "supplycore.utils.approval.check_overdue_approvals",  # F03-E2: quá SLA duyệt
         "supplycore.utils.transfer_receipt.hourly_check",  # F28-E3: chuyển kho chưa xác nhận nhận
+        "supplycore.m2_planning.tasks.check_po_response",  # F19-E1/E4: NCC chưa phản hồi, email đơn lỗi
     ],
     "cron": {
         "0 1 * * *": ["supplycore.m9_stocktake.tasks.create_periodic_count"],
@@ -180,6 +182,7 @@ scheduler_events = {
 # SPA route: tất cả /supplycore/* trả về same SPA shell (Vue Router xử lý)
 # ---------------------------------------------------------------------------
 website_route_rules = [
+    {"from_route": "/supplycore/po-confirm/<token>", "to_route": "po_confirm"},  # F19: NCC xác nhận đơn (public)
     {"from_route": "/supplycore/<path:app_path>", "to_route": "supplycore"},
 ]
 

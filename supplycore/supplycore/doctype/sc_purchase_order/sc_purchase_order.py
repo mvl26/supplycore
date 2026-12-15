@@ -23,7 +23,8 @@ class SCPurchaseOrder(Document):
     def before_submit(self):
         self._validate_rates_before_submit()
         # F03-BR01: điều kiện "đã duyệt" kiểm ở supplycore.utils.approval.before_submit (doc_events)
-        supplier_email = frappe.db.get_value("SC Supplier", self.supplier, "email_id")
+        from supplycore.utils.po_dispatch import recipients
+        supplier_email = recipients(self.supplier)  # F19: email nhận đơn, hoặc email chung
         if not supplier_email:
             frappe.throw(_(
                 "SC-E-PO-NO-SUPPLIER-EMAIL: NCC {0} không có email_id — không thể gửi PO"
@@ -32,9 +33,31 @@ class SCPurchaseOrder(Document):
     def on_submit(self):
         self.db_set("status", "Approved")
         self._update_framework_contract()
-        self._send_po_to_supplier()
-        self.db_set("status", "Sent to Supplier")
-        self.db_set("sent_to_supplier_at", now())
+        # F19: gửi PF-05 + link xác nhận; lỗi gửi → giữ Đã duyệt chưa gửi (E4)
+        from supplycore.utils.po_dispatch import send_po, _alert
+        try:
+            send_po(self)
+        except Exception:
+            frappe.log_error(title="F19 gửi đơn", message=frappe.get_traceback())
+            _alert("po_send_failed", self, _("Gửi email đơn {0} cho NCC thất bại — kiểm tra email rồi bấm Gửi lại").format(self.name),
+                   "Critical")
+
+    @frappe.whitelist()
+    def resend_to_supplier(self):
+        from supplycore.utils.po_dispatch import resend
+        return resend(self)
+
+    @frappe.whitelist()
+    def record_supplier_ack(self, lines=None, source=None, note=None):
+        from supplycore.utils.po_dispatch import record_ack
+        if not lines:  # nhập nhanh: NCC xác nhận đủ theo đơn
+            lines = {r.name: {"confirmed_qty": r.qty, "promised_date": r.schedule_date or self.schedule_date} for r in self.items}
+        return record_ack(self, lines, source, note)
+
+    @frappe.whitelist()
+    def close_remaining(self, reason=None):
+        from supplycore.utils.po_dispatch import close_remaining
+        return close_remaining(self, reason)
 
     def on_cancel(self):
         self.db_set("status", "Cancelled")

@@ -268,6 +268,11 @@ def _create_draft_po(mr, supplier: str, fc: str, items: list) -> str:
         })
     po.flags.ignore_permissions = True
     po.insert()
+    # F19: giữ liên kết dòng đề nghị (BR02 — không gộp lại phần đã đặt)
+    for row, it in zip(po.items, items):
+        po.append("sc_mr_links", {"po_item": row.name, "item": it["item"], "material_request": mr.name,
+                                  "mr_item": it.get("mr_item"), "qty": it["qty"]})
+    po.save()
     return po.name
 
 

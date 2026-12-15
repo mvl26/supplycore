@@ -333,9 +333,12 @@ export const DT = {
       { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'sc_supplier_ack', label: 'Phản hồi NCC', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'sc_promised_date', label: 'NCC hẹn giao', type: 'date' },
     ],
     listFields: ['name', 'transaction_date', 'supplier', 'supplier_name', 'framework_contract',
-                  'material_request', 'schedule_date', 'grand_total', 'status', 'docstatus', 'approval_status'],
+                  'material_request', 'schedule_date', 'grand_total', 'status', 'docstatus', 'approval_status',
+                  'sc_supplier_ack', 'sc_promised_date'],
     actions: ['submit', 'cancel', 'send_to_supplier'],
   },
 
@@ -905,3 +908,5 @@ DT['SC Forecast Consolidation'] = {
 }
 Object.assign(STATUS_BADGE, { 'Trưởng khoa duyệt': 'sc-badge-info', 'Đã gửi phòng VT': 'sc-badge-info', 'Đã điều chỉnh': 'sc-badge-warning',
   'Đã tạo kế hoạch': 'sc-badge-success' })
+Object.assign(STATUS_BADGE, { 'Chưa phản hồi': 'sc-badge-warning', 'Xác nhận đủ': 'sc-badge-success',
+  'Xác nhận một phần': 'sc-badge-warning', 'Từ chối': 'sc-badge-danger' })

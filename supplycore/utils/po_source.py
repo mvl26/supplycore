@@ -34,7 +34,7 @@ def fc_row(name):
 
 def ordered_elsewhere(fc_item, exclude_po=None):
     """SL đã đặt trên PO đã submit (không tính PO hủy, không tính PO đang sửa) + RO Approved chưa chuyển."""
-    q = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty), 0), COALESCE(SUM(poi.sc_option_qty), 0)
+    q = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)), 0), COALESCE(SUM(poi.sc_option_qty), 0)
         FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
         WHERE poi.sc_fc_item = %s AND po.docstatus = 1 AND po.name != %s""", (fc_item, exclude_po or ""))[0]
     return flt(q[0]), flt(q[1])
@@ -234,7 +234,7 @@ def recalc_fc(fc_name):
     """ordered_qty (PO submit + RO Approved), remaining_qty (phần cơ bản), qty_received, option_qty_used."""
     fc = frappe.get_doc("Framework Contract", fc_name)
     for row in fc.items:
-        po_qty, opt = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty), 0), COALESCE(SUM(poi.sc_option_qty), 0)
+        po_qty, opt = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)), 0), COALESCE(SUM(poi.sc_option_qty), 0)
             FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
             WHERE po.docstatus = 1 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
                   AND po.framework_contract = %(fc)s AND poi.item = %(item)s))""",
@@ -252,7 +252,7 @@ def recalc_fc(fc_name):
         frappe.db.set_value("FC Item", row.name, {
             "ordered_qty": ordered, "option_qty_used": flt(opt), "qty_received": flt(recv),
             "remaining_qty": max(0.0, flt(row.contract_qty) - (ordered - flt(opt)))}, update_modified=False)
-    used = frappe.db.sql("""SELECT COALESCE(SUM(poi.amount), 0) FROM `tabSC Purchase Order Item` poi
+    used = frappe.db.sql("""SELECT COALESCE(SUM(poi.amount - IFNULL(poi.sc_closed_qty, 0) * poi.rate), 0) FROM `tabSC Purchase Order Item` poi
         JOIN `tabSC Purchase Order` po ON po.name = poi.parent WHERE po.docstatus = 1 AND (poi.sc_framework_contract = %(fc)s
         OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))""", {"fc": fc_name})[0][0]
     committed = frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`

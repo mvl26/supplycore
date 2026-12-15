@@ -17,6 +17,7 @@
   "blacklist_flag",
   "section_contact",
   "email_id",
+  "sc_order_email",
   "mobile_no",
   "column_break_2",
   "address",
@@ -441,6 +442,11 @@
    "label": "Lịch sử trạng thái",
    "options": "SC Supplier Status Log",
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_order_email",
+   "fieldtype": "Data",
+   "label": "Email nhận đơn hàng (nhiều email cách nhau dấu phẩy)"
   }
  ],
  "permissions": [
@@ -485,7 +491,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:09:51",
+ "modified": "2026-12-15 14:39:56",
  "module": "Supplycore",
  "name": "SC Supplier",
  "title_field": "supplier_name",

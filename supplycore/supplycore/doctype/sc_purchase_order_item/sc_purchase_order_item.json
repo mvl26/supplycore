@@ -21,6 +21,10 @@
   "sc_use_option",
   "sc_option_qty",
   "sc_emergency_reason",
+  "sc_confirmed_qty",
+  "sc_promised_date",
+  "sc_supplier_note",
+  "sc_closed_qty",
   "rate",
   "amount",
   "warehouse",
@@ -209,11 +213,43 @@
    "fieldtype": "Small Text",
    "label": "Lý do khẩn cấp",
    "depends_on": "eval:doc.sc_source_type=='Khẩn cấp'"
+  },
+  {
+   "fieldname": "sc_confirmed_qty",
+   "fieldtype": "Float",
+   "label": "SL NCC xác nhận",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_promised_date",
+   "fieldtype": "Date",
+   "label": "Ngày giao NCC hẹn",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_supplier_note",
+   "fieldtype": "Data",
+   "label": "Ghi chú NCC",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_closed_qty",
+   "fieldtype": "Float",
+   "label": "SL đã đóng (không đặt nữa)",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:21:20",
+ "modified": "2026-12-15 14:39:56",
  "module": "Supplycore",
  "name": "SC Purchase Order Item",
  "permissions": [],
