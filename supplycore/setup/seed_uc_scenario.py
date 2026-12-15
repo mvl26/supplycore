@@ -165,16 +165,16 @@ def _seed_patients() -> int:
         depts = [None]
     # bhyt_type options: Đúng tuyến / Trái tuyến / Không có BHYT
     patients = [
-        ("BN001", "Nguyễn Văn An", "Nam", "1965-04-12", "DN4-001-12345-678", "Đúng tuyến", 95, depts[0]),
-        ("BN002", "Trần Thị Bình", "Nữ", "1980-08-25", "GD4-079-23456-789", "Đúng tuyến", 80, depts[1 % len(depts)]),
-        ("BN003", "Lê Hoàng Cường", "Nam", "2020-01-15", "TE4-079-34567-890", "Đúng tuyến", 100, depts[2 % len(depts)]),
-        ("BN004", "Phạm Thị Dung", "Nữ", "1955-11-30", "DN4-079-45678-901", "Đúng tuyến", 95, depts[0]),
-        ("BN005", "Hoàng Văn Em", "Nam", "1992-06-18", "GD4-079-56789-012", "Đúng tuyến", 80, depts[3 % len(depts)]),
-        ("BN006", "Đặng Thị Phượng", "Nữ", "1973-03-22", "GD4-079-67890-123", "Đúng tuyến", 80, depts[4 % len(depts)]),
+        ("BN001", "Nguyễn Văn An", "Nam", "1965-04-12", "DN4-01-0012345678", "Đúng tuyến", 95, depts[0]),
+        ("BN002", "Trần Thị Bình", "Nữ", "1980-08-25", "GD4-79-0023456789", "Đúng tuyến", 80, depts[1 % len(depts)]),
+        ("BN003", "Lê Hoàng Cường", "Nam", "2020-01-15", "TE4-79-0034567890", "Đúng tuyến", 100, depts[2 % len(depts)]),
+        ("BN004", "Phạm Thị Dung", "Nữ", "1955-11-30", "DN4-79-0045678901", "Đúng tuyến", 95, depts[0]),
+        ("BN005", "Hoàng Văn Em", "Nam", "1992-06-18", "GD4-79-0056789012", "Đúng tuyến", 80, depts[3 % len(depts)]),
+        ("BN006", "Đặng Thị Phượng", "Nữ", "1973-03-22", "GD4-79-0067890123", "Đúng tuyến", 80, depts[4 % len(depts)]),
         ("BN007", "Bùi Minh Giang", "Nam", "1988-09-10", None, "Không có BHYT", 0, depts[1 % len(depts)]),
-        ("BN008", "Vũ Thị Hà", "Nữ", "2015-12-05", "TE4-079-89012-345", "Đúng tuyến", 100, depts[2 % len(depts)]),
-        ("BN009", "Đỗ Văn Inh", "Nam", "1948-07-20", "DN4-079-90123-456", "Đúng tuyến", 95, depts[0]),
-        ("BN010", "Trương Thị Kim", "Nữ", "1995-02-14", "TT4-079-01234-567", "Trái tuyến", 60, depts[5 % len(depts)]),
+        ("BN008", "Vũ Thị Hà", "Nữ", "2015-12-05", "TE4-79-0089012345", "Đúng tuyến", 100, depts[2 % len(depts)]),
+        ("BN009", "Đỗ Văn Inh", "Nam", "1948-07-20", "DN4-79-0090123456", "Đúng tuyến", 95, depts[0]),
+        ("BN010", "Trương Thị Kim", "Nữ", "1995-02-14", "TT4-79-0001234567", "Trái tuyến", 60, depts[5 % len(depts)]),
     ]
     count = 0
     for pid, name, gender, dob, card, btype, rate, dept in patients:
@@ -389,8 +389,9 @@ def _seed_sle_raw(item, warehouse, qty, batch=None, vtype="Manual",
 # PHASE 1 — FC đã tạo ở seed_master (UC-01..04)
 # ---------------------------------------------------------------------
 def _phase1_fc_already_done(ctx):
-    fcs = frappe.get_all("Framework Contract",
-        filters={"status": "Active"}, fields=["name", "supplier", "valid_to"])
+    # Cần full doc (kèm child table items) cho Phase 3 — get_all chỉ trả dict phẳng.
+    fcs = [frappe.get_doc("Framework Contract", n) for n in frappe.get_all(
+        "Framework Contract", filters={"status": "Active"}, pluck="name")]
     ctx["fcs"] = fcs
     return {"fc_count": len(fcs)}
 
@@ -420,6 +421,8 @@ def _phase2_planning(ctx):
                 "item": item,
                 "qty": 100 + (j * 50),
                 "uom": frappe.db.get_value("SC Item", item, "uom"),
+                # SC-E023 ZERO_MR_COST: MR Purchase phải có đơn giá ước tính > 0
+                "estimated_unit_cost": 20000 + (j * 5000),
                 "schedule_date": add_days(today(), 7),
             })
         mr.flags.ignore_permissions = True
@@ -687,11 +690,15 @@ def _phase5_initial_stock(ctx):
 def _phase6_dispensing(ctx):
     patients = frappe.get_all("SC Patient", filters={"disabled": 0},
                                 pluck="name", limit=5)
-    items_bhyt = _pick_items(3, with_bhyt_only=True)
-    if not items_bhyt:
-        items_bhyt = _pick_items(3)
     # Phase 6: dispense FROM where stock exists (= wh_main where PR + Transfer landed)
     wh_dept = ctx.get("wh_main") or _pick_warehouse()
+    # Chỉ chọn item còn tồn KHẢ DỤNG tại kho xuất (DR submit chặn duyệt vượt tồn —
+    # BUG-009); lấy 3 item BHYT đầu theo tên thì có thể chưa hề nhập vào kho này.
+    from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+    cands = _pick_items(50, with_bhyt_only=True) or _pick_items(50)
+    stocked = [it for it in cands
+               if flt(SCStockLedgerEntry.get_available_qty(it, wh_dept)) >= 30]
+    items_bhyt = (stocked or cands)[:3]
     depts = frappe.get_all("SC Department", filters={"disabled": 0},
                             pluck="name", limit=3)
 

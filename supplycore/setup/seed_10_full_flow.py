@@ -197,12 +197,14 @@ def _process_one_fc(fc, idx, patients, result):
             "warehouse": poi.warehouse or MAIN_WH,
             "po_item_ref": poi.name,
         }
+        # PR validate (SC-E-PR-MISSING-EXPIRY): MỌI dòng phải có Hạn dùng (1 dòng → 1 lô);
+        # supplier_batch_no chỉ bắt buộc với item has_batch_no.
+        pr_row.update({
+            "manufacturing_date": add_days(today(), -60),
+            "expiry_date": add_days(today(), 540),
+        })
         if has_batch:
-            pr_row.update({
-                "supplier_batch_no": f"LOT-{idx+1:02d}-{poi.item[:6]}-{random_string(4)}",
-                "manufacturing_date": add_days(today(), -60),
-                "expiry_date": add_days(today(), 540),
-            })
+            pr_row["supplier_batch_no"] = f"LOT-{idx+1:02d}-{poi.item[:6]}-{random_string(4)}"
         pr.append("items", pr_row)
     pr.flags.ignore_permissions = True
     pr.insert()

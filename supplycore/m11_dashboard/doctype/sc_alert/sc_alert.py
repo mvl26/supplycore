@@ -202,7 +202,7 @@ class SCAlert(Document):
                     f"<p>Reference: {self.reference_doctype} {self.reference_name}</p>"
                     f"<p>Vui lòng phản hồi sớm.</p>"
                 ),
-                queue=True, now=False,
+                delayed=True,
             )
         except Exception as e:
             frappe.log_error(message=str(e)[:1000],

@@ -439,7 +439,7 @@ def escalate_overdue_alerts(threshold_hours: int = 48):
                         f"<p>Type: {a.alert_type} / Severity: {a.severity}</p>"
                         f"<p>Vui lòng xem: /app/sc-alert/{a.name}</p>"
                     ),
-                    queue=True, now=False,
+                    delayed=True,
                 )
             except Exception:
                 pass

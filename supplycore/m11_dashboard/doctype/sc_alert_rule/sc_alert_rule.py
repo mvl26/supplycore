@@ -70,7 +70,7 @@ class SCAlertRule(Document):
                         f"<p>Type: {self.alert_type} / Severity: {self.severity}</p>"
                         f"<p>Đây là email test — không phải cảnh báo thật.</p>"
                     ),
-                    queue=True, now=False,
+                    delayed=True,
                 )
                 results["email"] = {"status": "OK", "recipients": len(recipients)}
             except Exception as e:
@@ -145,7 +145,7 @@ class SCAlertRule(Document):
                             f"<p><a href='/app/sc-alert/{alert_doc.name}'>"
                             f"Xem Alert Center</a></p>"
                         ),
-                        queue=True, now=False,
+                        delayed=True,
                     )
                 except Exception as e:
                     frappe.log_error(

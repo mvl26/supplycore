@@ -659,6 +659,18 @@ BINS = [
     ("Kho Dịch truyền", "DT-B-01-02", "B", "01", "01", "02", "L1", 500, "Glucose 10%"),
     ("Kho Dịch truyền", "DT-C-01-01", "C", "01", "01", "01", "L1", 500, "Ringer Lactate"),
 
+    # Kho Trung chuyển (nhận hàng từ PR) — cần cho putaway ở seed_10_finalize
+    ("Kho Trung chuyển", "TC-A-01-01", "A", "01", "01", "01", "L1", 500, "Hàng nhập chờ phân bổ"),
+    ("Kho Trung chuyển", "TC-A-01-02", "A", "01", "01", "02", "L1", 500, "Hàng nhập chờ phân bổ"),
+    ("Kho Trung chuyển", "TC-B-01-01", "B", "01", "01", "01", "L1", 500, "Dịch truyền trung chuyển"),
+    ("Kho Trung chuyển", "TC-B-01-02", "B", "01", "01", "02", "L1", 500, "Vật tư tiêu hao trung chuyển"),
+
+    # Kho Khoa Dược (nhận hàng chuyển kho SE) — cần cho putaway ở seed_10_finalize
+    ("Kho Khoa Dược", "KD-A-01-01", "A", "01", "01", "01", "L1", 500, "Dịch truyền"),
+    ("Kho Khoa Dược", "KD-A-01-02", "A", "01", "01", "02", "L1", 500, "Sát trùng"),
+    ("Kho Khoa Dược", "KD-B-01-01", "B", "01", "01", "01", "L1", 500, "Bơm kim tiêm"),
+    ("Kho Khoa Dược", "KD-B-01-02", "B", "01", "01", "02", "L1", 500, "Bảo hộ, băng gạc"),
+
     # Kho Cách ly QC (small zones)
     ("Kho Cách ly QC", "QC-HOLD-01", "Q", "01", "01", "01", "L1", 200, "Lô chờ QC pass"),
     ("Kho Cách ly QC", "QC-FAIL-01", "Q", "02", "01", "01", "L1", 200, "Lô QC fail chờ trả NCC"),
