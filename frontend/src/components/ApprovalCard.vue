@@ -1,0 +1,178 @@
+<script setup>
+// F03 — khối Phê duyệt dùng chung: các bậc, nút Trình duyệt / Duyệt / Từ chối, lịch sử duyệt.
+// Quyền thao tác do server tính (approval.info) — client chỉ hiển thị.
+import { ref, watch, computed } from 'vue'
+import { approval as api } from '../api'
+import { useToastStore } from '../stores/toast'
+import Icon from './Icon.vue'
+import Modal from './Modal.vue'
+import { fmtVND, fmtDateTime } from '../utils'
+
+const props = defineProps({
+  doctype: { type: String, required: true },
+  name: { type: String, required: true },
+  compact: { type: Boolean, default: false },   // mobile: ẩn lịch sử dài
+  reloadKey: { type: [String, Number], default: '' },
+})
+const emit = defineEmits(['changed'])
+const toast = useToastStore()
+
+const info = ref(null)
+const busy = ref(false)
+const dialog = ref(null)       // 'approve' | 'reject'
+const comment = ref('')
+
+async function load() {
+  try { info.value = await api.info(props.doctype, props.name) } catch { info.value = null }
+}
+watch(() => [props.doctype, props.name, props.reloadKey], load, { immediate: true })
+
+const STATUS_CLASS = { 'Nháp': 'b', 'Chờ duyệt': 'o', 'Đã duyệt': 'g', 'Từ chối': 'r' }
+const ACTION_ICON = { 'Trình duyệt': 'send', 'Duyệt': 'check-circle', 'Từ chối': 'x-circle', 'Trả lại': 'rotate-cw', 'Ủy quyền': 'users' }
+const ROLE_LABEL = {
+  'SupplyCore Manager': 'Quản lý (QL)', 'SupplyCore Executive': 'Giám đốc (GĐ)',
+  'SupplyCore Accountant': 'Kế toán', 'SupplyCore Purchaser': 'Mua sắm',
+}
+const roleLabel = (r) => ROLE_LABEL[r] || r
+
+function stepState(s) {
+  const st = info.value?.status
+  if (st === 'Đã duyệt') return 'done'
+  if (st === 'Chờ duyệt') {
+    if (s.step_no < info.value.current_step) return 'done'
+    if (s.step_no === info.value.current_step) return 'now'
+  }
+  if (st === 'Từ chối' && s.step_no === info.value.current_step) return 'rej'
+  return ''
+}
+const fmtAmount = (s) => {
+  if (!s.amount_from && !s.amount_to) return ''
+  if (s.amount_from && s.amount_to) return `${fmtVND(s.amount_from)} – dưới ${fmtVND(s.amount_to)}`
+  return s.amount_from ? `từ ${fmtVND(s.amount_from)}` : `dưới ${fmtVND(s.amount_to)}`
+}
+
+async function run(fn, okMsg) {
+  busy.value = true
+  try {
+    info.value = await fn()
+    toast.success(okMsg)
+    dialog.value = null
+    comment.value = ''
+    emit('changed', info.value)
+  } catch (e) {
+    toast.error(e.message)
+  } finally { busy.value = false }
+}
+const submitForApproval = () => run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
+function confirmDialog() {
+  if (dialog.value === 'reject') {
+    if (info.value.require_comment_on_reject && !comment.value.trim()) { toast.error('Nhập lý do từ chối'); return }
+    return run(() => api.reject(props.doctype, props.name, comment.value), 'Đã từ chối')
+  }
+  return run(() => api.approve(props.doctype, props.name, comment.value), 'Đã duyệt')
+}
+const lastLogs = computed(() => {
+  const l = info.value?.log || []
+  return props.compact ? l.slice(-3) : l
+})
+</script>
+
+<template>
+  <section v-if="info?.enabled" class="sc-appr" aria-label="Phê duyệt">
+    <header>
+      <h3><Icon name="approve" :size="18" /> Phê duyệt</h3>
+      <span class="sc-pill" :class="STATUS_CLASS[info.status]">{{ info.status }}</span>
+      <span v-if="info.rule" class="muted">Quy tắc: {{ info.rule }}</span>
+      <div class="acts">
+        <button v-if="info.can_submit_for_approval" class="sc-btn-primary text-sm" :disabled="busy" @click="submitForApproval">
+          <Icon name="send" :size="14" /> {{ info.status === 'Từ chối' ? 'Trình lại' : 'Trình duyệt' }}
+        </button>
+        <template v-if="info.can_approve">
+          <button class="sc-btn-primary text-sm" :disabled="busy" @click="dialog = 'approve'">
+            <Icon name="check" :size="14" /> Duyệt
+          </button>
+          <button class="sc-btn-secondary text-sm danger" :disabled="busy" @click="dialog = 'reject'">
+            <Icon name="x" :size="14" /> Từ chối
+          </button>
+        </template>
+      </div>
+    </header>
+
+    <p v-if="info.status === 'Chờ duyệt' && !info.can_approve && info.reason" class="why">
+      <Icon name="info" :size="14" /> {{ info.reason }}
+    </p>
+    <p v-if="info.on_behalf_of && info.can_approve" class="why">
+      <Icon name="users" :size="14" /> Anh/chị duyệt thay {{ info.on_behalf_of }} (ủy quyền)
+    </p>
+
+    <ol v-if="info.steps?.length" class="steps">
+      <li v-for="s in info.steps" :key="s.step_no" :class="stepState(s)">
+        <span class="n">{{ s.step_no }}</span>
+        <div>
+          <b>{{ roleLabel(s.role) }}</b>
+          <small>{{ [fmtAmount(s), s.sla_hours ? `SLA ${s.sla_hours} giờ` : ''].filter(Boolean).join(' · ') }}</small>
+        </div>
+      </li>
+    </ol>
+    <p v-else-if="info.status === 'Nháp'" class="muted">Không có quy tắc duyệt áp dụng — chứng từ được duyệt ngay khi trình.</p>
+    <p v-if="info.status === 'Nháp' && info.auto_submit && info.steps?.length" class="muted small">
+      Duyệt xong bậc cuối, hệ thống tự Submit.
+    </p>
+
+    <div v-if="lastLogs.length" class="log">
+      <h4>Lịch sử duyệt</h4>
+      <ul>
+        <li v-for="(l, i) in lastLogs" :key="i" :class="l.action === 'Từ chối' ? 'rej' : ''">
+          <Icon :name="ACTION_ICON[l.action] || 'dot'" :size="14" />
+          <div>
+            <b>{{ l.action }}</b><template v-if="l.step_no"> · bậc {{ l.step_no }}</template>
+            — {{ l.user_name || l.user }}
+            <small>{{ fmtDateTime(l.at) }}</small>
+            <p v-if="l.comment">{{ l.comment }}</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <Modal :open="!!dialog" :title="dialog === 'reject' ? 'Từ chối chứng từ' : 'Duyệt chứng từ'" @close="dialog = null">
+      <label class="sc-label" for="appr-cmt">
+        {{ dialog === 'reject' ? 'Lý do từ chối' : 'Ý kiến (không bắt buộc)' }}
+        <span v-if="dialog === 'reject' && info.require_comment_on_reject" class="text-sc-danger">*</span>
+      </label>
+      <textarea id="appr-cmt" v-model="comment" rows="3" class="sc-input w-full" />
+      <template #footer>
+        <button class="sc-btn-secondary text-sm" @click="dialog = null">Huỷ</button>
+        <button class="text-sm" :class="dialog === 'reject' ? 'bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium' : 'sc-btn-primary'" :disabled="busy" @click="confirmDialog">
+          {{ busy ? 'Đang xử lý…' : (dialog === 'reject' ? 'Từ chối' : 'Duyệt') }}
+        </button>
+      </template>
+    </Modal>
+  </section>
+</template>
+
+<style scoped>
+.sc-appr { background: rgb(var(--c-surface)); border: 1px solid rgb(var(--c-border)); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+h3 { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 15px; margin: 0; }
+.acts { margin-left: auto; display: flex; gap: 8px; }
+.danger { color: rgb(var(--c-danger)); }
+.muted { color: rgb(var(--c-text-muted)); font-size: 13px; }
+.small { font-size: 12px; margin-top: 6px; }
+.why { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; color: rgb(var(--c-text-muted)); }
+.steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 14px 0 0; }
+.steps li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid rgb(var(--c-border)); border-radius: 10px; min-width: 180px; }
+.steps li small { display: block; color: rgb(var(--c-text-muted)); font-size: 12px; }
+.steps .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: rgb(var(--c-border)); }
+.steps li.done { border-color: rgb(var(--c-success) / .5); }
+.steps li.done .n { background: rgb(var(--c-success)); color: #fff; }
+.steps li.now { border-color: rgb(var(--c-warning) / .7); background: rgb(var(--c-warning) / .08); }
+.steps li.now .n { background: rgb(var(--c-warning)); color: #fff; }
+.steps li.rej .n { background: rgb(var(--c-danger)); color: #fff; }
+.log { margin-top: 14px; border-top: 1px solid rgb(var(--c-border)); padding-top: 10px; }
+.log h4 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.log ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.log li { display: flex; gap: 8px; font-size: 13px; }
+.log li small { color: rgb(var(--c-text-muted)); margin-left: 6px; }
+.log li p { margin: 2px 0 0; color: rgb(var(--c-text-muted)); }
+.log li.rej b { color: rgb(var(--c-danger)); }
+</style>

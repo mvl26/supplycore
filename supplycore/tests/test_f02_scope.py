@@ -155,7 +155,10 @@ class TestF02Scope(FrappeTestCase):
             "transaction_date": today(), "schedule_date": add_days(today(), 7),
             "items": [{"item": row.item, "qty": 1, "uom": row.uom, "rate": row.rate}],
         }).insert()
-        frappe.db.set_value("SC Purchase Order", po.name, {"owner": owner, "approval_stage": "Manager Review"})
+        frappe.db.set_value("SC Purchase Order", po.name, "owner", owner)
+        from supplycore.utils import approval
+
+        approval.start(frappe.get_doc("SC Purchase Order", po.name))  # F03: trình duyệt
         return frappe.get_doc("SC Purchase Order", po.name)
 
     def test_ac02_creator_cannot_self_approve(self):

@@ -1,6 +1,7 @@
 <script setup>
 // Khung trang theo bản demo Medcons: thanh trên slate (logo, tìm kiếm, cảnh báo, avatar)
 // + sidebar trắng 11 phân hệ nghiệp vụ (workspaces.js). Mục nào người dùng không có quyền thì ẩn.
+import { useApprovalStore } from '../stores/approval'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DT } from '../modules'
@@ -39,6 +40,9 @@ const currentWs = computed(() => workspaceForRoute(route))
 const isHome = computed(() => route.path === '/' || route.path === '/dashboard')
 function wsActive(w) { return currentWs.value?.id === w.id }
 
+// ---------- F03: Chờ tôi duyệt ----------
+const approvals = useApprovalStore()
+
 // ---------- Cảnh báo đang mở (chuông) ----------
 const openAlerts = ref(0)
 async function loadAlertCount() {
@@ -46,7 +50,10 @@ async function loadAlertCount() {
   try { openAlerts.value = await count('SC Alert', { resolved: 0 }) } catch { /* bỏ qua */ }
 }
 let alertTimer = null
-onMounted(() => { loadAlertCount(); alertTimer = setInterval(loadAlertCount, 120000) })
+onMounted(() => {
+  loadAlertCount(); approvals.refresh()
+  alertTimer = setInterval(() => { loadAlertCount(); approvals.refresh() }, 120000)
+})
 onBeforeUnmount(() => clearInterval(alertTimer))
 watch(() => access.loaded, (v) => v && loadAlertCount())
 
@@ -188,6 +195,11 @@ watch(() => route.fullPath, () => { sidebarOpen.value = false })
           <Icon name="bell" :size="18" /> Cảnh báo
           <span v-if="openAlerts" class="cnt">{{ openAlerts }}</span>
         </router-link>
+        <router-link to="/approvals" :class="{ on: route.path === '/approvals' }">
+          <Icon name="approve" :size="18" /> Chờ tôi duyệt
+          <span v-if="approvals.count" class="cnt" :class="{ ok: !approvals.overdue }"
+            :title="approvals.overdue ? `${approvals.overdue} quá hạn` : ''">{{ approvals.count }}</span>
+        </router-link>
 
         <h6>PHÂN HỆ</h6>
         <router-link v-for="w in workspaces" :key="w.id" :to="`/ws/${w.id}`" :class="{ on: wsActive(w) }">
@@ -309,6 +321,7 @@ watch(() => route.fullPath, () => { sidebarOpen.value = false })
 html.dark .sc-side a.on :deep(.sc-icon) { color: rgb(var(--c-royal-light)); }
 .sc-side a:focus-visible { outline: 2px solid rgb(var(--c-royal)); outline-offset: 1px; }
 .sc-side .cnt { margin-left: auto; font-size: 11px; background: rgb(var(--c-danger) / .12); color: rgb(var(--c-danger)); border-radius: 10px; padding: 0 7px; font-weight: 600; }
+.sc-side .cnt.ok { background: rgb(var(--c-royal) / .12); color: rgb(var(--c-royal)); }
 .sc-side-ver { margin-top: auto; display: flex; align-items: center; gap: 6px; padding: 12px 10px 0; font-size: 11px; color: rgb(var(--c-text-muted)); background: none; border: 0; }
 .sc-e1 { display: flex; gap: 10px; align-items: center; padding: 12px 16px; margin-bottom: 16px; border-radius: 10px; background: rgb(var(--c-warning) / .12); color: rgb(var(--c-warning)); font-size: 14px; }
 .sc-main { padding: 20px 24px 64px; max-width: 1400px; width: 100%; min-width: 0; }

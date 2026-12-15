@@ -1,0 +1,631 @@
+"""F03 — Bộ máy phê duyệt dùng chung.
+
+Một chứng từ đăng ký trong REGISTRY có các trường:
+    approval_status (Nháp / Chờ duyệt / Đã duyệt / Từ chối), current_step, approval_rule,
+    step_started_at, approval_steps (JSON: các bậc tại thời điểm trình — BR04), approval_log (bảng con).
+
+Luồng:  Nháp/Từ chối → start() → Chờ duyệt bậc n → approve() … → Đã duyệt (→ tự submit nếu cấu hình)
+        Chờ duyệt → reject() → Từ chối → sửa → start() lại.
+Chứng từ "post_submit" (SC Material Request) được duyệt SAU khi submit: on_submit gọi start().
+
+Ghi DB bằng db_set + db_insert dòng log (không gọi doc.save()) để không chạy lại validate nghiệp vụ
+của chứng từ khi chỉ đổi trạng thái duyệt — giống cách các hàm approve_* cũ làm.
+"""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import add_to_date, cint, flt, get_datetime, getdate, now, now_datetime, today
+
+DRAFT, PENDING, APPROVED, REJECTED = "Nháp", "Chờ duyệt", "Đã duyệt", "Từ chối"
+LOG_SUBMIT, LOG_APPROVE, LOG_REJECT, LOG_RESET = "Trình duyệt", "Duyệt", "Từ chối", "Trả lại"
+ALERT_TYPE = "approval_overdue"
+
+MANAGER, EXECUTIVE = "SupplyCore Manager", "SupplyCore Executive"
+ROLE_LABELS = {MANAGER: "Quản lý (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán"}
+
+
+def role_label(role):
+    return ROLE_LABELS.get(role) or _(role)
+
+# Cấu hình từng loại chứng từ.
+#   amount      : trường số tiền mặc định (rule có thể đổi bằng condition_amount_field)
+#   items       : (bảng con, trường mã hàng) để lấy nhóm hàng
+#   warehouse   : trường kho để khớp condition_warehouses
+#   auto_submit : Đã duyệt bậc cuối thì tự submit (chỉ chứng từ duyệt trước khi submit)
+#   post_submit : duyệt sau khi submit (trạng thái nghiệp vụ do controller cập nhật)
+#   party       : trường hiển thị trên danh sách "Chờ tôi duyệt"
+#   legacy      : đồng bộ ngược các trường cũ (approval_stage, manager_approved_by…) — giữ một phiên bản
+_LEGACY_STAGE = {
+    "stage_field": "approval_stage",
+    "roles": {
+        MANAGER: ("manager_approved_by", "manager_approved_at", "manager_comment"),
+        EXECUTIVE: ("executive_approved_by", "executive_approved_at", "executive_comment"),
+    },
+}
+REGISTRY = {
+    "SC Purchase Order": {"label": "Đơn mua hàng", "amount": "grand_total", "items": ("items", "item"),
+                          "warehouse": "to_warehouse", "auto_submit": True, "party": "supplier",
+                          "legacy": _LEGACY_STAGE},
+    "Framework Contract": {"label": "Hợp đồng khung", "amount": "total_value", "items": ("items", "item_code"),
+                           "auto_submit": True, "party": "supplier", "legacy": _LEGACY_STAGE},
+    "SC Purchase Invoice": {"label": "Hóa đơn mua", "amount": "grand_total", "items": ("items", "item"),
+                            "auto_submit": True, "party": "supplier"},
+    "SC Payment Entry": {"label": "Phiếu chi", "amount": "amount", "auto_submit": True, "party": "supplier"},
+    "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
+                            "warehouse": "warehouse", "post_submit": True, "party": "department"},
+}
+
+
+def is_registered(doctype) -> bool:
+    return doctype in REGISTRY
+
+
+def cfg(doctype) -> dict:
+    return REGISTRY.get(doctype) or {}
+
+
+def doc_label(doctype) -> str:
+    return cfg(doctype).get("label") or _(doctype)
+
+
+# ---------------------------------------------------------------------------
+# Đọc dữ liệu chứng từ
+# ---------------------------------------------------------------------------
+def doc_amount(doc, rule=None) -> float:
+    field = (rule.condition_amount_field if rule and rule.get("condition_amount_field") else None) \
+        or cfg(doc.doctype).get("amount")
+    return flt(doc.get(field)) if field else 0.0
+
+
+def doc_item_groups(doc) -> set:
+    spec = cfg(doc.doctype).get("items")
+    if not spec:
+        return set()
+    table, field = spec
+    codes = {r.get(field) for r in (doc.get(table) or []) if r.get(field)}
+    if not codes:
+        return set()
+    return set(frappe.get_all("SC Item", filters={"name": ["in", list(codes)]}, pluck="item_group")) - {None, ""}
+
+
+def doc_warehouses(doc) -> set:
+    f = cfg(doc.doctype).get("warehouse")
+    return {doc.get(f)} if f and doc.get(f) else set()
+
+
+def _steps(doc) -> list:
+    raw = doc.get("approval_steps")
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    return raw or []
+
+
+def current_step(doc):
+    for s in _steps(doc):
+        if cint(s.get("step_no")) == cint(doc.get("current_step")):
+            return frappe._dict(s)
+    return None
+
+
+def _cycle_logs(doc) -> list:
+    """Dòng log từ lần Trình duyệt / Trả lại gần nhất (một vòng duyệt)."""
+    logs = list(doc.get("approval_log") or [])
+    start = 0
+    for i, r in enumerate(logs):
+        if r.action in (LOG_SUBMIT, LOG_RESET):
+            start = i
+    return logs[start:]
+
+
+def _fingerprint(doc) -> str:
+    """Số tiền + dòng hàng — đổi thì phải duyệt lại (E4)."""
+    parts = [str(flt(doc_amount(doc), 2))]
+    spec = cfg(doc.doctype).get("items")
+    if spec:
+        table, field = spec
+        for r in doc.get(table) or []:
+            parts.append(f"{r.get(field)}|{flt(r.get('qty'), 3)}|{flt(r.get('rate') or r.get('unit_price'), 2)}")
+    return "#".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Chọn quy tắc + bậc
+# ---------------------------------------------------------------------------
+def _rule_matches(rule, doc) -> bool:
+    groups = {r.item_group for r in rule.condition_item_groups or []}
+    if groups and not (groups & doc_item_groups(doc)):
+        return False
+    whs = {r.warehouse for r in rule.condition_warehouses or []}
+    if whs and not (whs & doc_warehouses(doc)):
+        return False
+    expr = (rule.condition_python or "").strip()
+    if expr:
+        try:
+            if not frappe.safe_eval(expr, None, {"doc": doc, "flt": flt, "cint": cint}):
+                return False
+        except Exception as e:
+            frappe.log_error(f"{rule.name}: {e}", "F03 condition_python")
+            frappe.throw(_("Quy tắc duyệt {0} có điều kiện lỗi: {1}").format(rule.name, e))
+    return True
+
+
+def find_rule(doc):
+    names = frappe.get_all("SC Approval Rule", filters={"document_type": doc.doctype, "enabled": 1},
+                           order_by="priority asc, name asc", pluck="name")
+    for n in names:
+        rule = frappe.get_cached_doc("SC Approval Rule", n)
+        if _rule_matches(rule, doc):
+            return rule
+    return None
+
+
+def applicable_steps(rule, amount) -> list:
+    out = []
+    for s in sorted(rule.steps or [], key=lambda x: cint(x.step_no)):
+        lo, hi = flt(s.amount_from), flt(s.amount_to)
+        if amount < lo or (hi and amount >= hi):
+            continue
+        out.append({"step_no": cint(s.step_no), "role": s.role, "amount_from": lo, "amount_to": hi,
+                    "use_item_group_scope": cint(s.use_item_group_scope),
+                    "require_comment_on_reject": cint(s.require_comment_on_reject),
+                    "sla_hours": cint(s.sla_hours) or 24})
+    return out
+
+
+def _plan(doc, rule=None):
+    """(rule, steps) cho chứng từ. Giữ rule đã lưu (BR04) nếu có."""
+    if rule is None and doc.get("approval_rule") and frappe.db.exists("SC Approval Rule", doc.approval_rule):
+        rule = frappe.get_cached_doc("SC Approval Rule", doc.approval_rule)
+    if rule is None:
+        rule = find_rule(doc)
+    if not rule:
+        return None, []
+    return rule, applicable_steps(rule, doc_amount(doc, rule))
+
+
+# ---------------------------------------------------------------------------
+# Ai được duyệt
+# ---------------------------------------------------------------------------
+def active_delegations(delegate, on=None):
+    on = getdate(on or today())
+    return frappe.get_all("SC Approval Delegation",
+                          filters={"delegate": delegate, "enabled": 1, "from_date": ["<=", on], "to_date": [">=", on]},
+                          fields=["name", "delegator", "role"])
+
+
+def _acting_for(user, role):
+    """(được_duyệt, thay_mặt) — user có vai trò, hoặc được ủy quyền bởi người có vai trò."""
+    if role in frappe.get_roles(user):
+        return True, None
+    for d in active_delegations(user):
+        if d.role and d.role != role:
+            continue
+        if role in frappe.get_roles(d.delegator):
+            return True, d.delegator
+    return False, None
+
+
+def check_can_approve(doc, user=None):
+    """Trả (ok, on_behalf_of, lý_do)."""
+    from supplycore.utils.scope import allowed_item_groups, self_approval_allowed
+
+    user = user or frappe.session.user
+    if doc.get("approval_status") != PENDING:
+        return False, None, _("Chứng từ không ở trạng thái Chờ duyệt")
+    step = current_step(doc)
+    if not step:
+        return False, None, _("Không xác định được bậc duyệt hiện tại")
+    if user == "Administrator":
+        return True, None, None
+    ok, behalf = _acting_for(user, step.role)
+    if not ok:
+        return False, None, _("Bậc {0} cần vai trò {1}").format(step.step_no, role_label(step.role))
+    # F02-BR01 / F03-BR02: không tự duyệt chứng từ mình lập
+    if user == doc.owner and not self_approval_allowed(doc.doctype):
+        return False, None, _("Người lập không được tự duyệt chứng từ của mình")
+    # F03-BR02: không duyệt hai bậc liên tiếp
+    approvals = [r for r in _cycle_logs(doc) if r.action == LOG_APPROVE]
+    if approvals and approvals[-1].user == user:
+        return False, None, _("Anh/chị vừa duyệt bậc trước — bậc này cần người khác")
+    # Phạm vi dữ liệu (F02)
+    if not frappe.has_permission(doc.doctype, "read", doc=doc, user=user):
+        return False, None, _("Chứng từ nằm ngoài phạm vi kho/khoa của anh/chị")
+    if step.use_item_group_scope:
+        allowed = allowed_item_groups(behalf or user)
+        if allowed is not None:
+            missing = doc_item_groups(doc) - set(allowed)
+            if missing:
+                return False, None, _("Ngoài nhóm hàng được duyệt: {0}").format(", ".join(sorted(missing)))
+    return True, behalf, None
+
+
+def eligible_users(doc, step) -> list:
+    """Người nhận thông báo/cảnh báo của một bậc."""
+    users = set(frappe.get_all("Has Role", filters={"role": step["role"], "parenttype": "User"}, pluck="parent"))
+    delegs = frappe.get_all("SC Approval Delegation",
+                            filters={"enabled": 1, "from_date": ["<=", today()], "to_date": [">=", today()],
+                                     "delegator": ["in", list(users) or [""]]},
+                            fields=["delegate", "role"])
+    users |= {d.delegate for d in delegs if not d.role or d.role == step["role"]}
+    enabled = set(frappe.get_all("User", filters={"name": ["in", list(users) or [""]], "enabled": 1,
+                                                  "user_type": "System User"}, pluck="name"))
+    enabled -= {"Administrator", "Guest"}
+    out = []
+    for u in sorted(enabled):
+        if u == doc.owner and not _self_ok(doc):
+            continue
+        try:
+            if frappe.has_permission(doc.doctype, "read", doc=doc, user=u):
+                out.append(u)
+        except Exception:
+            continue
+    return out
+
+
+def _self_ok(doc):
+    from supplycore.utils.scope import self_approval_allowed
+
+    return self_approval_allowed(doc.doctype)
+
+
+# ---------------------------------------------------------------------------
+# Ghi trạng thái
+# ---------------------------------------------------------------------------
+def _log(doc, action, comment=None, step=None, user=None, on_behalf_of=None, persist=True):
+    step = step or current_step(doc) or {}
+    row = doc.append("approval_log", {
+        "step_no": cint(step.get("step_no")) or None, "role": step.get("role"), "action": action,
+        "user": user or frappe.session.user, "on_behalf_of": on_behalf_of, "at": now(),
+        "comment": (comment or "").strip() or None,
+    })
+    if persist:
+        row.db_insert()
+    return row
+
+
+def _set(doc, values, persist=True):
+    if "approval_steps" in values and not isinstance(values["approval_steps"], str):
+        values["approval_steps"] = json.dumps(values["approval_steps"], ensure_ascii=False)
+    if persist:
+        doc.db_set(values, notify=True)
+    else:
+        doc.update(values)
+
+
+def _sync_legacy(doc, persist=True, approved_role=None, comment=None, reject_reason=None):
+    """Đồng bộ trường cũ (approval_stage, manager_approved_by…) cho code/báo cáo đang dùng."""
+    leg = cfg(doc.doctype).get("legacy")
+    if not leg:
+        return
+    meta = frappe.get_meta(doc.doctype)
+    st = doc.get("approval_status")
+    if st == PENDING:
+        step = current_step(doc) or {}
+        stage = "Executive Review" if step.get("role") == EXECUTIVE else "Manager Review"
+    else:
+        stage = {DRAFT: "Draft", APPROVED: "Approved", REJECTED: "Rejected"}.get(st, "Draft")
+    vals = {leg["stage_field"]: stage}
+    if approved_role in leg["roles"]:
+        by, at, cm = leg["roles"][approved_role]
+        vals[by], vals[at] = frappe.session.user, now()
+        if comment and meta.has_field(cm):
+            vals[cm] = comment
+    if reject_reason is not None and meta.has_field("rejection_reason"):
+        vals["rejection_reason"] = reject_reason
+    if st == PENDING and meta.has_field("rejection_reason"):
+        vals.setdefault("rejection_reason", None)
+    vals = {k: v for k, v in vals.items() if meta.has_field(k)}
+    _set(doc, vals, persist)
+
+
+def _call_hook(doc, method, *args):
+    fn = getattr(doc, method, None)
+    if callable(fn):
+        fn(*args)
+
+
+# ---------------------------------------------------------------------------
+# Thao tác
+# ---------------------------------------------------------------------------
+def start(doc, persist=True):
+    """Trình duyệt. Trả trạng thái mới."""
+    c = cfg(doc.doctype)
+    if not c:
+        frappe.throw(_("{0} không dùng quy trình duyệt").format(doc.doctype))
+    if doc.get("approval_status") not in (None, "", DRAFT, REJECTED):
+        frappe.throw(_("Chứng từ đang ở trạng thái {0}, không trình lại được").format(doc.approval_status))
+    if not c.get("post_submit") and doc.docstatus != 0:
+        frappe.throw(_("Chỉ trình duyệt chứng từ nháp"))
+    rule, steps = _plan(doc, rule=find_rule(doc))
+    if not steps:
+        # E1: không quy tắc nào khớp → duyệt ngay
+        _set(doc, {"approval_status": APPROVED, "current_step": 0, "approval_rule": rule.name if rule else None,
+                   "approval_steps": [], "step_started_at": None}, persist)
+        _log(doc, LOG_SUBMIT, _("Không có quy tắc duyệt áp dụng — tự duyệt"), step={}, persist=persist)
+        _sync_legacy(doc, persist)
+        if persist:
+            _finish(doc)
+        return APPROVED
+    _set(doc, {"approval_status": PENDING, "current_step": steps[0]["step_no"], "approval_rule": rule.name,
+               "approval_steps": steps, "step_started_at": now()}, persist)
+    _log(doc, LOG_SUBMIT, step=steps[0], persist=persist)
+    _sync_legacy(doc, persist)
+    if persist:
+        notify_step(doc)
+    return PENDING
+
+
+def approve(doc, comment=None):
+    ok, behalf, reason = check_can_approve(doc)
+    if not ok:
+        frappe.throw(reason, frappe.PermissionError, title=_("Không duyệt được"))
+    step = current_step(doc)
+    if behalf:
+        comment = _("Thay {0} (ủy quyền)").format(_full_name(behalf)) + (f" — {comment}" if comment else "")
+    _log(doc, LOG_APPROVE, comment, step=step, on_behalf_of=behalf)
+    _resolve_overdue(doc)
+    steps = _steps(doc)
+    nxt = next((s for s in steps if cint(s["step_no"]) > cint(step.step_no)), None)
+    if nxt:
+        _set(doc, {"current_step": nxt["step_no"], "step_started_at": now()})
+        _sync_legacy(doc, approved_role=step.role, comment=comment)
+        notify_step(doc)
+        return PENDING
+    _set(doc, {"approval_status": APPROVED, "step_started_at": None})
+    _sync_legacy(doc, approved_role=step.role, comment=comment)
+    _finish(doc)
+    return APPROVED
+
+
+def reject(doc, comment=None):
+    ok, behalf, reason = check_can_approve(doc)
+    if not ok:
+        frappe.throw(reason, frappe.PermissionError, title=_("Không từ chối được"))
+    step = current_step(doc)
+    if step.require_comment_on_reject and not (comment or "").strip():
+        frappe.throw(_("Bắt buộc nhập lý do từ chối"), title=_("Thiếu lý do"))
+    _log(doc, LOG_REJECT, comment, step=step, on_behalf_of=behalf)
+    _resolve_overdue(doc)
+    _set(doc, {"approval_status": REJECTED, "step_started_at": None})
+    _sync_legacy(doc, reject_reason=(comment or "").strip() or None)
+    _call_hook(doc, "on_approval_rejected", comment)
+    _notify_owner(doc, REJECTED, comment)
+    return REJECTED
+
+
+def _finish(doc):
+    """Đã duyệt: hook controller + tự submit nếu cấu hình."""
+    c = cfg(doc.doctype)
+    _call_hook(doc, "on_approval_complete")
+    _notify_owner(doc, APPROVED)
+    if c.get("auto_submit") and not c.get("post_submit") and doc.docstatus == 0:
+        fresh = frappe.get_doc(doc.doctype, doc.name)
+        fresh.flags.ignore_permissions = True
+        frappe.db.savepoint("f03_autosubmit")
+        try:
+            fresh.submit()
+            doc.docstatus = 1
+        except Exception as e:
+            frappe.db.rollback(save_point="f03_autosubmit")
+            frappe.clear_last_message()
+            msg = frappe.utils.strip_html(str(e))[:300]
+            frappe.msgprint(_("Đã duyệt nhưng chưa submit được: {0}. Sửa lỗi rồi bấm Submit.").format(msg),
+                            indicator="orange", alert=True)
+
+
+# ---------------------------------------------------------------------------
+# Hook dùng chung (doc_events)
+# ---------------------------------------------------------------------------
+def on_validate(doc, method=None):
+    """Chứng từ mới/được nhân bản: về Nháp. E4: sửa số tiền/dòng hàng sau khi có bậc duyệt → về bậc 1."""
+    if not is_registered(doc.doctype) or doc.flags.in_approval:
+        return
+    if doc.is_new():
+        if doc.docstatus == 0 and doc.get("approval_status") not in (None, "", DRAFT):
+            doc.approval_status = DRAFT
+            doc.current_step = 0
+            doc.approval_rule = doc.approval_steps = doc.step_started_at = None
+            doc.set("approval_log", [])
+        doc.approval_status = doc.approval_status or DRAFT
+        return
+    if doc.docstatus != 0 or doc.get("approval_status") not in (PENDING, APPROVED):
+        return
+    before = doc.get_doc_before_save()
+    if not before or _fingerprint(before) == _fingerprint(doc):
+        return
+    rule, steps = _plan(doc)
+    had_approval = doc.approval_status == APPROVED or any(r.action == LOG_APPROVE for r in _cycle_logs(doc))
+    if not steps:
+        doc.update({"approval_status": APPROVED, "current_step": 0, "approval_steps": "[]", "step_started_at": None})
+        return
+    doc.update({"approval_status": PENDING, "current_step": steps[0]["step_no"],
+                "approval_steps": json.dumps(steps, ensure_ascii=False), "step_started_at": now()})
+    if had_approval:
+        _log(doc, LOG_RESET, _("Chứng từ bị sửa (số tiền / dòng hàng) sau khi đã duyệt — trình lại từ bậc 1"),
+             step=steps[0], persist=False)
+        doc.flags.f03_renotify = True
+    _sync_legacy(doc, persist=False)
+
+
+def on_update(doc, method=None):
+    if doc.flags.get("f03_renotify"):
+        doc.flags.f03_renotify = False
+        notify_step(doc)
+
+
+def before_submit(doc, method=None):
+    """F03-BR01: không submit khi chưa Đã duyệt.
+
+    Người duyệt hợp lệ của bậc cuối bấm Submit thì coi như Duyệt bậc đó (giữ thao tác một bước cũ).
+    Administrator (tài khoản hệ thống: dữ liệu mẫu, nhập liệu ban đầu) được submit thẳng, có ghi log.
+    """
+    c = cfg(doc.doctype)
+    if not c or c.get("post_submit") or doc.flags.ignore_approval:
+        return
+    status = doc.get("approval_status") or DRAFT
+    if status == APPROVED:
+        return
+    user = frappe.session.user
+    if status in (DRAFT, REJECTED):
+        rule, steps = _plan(doc, rule=find_rule(doc))
+        if not steps:
+            doc.update({"approval_status": APPROVED, "current_step": 0, "approval_rule": rule.name if rule else None,
+                        "approval_steps": "[]"})
+            _log(doc, LOG_SUBMIT, _("Không có quy tắc duyệt áp dụng — tự duyệt"), step={}, persist=False)
+            _sync_legacy(doc, persist=False)
+            return
+        if user == "Administrator":
+            doc.update({"approval_rule": rule.name, "approval_steps": json.dumps(steps, ensure_ascii=False)})
+        elif len(steps) == 1:
+            doc.update({"approval_status": PENDING, "current_step": steps[0]["step_no"], "approval_rule": rule.name,
+                        "approval_steps": json.dumps(steps, ensure_ascii=False)})
+            ok, _b, _r = check_can_approve(doc)
+            if ok:
+                _log(doc, LOG_SUBMIT, step=steps[0], persist=False)
+            else:
+                doc.approval_status = status
+        else:
+            ok = False
+        status = doc.approval_status
+    if user == "Administrator":
+        _log(doc, LOG_APPROVE, _("Administrator submit — bỏ qua quy trình duyệt"), step=current_step(doc) or {},
+             persist=False)
+        doc.update({"approval_status": APPROVED, "step_started_at": None})
+        _sync_legacy(doc, persist=False)
+        return
+    if status == PENDING:
+        step = current_step(doc)
+        is_last = step and not any(cint(s["step_no"]) > cint(step.step_no) for s in _steps(doc))
+        ok, behalf, reason = check_can_approve(doc)
+        if is_last and ok:
+            _log(doc, LOG_APPROVE, _("Duyệt khi submit"), step=step, on_behalf_of=behalf, persist=False)
+            doc.update({"approval_status": APPROVED, "step_started_at": None})
+            _sync_legacy(doc, persist=False, approved_role=step.role)
+            _resolve_overdue(doc)
+            return
+        frappe.throw(_("{0} {1} chưa được duyệt (đang chờ bậc {2} – {3}). Không submit được.").format(
+            doc_label(doc.doctype), doc.name, step.step_no if step else "?", role_label(step.role) if step else ""),
+            title=_("Chưa duyệt"))
+    frappe.throw(_("{0} {1} cần duyệt trước khi submit. Bấm \"Trình duyệt\".").format(
+        doc_label(doc.doctype), doc.name), title=_("Chưa duyệt"))
+
+
+# ---------------------------------------------------------------------------
+# Thông báo + SLA
+# ---------------------------------------------------------------------------
+def _full_name(user):
+    return frappe.db.get_value("User", user, "full_name") or user
+
+
+def _fmt_money(v):
+    return f"{flt(v):,.0f} đ".replace(",", ".")
+
+
+def notify_step(doc):
+    step = current_step(doc)
+    if not step:
+        return
+    users = eligible_users(doc, step)
+    if not users:
+        return
+    subject = _("[SupplyCore] {0} {1} chờ anh/chị duyệt – {2} – {3}").format(
+        doc_label(doc.doctype), doc.name, _full_name(doc.owner), _fmt_money(doc_amount(doc)))
+    _send(doc, users, subject, _("Bậc {0} ({1}). Mở SupplyCore → Chờ tôi duyệt.").format(step.step_no, role_label(step.role)))
+
+
+def _notify_owner(doc, status, comment=None):
+    if not doc.owner or doc.owner in ("Administrator", frappe.session.user):
+        return
+    subject = _("[SupplyCore] {0} {1} {2}").format(doc_label(doc.doctype), doc.name,
+                                                   _("đã được duyệt") if status == APPROVED else _("bị từ chối"))
+    _send(doc, [doc.owner], subject, comment or "")
+
+
+def _send(doc, users, subject, body):
+    try:
+        for u in users:
+            frappe.get_doc({"doctype": "Notification Log", "for_user": u, "type": "Alert", "subject": subject,
+                            "email_content": body, "document_type": doc.doctype, "document_name": doc.name,
+                            "from_user": frappe.session.user}).insert(ignore_permissions=True)
+        frappe.sendmail(recipients=users, subject=subject,
+                        message=f"<p>{frappe.utils.escape_html(subject)}</p><p>{frappe.utils.escape_html(body)}</p>",
+                        reference_doctype=doc.doctype, reference_name=doc.name)
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "F03 notify")
+
+
+def _resolve_overdue(doc):
+    for a in frappe.get_all("SC Alert", filters={"alert_type": ALERT_TYPE, "resolved": 0,
+                                                 "reference_doctype": doc.doctype, "reference_name": doc.name},
+                            pluck="name"):
+        frappe.db.set_value("SC Alert", a, {"resolved": 1, "resolution_action": "Acted Upon",
+                                            "resolved_by": frappe.session.user, "resolved_at": now()})
+
+
+def check_overdue_approvals():
+    """E2 (hourly): quá sla_hours chưa xử lý → SC Alert approval_overdue cho người duyệt; leo thang theo
+    escalate_overdue_alerts có sẵn."""
+    created = 0
+    for dt in REGISTRY:
+        rows = frappe.get_all(dt, filters={"approval_status": PENDING, "docstatus": ["<", 2]},
+                              fields=["name", "current_step", "approval_steps", "step_started_at"])
+        for r in rows:
+            step = next((s for s in (json.loads(r.approval_steps or "[]")) if cint(s["step_no"]) == cint(r.current_step)), None)
+            if not step or not r.step_started_at:
+                continue
+            due = add_to_date(get_datetime(r.step_started_at), hours=cint(step.get("sla_hours")) or 24)
+            if due > now_datetime():
+                continue
+            title = _("{0} {1} quá hạn duyệt bậc {2}").format(doc_label(dt), r.name, step["step_no"])
+            if frappe.db.exists("SC Alert", {"alert_type": ALERT_TYPE, "resolved": 0, "reference_doctype": dt,
+                                             "reference_name": r.name, "title": title}):
+                continue
+            doc = frappe.get_doc(dt, r.name)
+            users = eligible_users(doc, step)[:20] or [None]
+            for u in users:
+                frappe.get_doc({
+                    "doctype": "SC Alert", "alert_type": ALERT_TYPE, "severity": "Warning", "alert_date": now(),
+                    "title": title, "reference_doctype": dt, "reference_name": r.name, "assigned_to": u,
+                    "due_date": getdate(due), "value_amount": doc_amount(doc),
+                    "message": _("Chờ {0} từ {1} (SLA {2} giờ).").format(role_label(step["role"]), r.step_started_at,
+                                                                        step.get("sla_hours")),
+                }).insert(ignore_permissions=True)
+                created += 1
+    return created
+
+
+# ---------------------------------------------------------------------------
+# Thông tin cho giao diện
+# ---------------------------------------------------------------------------
+def summary(doc, user=None) -> dict:
+    user = user or frappe.session.user
+    c = cfg(doc.doctype)
+    status = doc.get("approval_status") or DRAFT
+    can_approve, behalf, reason = check_can_approve(doc, user) if status == PENDING else (False, None, None)
+    can_submit = (status in (DRAFT, REJECTED) and (doc.docstatus == 0 and not c.get("post_submit"))
+                  and frappe.has_permission(doc.doctype, "write", doc=doc, user=user))
+    steps = _steps(doc)
+    if status in (DRAFT, REJECTED) and doc.docstatus == 0:
+        try:
+            _r, steps = _plan(doc, rule=find_rule(doc))
+        except Exception:
+            steps = []
+    step = current_step(doc)
+    return {
+        "enabled": True, "label": c.get("label"), "status": status, "current_step": cint(doc.get("current_step")),
+        "rule": doc.get("approval_rule"), "steps": steps, "post_submit": bool(c.get("post_submit")),
+        "auto_submit": bool(c.get("auto_submit")), "step_started_at": doc.get("step_started_at"),
+        "can_submit_for_approval": bool(can_submit), "can_approve": bool(can_approve),
+        "on_behalf_of": behalf, "reason": reason,
+        "require_comment_on_reject": bool(step and step.require_comment_on_reject),
+        "log": [{"step_no": r.step_no, "role": r.role, "action": r.action, "user": r.user,
+                 "user_name": _full_name(r.user) if r.user else None, "on_behalf_of": r.on_behalf_of,
+                 "at": r.at, "comment": r.comment} for r in doc.get("approval_log") or []],
+    }

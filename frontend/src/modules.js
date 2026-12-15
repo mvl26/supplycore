@@ -36,6 +36,8 @@ export const STATUS_BADGE = {
   Conditional: 'sc-badge-warning',
   Open: 'sc-badge-warning', 'On Hold': 'sc-badge-warning',
   High: 'sc-badge-critical', Medium: 'sc-badge-warning', Low: 'sc-badge-info',
+  // F03 approval_status (giá trị tiếng Việt)
+  'Nháp': 'sc-badge-neutral', 'Chờ duyệt': 'sc-badge-warning', 'Đã duyệt': 'sc-badge-success', 'Từ chối': 'sc-badge-critical',
 }
 
 // Status / option enum → Vietnamese label mapping. Backend stores English keys;
@@ -275,9 +277,10 @@ export const DT = {
     // Gộp 2 cột Từ/Đến thành 1 dải filter (period overlap) trong panel "Lọc cột"
     dateRangePairs: [
       { start: 'valid_from', end: 'valid_to', label: 'Hiệu lực HĐ' },
+      { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'contract_number', 'supplier_name', 'valid_from', 'valid_to',
-                  'total_value', 'remaining_value', 'status', 'docstatus'],
+                  'total_value', 'remaining_value', 'status', 'docstatus', 'approval_status'],
     formSections: [
       { title: 'Thông tin chung', fields: [
         ['supplier', 'Link', { required: true, link_to: 'SC Supplier' }],
@@ -305,8 +308,9 @@ export const DT = {
       { key: 'warehouse', label: 'Kho' },
       { key: 'schedule_date', label: 'Ngày cần', type: 'date' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'transaction_date', 'request_type', 'warehouse', 'schedule_date', 'status', 'docstatus'],
+    listFields: ['name', 'transaction_date', 'request_type', 'warehouse', 'schedule_date', 'status', 'docstatus', 'approval_status'],
   },
   'SC Purchase Order': {
     module: 'm2', label: 'Đơn mua hàng', icon: 'clipboard-list',
@@ -319,9 +323,10 @@ export const DT = {
       { key: 'schedule_date', label: 'Ngày giao', type: 'date' },
       { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'transaction_date', 'supplier', 'supplier_name', 'framework_contract',
-                  'material_request', 'schedule_date', 'grand_total', 'status', 'docstatus'],
+                  'material_request', 'schedule_date', 'grand_total', 'status', 'docstatus', 'approval_status'],
     actions: ['submit', 'cancel', 'send_to_supplier'],
   },
 
@@ -465,10 +470,11 @@ export const DT = {
       { key: 'three_way_match_status', label: '3-way', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'invoice_date', 'supplier', 'purchase_receipt', 'grand_total',
                   'outstanding_amount', 'three_way_match_status', 'payment_hold',
-                  'status', 'docstatus'],
+                  'status', 'docstatus', 'approval_status'],
   },
   'SC Payment Entry': {
     module: 'm8', label: 'Phiếu thanh toán', icon: 'credit-card',
@@ -479,8 +485,9 @@ export const DT = {
       { key: 'amount', label: 'Số tiền', type: 'currency', align: 'right' },
       { key: 'payment_method', label: 'Phương thức' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'payment_date', 'supplier', 'amount', 'payment_method', 'status', 'docstatus'],
+    listFields: ['name', 'payment_date', 'supplier', 'amount', 'payment_method', 'status', 'docstatus', 'approval_status'],
   },
   'SC GL Entry': {
     module: 'm8', label: 'Bút toán GL', icon: 'book',
@@ -577,6 +584,30 @@ export const DT = {
     listFields: ['name', 'title', 'alert_type', 'severity', 'frequency', 'enabled',
                   'channel_email', 'channel_inapp', 'channel_sms'],
   },
+}
+
+// F03 — bộ máy duyệt (đăng ký để DocList/DocView mở được)
+DT['SC Approval Rule'] = {
+  module: 'm11', label: 'Quy tắc duyệt', icon: 'approve',
+  listColumns: [
+    { key: 'name', label: 'Quy tắc' },
+    { key: 'document_type', label: 'Chứng từ' },
+    { key: 'priority', label: 'Ưu tiên', align: 'right' },
+    { key: 'enabled', label: 'Hiệu lực', type: 'check' },
+  ],
+  listFields: ['name', 'document_type', 'priority', 'enabled'],
+}
+DT['SC Approval Delegation'] = {
+  module: 'm11', label: 'Ủy quyền duyệt', icon: 'users',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'delegator_name', label: 'Người ủy quyền' },
+    { key: 'delegate_name', label: 'Người được ủy quyền' },
+    { key: 'from_date', label: 'Từ ngày', type: 'date' },
+    { key: 'to_date', label: 'Đến ngày', type: 'date' },
+    { key: 'enabled', label: 'Hiệu lực', type: 'check' },
+  ],
+  listFields: ['name', 'delegator', 'delegator_name', 'delegate', 'delegate_name', 'from_date', 'to_date', 'enabled'],
 }
 
 // DocType list per module — 1 doctype có thể ở nhiều module qua extraModules

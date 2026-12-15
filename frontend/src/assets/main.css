@@ -250,6 +250,8 @@ html.dark .sc-pill.b { color: rgb(var(--c-royal-light)); }
   border: 1px solid rgb(var(--c-border)); background: rgb(var(--c-surface));
   font-size: 13.5px; color: rgb(var(--c-text)); transition: border-color .15s, background-color .15s;
 }
+.sc-chip.on { border-color: rgb(var(--c-royal)); background: rgb(var(--c-royal-50)); color: rgb(var(--c-royal)); font-weight: 600; }
+.sc-chip:disabled { opacity: .45; cursor: default; }
 .sc-chip:hover { border-color: rgb(var(--c-royal) / .6); background: rgb(var(--c-royal-50)); }
 .sc-chip:focus-visible { outline: 2px solid rgb(var(--c-royal)); outline-offset: 2px; }
 /* Luồng nghiệp vụ dạng các bước nối tiếp */

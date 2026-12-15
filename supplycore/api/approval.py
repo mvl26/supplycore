@@ -1,0 +1,108 @@
+"""API bộ máy duyệt (F03) cho SPA và app di động."""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import add_to_date, cint, get_datetime, now_datetime
+
+from supplycore.utils import approval as eng
+
+
+def _doc(doctype, name, ptype="read"):
+    if not eng.is_registered(doctype):
+        frappe.throw(_("{0} không dùng quy trình duyệt").format(doctype))
+    doc = frappe.get_doc(doctype, name)
+    doc.check_permission(ptype)
+    return doc
+
+
+@frappe.whitelist()
+def info(doctype, name):
+    """Trạng thái duyệt + quyền của người xem (khối Phê duyệt trên chứng từ)."""
+    if not eng.is_registered(doctype):
+        return {"enabled": False}
+    return eng.summary(_doc(doctype, name))
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_for_approval(doctype, name):
+    doc = _doc(doctype, name, "write")
+    eng.start(doc)
+    return eng.summary(frappe.get_doc(doctype, name))
+
+
+@frappe.whitelist(methods=["POST"])
+def approve(doctype, name, comment=None):
+    doc = _doc(doctype, name)
+    eng.approve(doc, comment)
+    return eng.summary(frappe.get_doc(doctype, name))
+
+
+@frappe.whitelist(methods=["POST"])
+def reject(doctype, name, comment=None):
+    doc = _doc(doctype, name)
+    # Giữ hành vi nghiệp vụ riêng (MR đổi status, PO báo người lập) qua hook trong bộ máy
+    eng.reject(doc, comment)
+    return eng.summary(frappe.get_doc(doctype, name))
+
+
+def _pending_rows(user, doctype=None):
+    roles = set(frappe.get_roles(user))
+    delegated = {}
+    for d in eng.active_delegations(user):
+        for r in ([d.role] if d.role else frappe.get_roles(d.delegator)):
+            delegated.setdefault(r, d.delegator)
+    out = []
+    for dt, c in eng.REGISTRY.items():
+        if doctype and dt != doctype:
+            continue
+        if not frappe.has_permission(dt, "read", user=user):
+            continue
+        amount_f, party_f, wh_f = c.get("amount"), c.get("party"), c.get("warehouse")
+        fields = ["name", "owner", "current_step", "approval_steps", "step_started_at", "approval_rule", "docstatus"]
+        fields += [f for f in (amount_f, party_f, wh_f) if f]
+        try:
+            rows = frappe.get_list(dt, filters={"approval_status": eng.PENDING, "docstatus": ["<", 2]},
+                                   fields=list(dict.fromkeys(fields)), limit_page_length=500, user=user,
+                                   order_by="step_started_at asc")
+        except frappe.PermissionError:
+            continue
+        for r in rows:
+            steps = json.loads(r.approval_steps or "[]")
+            step = next((s for s in steps if cint(s["step_no"]) == cint(r.current_step)), None)
+            if not step or (step["role"] not in roles and step["role"] not in delegated and user != "Administrator"):
+                continue
+            doc = frappe.get_doc(dt, r.name)
+            ok, behalf, _reason = eng.check_can_approve(doc, user)
+            if not ok:
+                continue
+            due = add_to_date(get_datetime(r.step_started_at), hours=cint(step.get("sla_hours")) or 24) \
+                if r.step_started_at else None
+            out.append({
+                "doctype": dt, "label": c.get("label"), "name": r.name, "owner": r.owner,
+                "owner_name": eng._full_name(r.owner), "amount": r.get(amount_f) if amount_f else None,
+                "party": r.get(party_f) if party_f else None, "warehouse": r.get(wh_f) if wh_f else None,
+                "step_no": step["step_no"], "steps_total": len(steps), "role": step["role"],
+                "step_started_at": r.step_started_at, "due_at": due, "overdue": bool(due and due < now_datetime()),
+                "on_behalf_of": behalf,
+            })
+    out.sort(key=lambda x: (not x["overdue"], str(x["step_started_at"] or "")))
+    return out
+
+
+@frappe.whitelist()
+def my_pending(doctype=None, warehouse=None, overdue=0):
+    """Trang "Chờ tôi duyệt": chứng từ đang ở bậc mà người xem duyệt được."""
+    rows = _pending_rows(frappe.session.user, doctype or None)
+    if warehouse:
+        rows = [r for r in rows if r["warehouse"] == warehouse]
+    if cint(overdue):
+        rows = [r for r in rows if r["overdue"]]
+    return {"rows": rows, "doctypes": [{"doctype": dt, "label": c["label"]} for dt, c in eng.REGISTRY.items()]}
+
+
+@frappe.whitelist()
+def my_pending_count():
+    rows = _pending_rows(frappe.session.user)
+    return {"count": len(rows), "overdue": sum(1 for r in rows if r["overdue"])}

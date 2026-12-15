@@ -53,37 +53,42 @@ class SCMaterialRequest(Document):
 
     def on_submit(self):
         """UC-07: submit → Pending (chờ duyệt). KHÔNG auto-approve."""
+        from supplycore.utils import approval
+
         self.db_set("status", "Pending")
-        self._notify_managers()
+        # F03: trình duyệt theo SC Approval Rule. Không có quy tắc khớp → duyệt ngay (E1).
+        # Thông báo người duyệt do bộ máy duyệt gửi (thay _notify_managers).
+        approval.start(self)
 
     def on_cancel(self):
         self.db_set("status", "Cancelled")
 
     @frappe.whitelist()
-    def approve(self):
-        from supplycore.utils.scope import assert_not_self_approval
+    def approve(self, comment: str = None):
+        from supplycore.utils import approval
 
-        assert_not_self_approval(self)  # F02-BR01
         if self.docstatus != 1:
             frappe.throw(_("Phải submit trước khi duyệt"))
-        if self.status != "Pending":
-            frappe.throw(_("MR không ở trạng thái Pending (hiện: {0})").format(self.status))
-        self.db_set("status", "Approved")
-        self._notify_owner("Approved")
-        return {"status": "Approved"}
+        status = approval.approve(self, comment)
+        return {"status": self.status, "approval_status": status}
 
     @frappe.whitelist()
     def reject(self, reason: str = None):
+        from supplycore.utils import approval
+
         if not reason or not str(reason).strip():
             frappe.throw(_("SC-E-REJECT-REASON: Phải nhập lý do từ chối"))
         if self.docstatus != 1:
             frappe.throw(_("Phải submit trước khi reject"))
-        if self.status != "Pending":
-            frappe.throw(_("MR không ở trạng thái Pending (hiện: {0})").format(self.status))
-        self.db_set("status", "Rejected")
-        self.db_set("rejection_reason", reason)
-        self._notify_owner("Rejected", reason=reason)
-        return {"status": "Rejected"}
+        approval.reject(self, reason)
+        return {"status": self.status, "approval_status": self.approval_status}
+
+    # F03 hooks — bộ máy duyệt gọi khi kết thúc
+    def on_approval_complete(self):
+        self.db_set("status", "Approved")
+
+    def on_approval_rejected(self, reason=None):
+        self.db_set({"status": "Rejected", "rejection_reason": reason})
 
     @frappe.whitelist()
     def get_po_suggestion(self):

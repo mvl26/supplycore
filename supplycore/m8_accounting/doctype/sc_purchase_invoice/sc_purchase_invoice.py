@@ -27,10 +27,8 @@ class SCPurchaseInvoice(Document):
             self.status = "Draft"
 
     def before_submit(self):
-        if self.approval_required_by in ("Manager", "Executive"):
-            from supplycore.utils.scope import assert_not_self_approval
-
-            assert_not_self_approval(self)  # F02-BR01: submit PI cần duyệt = duyệt
+        # F03-BR01: duyệt theo SC Approval Rule (supplycore.utils.approval.before_submit);
+        # approval_required_by chỉ còn để hiển thị.
         # UC-24 step 6: mismatch/force approved → require explanation
         if self.three_way_match_status in ("Mismatch", "Force Approved"):
             if not (self.mismatch_explanation and str(self.mismatch_explanation).strip()):

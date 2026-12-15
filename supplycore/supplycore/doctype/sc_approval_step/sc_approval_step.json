@@ -1,0 +1,83 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "step_no",
+  "role",
+  "amount_from",
+  "amount_to",
+  "use_item_group_scope",
+  "require_comment_on_reject",
+  "sla_hours"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "step_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Bậc",
+   "reqd": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vai trò duyệt",
+   "options": "Role",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "description": "Bậc chỉ áp khi số tiền ≥ giá trị này",
+   "fieldname": "amount_from",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Từ số tiền",
+   "options": "VND"
+  },
+  {
+   "columns": 2,
+   "description": "Bỏ trống = không giới hạn trên",
+   "fieldname": "amount_to",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đến dưới",
+   "options": "VND"
+  },
+  {
+   "description": "Người duyệt phải có nhóm hàng của chứng từ trong Phạm vi người dùng",
+   "fieldname": "use_item_group_scope",
+   "fieldtype": "Check",
+   "label": "Theo nhóm hàng của người duyệt"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_comment_on_reject",
+   "fieldtype": "Check",
+   "label": "Bắt buộc lý do khi từ chối"
+  },
+  {
+   "columns": 1,
+   "default": "24",
+   "fieldname": "sla_hours",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "SLA (giờ)"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Approval Step",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

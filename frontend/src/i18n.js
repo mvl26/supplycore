@@ -110,6 +110,15 @@ const FIELD_LABEL = {
   // Misc
   items: 'Chi tiết', readings: 'Chỉ tiêu kiểm', tests: 'Phép thử',
   is_return: 'Là trả hàng', posting_date: 'Ngày hạch toán',
+  // F03 — bộ máy duyệt
+  rule_name: 'Tên quy tắc', document_type: 'Chứng từ', priority: 'Ưu tiên',
+  condition_amount_field: 'Trường số tiền', condition_python: 'Điều kiện thêm',
+  condition_item_groups: 'Áp cho nhóm hàng', condition_warehouses: 'Áp cho kho', steps: 'Các bậc duyệt',
+  step_no: 'Bậc', amount_from: 'Từ số tiền', amount_to: 'Đến dưới', use_item_group_scope: 'Theo nhóm hàng',
+  require_comment_on_reject: 'Bắt buộc lý do từ chối', sla_hours: 'SLA (giờ)',
+  approval_status: 'Trạng thái duyệt', current_step: 'Bậc hiện tại', approval_rule: 'Quy tắc duyệt',
+  approval_log: 'Lịch sử duyệt', on_behalf_of: 'Thay mặt', delegator: 'Người ủy quyền',
+  delegate: 'Người được ủy quyền', delegator_name: 'Họ tên người ủy quyền', delegate_name: 'Họ tên người được ủy quyền',
 }
 
 export function fieldLabel(key) {
@@ -128,6 +137,7 @@ const DOCTYPE_LABEL = {
   'SC Quality Inspection': 'Phiếu KCS', 'SC Purchase Invoice': 'Hoá đơn mua',
   'SC Payment Entry': 'Phiếu thanh toán', 'Procurement Plan': 'Kế hoạch mua sắm',
   'Release Order': 'Lệnh xuất', 'SC GL Account': 'Tài khoản', 'User': 'Người dùng',
+  'SC Approval Rule': 'Quy tắc duyệt', 'SC Approval Delegation': 'Ủy quyền duyệt',
 }
 
 export function doctypeLabel(dt) {

@@ -8,6 +8,8 @@ import QuickCreateModal from '../components/QuickCreateModal.vue'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import ActionPanel from '../components/ActionPanel.vue'
+import ApprovalCard from '../components/ApprovalCard.vue'
+import { APPROVAL_DOCTYPES } from '../api'
 import DocForm from '../components/DocForm.vue'
 import RelatedDocs from '../components/RelatedDocs.vue'
 import FefoPickGuide from '../components/FefoPickGuide.vue'
@@ -333,6 +335,8 @@ function isApprovalLocked(d) {
   return false
 }
 const approvalLocked = computed(() => isApprovalLocked(doc.value))
+// F03: chứng từ dùng bộ máy duyệt — nút Submit chỉ hiện khi đã duyệt (Trình/Duyệt ở khối Phê duyệt)
+const usesApproval = computed(() => APPROVAL_DOCTYPES.includes(doctype.value))
 
 // === Lịch sử sửa (Version diffs) ===
 const editLog = ref([])
@@ -579,10 +583,13 @@ function displayField(value, key) {
   if (/value|amount|total|cost|rate/.test(key) && typeof value === 'number') {
     return fmtNumber(value)
   }
+  if (NUMERIC_KEYS.has(key)) return value
   if (value === 1) return 'Có'
   if (value === 0) return ''
   return value
 }
+// Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
+const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx'])
 </script>
 
 <template>
@@ -618,7 +625,7 @@ function displayField(value, key) {
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
-          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !dirty" @click="doSubmit"
+          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !dirty && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm"
             title="Gửi bản ghi vào quy trình duyệt. Sau khi gửi sẽ không sửa được trừ khi Huỷ duyệt.">
             <Icon name="upload" :size="14" /> Gửi duyệt
@@ -648,6 +655,10 @@ function displayField(value, key) {
 
     <!-- Action panel — hiển thị cả khi draft-editing để user gọi action (vd Gửi duyệt FC) -->
     <ActionPanel v-if="!isNew && doc?.name" :doctype="doctype" :doc="doc" @after="load" />
+
+    <!-- F03: khối Phê duyệt dùng chung -->
+    <ApprovalCard v-if="usesApproval && !isNew && doc?.name" :doctype="doctype" :name="doc.name"
+      :reload-key="doc.modified" @changed="load" />
 
     <!-- Mã vạch quét được — SC Batch / Bin Location -->
     <BarcodeDisplay v-if="barcodeInfo" :value="barcodeInfo.value"

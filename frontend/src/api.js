@@ -431,6 +431,18 @@ export const fetchUpstream = {
 }
 
 // === User management ===
+// F03 — bộ máy phê duyệt
+export const APPROVAL_DOCTYPES = ['SC Purchase Order', 'Framework Contract', 'SC Purchase Invoice',
+  'SC Payment Entry', 'SC Material Request']
+export const approval = {
+  info: (doctype, name) => call('supplycore.api.approval.info', { doctype, name }),
+  submit: (doctype, name) => call('supplycore.api.approval.submit_for_approval', { doctype, name }),
+  approve: (doctype, name, comment) => call('supplycore.api.approval.approve', { doctype, name, comment }),
+  reject: (doctype, name, comment) => call('supplycore.api.approval.reject', { doctype, name, comment }),
+  myPending: (params = {}) => call('supplycore.api.approval.my_pending', params),
+  myPendingCount: () => call('supplycore.api.approval.my_pending_count'),
+}
+
 export const users = {
   listRoles: () => call('supplycore.api.users.list_roles'),
   list: (search = '', limit = 100, onlySC = 1) =>

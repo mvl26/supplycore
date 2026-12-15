@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 16:00:00",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "step_no",
+  "role",
+  "action",
+  "user",
+  "on_behalf_of",
+  "at",
+  "comment"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "step_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Bậc"
+  },
+  {
+   "columns": 2,
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vai trò",
+   "options": "Role"
+  },
+  {
+   "columns": 1,
+   "fieldname": "action",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Thao tác",
+   "options": "Trình duyệt\nDuyệt\nTừ chối\nTrả lại\nỦy quyền"
+  },
+  {
+   "columns": 2,
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Người thực hiện",
+   "options": "User"
+  },
+  {
+   "fieldname": "on_behalf_of",
+   "fieldtype": "Link",
+   "label": "Thay mặt (ủy quyền)",
+   "options": "User"
+  },
+  {
+   "columns": 2,
+   "fieldname": "at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Thời điểm"
+  },
+  {
+   "columns": 2,
+   "fieldname": "comment",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Ý kiến"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 16:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Approval Log",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

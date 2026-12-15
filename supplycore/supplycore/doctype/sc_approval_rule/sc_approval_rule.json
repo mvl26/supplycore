@@ -1,0 +1,184 @@
+{
+ "actions": [],
+ "autoname": "field:rule_name",
+ "creation": "2026-12-15 16:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_name",
+  "document_type",
+  "column_break_main",
+  "enabled",
+  "priority",
+  "section_conditions",
+  "condition_amount_field",
+  "condition_item_groups",
+  "condition_warehouses",
+  "condition_python",
+  "section_steps",
+  "steps",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên quy tắc",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Chứng từ",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Hiệu lực"
+  },
+  {
+   "default": "10",
+   "description": "Nhiều quy tắc khớp thì lấy quy tắc có ưu tiên nhỏ nhất",
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Ưu tiên",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_conditions",
+   "fieldtype": "Section Break",
+   "label": "Điều kiện áp dụng"
+  },
+  {
+   "description": "Bỏ trống = trường tổng tiền mặc định của chứng từ (vd grand_total)",
+   "fieldname": "condition_amount_field",
+   "fieldtype": "Data",
+   "label": "Trường số tiền"
+  },
+  {
+   "description": "Rỗng = mọi nhóm",
+   "fieldname": "condition_item_groups",
+   "fieldtype": "Table MultiSelect",
+   "label": "Áp cho nhóm hàng",
+   "options": "SC User Scope Item Group"
+  },
+  {
+   "description": "Rỗng = mọi kho",
+   "fieldname": "condition_warehouses",
+   "fieldtype": "Table MultiSelect",
+   "label": "Áp cho kho",
+   "options": "SC User Scope Warehouse"
+  },
+  {
+   "description": "Biểu thức Python an toàn, biến doc. Ví dụ: doc.three_way_match_status == \"Mismatch\"",
+   "fieldname": "condition_python",
+   "fieldtype": "Code",
+   "label": "Điều kiện thêm",
+   "options": "Python"
+  },
+  {
+   "fieldname": "section_steps",
+   "fieldtype": "Section Break",
+   "label": "Các bậc duyệt"
+  },
+  {
+   "fieldname": "steps",
+   "fieldtype": "Table",
+   "label": "Các bậc",
+   "options": "SC Approval Step",
+   "reqd": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "modified": "2026-12-15 16:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Approval Rule",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore User",
+   "share": 1
+  }
+ ],
+ "search_fields": "document_type",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "rule_name",
+ "track_changes": 1
+}

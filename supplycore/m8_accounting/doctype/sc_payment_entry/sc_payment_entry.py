@@ -21,25 +21,7 @@ class SCPaymentEntry(Document):
             self.status = "Draft"
 
     def before_submit(self):
-        # UC-25 step 5/5a: enforce role theo approval_level
-        user_roles = set(frappe.get_roles(frappe.session.user))
-        if self.approval_level == "Executive":
-            allowed = {"SupplyCore Executive", "System Manager"}
-            if not (user_roles & allowed):
-                frappe.throw(_(
-                    "SC-E-PE-EXECUTIVE-REQUIRED: Submit PE ≥ ngưỡng yêu cầu role "
-                    "SupplyCore Executive"
-                ))
-        elif self.approval_level == "Manager":
-            allowed = {"SupplyCore Manager", "SupplyCore Executive", "System Manager"}
-            if not (user_roles & allowed):
-                frappe.throw(_(
-                    "SC-E-PE-MANAGER-REQUIRED: Submit PE yêu cầu role SupplyCore Manager"
-                ))
-        if self.approval_level in ("Manager", "Executive"):
-            from supplycore.utils.scope import assert_not_self_approval
-
-            assert_not_self_approval(self)  # F02-BR01: submit PE = duyệt chi
+        # F03-BR01: người duyệt theo SC Approval Rule (supplycore.utils.approval.before_submit)
         # UC-25 ngoại lệ: bank balance warning (không block)
         self._check_bank_balance()
 

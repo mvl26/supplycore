@@ -49,15 +49,6 @@ class FrameworkContract(Document):
             title="SC-E-FC-LOCKED",
         )
 
-    def before_submit(self):
-        """UC-03 step 6-7: chỉ cho submit khi đã Approved qua 3-tier."""
-        if self.approval_stage != "Approved":
-            frappe.throw(
-                _("HĐ chưa được duyệt qua 3-tier (Kế toán → Quản lý → Lãnh đạo). "
-                  "Hiện đang ở stage: {0}. Click 'Gửi duyệt' để bắt đầu workflow.").format(
-                    self.approval_stage or "Draft"),
-                title="SC-E-FC-NOT-APPROVED")
-
     def on_submit(self):
         self.db_set("status", self._compute_active_or_expired())
 
@@ -152,85 +143,36 @@ class FrameworkContract(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def submit_for_review(self):
-        """Bước 6 start: Draft → Manager Review.
+        """Trình duyệt (F03). Các bậc lấy từ SC Approval Rule của Framework Contract."""
+        from supplycore.utils import approval
 
-        Bất kỳ user có quyền create FC đều submit được (Kế toán/SK).
-        """
-        # Đọc từ DB (tránh stale in-memory docstatus sau failed submit())
-        db = frappe.db.get_value("Framework Contract", self.name,
-                                   ["docstatus", "approval_stage"], as_dict=True) or {}
-        if (db.docstatus or 0) != 0:
-            frappe.throw(_("Chỉ submit review khi FC đang Draft (docstatus=0)"),
-                          title="SC-E-FC-STAGE")
-        if (db.approval_stage or "Draft") not in ("Draft", "Rejected"):
-            frappe.throw(_("FC đã ở stage {0} — không thể gửi review lại").format(db.approval_stage),
-                          title="SC-E-FC-STAGE")
-        # Reset rejection nếu re-submit
-        self.db_set({
-            "approval_stage": "Manager Review",
-            "rejection_reason": None,
-        })
-        return {"stage": "Manager Review"}
+        if (frappe.db.get_value("Framework Contract", self.name, "docstatus") or 0) != 0:
+            frappe.throw(_("Chỉ submit review khi FC đang Draft (docstatus=0)"), title="SC-E-FC-STAGE")
+        status = approval.start(self)
+        return {"stage": self.approval_stage, "approval_status": status}
 
     @frappe.whitelist()
     def approve_as_manager(self, comment: str = None):
-        """Bước 6 mid: Manager Review → Executive Review (nếu ≥ threshold) | Approved (nếu < threshold)."""
-        _require_role("SupplyCore Manager")
-        from supplycore.utils.scope import assert_not_self_approval
-
-        assert_not_self_approval(self)  # F02-BR01
-        if self.approval_stage != "Manager Review":
-            frappe.throw(_("FC chưa ở stage Manager Review (hiện: {0})").format(self.approval_stage),
-                          title="SC-E-FC-STAGE")
-        threshold = _get_executive_threshold()
-        next_stage = "Executive Review" if flt(self.total_value) >= threshold else "Approved"
-        self.db_set({
-            "approval_stage": next_stage,
-            "manager_approved_by": frappe.session.user,
-            "manager_approved_at": now(),
-            "manager_comment": (comment or "").strip() or self.manager_comment,
-        })
-        return {"stage": next_stage, "threshold": threshold}
+        return self._approve(comment)
 
     @frappe.whitelist()
     def approve_as_executive(self, comment: str = None):
-        """Bước 6 final: Executive Review → Approved."""
-        _require_role("SupplyCore Executive")
-        from supplycore.utils.scope import assert_not_self_approval
+        return self._approve(comment)
 
-        assert_not_self_approval(self)  # F02-BR01
-        if self.approval_stage != "Executive Review":
-            frappe.throw(_("FC chưa ở stage Executive Review (hiện: {0})").format(self.approval_stage),
-                          title="SC-E-FC-STAGE")
-        self.db_set({
-            "approval_stage": "Approved",
-            "executive_approved_by": frappe.session.user,
-            "executive_approved_at": now(),
-            "executive_comment": (comment or "").strip() or self.executive_comment,
-        })
-        return {"stage": "Approved"}
+    def _approve(self, comment=None):
+        from supplycore.utils import approval
+
+        status = approval.approve(self, (comment or "").strip() or None)
+        return {"stage": self.approval_stage, "approval_status": status}
 
     @frappe.whitelist()
     def reject_approval(self, reason: str):
-        """Bước 6a: Reject ở bất kỳ stage Manager/Executive Review.
+        from supplycore.utils import approval
 
-        Quyền: Manager hoặc Executive.
-        """
         if not reason or not reason.strip():
             frappe.throw(_("Bắt buộc nhập lý do từ chối"), title="SC-E-FC-REJECT")
-        if self.approval_stage not in ("Manager Review", "Executive Review"):
-            frappe.throw(_("FC chưa ở stage Review (hiện: {0})").format(self.approval_stage),
-                          title="SC-E-FC-STAGE")
-        # Manager có thể reject ở Manager Review; Executive ở Executive Review
-        if self.approval_stage == "Manager Review":
-            _require_role("SupplyCore Manager")
-        else:
-            _require_role("SupplyCore Executive")
-        self.db_set({
-            "approval_stage": "Rejected",
-            "rejection_reason": reason.strip(),
-        })
-        return {"stage": "Rejected"}
+        approval.reject(self, reason.strip())
+        return {"stage": self.approval_stage, "approval_status": self.approval_status}
 
     # ------------------------------------------------------------------
     # UC-04 Renewal & Termination

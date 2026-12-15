@@ -2,21 +2,12 @@
 // selfApproval: true   → ẩn khi người xem là người lập (F02-BR01; server cũng chặn)
 // scopeWarehouse: 'f'  → ẩn khi kho ở field f nằm ngoài phạm vi của người xem (F02-BR04)
 // Method names verified từ doctype.py thực tế (UC-01..34)
+// F03: Trình duyệt / Duyệt / Từ chối của PO, HĐ khung, HĐ mua, phiếu chi, yêu cầu vật tư nằm ở
+// components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
   // === M1 Framework Contract — UC-01..04 ===
   'Framework Contract': [
-    { method: 'submit_for_review', label: 'Gửi duyệt',          icon: 'upload', variant: 'primary',
-      when: (d) => d.docstatus === 0 && (d.approval_stage === 'Draft' || !d.approval_stage || d.approval_stage === 'Rejected') },
-    { method: 'approve_as_manager', selfApproval: true, label: 'Manager duyệt',     icon: 'check',  variant: 'success',
-      when: (d) => d.approval_stage === 'Manager Review',
-      args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
-    { method: 'approve_as_executive', selfApproval: true, label: 'Executive duyệt', icon: 'check-circle', variant: 'success',
-      when: (d) => d.approval_stage === 'Executive Review',
-      args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
-    { method: 'reject_approval',   label: 'Từ chối',            icon: 'x',  variant: 'danger',
-      when: (d) => ['Manager Review', 'Executive Review'].includes(d.approval_stage),
-      args: [{ key: 'reason', label: 'Lý do từ chối', type: 'textarea', required: true }] },
     { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Active',
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'material_request' } },
@@ -33,26 +24,10 @@ export const ACTIONS = {
     { method: 'make_purchase_receipt', label: 'Tạo Phiếu nhập (PR)', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled',
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'purchase_receipt' } },
-    { method: 'submit_for_review',   label: 'Gửi duyệt (Optional)', icon: 'upload', variant: 'secondary',
-      when: (d) => d.docstatus === 0 && (d.approval_stage === 'Draft' || !d.approval_stage) },
-    { method: 'approve_as_manager', selfApproval: true,  label: 'Manager duyệt',     icon: 'check',  variant: 'success',
-      when: (d) => d.docstatus === 0 && d.approval_stage === 'Manager Review',
-      args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
-    { method: 'approve_as_executive', selfApproval: true, label: 'Executive duyệt',  icon: 'check-circle', variant: 'success',
-      when: (d) => d.docstatus === 0 && d.approval_stage === 'Executive Review',
-      args: [{ key: 'comment', label: 'Ghi chú', type: 'textarea' }] },
-    { method: 'reject',              label: 'Từ chối',           icon: 'x',  variant: 'danger',
-      when: (d) => d.docstatus === 0 && ['Manager Review', 'Executive Review'].includes(d.approval_stage),
-      args: [{ key: 'reason', label: 'Lý do', type: 'textarea', required: true }] },
   ],
 
   // === M2 Material Request — UC-07 ===
   'SC Material Request': [
-    { method: 'approve', selfApproval: true, label: 'Duyệt MR',  icon: 'check', variant: 'success',
-      when: (d) => d.docstatus === 1 && (d.status === 'Pending' || !d.status) },
-    { method: 'reject',  label: 'Từ chối',   icon: 'x', variant: 'danger',
-      when: (d) => d.docstatus === 1 && (d.status === 'Pending' || !d.status),
-      args: [{ key: 'reason', label: 'Lý do từ chối', type: 'textarea', required: true }] },
     { method: 'create_purchase_orders', label: 'Tạo Đơn mua (PO)', icon: 'shopping-cart', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },
     { method: 'get_po_suggestion', label: 'Gợi ý PO', icon: 'star', variant: 'secondary',

@@ -22,13 +22,7 @@ class SCPurchaseOrder(Document):
 
     def before_submit(self):
         self._validate_rates_before_submit()
-        # UX đơn giản hoá: nếu user submit thẳng (không qua workflow review),
-        # auto-approve. Workflow review vẫn dùng được optionally qua action buttons.
-        if self.approval_stage != "Approved":
-            self.approval_stage = "Approved"
-            if not self.manager_approved_by:
-                self.manager_approved_by = frappe.session.user
-                self.manager_approved_at = now()
+        # F03-BR01: điều kiện "đã duyệt" kiểm ở supplycore.utils.approval.before_submit (doc_events)
         supplier_email = frappe.db.get_value("SC Supplier", self.supplier, "email_id")
         if not supplier_email:
             frappe.throw(_(
@@ -49,59 +43,36 @@ class SCPurchaseOrder(Document):
     # ------------------------------------------------------------------
     # Workflow methods
     # ------------------------------------------------------------------
+    # F03: các hàm cũ giữ tên (SPA cũ, test, API ngoài) — chuyển sang bộ máy duyệt dùng chung.
     @frappe.whitelist()
     def submit_for_review(self):
-        if self.docstatus != 0:
-            frappe.throw(_("Phải Draft (chưa submit)"))
-        if self.approval_stage not in ("Draft", "Rejected"):
-            frappe.throw(_("Chỉ submit_for_review khi Draft/Rejected (hiện: {0})")
-                         .format(self.approval_stage))
-        self.db_set("approval_stage", "Manager Review")
-        self.db_set("rejection_reason", None)
-        return {"stage": "Manager Review"}
+        from supplycore.utils import approval
+
+        status = approval.start(self)
+        return {"stage": self.approval_stage, "approval_status": status}
 
     @frappe.whitelist()
     def approve_as_manager(self, comment: str = None):
-        from supplycore.utils.scope import assert_not_self_approval
-
-        assert_not_self_approval(self)  # F02-BR01
-        if self.approval_stage != "Manager Review":
-            frappe.throw(_(
-                "SC-E-PO-WRONG-STAGE: PO không ở Manager Review (hiện: {0})"
-            ).format(self.approval_stage))
-        threshold = flt(frappe.db.get_single_value("SupplyCore Settings", "po_approval_threshold") or 50_000_000)
-        self.db_set("manager_approved_by", frappe.session.user)
-        self.db_set("manager_approved_at", now())
-        if flt(self.grand_total) < threshold:
-            self.db_set("approval_stage", "Approved")
-        else:
-            self.db_set("approval_stage", "Executive Review")
-        return {"stage": self.approval_stage, "comment": comment}
+        return self._approve(comment)
 
     @frappe.whitelist()
     def approve_as_executive(self, comment: str = None):
-        from supplycore.utils.scope import assert_not_self_approval
+        return self._approve(comment)
 
-        assert_not_self_approval(self)  # F02-BR01
-        if self.approval_stage != "Executive Review":
-            frappe.throw(_(
-                "SC-E-PO-WRONG-STAGE-EXEC: PO không ở Executive Review (hiện: {0})"
-            ).format(self.approval_stage))
-        self.db_set("executive_approved_by", frappe.session.user)
-        self.db_set("executive_approved_at", now())
-        self.db_set("approval_stage", "Approved")
-        return {"stage": "Approved", "comment": comment}
+    def _approve(self, comment=None):
+        from supplycore.utils import approval
+
+        status = approval.approve(self, comment)
+        return {"stage": self.approval_stage, "approval_status": status, "comment": comment}
 
     @frappe.whitelist()
     def reject(self, reason: str = None):
+        from supplycore.utils import approval
+
         if not reason or not str(reason).strip():
             frappe.throw(_("SC-E-REJECT-REASON: Phải nhập lý do từ chối"))
-        if self.approval_stage not in ("Manager Review", "Executive Review"):
-            frappe.throw(_("Chỉ reject khi đang review (hiện: {0})").format(self.approval_stage))
-        self.db_set("approval_stage", "Rejected")
-        self.db_set("rejection_reason", reason)
-        self._notify_creator_rejected(reason)
-        return {"stage": "Rejected"}
+        approval.reject(self, reason)
+        return {"stage": self.approval_stage, "approval_status": self.approval_status}
 
     # ------------------------------------------------------------------
     # Existing logic (preserved)

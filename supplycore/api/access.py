@@ -104,6 +104,8 @@ TRACKED_DOCTYPES: list[str] = [
     "SC Recall Notice", "SC Investigation Report",
     # M11
     "SC Alert", "SC Alert Rule",
+    # F02 / F03
+    "SC User Scope", "SC Approval Rule", "SC Approval Delegation",
 ]
 
 

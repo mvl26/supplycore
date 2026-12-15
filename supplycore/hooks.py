@@ -34,10 +34,17 @@ doc_events = {
     "SC Batch": {
         "after_insert": "supplycore.m5_fefo.api.fefo_picker.register_batch",
     },
-    "SC Purchase Order": {
-        # Logic FC validation đã nằm trong sc_purchase_order.py controller
-    },
 }
+
+# F03: bộ máy duyệt dùng chung — mọi chứng từ trong supplycore.utils.approval.REGISTRY
+_APPROVAL_EVENTS = {
+    "validate": "supplycore.utils.approval.on_validate",      # chứng từ mới về Nháp; E4 sửa sau duyệt
+    "on_update": "supplycore.utils.approval.on_update",
+    "before_submit": "supplycore.utils.approval.before_submit",  # F03-BR01
+}
+for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
+            "SC Material Request"):
+    doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # ---------------------------------------------------------------------------
 # Scheduler
@@ -60,6 +67,7 @@ scheduler_events = {
     ],
     "hourly": [
         "supplycore.api.webhook.flush_outbound_queue",
+        "supplycore.utils.approval.check_overdue_approvals",  # F03-E2: quá SLA duyệt
     ],
     "cron": {
         "0 1 * * *": ["supplycore.m9_stocktake.tasks.create_periodic_count"],

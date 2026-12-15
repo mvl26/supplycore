@@ -185,6 +185,7 @@ export const WORKSPACE_BY_ID = Object.fromEntries(WORKSPACES.map(w => [w.id, w])
 export const ADMIN_LINKS = [
   { to: '/settings', label: 'Cấu hình hệ thống', icon: 'settings', feature: 'settings' },
   { to: '/users', label: 'Người dùng & Quyền', icon: 'shield', feature: 'users' },
+  { to: '/list/SC%20Approval%20Rule', label: 'Quy tắc duyệt', icon: 'approve', feature: 'settings' },
 ]
 
 // Phân hệ chứa một route — để tô sáng sidebar khi đang ở /list/<dt>, /doc/<dt>/..., /m<n>
