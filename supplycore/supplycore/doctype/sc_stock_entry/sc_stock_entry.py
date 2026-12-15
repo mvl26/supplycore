@@ -186,6 +186,8 @@ class SCStockEntry(Document):
     def _enforce_fefo_rules(self):
         if self.docstatus != 0:
             return
+        if self.flags.sc_status_change:  # F23/F24: chuyển lô hết hạn / bị khóa sang kho tạm, xuất hủy — không áp FEFO
+            return
         if self.entry_type not in ISSUE_TYPES:
             return
 

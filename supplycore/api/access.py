@@ -111,7 +111,7 @@ TRACKED_DOCTYPES: list[str] = [
     "SC Storage Condition",
     "SC Supplier Doc Type",
     "SC Supplier Quotation",
-    "SC Quotation Comparison", "SC Batch Status Change", "SC Receipt Doc Type", "SC Receiving Inspection Record",
+    "SC Quotation Comparison", "SC Batch Status Change", "SC Receipt Doc Type", "SC Receiving Inspection Record", "SC Disposal Request",
 ]
 
 

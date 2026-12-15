@@ -1,0 +1,466 @@
+{
+ "actions": [],
+ "autoname": "naming_series:",
+ "creation": "2026-12-15 13:48:52",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "naming_series",
+  "request_date",
+  "warehouse",
+  "reason_type",
+  "recall_notice",
+  "column_break_1",
+  "status",
+  "total_amount",
+  "method",
+  "disposal_vendor",
+  "council",
+  "section_items",
+  "items",
+  "section_chem",
+  "has_chemical",
+  "has_hazardous",
+  "chem_safety_confirmed_by",
+  "chem_safety_confirmed_on",
+  "onsite_permit",
+  "section_exec",
+  "disposal_date",
+  "disposal_location",
+  "waste_manifest_no",
+  "column_break_exec",
+  "council_minutes",
+  "stock_entry",
+  "return_receipt",
+  "section_attach",
+  "attachments",
+  "remarks",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Đề nghị hủy"
+  },
+  {
+   "default": "BBH-.YYYY.-.####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Số",
+   "options": "BBH-.YYYY.-.####",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "request_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày đề nghị",
+   "reqd": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Kho Chờ hủy",
+   "options": "SC Warehouse",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reason_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Lý do",
+   "options": "Hết hạn\nHỏng\nThu hồi\nKém chất lượng\nKhác",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.reason_type=='Thu hồi'",
+   "fieldname": "recall_notice",
+   "fieldtype": "Link",
+   "label": "Lệnh thu hồi",
+   "options": "SC Recall Notice"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ thẩm định\nChờ phê duyệt\nĐã duyệt\nTừ chối\nĐã hủy\nHủy chứng từ",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tổng giá trị",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "default": "Thuê đơn vị xử lý",
+   "fieldname": "method",
+   "fieldtype": "Select",
+   "label": "Hình thức",
+   "options": "Thuê đơn vị xử lý\nTrả NCC\nTiêu hủy tại chỗ",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.method=='Thuê đơn vị xử lý'",
+   "fieldname": "disposal_vendor",
+   "fieldtype": "Link",
+   "label": "Đơn vị xử lý",
+   "options": "SC Supplier"
+  },
+  {
+   "fieldname": "council",
+   "fieldtype": "Link",
+   "label": "Hội đồng hủy",
+   "options": "SC Council"
+  },
+  {
+   "fieldname": "section_items",
+   "fieldtype": "Section Break",
+   "label": "Vật tư đề nghị hủy"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Vật tư",
+   "options": "SC Disposal Request Item",
+   "reqd": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_chem",
+   "fieldtype": "Section Break",
+   "label": "An toàn hóa chất"
+  },
+  {
+   "fieldname": "has_chemical",
+   "fieldtype": "Check",
+   "label": "Có hóa chất",
+   "read_only": 1
+  },
+  {
+   "fieldname": "has_hazardous",
+   "fieldtype": "Check",
+   "label": "Có hóa chất nguy hiểm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chem_safety_confirmed_by",
+   "fieldtype": "Link",
+   "label": "ATHC xác nhận",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chem_safety_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Lúc",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "description": "Bắt buộc khi tiêu hủy hóa chất nguy hiểm tại chỗ (E3)",
+   "fieldname": "onsite_permit",
+   "fieldtype": "Attach",
+   "label": "Giấy phép tiêu hủy tại chỗ"
+  },
+  {
+   "fieldname": "section_exec",
+   "fieldtype": "Section Break",
+   "label": "Thực hiện hủy"
+  },
+  {
+   "fieldname": "disposal_date",
+   "fieldtype": "Date",
+   "label": "Ngày hủy"
+  },
+  {
+   "fieldname": "disposal_location",
+   "fieldtype": "Data",
+   "label": "Địa điểm hủy"
+  },
+  {
+   "fieldname": "waste_manifest_no",
+   "fieldtype": "Data",
+   "label": "Số chứng từ chất thải nguy hại"
+  },
+  {
+   "fieldname": "column_break_exec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Scan biên bản PF-09 có chữ ký hội đồng",
+   "fieldname": "council_minutes",
+   "fieldtype": "Attach",
+   "label": "Biên bản hủy đã ký"
+  },
+  {
+   "fieldname": "stock_entry",
+   "fieldtype": "Link",
+   "label": "Phiếu xuất kho",
+   "no_copy": 1,
+   "options": "SC Stock Entry",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "return_receipt",
+   "fieldtype": "Link",
+   "label": "Phiếu trả NCC",
+   "no_copy": 1,
+   "options": "SC Purchase Receipt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_attach",
+   "fieldtype": "Section Break",
+   "label": "Tài liệu"
+  },
+  {
+   "description": "JSON [{url,name}] — quản lý qua form SPA",
+   "fieldname": "attachments",
+   "fieldtype": "Long Text",
+   "label": "Tài liệu đính kèm"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Disposal Request",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 13:48:52",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Disposal Request",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Warehouse Officer",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Chemical Safety",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Council Member",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "QC Officer",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "reason_type",
+ "track_changes": 1
+}

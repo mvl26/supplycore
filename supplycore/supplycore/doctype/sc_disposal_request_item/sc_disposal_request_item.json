@@ -1,0 +1,129 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:48:52",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "batch_no",
+  "expiry_date",
+  "qty",
+  "uom",
+  "valuation_rate",
+  "amount",
+  "return_to_supplier",
+  "is_chemical",
+  "reason_detail",
+  "photo",
+  "source_warehouse"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên vật tư",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "batch_no",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Lô",
+   "options": "SC Batch"
+  },
+  {
+   "columns": 1,
+   "fetch_from": "batch_no.expiry_date",
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Hạn dùng",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Số lượng",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "item.uom",
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "ĐVT",
+   "options": "SC UOM",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "valuation_rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Giá vốn",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Thành tiền",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "description": "E4: phần lô NCC nhận đổi — tách dòng, không ghi chi phí",
+   "fieldname": "return_to_supplier",
+   "fieldtype": "Check",
+   "label": "Trả NCC đổi hàng"
+  },
+  {
+   "fieldname": "is_chemical",
+   "fieldtype": "Check",
+   "label": "Hóa chất",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason_detail",
+   "fieldtype": "Small Text",
+   "label": "Mô tả tình trạng"
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Ảnh"
+  },
+  {
+   "fieldname": "source_warehouse",
+   "fieldtype": "Link",
+   "label": "Kho trước khi chuyển Chờ hủy",
+   "options": "SC Warehouse",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:48:52",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Disposal Request Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

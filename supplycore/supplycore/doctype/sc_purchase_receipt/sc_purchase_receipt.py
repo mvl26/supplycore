@@ -347,6 +347,8 @@ class SCPurchaseReceipt(Document):
         from frappe.utils import date_diff
         from supplycore.utils.settings import min_shelf_life_days
 
+        if self.is_return:  # trả NCC hàng hết hạn / hỏng (F24-E1) là hợp lệ
+            return
         min_shelf = min_shelf_life_days()
         for r in self.items:
             if r.expiry_date:

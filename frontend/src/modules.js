@@ -760,3 +760,17 @@ DT['SC Receiving Inspection Record'] = {
 }
 Object.assign(STATUS_BADGE, { 'Đạt': 'sc-badge-success', 'Đạt một phần': 'sc-badge-warning', 'Không đạt': 'sc-badge-critical',
   'Chờ xác nhận hội đồng': 'sc-badge-warning', 'Đã ký': 'sc-badge-success' })
+DT['SC Disposal Request'] = {
+  module: 'm4', label: 'Đề nghị hủy', icon: 'alert-triangle',
+  listColumns: [
+    { key: 'name', label: 'Số', mono: true },
+    { key: 'request_date', label: 'Ngày', type: 'date' },
+    { key: 'warehouse', label: 'Kho' },
+    { key: 'reason_type', label: 'Lý do' },
+    { key: 'total_amount', label: 'Giá trị', type: 'currency', align: 'right' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'request_date', 'warehouse', 'reason_type', 'total_amount', 'status', 'docstatus', 'approval_status'],
+}
+Object.assign(STATUS_BADGE, { 'Chờ thẩm định': 'sc-badge-warning', 'Chờ phê duyệt': 'sc-badge-warning', 'Đã hủy': 'sc-badge-neutral',
+  'Hủy chứng từ': 'sc-badge-neutral' })

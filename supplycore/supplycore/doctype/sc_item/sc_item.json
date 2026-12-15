@@ -69,6 +69,7 @@
   "registration_status",
   "registration_status_ref",
   "risk_class",
+  "is_hazardous",
   "device_group",
   "is_central_procurement",
   "section_legal_import",
@@ -584,6 +585,13 @@
    "fieldname": "ifu",
    "fieldtype": "Attach",
    "label": "Hướng dẫn sử dụng (IFU)"
+  },
+  {
+   "fieldname": "is_hazardous",
+   "fieldtype": "Check",
+   "label": "Hóa chất nguy hiểm",
+   "description": "Hủy phải thuê đơn vị xử lý chất thải nguy hại (F24-E3)",
+   "depends_on": "eval:(doc.item_type||'').startsWith('Hóa chất')"
   }
  ],
  "permissions": [
@@ -649,7 +657,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:10:24",
+ "modified": "2026-12-15 13:48:52",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

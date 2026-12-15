@@ -27,6 +27,9 @@ doc_events = {
     "SC Quality Inspection": {
         "on_update": "supplycore.utils.batch_status.on_qi_update",  # F23: kiểm nhập xong → kho chính / biệt trữ
     },
+    "File": {
+        "on_trash": "supplycore.utils.disposal.protect_files",  # F24-BR04: hồ sơ hủy lưu 10 năm
+    },
     "SC Recall Notice": {
         "on_submit": "supplycore.utils.batch_status.on_recall_submit",  # F23: Thu hồi → Biệt trữ
         "on_cancel": "supplycore.utils.batch_status.on_recall_cancel",
@@ -79,7 +82,7 @@ _APPROVAL_EVENTS = {
     "before_submit": "supplycore.utils.approval.before_submit",  # F03-BR01
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
-            "SC Material Request", "SC Council", "SC Supplier Quotation"):
+            "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt
@@ -129,6 +132,7 @@ scheduler_events = {
         "supplycore.utils.po_source.daily_check",  # F17: PO khẩn cấp chưa gắn nguồn, HĐ sắp hết, báo giá hết hạn
         "supplycore.utils.batch_status.daily_check",  # F23: lô hết hạn → Tạm khóa, quá hạn kiểm nhập
         "supplycore.utils.receipt_docs.daily_check",  # F20-E2: quá hạn bổ sung chứng từ → lô Tạm khóa
+        "supplycore.utils.disposal.daily_check",  # F24: đề xuất danh sách lô cần hủy
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

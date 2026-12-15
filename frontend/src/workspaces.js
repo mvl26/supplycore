@@ -87,7 +87,7 @@ export const WORKSPACES = [
     id: 'kho', create: 'SC Stock Entry', title: 'Kho', icon: 'warehouse', legacy: ['m4', 'm5', 'm9', 'm10'],
     desc: 'Tồn theo lô và hạn dùng, sổ kho, kiểm kê, thu hồi, truy xuất.',
     items: [
-      { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
+      { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Disposal Request' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
       { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' },
       { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' },
     ],
@@ -95,6 +95,7 @@ export const WORKSPACES = [
       { to: '/stock-balance', label: 'Tồn kho', icon: 'package', feature: 'stock_balance' },
       { to: '/batch-trace', label: 'Truy xuất lô', icon: 'file-search', feature: 'batch_trace' },
       { to: '/warehouse-map', label: 'Bản đồ kho', icon: 'map', feature: 'warehouse_map' },
+      { to: '/disposal', label: 'Hủy vật tư: đề xuất, giá trị hủy', icon: 'alert-triangle', needDt: 'SC Disposal Request' },
     ],
     flow: [
       'Xuất theo FEFO, lô bị khoá không được xuất',

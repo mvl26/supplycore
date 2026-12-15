@@ -496,6 +496,50 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F24 — Đề nghị hủy vật tư, hóa chất
+  'SC Disposal Request': {
+    sections: [
+      { title: 'Đề nghị hủy', fields: [
+        { name: 'request_date', label: 'Ngày đề nghị', type: 'Date', required: true, default: 'today' },
+        { name: 'warehouse', label: 'Kho Chờ hủy', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'reason_type', label: 'Lý do', type: 'Select', required: true, options: ['Hết hạn', 'Hỏng', 'Thu hồi', 'Kém chất lượng', 'Khác'] },
+        { name: 'recall_notice', label: 'Lệnh thu hồi', type: 'Link', linkTo: 'SC Recall Notice' },
+        { name: 'method', label: 'Hình thức', type: 'Select', required: true, options: ['Thuê đơn vị xử lý', 'Trả NCC', 'Tiêu hủy tại chỗ'] },
+        { name: 'disposal_vendor', label: 'Đơn vị xử lý', type: 'Link', linkTo: 'SC Supplier' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'total_amount', label: 'Tổng giá trị (giá vốn)', type: 'Currency', readonly: true },
+      ]},
+      { title: 'Thực hiện hủy (sau khi duyệt)', fields: [
+        { name: 'council', label: 'Hội đồng hủy', type: 'Link', linkTo: 'SC Council' },
+        { name: 'disposal_date', label: 'Ngày hủy', type: 'Date' },
+        { name: 'disposal_location', label: 'Địa điểm hủy', type: 'Data' },
+        { name: 'waste_manifest_no', label: 'Số chứng từ chất thải nguy hại', type: 'Data' },
+        { name: 'council_minutes', label: 'Biên bản hủy đã ký (PF-09)', type: 'Attach' },
+        { name: 'onsite_permit', label: 'Giấy phép tiêu hủy tại chỗ', type: 'Attach' },
+        { name: 'chem_safety_confirmed_by', label: 'ATHC xác nhận', type: 'Data', readonly: true },
+        { name: 'stock_entry', label: 'Phiếu xuất kho', type: 'Link', linkTo: 'SC Stock Entry', readonly: true },
+        { name: 'return_receipt', label: 'Phiếu trả NCC', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true },
+      ]},
+      { title: 'Tài liệu', fields: [
+        { name: 'attachments', label: 'Tài liệu đính kèm', type: 'AttachMultiple' },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+    items: {
+      field: 'items', label: 'Vật tư đề nghị hủy',
+      columns: [
+        { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true, width: '18%' },
+        { name: 'batch_no', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '15%' },
+        { name: 'qty', label: 'SL', type: 'Float', required: true, width: '8%' },
+        { name: 'valuation_rate', label: 'Giá vốn', type: 'Currency', readonly: true, width: '11%' },
+        { name: 'amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '11%' },
+        { name: 'return_to_supplier', label: 'Trả NCC', type: 'Check', width: '7%' },
+        { name: 'reason_detail', label: 'Tình trạng', type: 'Data', width: '18%' },
+        { name: 'photo', label: 'Ảnh', type: 'Attach', width: '12%' },
+      ],
+    },
+  },
+
   // F21 — Biên bản kiểm nhập theo hội đồng
   'SC Receiving Inspection Record': {
     sections: [

@@ -56,6 +56,8 @@ REGISTRY = {
     "SC Council": {"label": "Hội đồng", "auto_submit": True, "party": "council_type"},
     "SC Supplier Quotation": {"label": "Báo giá", "amount": "grand_total", "items": ("items", "item"),
                               "auto_submit": True, "party": "supplier"},  # F17
+    "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
+                            "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }
@@ -310,6 +312,7 @@ def _set(doc, values, persist=True):
         values["approval_steps"] = json.dumps(values["approval_steps"], ensure_ascii=False)
     if persist:
         doc.db_set(values, notify=True)
+        _call_hook(doc, "after_approval_set")  # chứng từ có trạng thái nghiệp vụ riêng theo bậc duyệt (F24)
     else:
         doc.update(values)
 

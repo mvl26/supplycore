@@ -36,6 +36,8 @@
   "inspection_deadline_days",
   "council_inspection",
   "min_inspection_members",
+  "disposal_expense_account",
+  "disposal_inventory_account",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -660,10 +662,24 @@
    "label": "Số thành viên tối thiểu xác nhận biên bản kiểm nhập",
    "default": "3",
    "depends_on": "council_inspection"
+  },
+  {
+   "fieldname": "disposal_expense_account",
+   "fieldtype": "Link",
+   "label": "Tài khoản chi phí hủy hàng (F24)",
+   "options": "SC GL Account",
+   "description": "Trống = 642"
+  },
+  {
+   "fieldname": "disposal_inventory_account",
+   "fieldtype": "Link",
+   "label": "Tài khoản hàng tồn kho khi hủy",
+   "options": "SC GL Account",
+   "description": "Trống = 152"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 13:40:16",
+ "modified": "2026-12-15 13:48:52",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

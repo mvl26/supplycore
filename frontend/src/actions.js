@@ -6,6 +6,11 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F24: cán bộ an toàn hóa chất xác nhận trước khi hủy hóa chất ===
+  'SC Disposal Request': [
+    { method: 'confirm_chemical_safety', label: 'ATHC xác nhận', icon: 'shield', variant: 'primary',
+      when: (d) => d.docstatus === 0 && d.has_chemical && !d.chem_safety_confirmed_by },
+  ],
   // === F21: biên bản kiểm nhập — gửi hội đồng, thành viên xác nhận (Chủ tịch xác nhận cuối = ký), duyệt có điều kiện ===
   'SC Receiving Inspection Record': [
     { method: 'send_for_confirmation', label: 'Gửi hội đồng xác nhận', icon: 'check', variant: 'primary',

@@ -1,0 +1,28 @@
+{#- PF-09 Biên bản hủy vật tư, hóa chất: thành phần hội đồng hủy, danh mục, hình thức, địa điểm, chữ ký -#}
+{% from "templates/sc_print/_layout.html" import styles, header, money_words %}
+{{ styles() }}
+{% set council = frappe.get_doc('SC Council', doc.council) if doc.council else None %}
+<div class="sc-print">
+{{ header(doc, "Biên bản hủy vật tư, hóa chất", "PF-09") }}
+<div class="meta">
+  <div>Hôm nay, ngày {{ sc_fmt_date(doc.disposal_date) or '……' }}, tại {{ doc.disposal_location or '……' }},
+    hội đồng hủy {% if council %}<b>{{ council.council_name }}</b> (Quyết định số {{ council.decision_no or '…' }}){% endif %} gồm:</div>
+  {% if council %}<ol style="margin:4px 0 4px 18px">{% for m in council.members %}<li>{{ m.full_name }} — {{ m.position }} — {{ m.council_role }}</li>{% endfor %}</ol>{% endif %}
+  <div>đã tiến hành kiểm tra thực tế và hủy các vật tư, hóa chất theo tờ trình {{ doc.name }} đã được phê duyệt.</div>
+  <div><span class="k">Lý do:</span> {{ doc.reason_type }}</div>
+  <div><span class="k">Hình thức:</span> {{ doc.method }}{% if doc.disposal_vendor %} — đơn vị xử lý {{ frappe.db.get_value('SC Supplier', doc.disposal_vendor, 'supplier_name') or doc.disposal_vendor }}{% endif %}</div>
+  {% if doc.waste_manifest_no %}<div><span class="k">Chứng từ CTNH số:</span> {{ doc.waste_manifest_no }}</div>{% endif %}
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Tên vật tư</th><th>ĐVT</th><th>Số lô</th><th>Hạn dùng</th><th>SL hủy</th><th>Giá trị</th></tr></thead>
+  <tbody>
+  {% for r in doc.items if not r.return_to_supplier %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name or sc_item(r.item, 'item_name') }} ({{ r.item }})</td><td class="c">{{ r.uom or '' }}</td>
+    <td>{{ r.batch_no or '' }}</td><td class="c">{{ sc_fmt_date(r.expiry_date) }}</td><td class="n">{{ sc_fmt_qty(r.qty) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{{ money_words(doc.total_amount) }}
+<div class="date">{{ sc_date_line(doc.disposal_date) }}</div>
+<div class="sig">{% if council %}{% for m in council.members %}<div><div class="t">{{ m.council_role }}</div><div class="h">{{ m.position }}</div><div class="nm">{{ m.full_name }}</div></div>{% endfor %}{% endif %}</div>
+</div>
