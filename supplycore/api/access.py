@@ -74,6 +74,7 @@ FEATURE_ROLES: dict[str, list[str]] = {
                        "Warehouse Officer", "Pharmacy Officer", "SupplyCore Ward Staff",
                        "SupplyCore Auditor"],
     "map_editor":    ["System Manager", "SupplyCore Manager"],
+    "settings":      ["System Manager", "SupplyCore Manager"],   # F01: Cấu hình hệ thống
 }
 
 # Doctype được FE quan tâm — dùng để batch-load permission
@@ -120,6 +121,12 @@ def menu() -> dict:
 
     modules = {m: _has_any(user_roles, roles) for m, roles in MODULE_ROLES.items()}
     features = {k: _has_any(user_roles, roles) for k, roles in FEATURE_ROLES.items()}
+
+    # F01-BR05: công tắc cấu hình theo loại bệnh viện → cờ cho SPA (ẩn BHYT, phân hệ đấu thầu)
+    from supplycore.utils.settings import apply_procurement_law, has_bhyt
+
+    features["bhyt"] = has_bhyt()
+    features["procurement_law"] = apply_procurement_law()
 
     # Doctype perms — batch
     doctypes: dict[str, dict] = {}

@@ -345,10 +345,9 @@ class SCPurchaseReceipt(Document):
 
     def _validate_expiry(self):
         from frappe.utils import date_diff
-        try:
-            min_shelf = int(frappe.db.get_single_value("SupplyCore Settings", "fefo_min_shelf_life_days") or 30)
-        except Exception:
-            min_shelf = 30
+        from supplycore.utils.settings import min_shelf_life_days
+
+        min_shelf = min_shelf_life_days()
         for r in self.items:
             if r.expiry_date:
                 days = date_diff(r.expiry_date, today())

@@ -21,7 +21,7 @@
   {"fieldname": "batch", "fieldtype": "Link", "options": "SC Batch", "label": "Lô"},
   {"fieldname": "warehouse", "fieldtype": "Link", "options": "SC Warehouse", "label": "Kho cấp"},
 
-  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT"},
+  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT", "depends_on": "eval:(!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"},
   {"fieldname": "bhyt_code", "fieldtype": "Data", "label": "Mã BHYT", "read_only": 1},
   {"fieldname": "bhyt_group", "fieldtype": "Select",
    "options": "\nN01\nN02\nN03\nN04\nN05\nN06\nN07\nN08\nN09",

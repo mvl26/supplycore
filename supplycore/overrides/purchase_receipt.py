@@ -145,8 +145,7 @@ def _find_checklist_template(item_code: str):
 
 
 def _get_min_shelf_life_days() -> int:
-    try:
-        v = frappe.db.get_single_value("SupplyCore Settings", "fefo_min_shelf_life_days")
-        return int(v) if v else 30
-    except Exception:
-        return 30
+    """Hạn dùng còn lại tối thiểu (ngày) — từ min_remaining_shelf_life_months (F01)."""
+    from supplycore.utils.settings import min_shelf_life_days
+
+    return min_shelf_life_days()

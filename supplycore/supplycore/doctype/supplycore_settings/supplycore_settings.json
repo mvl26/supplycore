@@ -4,107 +4,585 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "section_general",
-  "default_company",
-  "default_warehouse",
-  "column_break_general",
+  "tab_hospital_type",
+  "section_hospital_type",
+  "hospital_type",
+  "apply_procurement_law",
+  "column_break_hospital_type",
+  "has_bhyt",
+  "enable_chemical_module",
+  "enable_special_control",
+  "section_change_reason",
+  "change_reason",
+  "tab_procurement",
+  "section_procurement",
   "po_approval_threshold",
   "po_response_reminder_days",
   "fc_executive_threshold",
-  "large_variance_threshold",
-  "audit_log_retention_days",
+  "option_purchase_max_pct",
+  "column_break_procurement",
+  "quota_enforcement",
+  "supplier_doc_warning_days",
+  "import_license_warning_days",
+  "default_safety_stock_pct",
+  "contract_expiry_alert_days",
+  "tab_receiving",
+  "section_receiving",
+  "receiving_mode",
+  "inspection_deadline_days",
+  "column_break_receiving",
+  "min_remaining_shelf_life_months",
+  "tab_stock",
   "section_fefo",
   "fefo_strict_mode",
-  "fefo_min_shelf_life_days",
   "column_break_fefo",
   "expiry_alert_days_critical",
   "expiry_alert_days_warning",
-  "section_planning",
-  "default_safety_stock_pct",
-  "contract_expiry_alert_days",
-  "section_bhyt",
+  "section_stock_ops",
+  "count_cycle_main_months",
+  "count_cycle_cabinet_months",
+  "env_log_times_per_day",
+  "column_break_stock_ops",
+  "backdate_limit_days",
+  "transfer_receive_overdue_days",
+  "default_warehouse",
+  "large_variance_threshold",
+  "tab_dispensing",
+  "section_dispensing",
+  "ward_cabinet_deduct_mode",
+  "column_break_dispensing",
   "bhyt_auto_calculate",
+  "tab_accounting",
+  "section_accounting",
+  "accounting_mode",
+  "column_break_accounting",
+  "chart_of_accounts_template",
+  "tab_hospital_info",
+  "section_hospital_info",
+  "site_name",
+  "hospital_short_name",
+  "site_address",
+  "hospital_tax_id",
+  "column_break_hospital_info",
+  "parent_agency",
+  "hospital_logo",
+  "section_signers",
+  "signers",
+  "tab_system",
   "section_alerts",
   "email_alert_recipients",
+  "audit_log_retention_days",
   "section_integration",
   "his_endpoint",
   "bhyt_endpoint",
   "sms_gateway_endpoint",
   "section_site_map",
-  "site_name",
-  "site_address",
-  "column_break_map_site",
   "site_map_rows",
   "site_map_cols",
+  "column_break_map_site",
   "site_entrance_row",
   "site_entrance_col",
-  "site_entrance_label",
-  "section_legacy",
-  "enforce_fefo",
-  "expiry_alert_days"
+  "site_entrance_label"
  ],
  "fields": [
-  {"fieldname": "section_general", "fieldtype": "Section Break", "label": "Chung"},
-  {"fieldname": "default_company", "fieldtype": "Link", "options": "Company", "label": "Đơn vị mặc định"},
-  {"fieldname": "default_warehouse", "fieldtype": "Link", "options": "Warehouse", "label": "Kho tổng mặc định"},
-  {"fieldname": "column_break_general", "fieldtype": "Column Break"},
-  {"fieldname": "po_approval_threshold", "fieldtype": "Currency", "precision": "0", "options": "VND", "label": "Ngưỡng duyệt PO (VND)", "default": "50000000", "description": "PO ≥ ngưỡng → cần Lãnh đạo duyệt"},
-  {"fieldname": "po_response_reminder_days", "fieldtype": "Int", "label": "Nhắc NCC sau (ngày)", "default": "3", "description": "PO Sent to Supplier quá X ngày chưa confirm → email reminder"},
-  {"fieldname": "fc_executive_threshold", "fieldtype": "Currency", "precision": "0", "options": "VND",
-   "label": "Ngưỡng Executive duyệt FC (VND)", "default": "100000000",
-   "description": "Framework Contract total_value ≥ ngưỡng → cần Lãnh đạo duyệt thêm sau Quản lý"},
-  {"fieldname": "large_variance_threshold", "fieldtype": "Currency", "precision": "0", "options": "VND", "label": "Ngưỡng chênh lệch SR lớn (VND)", "default": "10000000", "description": "UC-28: |total_difference_value| > ngưỡng → require investigation_notes trước submit"},
-  {"fieldname": "audit_log_retention_days", "fieldtype": "Int", "label": "Lưu audit log (ngày)", "default": "2555", "description": "Mặc định 7 năm theo quy định kế toán"},
-
-  {"fieldname": "section_fefo", "fieldtype": "Section Break", "label": "FEFO & Hạn dùng"},
-  {"fieldname": "fefo_strict_mode", "fieldtype": "Check", "label": "FEFO nghiêm ngặt", "default": "1", "description": "1 = throw lỗi khi vi phạm FEFO. 0 = chỉ warn."},
-  {"fieldname": "fefo_min_shelf_life_days", "fieldtype": "Int", "label": "Hạn dùng tối thiểu khi nhập (ngày)", "default": "30"},
-  {"fieldname": "column_break_fefo", "fieldtype": "Column Break"},
-  {"fieldname": "expiry_alert_days_critical", "fieldtype": "Int", "label": "Cảnh báo Critical (ngày)", "default": "30"},
-  {"fieldname": "expiry_alert_days_warning", "fieldtype": "Int", "label": "Cảnh báo Warning (ngày)", "default": "90"},
-
-  {"fieldname": "section_planning", "fieldtype": "Section Break", "label": "Kế hoạch & Hợp đồng"},
-  {"fieldname": "default_safety_stock_pct", "fieldtype": "Percent", "label": "Safety stock mặc định (%)", "default": "20"},
-  {"fieldname": "contract_expiry_alert_days", "fieldtype": "Int", "label": "Cảnh báo HĐ hết hạn (ngày)", "default": "30"},
-
-  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT"},
-  {"fieldname": "bhyt_auto_calculate", "fieldtype": "Check", "label": "Tự tính BHYT khi save Patient Dispensing", "default": "1"},
-
-  {"fieldname": "section_alerts", "fieldtype": "Section Break", "label": "Email cảnh báo"},
-  {"fieldname": "email_alert_recipients", "fieldtype": "Small Text", "label": "Email nhận cảnh báo", "description": "Phân cách bằng dấu phẩy. Để trống = gửi cho tất cả role SC-Manager/Storekeeper"},
-
-  {"fieldname": "section_integration", "fieldtype": "Section Break", "label": "Tích hợp", "collapsible": 1},
-  {"fieldname": "his_endpoint", "fieldtype": "Data", "label": "HIS Endpoint URL"},
-  {"fieldname": "bhyt_endpoint", "fieldtype": "Data", "label": "Cổng BHYT Endpoint URL"},
-  {"fieldname": "sms_gateway_endpoint", "fieldtype": "Data", "label": "SMS Gateway Endpoint URL",
-   "description": "UC-33: dùng cho SC Alert Rule channel_sms"},
-
-  {"fieldname": "section_site_map", "fieldtype": "Section Break", "label": "Bản đồ khuôn viên",
-   "description": "Cấu hình bản đồ kho của bệnh viện — tùy chỉnh tên, địa chỉ, kích thước lưới, vị trí cổng chính. Dùng MapEditor để kéo thả kho lên bản đồ."},
-  {"fieldname": "site_name", "fieldtype": "Data", "label": "Tên bệnh viện",
-   "default": "Bệnh viện Y học cổ truyền Bộ Công an"},
-  {"fieldname": "site_address", "fieldtype": "Data", "label": "Địa chỉ",
-   "default": "Hà Đông, Hà Nội"},
-  {"fieldname": "column_break_map_site", "fieldtype": "Column Break"},
-  {"fieldname": "site_map_rows", "fieldtype": "Int", "label": "Số hàng lưới", "default": "6"},
-  {"fieldname": "site_map_cols", "fieldtype": "Int", "label": "Số cột lưới", "default": "5"},
-  {"fieldname": "site_entrance_row", "fieldtype": "Int", "label": "Cổng — hàng", "default": "5"},
-  {"fieldname": "site_entrance_col", "fieldtype": "Int", "label": "Cổng — cột", "default": "3"},
-  {"fieldname": "site_entrance_label", "fieldtype": "Data", "label": "Nhãn cổng", "default": "Cổng chính"},
-
-  {"fieldname": "section_legacy", "fieldtype": "Section Break", "label": "Legacy (deprecated)", "collapsible": 1, "collapsible_depends_on": "0", "description": "Field cũ giữ tương thích — sẽ remove ở v0.2"},
-  {"fieldname": "enforce_fefo", "fieldtype": "Check", "label": "(Legacy) Enforce FEFO", "hidden": 1},
-  {"fieldname": "expiry_alert_days", "fieldtype": "Int", "label": "(Legacy) Expiry alert days", "hidden": 1}
+  {
+   "fieldname": "tab_hospital_type",
+   "fieldtype": "Tab Break",
+   "label": "Loại hình"
+  },
+  {
+   "fieldname": "section_hospital_type",
+   "fieldtype": "Section Break",
+   "label": "Loại hình bệnh viện",
+   "description": "Đổi công tắc chỉ ảnh hưởng chứng từ tạo hoặc submit sau thời điểm đổi (F01-BR01)."
+  },
+  {
+   "fieldname": "hospital_type",
+   "fieldtype": "Select",
+   "label": "Loại hình",
+   "options": "Công lập tự chủ chi thường xuyên và đầu tư\nCông lập khác\nTư nhân",
+   "default": "Công lập khác",
+   "reqd": 1,
+   "description": "Chỉ dùng để gợi ý mặc định khi cài đặt"
+  },
+  {
+   "fieldname": "apply_procurement_law",
+   "fieldtype": "Check",
+   "label": "Áp dụng Luật Đấu thầu",
+   "default": "1",
+   "description": "Bật: hiện phân hệ đấu thầu, đơn mua phải gắn hợp đồng khung. Tắt: đơn mua lập từ báo giá"
+  },
+  {
+   "fieldname": "column_break_hospital_type",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "has_bhyt",
+   "fieldtype": "Check",
+   "label": "Có khám chữa bệnh BHYT",
+   "default": "1",
+   "description": "Tắt: ẩn mọi trường, báo cáo, API BHYT"
+  },
+  {
+   "fieldname": "enable_chemical_module",
+   "fieldtype": "Check",
+   "label": "Quản lý hóa chất nguy hiểm",
+   "default": "1"
+  },
+  {
+   "fieldname": "enable_special_control",
+   "fieldtype": "Check",
+   "label": "Vật tư kiểm soát đặc biệt",
+   "default": "0",
+   "description": "Chỉ bật khi văn bản quy định được ban hành"
+  },
+  {
+   "fieldname": "section_change_reason",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "change_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do thay đổi",
+   "description": "Bắt buộc khi đổi Luật Đấu thầu, BHYT, chế độ kế toán hoặc hệ thống tài khoản. Nội dung được lưu trong lịch sử thay đổi (Version) rồi xóa trắng."
+  },
+  {
+   "fieldname": "tab_procurement",
+   "fieldtype": "Tab Break",
+   "label": "Mua sắm"
+  },
+  {
+   "fieldname": "section_procurement",
+   "fieldtype": "Section Break",
+   "label": "Mua sắm & hợp đồng"
+  },
+  {
+   "fieldname": "po_approval_threshold",
+   "fieldtype": "Currency",
+   "precision": "0",
+   "options": "VND",
+   "label": "Ngưỡng duyệt PO (VND)",
+   "default": "50000000",
+   "description": "PO ≥ ngưỡng → cần Lãnh đạo duyệt"
+  },
+  {
+   "fieldname": "po_response_reminder_days",
+   "fieldtype": "Int",
+   "label": "Nhắc NCC sau (ngày)",
+   "default": "3",
+   "description": "PO Sent to Supplier quá X ngày chưa confirm → email reminder"
+  },
+  {
+   "fieldname": "fc_executive_threshold",
+   "fieldtype": "Currency",
+   "precision": "0",
+   "options": "VND",
+   "label": "Ngưỡng Executive duyệt FC (VND)",
+   "default": "100000000",
+   "description": "Framework Contract total_value ≥ ngưỡng → cần Lãnh đạo duyệt thêm sau Quản lý"
+  },
+  {
+   "fieldname": "option_purchase_max_pct",
+   "fieldtype": "Percent",
+   "label": "Trần mua thêm (%)",
+   "default": "30",
+   "reqd": 1,
+   "description": "0–30, không được lớn hơn 30 (Luật Đấu thầu Điều 39 khoản 8)"
+  },
+  {
+   "fieldname": "column_break_procurement",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "quota_enforcement",
+   "fieldtype": "Select",
+   "label": "Kiểm soát vượt dự trù, định mức",
+   "options": "Cảnh báo\nCần duyệt thêm\nCấm",
+   "default": "Cần duyệt thêm",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supplier_doc_warning_days",
+   "fieldtype": "Int",
+   "label": "Báo trước hồ sơ NCC hết hạn (ngày)",
+   "default": "60",
+   "reqd": 1
+  },
+  {
+   "fieldname": "import_license_warning_days",
+   "fieldtype": "Int",
+   "label": "Báo trước GP nhập khẩu hết hạn (ngày)",
+   "default": "90",
+   "reqd": 1
+  },
+  {
+   "fieldname": "default_safety_stock_pct",
+   "fieldtype": "Percent",
+   "label": "Safety stock mặc định (%)",
+   "default": "20"
+  },
+  {
+   "fieldname": "contract_expiry_alert_days",
+   "fieldtype": "Int",
+   "label": "Cảnh báo HĐ hết hạn (ngày)",
+   "default": "30"
+  },
+  {
+   "fieldname": "tab_receiving",
+   "fieldtype": "Tab Break",
+   "label": "Nhận hàng"
+  },
+  {
+   "fieldname": "section_receiving",
+   "fieldtype": "Section Break",
+   "label": "Nhận hàng & kiểm nhập"
+  },
+  {
+   "fieldname": "receiving_mode",
+   "fieldtype": "Select",
+   "label": "Chế độ nhận hàng",
+   "options": "Nhập kho Chờ kiểm nhập\nChờ biên bản mới ghi sổ",
+   "default": "Nhập kho Chờ kiểm nhập",
+   "reqd": 1
+  },
+  {
+   "fieldname": "inspection_deadline_days",
+   "fieldtype": "Int",
+   "label": "Hạn kiểm nhập (ngày)",
+   "default": "7",
+   "reqd": 1,
+   "description": "1–30; TT 22/2011 Điều 15"
+  },
+  {
+   "fieldname": "column_break_receiving",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "min_remaining_shelf_life_months",
+   "fieldtype": "Int",
+   "label": "Hạn dùng còn lại tối thiểu khi nhập (tháng)",
+   "default": "6",
+   "reqd": 1,
+   "description": "0–60; nhóm hàng, hợp đồng có thể ghi đè"
+  },
+  {
+   "fieldname": "tab_stock",
+   "fieldtype": "Tab Break",
+   "label": "Kho"
+  },
+  {
+   "fieldname": "section_fefo",
+   "fieldtype": "Section Break",
+   "label": "FEFO & hạn dùng"
+  },
+  {
+   "fieldname": "fefo_strict_mode",
+   "fieldtype": "Check",
+   "label": "FEFO nghiêm ngặt",
+   "default": "1",
+   "description": "1 = throw lỗi khi vi phạm FEFO. 0 = chỉ warn."
+  },
+  {
+   "fieldname": "column_break_fefo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "expiry_alert_days_critical",
+   "fieldtype": "Int",
+   "label": "Cảnh báo Critical (ngày)",
+   "default": "30"
+  },
+  {
+   "fieldname": "expiry_alert_days_warning",
+   "fieldtype": "Int",
+   "label": "Cảnh báo Warning (ngày)",
+   "default": "90"
+  },
+  {
+   "fieldname": "section_stock_ops",
+   "fieldtype": "Section Break",
+   "label": "Kiểm kê, ghi sổ, chuyển kho"
+  },
+  {
+   "fieldname": "count_cycle_main_months",
+   "fieldtype": "Int",
+   "label": "Chu kỳ kiểm kê kho (tháng)",
+   "default": "1",
+   "reqd": 1
+  },
+  {
+   "fieldname": "count_cycle_cabinet_months",
+   "fieldtype": "Int",
+   "label": "Chu kỳ kiểm kê tủ trực (tháng)",
+   "default": "3",
+   "reqd": 1
+  },
+  {
+   "fieldname": "env_log_times_per_day",
+   "fieldtype": "Int",
+   "label": "Số lần ghi nhiệt ẩm mỗi ngày",
+   "default": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_stock_ops",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "backdate_limit_days",
+   "fieldtype": "Int",
+   "label": "Cho phép ghi lùi ngày tối đa",
+   "default": "3",
+   "reqd": 1
+  },
+  {
+   "fieldname": "transfer_receive_overdue_days",
+   "fieldtype": "Int",
+   "label": "Hạn xác nhận nhận chuyển kho (ngày)",
+   "default": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "default_warehouse",
+   "fieldtype": "Link",
+   "options": "SC Warehouse",
+   "label": "Kho tổng mặc định"
+  },
+  {
+   "fieldname": "large_variance_threshold",
+   "fieldtype": "Currency",
+   "precision": "0",
+   "options": "VND",
+   "label": "Ngưỡng chênh lệch SR lớn (VND)",
+   "default": "10000000",
+   "description": "UC-28: |total_difference_value| > ngưỡng → require investigation_notes trước submit"
+  },
+  {
+   "fieldname": "tab_dispensing",
+   "fieldtype": "Tab Break",
+   "label": "Cấp phát"
+  },
+  {
+   "fieldname": "section_dispensing",
+   "fieldtype": "Section Break",
+   "label": "Cấp phát & tủ trực"
+  },
+  {
+   "fieldname": "ward_cabinet_deduct_mode",
+   "fieldtype": "Select",
+   "label": "Tủ trực trừ kho",
+   "options": "Khi bù cơ số\nTheo tiêu hao HIS",
+   "default": "Khi bù cơ số",
+   "reqd": 1,
+   "description": "Mặc định toàn viện; ghi đè được ở từng tủ"
+  },
+  {
+   "fieldname": "column_break_dispensing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bhyt_auto_calculate",
+   "fieldtype": "Check",
+   "label": "Tự tính BHYT khi save Patient Dispensing",
+   "default": "1",
+   "depends_on": "has_bhyt"
+  },
+  {
+   "fieldname": "tab_accounting",
+   "fieldtype": "Tab Break",
+   "label": "Kế toán"
+  },
+  {
+   "fieldname": "section_accounting",
+   "fieldtype": "Section Break",
+   "label": "Kế toán"
+  },
+  {
+   "fieldname": "accounting_mode",
+   "fieldtype": "Select",
+   "label": "Chế độ kế toán",
+   "options": "Giữ công nợ và xuất bút toán\nSổ kế toán chính",
+   "default": "Giữ công nợ và xuất bút toán",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_accounting",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "chart_of_accounts_template",
+   "fieldtype": "Select",
+   "label": "Hệ thống tài khoản",
+   "options": "TT 24/2024/TT-BTC\nTT 99/2025/TT-BTC",
+   "default": "TT 24/2024/TT-BTC",
+   "reqd": 1,
+   "description": "Chỉ đổi được khi chưa có bút toán (SC GL Entry)"
+  },
+  {
+   "fieldname": "tab_hospital_info",
+   "fieldtype": "Tab Break",
+   "label": "Thông tin đơn vị"
+  },
+  {
+   "fieldname": "section_hospital_info",
+   "fieldtype": "Section Break",
+   "label": "Thông tin đơn vị (dùng cho mẫu in)"
+  },
+  {
+   "fieldname": "site_name",
+   "fieldtype": "Data",
+   "label": "Tên bệnh viện",
+   "default": "Bệnh viện Y học cổ truyền Bộ Công an",
+   "reqd": 1
+  },
+  {
+   "fieldname": "hospital_short_name",
+   "fieldtype": "Data",
+   "label": "Tên viết tắt",
+   "reqd": 1
+  },
+  {
+   "fieldname": "site_address",
+   "fieldtype": "Data",
+   "label": "Địa chỉ",
+   "default": "Hà Đông, Hà Nội",
+   "reqd": 1
+  },
+  {
+   "fieldname": "hospital_tax_id",
+   "fieldtype": "Data",
+   "label": "Mã số thuế"
+  },
+  {
+   "fieldname": "column_break_hospital_info",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "parent_agency",
+   "fieldtype": "Data",
+   "label": "Cơ quan chủ quản",
+   "description": "Dòng đầu mẫu in"
+  },
+  {
+   "fieldname": "hospital_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo"
+  },
+  {
+   "fieldname": "section_signers",
+   "fieldtype": "Section Break",
+   "label": "Người ký mặc định"
+  },
+  {
+   "fieldname": "signers",
+   "fieldtype": "Table",
+   "label": "Người ký mặc định",
+   "options": "SC Signer"
+  },
+  {
+   "fieldname": "tab_system",
+   "fieldtype": "Tab Break",
+   "label": "Hệ thống"
+  },
+  {
+   "fieldname": "section_alerts",
+   "fieldtype": "Section Break",
+   "label": "Email cảnh báo"
+  },
+  {
+   "fieldname": "email_alert_recipients",
+   "fieldtype": "Small Text",
+   "label": "Email nhận cảnh báo",
+   "description": "Phân cách bằng dấu phẩy. Để trống = gửi cho tất cả role SC-Manager/Storekeeper"
+  },
+  {
+   "fieldname": "audit_log_retention_days",
+   "fieldtype": "Int",
+   "label": "Lưu audit log (ngày)",
+   "default": "2555",
+   "description": "Mặc định 7 năm theo quy định kế toán"
+  },
+  {
+   "fieldname": "section_integration",
+   "fieldtype": "Section Break",
+   "label": "Tích hợp"
+  },
+  {
+   "fieldname": "his_endpoint",
+   "fieldtype": "Data",
+   "label": "HIS Endpoint URL"
+  },
+  {
+   "fieldname": "bhyt_endpoint",
+   "fieldtype": "Data",
+   "label": "Cổng BHYT Endpoint URL",
+   "depends_on": "has_bhyt"
+  },
+  {
+   "fieldname": "sms_gateway_endpoint",
+   "fieldtype": "Data",
+   "label": "SMS Gateway Endpoint URL",
+   "description": "UC-33: dùng cho SC Alert Rule channel_sms"
+  },
+  {
+   "fieldname": "section_site_map",
+   "fieldtype": "Section Break",
+   "label": "Bản đồ khuôn viên"
+  },
+  {
+   "fieldname": "site_map_rows",
+   "fieldtype": "Int",
+   "label": "Số hàng lưới",
+   "default": "6"
+  },
+  {
+   "fieldname": "site_map_cols",
+   "fieldtype": "Int",
+   "label": "Số cột lưới",
+   "default": "5"
+  },
+  {
+   "fieldname": "column_break_map_site",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "site_entrance_row",
+   "fieldtype": "Int",
+   "label": "Cổng — hàng",
+   "default": "5"
+  },
+  {
+   "fieldname": "site_entrance_col",
+   "fieldtype": "Int",
+   "label": "Cổng — cột",
+   "default": "3"
+  },
+  {
+   "fieldname": "site_entrance_label",
+   "fieldtype": "Data",
+   "label": "Nhãn cổng",
+   "default": "Cổng chính"
+  }
  ],
  "issingle": 1,
- "modified": "2026-05-07 00:00:00",
+ "modified": "2026-12-15 12:00:00",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",
  "owner": "Administrator",
  "permissions": [
-  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1},
-  {"role": "SupplyCore Manager", "read": 1, "write": 1}
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "SupplyCore Manager",
+   "read": 1,
+   "write": 1
+  }
  ],
  "sort_field": "modified",
  "sort_order": "DESC",

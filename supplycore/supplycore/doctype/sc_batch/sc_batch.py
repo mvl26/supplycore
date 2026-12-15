@@ -65,20 +65,25 @@ class SCBatch(Document):
                 self.acknowledged_by = frappe.session.user
                 self.acknowledged_at = now()
             return
+        from supplycore.utils.settings import min_shelf_life_months
+
         frappe.throw(_(
-            "SC-E-BATCH-SHORT-EXPIRY: Hạn dùng còn <6 tháng — "
+            "SC-E-BATCH-SHORT-EXPIRY: Hạn dùng còn <{0} tháng — "
             "Manager xác nhận (tick 'Xác nhận nhập lô hạn ngắn') trước khi tạo"
-        ))
+        ).format(min_shelf_life_months()))
 
     def _compute_short_expiry(self):
         if not self.expiry_date:
             self.is_short_expiry = 0
             return
+        # F01: ngưỡng lấy từ SupplyCore Settings.min_remaining_shelf_life_months (mặc định 6 tháng)
+        from supplycore.utils.settings import min_shelf_life_days, min_shelf_life_months
+
         days = date_diff(self.expiry_date, today())
-        self.is_short_expiry = 1 if days < 180 else 0
+        self.is_short_expiry = 1 if days < min_shelf_life_days() else 0
         if self.is_short_expiry and self.is_new():
             frappe.msgprint(
-                _("⚠ Hạn dùng còn {0} ngày (<6 tháng) — cần Manager xác nhận").format(days),
+                _("⚠ Hạn dùng còn {0} ngày (<{1} tháng) — cần Manager xác nhận").format(days, min_shelf_life_months()),
                 indicator="red", alert=True,
             )
 

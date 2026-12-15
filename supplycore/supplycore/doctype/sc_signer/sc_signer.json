@@ -1,0 +1,42 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 12:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["chuc_danh", "ho_ten", "user"],
+ "fields": [
+  {
+   "fieldname": "chuc_danh",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Chức danh",
+   "options": "Giám đốc\nPhó Giám đốc\nKế toán trưởng\nTrưởng khoa Dược\nTrưởng phòng Vật tư\nTrưởng phòng Tài chính - Kế toán\nThủ kho\nNgười lập biểu",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ho_ten",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Họ tên",
+   "reqd": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Tài khoản",
+   "options": "User"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 12:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Signer",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

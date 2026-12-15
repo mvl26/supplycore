@@ -6,6 +6,8 @@ import ChildTable from './ChildTable.vue'
 import { today } from '../utils'
 import { call } from '../api'
 import { useToastStore } from '../stores/toast'
+import { useAccessStore } from '../stores/access'
+import { bhytOn, stripBhytSchema } from '../features'
 
 const props = defineProps({
   modelValue: { type: Object, required: true },
@@ -14,7 +16,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'submit', 'createNew'])
 
-const schema = computed(() => FORM_SCHEMAS[props.doctype])
+const access = useAccessStore()
+// F01-BR05: bệnh viện không BHYT → bỏ trường BHYT
+const schema = computed(() => bhytOn(access) ? FORM_SCHEMAS[props.doctype] : stripBhytSchema(FORM_SCHEMAS[props.doctype]))
 const doc = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) })
 const toast = useToastStore()
 

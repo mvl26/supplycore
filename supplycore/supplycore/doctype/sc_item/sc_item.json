@@ -62,7 +62,7 @@
   {"fieldname": "default_bin_location", "fieldtype": "Link", "options": "Bin Location", "label": "Bin mặc định"},
   {"fieldname": "default_warehouse", "fieldtype": "Link", "options": "SC Warehouse", "label": "Kho mặc định"},
 
-  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT (M7)", "collapsible": 1, "depends_on": "is_medical_supply"},
+  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT (M7)", "collapsible": 1, "depends_on": "eval:doc.is_medical_supply && (!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"},
   {"fieldname": "has_bhyt", "fieldtype": "Check", "label": "Có mã BHYT", "default": "0"},
   {"fieldname": "bhyt_code", "fieldtype": "Data", "label": "Mã BHYT", "depends_on": "has_bhyt"},
   {"fieldname": "bhyt_group", "fieldtype": "Select",

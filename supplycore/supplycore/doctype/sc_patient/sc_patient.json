@@ -20,7 +20,7 @@
   {"fieldname": "phone", "fieldtype": "Data", "label": "Điện thoại"},
   {"fieldname": "disabled", "fieldtype": "Check", "label": "Disabled", "default": "0", "in_standard_filter": 1},
 
-  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT"},
+  {"fieldname": "section_bhyt", "fieldtype": "Section Break", "label": "BHYT", "depends_on": "eval:(!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"},
   {"fieldname": "bhyt_card_no", "fieldtype": "Data", "label": "Số thẻ BHYT", "in_list_view": 1, "search_index": 1, "in_standard_filter": 1},
   {"fieldname": "bhyt_type", "fieldtype": "Select",
    "options": "\nĐúng tuyến\nTrái tuyến\nKhông có BHYT",

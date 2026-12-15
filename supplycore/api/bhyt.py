@@ -5,11 +5,14 @@ Endpoint canonical theo Phase 2 API §4.2:
 """
 
 import frappe
+
+from supplycore.utils.settings import bhyt_api
 from frappe import _
 from frappe.utils import flt, getdate, today
 
 
 @frappe.whitelist()
+@bhyt_api
 def get_active_config(item_code: str, on_date: str = None) -> dict:
     """Tìm BHYT Code Config hiệu lực cho item tại ngày on_date.
 
@@ -68,6 +71,7 @@ def get_active_config(item_code: str, on_date: str = None) -> dict:
 
 
 @frappe.whitelist()
+@bhyt_api
 def calculate_cost(items, bhyt_card: str = None, patient: str = None) -> dict:
     """Tính chi phí BHYT cho list items.
 
@@ -145,6 +149,7 @@ def calculate_cost(items, bhyt_card: str = None, patient: str = None) -> dict:
 # ----------------------------------------------------------------------
 
 @frappe.whitelist()
+@bhyt_api
 def list_bhyt_configs_for_item(item_code: str) -> dict:
     """UC-23 step 3: list tất cả configs (active + expired) của item.
 
@@ -178,6 +183,7 @@ def list_bhyt_configs_for_item(item_code: str) -> dict:
 
 
 @frappe.whitelist()
+@bhyt_api
 def get_bhyt_history(item_code: str) -> dict:
     """UC-23 step 5: alias cho list_bhyt_configs_for_item (audit view)."""
     return list_bhyt_configs_for_item(item_code)

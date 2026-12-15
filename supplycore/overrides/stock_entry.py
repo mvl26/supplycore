@@ -186,12 +186,7 @@ def _is_fefo_strict(warehouse: str, item_code: str) -> bool:
     """, {"wh": warehouse, "ig": item_group}, as_dict=True)
     if rules:
         return bool(rules[0].strict_mode)
-    # Fallback SupplyCore Settings — thử cả 2 field name (Phase 2 spec vs scaffolding)
-    for fname in ("fefo_strict_mode", "enforce_fefo"):
-        try:
-            v = frappe.db.get_single_value("SupplyCore Settings", fname)
-            if v is not None:
-                return bool(v)
-        except Exception:
-            pass
-    return False
+    # Fallback SupplyCore Settings.fefo_strict_mode (F01-BR03: đã gộp enforce_fefo)
+    from supplycore.utils.settings import fefo_strict
+
+    return fefo_strict()

@@ -1,6 +1,8 @@
 """UC-26 Financial Reports: 4 báo cáo + drill-down + finalization check."""
 
 import frappe
+
+from supplycore.utils.settings import bhyt_api
 from frappe.utils import flt, today, getdate
 
 
@@ -142,6 +144,7 @@ def period_cost_report(from_date: str, to_date: str,
 
 
 @frappe.whitelist()
+@bhyt_api
 def bhyt_settlement_report(from_date: str, to_date: str,
                             department: str = None,
                             bhyt_group: str = None) -> dict:

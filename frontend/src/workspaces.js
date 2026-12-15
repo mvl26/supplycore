@@ -5,7 +5,10 @@
 // item:  { dt }                         → /list/<dt>, nhãn + icon lấy từ DT (modules.js)
 //        { to, label, icon, feature }   → màn hình chức năng (feature = cờ trong api.access.menu)
 // create: DocType cho nút "Tạo …" chính (mặc định item đầu; null = không có nút)
+// law: true → chỉ hiện khi áp dụng Luật Đấu thầu (F01); item.bhyt: true → ẩn khi không BHYT
 // legacy: module M cũ tương ứng — để /m<n> và quyền module vẫn dùng được.
+
+import { bhytOn, procurementLawOn } from './features'
 
 export const WORKSPACES = [
   {
@@ -14,7 +17,7 @@ export const WORKSPACES = [
     items: [
       { dt: 'SC Item' }, { dt: 'SC Item Group' }, { dt: 'SC UOM' },
       { dt: 'SC Warehouse' }, { dt: 'Bin Location' }, { dt: 'SC Department' },
-      { dt: 'SC BHYT Code Config' },
+      { dt: 'SC BHYT Code Config', bhyt: true },
     ],
     tools: [
       { to: '/warehouses', label: 'Cấu trúc kho', icon: 'warehouse', feature: 'warehouses' },
@@ -40,7 +43,7 @@ export const WORKSPACES = [
     ],
   },
   {
-    id: 'dau-thau', title: 'Đấu thầu & HĐ khung', icon: 'gavel', legacy: ['m1'],
+    id: 'dau-thau', law: true, title: 'Đấu thầu & HĐ khung', icon: 'gavel', legacy: ['m1'],
     desc: 'Kết quả trúng thầu, hợp đồng khung, phụ lục, gia hạn, thanh lý.',
     items: [{ dt: 'Framework Contract' }],
     tools: [],
@@ -168,17 +171,19 @@ export const WORKSPACES = [
 
 // Người dùng có thấy mục này không: danh sách → quyền đọc DocType; màn hình → cờ feature (+ DocType nếu có needDt)
 export function canSee(access, it) {
+  if (it.bhyt && !bhytOn(access)) return false   // F01-BR05
   if (it.dt) return access.canDoctype(it.dt)
   if (it.feature && !access.canFeature(it.feature)) return false
   if (it.needDt && !access.canDoctype(it.needDt)) return false
   return true
 }
-export const canSeeWorkspace = (access, w) => !!w && [...w.items, ...w.tools].some(it => canSee(access, it))
+export const canSeeWorkspace = (access, w) => !!w && !(w.law && !procurementLawOn(access)) && [...w.items, ...w.tools].some(it => canSee(access, it))
 
 export const WORKSPACE_BY_ID = Object.fromEntries(WORKSPACES.map(w => [w.id, w]))
 
 // Mục quản trị (cuối sidebar)
 export const ADMIN_LINKS = [
+  { to: '/settings', label: 'Cấu hình hệ thống', icon: 'settings', feature: 'settings' },
   { to: '/users', label: 'Người dùng & Quyền', icon: 'shield', feature: 'users' },
 ]
 

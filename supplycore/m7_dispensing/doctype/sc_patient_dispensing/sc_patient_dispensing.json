@@ -62,7 +62,8 @@
    "fetch_from": "patient.bhyt_card_no",
    "label": "Số thẻ BHYT",
    "read_only": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "depends_on": "eval:(!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"
   },
   {
    "fieldname": "column_break_1",
@@ -73,14 +74,16 @@
    "fieldtype": "Data",
    "fetch_from": "patient.bhyt_type",
    "label": "Loại BHYT",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:(!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"
   },
   {
    "fieldname": "bhyt_payment_rate",
    "fieldtype": "Percent",
    "fetch_from": "patient.bhyt_payment_rate",
    "label": "Tỷ lệ BHYT BN",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:(!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"
   },
   {
    "fieldname": "ward",
@@ -153,7 +156,8 @@
    "options": "VND",
    "label": "BHYT chi trả",
    "read_only": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "depends_on": "eval:(!frappe.boot.supplycore || frappe.boot.supplycore.has_bhyt)"
   },
   {
    "fieldname": "column_break_total",

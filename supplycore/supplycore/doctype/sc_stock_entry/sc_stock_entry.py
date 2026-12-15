@@ -366,12 +366,7 @@ class SCStockEntry(Document):
 
 
 def _is_fefo_strict():
-    """Resolve FEFO strict mode từ SupplyCore Settings."""
-    for fname in ("fefo_strict_mode", "enforce_fefo"):
-        try:
-            v = frappe.db.get_single_value("SupplyCore Settings", fname)
-            if v is not None:
-                return bool(v)
-        except Exception:
-            pass
-    return True  # Default strict
+    """Resolve FEFO strict mode từ SupplyCore Settings (F01-BR03: đã gộp enforce_fefo)."""
+    from supplycore.utils.settings import fefo_strict
+
+    return fefo_strict()

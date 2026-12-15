@@ -14,6 +14,7 @@ import VoucherIO from '../components/VoucherIO.vue'
 // Doctype hỗ trợ xuất/nhập Excel 2 sheet (phiếu cha-con) — khớp voucher_io.CONFIGS
 const VOUCHER_IO_DOCTYPES = new Set(VIO_LIST)
 import { useAccessStore } from '../stores/access'
+import { bhytOn, stripBhytColumns } from '../features'
 import { useToastStore } from '../stores/toast'
 
 const access = useAccessStore()
@@ -28,7 +29,8 @@ const cfg = computed(() => DT[doctype.value])
 // Columns trở thành sortable mặc định (server-side qua order_by SQL)
 const columns = computed(() => {
   if (!cfg.value) return []
-  return cfg.value.listColumns.map(c => ({ ...c, sortable: c.sortable !== false }))
+  const cols = bhytOn(access) ? cfg.value.listColumns : stripBhytColumns(cfg.value.listColumns)
+  return cols.map(c => ({ ...c, sortable: c.sortable !== false }))
 })
 
 // === State ===

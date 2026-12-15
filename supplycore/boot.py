@@ -2,16 +2,19 @@ import frappe
 
 
 def boot_session(bootinfo):
-    """Inject SupplyCore config xuống client-side để FEFO picker, alert đọc trực tiếp."""
+    """Đưa cấu hình SupplyCore xuống Desk (form dùng depends_on: eval:frappe.boot.supplycore.has_bhyt)."""
     if frappe.session.user == "Guest":
         return
     try:
-        settings = frappe.get_single("SupplyCore Settings")
+        from supplycore.utils.settings import get_settings
+
+        s = get_settings()
         bootinfo.supplycore = {
-            "default_company":            settings.get("default_company"),
-            "fefo_min_shelf_life_days":   settings.get("fefo_min_shelf_life_days") or 90,
-            "expiry_alert_days":          settings.get("expiry_alert_days") or 180,
-            "enforce_fefo":               settings.get("enforce_fefo") or 0,
+            "has_bhyt": int(s.get("has_bhyt") or 0),
+            "apply_procurement_law": int(s.get("apply_procurement_law") or 0),
+            "fefo_strict_mode": int(s.get("fefo_strict_mode") or 0),
+            "min_remaining_shelf_life_months": int(s.get("min_remaining_shelf_life_months") or 0),
+            "expiry_alert_days_warning": int(s.get("expiry_alert_days_warning") or 0),
         }
     except Exception:
         # Settings chưa migrate — bỏ qua

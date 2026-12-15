@@ -6,18 +6,23 @@ import PageHeader from '../components/PageHeader.vue'
 import Modal from '../components/Modal.vue'
 import Icon from '../components/Icon.vue'
 import { useToastStore } from '../stores/toast'
+import { useAccessStore } from '../stores/access'
+import { bhytOn } from '../features'
 import { fmtNumber, fmtVNDShort, fmtDate, fmtVND } from '../utils'
 
 const router = useRouter()
 const toast = useToastStore()
 
 // === Tabs ===
-const TABS = [
+const ALL_TABS = [
   { id: 'inventory', label: 'Tồn kho — giá trị', api: 'inventory_value_report' },
   { id: 'ap_aging',  label: 'Công nợ NCC (Aging)', api: 'ap_aging_report' },
   { id: 'period',    label: 'Chi phí vật tư kỳ',  api: 'period_cost_report' },
   { id: 'bhyt',      label: 'Quyết toán BHYT',     api: 'bhyt_settlement_report' },
 ]
+// F01-BR05: không BHYT → ẩn báo cáo quyết toán BHYT
+const _access = useAccessStore()
+const TABS = computed(() => ALL_TABS.filter(t => t.id !== 'bhyt' || bhytOn(_access)))
 const active = ref('inventory')
 
 // === Common filters ===
@@ -60,7 +65,7 @@ async function loadSuggestions() {
 }
 
 async function runReport() {
-  const tab = TABS.find(t => t.id === active.value)
+  const tab = TABS.value.find(t => t.id === active.value)
   if (!tab) return
   loading.value = true
   data.value = null

@@ -25,6 +25,8 @@ import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
 import { fmtDate, fmtDateTime, fmtNumber, today } from '../utils'
 import { statusLabel, isSubmittable } from '../modules'
+import { bhytOn, stripBhytSchema } from '../features'
+import { useAccessStore } from '../stores/access'
 import { fieldLabel } from '../i18n'
 
 const route = useRoute()
@@ -34,7 +36,9 @@ const toast = useToastStore()
 const doctype = computed(() => decodeURIComponent(route.params.dt))
 const name = computed(() => decodeURIComponent(route.params.name))
 const cfg = computed(() => DT[doctype.value])
-const schema = computed(() => FORM_SCHEMAS[doctype.value])
+const _access = useAccessStore()
+// F01-BR05: bệnh viện không BHYT → bỏ trường BHYT
+const schema = computed(() => bhytOn(_access) ? FORM_SCHEMAS[doctype.value] : stripBhytSchema(FORM_SCHEMAS[doctype.value]))
 const isNew = computed(() => name.value === 'new')
 
 const doc = ref(null)
