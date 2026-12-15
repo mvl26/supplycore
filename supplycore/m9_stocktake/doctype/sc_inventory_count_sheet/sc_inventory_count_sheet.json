@@ -20,6 +20,8 @@
   "column_break_scope",
   "recount_threshold_pct",
   "hide_system_qty",
+  "campaign",
+  "blind_active",
   "section_items",
   "items",
   "section_summary",
@@ -211,6 +213,19 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Ghi chú"
+  },
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Link",
+   "label": "Đợt kiểm kê",
+   "options": "SC Stock Count Campaign",
+   "read_only": 1
+  },
+  {
+   "fieldname": "blind_active",
+   "fieldtype": "Check",
+   "label": "Đang đếm mù (ẩn tồn sổ)",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -269,7 +284,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-05-07 00:00:00",
+ "modified": "2026-12-15 15:06:55",
  "module": "M9 Stocktake",
  "name": "SC Inventory Count Sheet",
  "search_fields": "warehouse,count_date,status",

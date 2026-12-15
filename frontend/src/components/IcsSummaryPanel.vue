@@ -15,6 +15,8 @@ const printOpen = ref(false)
 const printData = ref(null)
 
 const items = computed(() => props.doc?.items || [])
+// F26-BR01: đếm mù — tồn sổ chưa mở, không tính lệch ở client
+const blind = computed(() => Number(props.doc?.blind_active) === 1)
 
 const stats = computed(() => {
   const r = items.value
@@ -25,13 +27,13 @@ const stats = computed(() => {
     const a = Number(x.actual_qty || 0)
     const isCounted = Number(x.is_counted) === 1
     if (isCounted) counted++
-    if (isCounted && a !== s) {
+    if (isCounted && a !== s && !blind.value) {
       mismatch++
       totalVarianceQty += (a - s)
       totalVarianceValue += (a - s) * Number(x.valuation_rate || 0)
     }
     if (x.needs_recount) recount++
-    if (x.recount_actual_qty != null && x.recount_actual_qty !== '') recounted2++
+    if (props.doc?.campaign ? !!x.counted_by_2 : (x.recount_actual_qty != null && x.recount_actual_qty !== '')) recounted2++
     if (x.third_count_qty != null && x.third_count_qty !== '') recounted3++
     totalSysQty += s
     totalActualQty += a
@@ -123,7 +125,7 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
         <div class="text-xs text-sc-text-muted">Items lệch</div>
         <div class="text-2xl font-bold font-mono"
           :class="stats.mismatch > 0 ? 'text-red-700' : 'text-green-700'">
-          {{ stats.mismatch }}
+          {{ blind ? '—' : stats.mismatch }}
         </div>
       </div>
       <div class="border rounded p-3"
@@ -142,9 +144,10 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
         <div class="text-xs text-sc-text-muted">Tổng lệch giá trị</div>
         <div class="text-xl font-bold font-mono"
           :class="stats.totalVarianceValue < 0 ? 'text-red-700' : (stats.totalVarianceValue > 0 ? 'text-blue-700' : '')">
-          {{ stats.totalVarianceValue >= 0 ? '+' : '' }}{{ fmtVal(stats.totalVarianceValue) }}
+          <template v-if="blind">—</template>
+          <template v-else>{{ stats.totalVarianceValue >= 0 ? '+' : '' }}{{ fmtVal(stats.totalVarianceValue) }}</template>
         </div>
-        <div class="text-xs">VND</div>
+        <div class="text-xs">{{ blind ? 'Đếm mù — mở khi chốt đếm' : 'VND' }}</div>
       </div>
     </div>
 
@@ -165,7 +168,8 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
         </span>
       </div>
       <div v-else class="bg-green-50 border-l-4 border-green-400 p-3 rounded">
-        <Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Submit phiếu rồi bấm <em>"Tạo SR đối soát"</em> để tạo phiếu điều chỉnh kho.
+        <template v-if="doc.campaign"><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — quản lý kho bấm <em>"Chốt đếm"</em> trên đợt kiểm kê {{ doc.campaign }}.</template>
+        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Submit phiếu rồi bấm <em>"Tạo SR đối soát"</em> để tạo phiếu điều chỉnh kho.</template>
       </div>
     </div>
     <div v-else-if="doc.docstatus === 1 && doc.status === 'Counted' && !doc.stock_reconciliation"

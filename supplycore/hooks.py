@@ -87,7 +87,7 @@ _APPROVAL_EVENTS = {
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
-            "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation"):
+            "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -133,7 +133,8 @@ for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", 
     for _e in ("validate", "before_cancel"):
         _cur = _ev.get(_e)
         _ev[_e] = ["supplycore.utils.period_lock.check_doc"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
-doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_sle"
+doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = ["supplycore.utils.period_lock.check_sle",
+                                                                     "supplycore.utils.stock_count.check_freeze"]  # F26
 doc_events.setdefault("SC GL Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_gl"
 
 

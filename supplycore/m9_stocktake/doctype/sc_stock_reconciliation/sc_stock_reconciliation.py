@@ -40,7 +40,8 @@ class SCStockReconciliation(Document):
         # UC-19 step 6: Manager / Accountant role bắt buộc
         user_roles = set(frappe.get_roles(frappe.session.user))
         allowed = {"SupplyCore Manager", "SupplyCore Accountant", "System Manager"}
-        if not (user_roles & allowed):
+        # F26: phiếu sinh từ đợt kiểm kê đã qua hội đồng ký + duyệt F03
+        if not (user_roles & allowed) and not self.flags.from_campaign:
             frappe.throw(_(
                 "SC-E-SR-MANAGER-REQUIRED: Submit SR yêu cầu role "
                 "SupplyCore Manager / Accountant"
@@ -239,6 +240,24 @@ class SCStockReconciliation(Document):
 
         acc_inventory = _resolve_account("152")
         acc_expense = self.expense_account or _resolve_account("642")
+
+        # F26-AC03: không chọn TK riêng → thừa / thiếu hạch toán tách theo TK cấu hình (thu nhập khác / chờ xử lý)
+        s_sur = frappe.db.get_single_value("SupplyCore Settings", "count_surplus_account")
+        s_sho = frappe.db.get_single_value("SupplyCore Settings", "count_shortage_account")
+        if not self.expense_account and acc_inventory and (s_sur or s_sho):
+            sur = sum(flt(r.amount_change) for r in self.items if flt(r.amount_change) > 0)
+            sho = -sum(flt(r.amount_change) for r in self.items if flt(r.amount_change) < 0)
+            entries = []
+            if sur > 0.01:
+                entries += [{"account": acc_inventory, "debit": sur, "remarks": f"SR {self.name} — hàng thừa"},
+                            {"account": s_sur or acc_expense, "credit": sur, "remarks": f"SR {self.name} — ghi nhận hàng thừa"}]
+            if sho > 0.01:
+                entries += [{"account": s_sho or acc_expense, "debit": sho, "remarks": f"SR {self.name} — hàng thiếu chờ xử lý"},
+                            {"account": acc_inventory, "credit": sho, "remarks": f"SR {self.name} — giảm tồn kho thiếu"}]
+            if entries:
+                SCGLEntry.post_journal(entries=entries, voucher_type="SC Stock Reconciliation", voucher_no=self.name,
+                                       posting_date=self.posting_date)
+            return
 
         if not (acc_inventory and acc_expense):
             frappe.msgprint(_("Chưa cấu hình SC GL Account 152/642 — bỏ qua GL post"),

@@ -953,3 +953,14 @@ DT['SC Environment Incident'] = {
   listFields: ['name', 'point', 'start_time', 'max_deviation', 'decision', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Mở': 'sc-badge-critical', 'Đã xử lý': 'sc-badge-success' })
+DT['SC Stock Count Campaign'] = {
+  module: 'm9', label: 'Đợt kiểm kê', icon: 'clipboard-check',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'title', label: 'Đợt' }, { key: 'campaign_type', label: 'Loại' },
+    { key: 'cutoff_time', label: 'Chốt sổ', type: 'datetime' }, { key: 'counted_lines', label: 'Đã đếm' }, { key: 'total_lines', label: 'Tổng' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'title', 'campaign_type', 'cutoff_time', 'counted_lines', 'total_lines', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Lập kế hoạch': 'sc-badge-neutral', 'Đang đếm': 'sc-badge-info', 'Đếm lại': 'sc-badge-warning',
+  'Chờ ký biên bản': 'sc-badge-warning', 'Chờ duyệt xử lý': 'sc-badge-warning', 'Hoàn tất': 'sc-badge-success' })

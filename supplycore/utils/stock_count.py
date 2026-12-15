@@ -1,0 +1,362 @@
+"""F26 — Kiểm kê theo hội đồng và xử lý chênh lệch (nâng cấp SC Inventory Count Sheet / SC Stock Reconciliation).
+
+Lập kế hoạch → Đang đếm (khóa giao dịch kho nếu bật) → Đếm lại → Chờ ký biên bản → Chờ duyệt xử lý (F03) → Hoàn tất
+(sinh SC Stock Reconciliation, ghi sổ kho + bút toán theo tài khoản cấu hình).
+
+Ánh xạ trường spec → phiếu đếm sẵn có: count_1 = actual_qty, count_2 = recount_actual_qty, book_qty = system_qty,
+diff_qty = difference, diff_value = variance_value, diff_reason = reason.
+
+BR01 đếm mù: tồn sổ chụp tại thời điểm chốt chỉ lưu trên đợt (người đếm không có quyền đọc); dòng phiếu đếm để
+system_qty = 0 đến khi chốt đếm.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, get_datetime, getdate, now, now_datetime
+
+COUNTING, RECOUNT, TO_SIGN, TO_APPROVE, DONE = "Đang đếm", "Đếm lại", "Chờ ký biên bản", "Chờ duyệt xử lý", "Hoàn tất"
+ACTIVE = (COUNTING, RECOUNT)
+MANAGER_ROLES = {"SupplyCore Manager", "System Manager"}
+
+
+def _is_manager():
+    return frappe.session.user == "Administrator" or bool(MANAGER_ROLES & set(frappe.get_roles()))
+
+
+def _whs(c):
+    return [r.warehouse for r in c.warehouses]
+
+
+def _sle_qty(item, warehouse, batch, upto=None):
+    cond = " AND TIMESTAMP(posting_date, IFNULL(posting_time, '00:00:00')) <= %(t)s" if upto else ""
+    return flt(frappe.db.sql(f"""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
+        WHERE is_cancelled = 0 AND item = %(i)s AND warehouse = %(w)s AND IFNULL(batch, '') = %(b)s {cond}""",
+                                 {"i": item, "w": warehouse, "b": batch or "", "t": upto})[0][0])
+
+
+# ---------------------------------------------------------------------------
+# Đợt
+# ---------------------------------------------------------------------------
+def validate_campaign(c):
+    if not c.warehouses:
+        frappe.throw(_("Chọn kho kiểm kê"))
+    if flt(c.recount_threshold_pct) < 0:
+        frappe.throw(_("Ngưỡng đếm lại không âm"))
+    if c.council:
+        from supplycore.utils.council import assert_council_valid
+        for wh in _whs(c):
+            assert_council_valid(c.council, "Kiểm kê", wh, c.cutoff_time or now())
+    if c.status == "Lập kế hoạch" and c.is_new() is False:
+        busy = frappe.db.sql("""SELECT c.name FROM `tabSC Stock Count Campaign` c JOIN `tabSC User Scope Warehouse` w
+            ON w.parent = c.name AND w.parenttype = 'SC Stock Count Campaign'
+            WHERE c.status IN ('Đang đếm', 'Đếm lại') AND c.name != %s AND w.warehouse IN %s LIMIT 1""",
+                             (c.name, tuple(_whs(c))))
+        if busy:
+            frappe.msgprint(_("Kho đang có đợt kiểm kê {0} chưa xong").format(busy[0][0]), indicator="orange")
+    _summary(c)
+
+
+def start(c):
+    """(1)(2) Sinh phiếu đếm theo kho, chụp tồn sổ tại thời điểm chốt, khóa giao dịch nếu bật."""
+    if not _is_manager():
+        frappe.throw(_("Quản lý kho lập và mở đợt kiểm kê"), frappe.PermissionError)
+    if c.docstatus != 0 or c.status != "Lập kế hoạch":
+        frappe.throw(_("Đợt đã mở"))
+    c.cutoff_time = now()
+    c.set("sheets", [])
+    c.set("book_lines", [])
+    from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import SCInventoryCountSheet as ICS
+    for wh in _whs(c):
+        params = {"wh": wh, "grp": c.item_group}
+        rows = frappe.db.sql(f"""SELECT sle.item, i.item_name, i.uom, sle.batch, SUM(sle.qty_change) AS qty
+            FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Item` i ON i.name = sle.item
+            WHERE sle.warehouse = %(wh)s AND sle.is_cancelled = 0 {"AND i.item_group = %(grp)s" if c.item_group else ""}
+            GROUP BY sle.item, sle.batch HAVING qty > 0 ORDER BY sle.item, sle.batch""", params, as_dict=True)
+        sh = frappe.get_doc({"doctype": "SC Inventory Count Sheet", "count_date": getdate(c.cutoff_time), "warehouse": wh,
+                             "planned_by": frappe.session.user, "count_scope": "By Item Group" if c.item_group else "All Items",
+                             "item_group": c.item_group, "recount_threshold_pct": c.recount_threshold_pct,
+                             "hide_system_qty": cint(c.blind_count), "blind_active": cint(c.blind_count), "campaign": c.name,
+                             "council": c.council if frappe.get_meta("SC Inventory Count Sheet").has_field("council") else None,
+                             "status": "In Progress",
+                             "items": [{"item": r.item, "item_name": r.item_name, "uom": r.uom, "batch": r.batch,
+                                        "system_qty": 0 if c.blind_count else flt(r.qty),
+                                        "valuation_rate": ICS._get_last_valuation(r.item, wh)} for r in rows]})
+        sh.flags.ignore_permissions = True
+        sh.insert()
+        for row, r in zip(sh.items, rows):
+            c.append("book_lines", {"sheet": sh.name, "row": row.name, "item": r.item, "batch": r.batch, "warehouse": wh,
+                                    "book_qty": flt(r.qty), "valuation_rate": row.valuation_rate})
+        c.append("sheets", {"sheet": sh.name, "warehouse": wh, "total_lines": len(sh.items)})
+    c.status = COUNTING
+    c.save()
+    return [s.sheet for s in c.sheets]
+
+
+def _book(c, row_name):
+    return next((b for b in c.book_lines if b.row == row_name), None)
+
+
+def _summary(c):
+    tot = cnt = rec = diff = 0
+    sur = sho = 0.0
+    for s in c.sheets:
+        rows = frappe.get_all("SC ICS Item", filters={"parent": s.sheet},
+                              fields=["is_counted", "needs_recount", "recount_actual_qty", "counted_by_2", "final_qty", "difference",
+                                      "variance_value"]) if s.sheet else []
+        s.total_lines = len(rows)
+        s.counted_lines = sum(1 for r in rows if cint(r.is_counted))
+        s.recount_lines = sum(1 for r in rows if cint(r.needs_recount) and not r.counted_by_2)
+        tot += s.total_lines
+        cnt += s.counted_lines
+        rec += s.recount_lines
+        if c.status in (TO_SIGN, TO_APPROVE, DONE):
+            diff += sum(1 for r in rows if abs(flt(r.difference)) > 1e-9)
+            sur += sum(flt(r.variance_value) for r in rows if flt(r.variance_value) > 0)
+            sho += sum(-flt(r.variance_value) for r in rows if flt(r.variance_value) < 0)
+    c.total_lines, c.counted_lines, c.recount_lines, c.diff_lines = tot, cnt, rec, diff
+    c.surplus_value, c.shortage_value, c.total_abs_diff_value = sur, sho, sur + sho
+
+
+def refresh_status(c):
+    _summary(c)
+    if c.status in ACTIVE:
+        c.status = RECOUNT if c.recount_lines else COUNTING
+    c.db_update()
+
+
+# ---------------------------------------------------------------------------
+# Đếm
+# ---------------------------------------------------------------------------
+def _sheet_and_campaign(sheet):
+    sh = frappe.get_doc("SC Inventory Count Sheet", sheet)
+    if not frappe.has_permission("SC Inventory Count Sheet", "write", sh):
+        frappe.throw(_("Không có quyền nhập số đếm"), frappe.PermissionError)
+    if sh.docstatus != 0:
+        frappe.throw(_("Phiếu đếm đã chốt"))
+    c = frappe.get_doc("SC Stock Count Campaign", sh.campaign) if sh.campaign else None
+    if c and c.status not in ACTIVE:
+        frappe.throw(_("Đợt kiểm kê {0} không ở giai đoạn đếm ({1})").format(c.name, c.status))
+    return sh, c
+
+
+@frappe.whitelist(methods=["POST"])
+def record_count(sheet, row, qty, round=1, damaged_qty=None):
+    """(3)(4) Ghi số đếm. Lần 1 chênh quá ngưỡng → Đếm lại, giao người khác (AC02); lần 2 phải người khác (BR02)."""
+    sh, c = _sheet_and_campaign(sheet)
+    r = next((x for x in sh.items if x.name == row), None)
+    if not r:
+        frappe.throw(_("Dòng không thuộc phiếu đếm"))
+    q, user, rnd = flt(qty), frappe.session.user, cint(round) or 1
+    if q < 0:
+        frappe.throw(_("Số đếm không âm"))
+    upd = {}
+    if rnd == 1:
+        if r.counted_by_2:
+            frappe.throw(_("Dòng đã đếm lại — không sửa lần 1"))
+        if r.counted_by_1 and r.counted_by_1 != user and not _is_manager():
+            frappe.throw(_("Lần đếm 1 do {0} nhập").format(r.counted_by_1))
+        book = flt(_book(c, r.name).book_qty) if c and _book(c, r.name) else flt(r.system_qty)
+        thr = flt(c.recount_threshold_pct if c else sh.recount_threshold_pct or 5)
+        var = abs(q - book) / book * 100 if book else (100 if q else 0)
+        upd = {"actual_qty": q, "is_counted": 1, "counted_by_1": user, "needs_recount": 1 if var > thr + 1e-9 else 0}
+        if not (c and c.blind_count):
+            upd.update(difference=q - book, variance_pct=var, variance_value=(q - book) * flt(r.valuation_rate))
+    else:
+        if not cint(r.needs_recount) and not _is_manager():
+            frappe.throw(_("Dòng không cần đếm lại"))
+        if not r.counted_by_1:
+            frappe.throw(_("Chưa đếm lần 1"))
+        if r.counted_by_1 == user:  # BR02
+            frappe.throw(_("Lần đếm 2 phải do người khác người đếm lần 1 ({0})").format(r.counted_by_1), title=_("F26-BR02"))
+        upd = {"recount_actual_qty": q, "counted_by_2": user}
+    if damaged_qty not in (None, ""):
+        upd["damaged_qty"] = flt(damaged_qty)
+    r.db_set(upd, update_modified=False)
+    if c:
+        if rnd == 1 and upd.get("needs_recount"):
+            _assign_recount(c, sh, r, user)
+        refresh_status(c)
+    out = {k: v for k, v in upd.items() if k not in ("difference", "variance_pct", "variance_value")} \
+        if c and c.blind_count else upd
+    return out
+
+
+def _assign_recount(c, sh, r, counter1):
+    """AC02: giao đếm lại cho thành viên hội đồng / thủ kho khác người đếm lần 1."""
+    users = []
+    if c.council:
+        users = [m.user for m in frappe.get_doc("SC Council", c.council).members if m.user]
+    users = [u for u in users if u != counter1] or [u for u in frappe.get_all(
+        "Has Role", filters={"role": "SupplyCore Storekeeper", "parenttype": "User"}, pluck="parent") if u != counter1]
+    if not users:
+        return
+    u = users[(r.idx or 0) % len(users)]
+    if not frappe.db.exists("ToDo", {"reference_type": sh.doctype, "reference_name": sh.name, "allocated_to": u, "status": "Open"}):
+        frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": sh.doctype, "reference_name": sh.name,
+                        "description": _("Đếm lại dòng chênh lệch trên phiếu {0} (đợt {1})").format(sh.name, c.name)}
+                       ).insert(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_line(sheet, item, qty, batch=None):
+    """E2: lô / vật tư không có trên sổ → thêm dòng, tồn sổ = 0."""
+    sh, c = _sheet_and_campaign(sheet)
+    if any(x.item == item and (x.batch or "") == (batch or "") for x in sh.items):
+        frappe.throw(_("Đã có dòng {0} {1}").format(item, batch or ""))
+    from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import SCInventoryCountSheet as ICS
+    row = sh.append("items", {"item": item, "batch": batch, "uom": frappe.get_cached_value("SC Item", item, "uom"),
+                              "system_qty": 0, "added_in_count": 1, "valuation_rate": ICS._get_last_valuation(item, sh.warehouse)})
+    sh.flags.ignore_permissions = True
+    sh.save()
+    row = sh.items[-1]
+    if c:
+        c.append("book_lines", {"sheet": sh.name, "row": row.name, "item": item, "batch": batch, "warehouse": sh.warehouse,
+                                "book_qty": 0, "valuation_rate": row.valuation_rate})
+        c.flags.ignore_permissions = True
+        c.save()
+    return record_count(sheet, row.name, qty, 1)
+
+
+# ---------------------------------------------------------------------------
+# Chốt đếm, ký biên bản, duyệt, hoàn tất
+# ---------------------------------------------------------------------------
+def close_counting(c):
+    """(5) Chốt SL; mở tồn sổ (E1: không khóa → tồn sổ tính thêm giao dịch sau thời điểm chốt)."""
+    if not _is_manager():
+        frappe.throw(_("Quản lý kho chốt đếm"), frappe.PermissionError)
+    if c.status not in ACTIVE:
+        frappe.throw(_("Đợt không ở giai đoạn đếm"))
+    for s in c.sheets:
+        sh = frappe.get_doc("SC Inventory Count Sheet", s.sheet)
+        miss = [r.idx for r in sh.items if not cint(r.is_counted)]
+        rec = [r.idx for r in sh.items if cint(r.needs_recount) and not r.counted_by_2]
+        if miss or rec:
+            frappe.throw(_("Phiếu {0}: còn dòng chưa đếm {1}, chưa đếm lại {2}").format(
+                sh.name, miss[:10] or "—", rec[:10] or "—"), title=_("F26-BR03"))
+        for r in sh.items:
+            b = _book(c, r.name)
+            book = flt(b.book_qty) if b else flt(r.system_qty)
+            if not cint(c.freeze_transactions):  # E1
+                book = _sle_qty(r.item, sh.warehouse, r.batch)
+            r.system_qty = book
+            r.final_qty = flt(r.recount_actual_qty) if r.counted_by_2 else flt(r.actual_qty)
+        sh.blind_active = 0
+        sh.hide_system_qty = 0
+        sh.flags.ignore_permissions = True
+        sh.save()  # ICS tính difference / variance_value từ final
+        for r in sh.items:
+            r.db_set("final_qty", flt(r.recount_actual_qty) if r.counted_by_2 else flt(r.actual_qty), update_modified=False)
+        sh.reload()
+        sh.flags.ignore_permissions = True
+        sh.flags.from_campaign = True
+        sh.submit()
+    c.status = TO_SIGN
+    _summary(c)
+    c.save()
+    return c.status
+
+
+def sign_minutes(c):
+    """(6) Hội đồng ký biên bản (PF-08): dòng chênh phải có nguyên nhân."""
+    if c.status != TO_SIGN:
+        frappe.throw(_("Chưa đến bước ký biên bản"))
+    members = {m.user: m for m in frappe.get_doc("SC Council", c.council).members} if c.council else {}
+    m = members.get(frappe.session.user)
+    if not _is_manager() and not (m and "chủ tịch" in (m.council_role or "").lower()):
+        frappe.throw(_("Chủ tịch hội đồng ký biên bản"), frappe.PermissionError)
+    miss = []
+    for s in c.sheets:
+        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet}, fields=["idx", "item", "difference", "reason"]):
+            if abs(flt(r.difference)) > 1e-9 and not r.reason:
+                miss.append(f"{s.sheet}#{r.idx} {r.item}")
+    if miss:
+        frappe.throw(_("Chưa ghi nguyên nhân chênh lệch: {0}").format(", ".join(miss[:10])))
+    c.signed_by, c.signed_on, c.status = frappe.session.user, now(), TO_APPROVE
+    c.save()
+    return c.status
+
+
+def before_submit_campaign(c):
+    if c.status != TO_APPROVE:
+        frappe.throw(_("Biên bản chưa được ký — chưa xử lý chênh lệch"))
+    for s in c.sheets:  # BR03
+        if frappe.db.exists("SC ICS Item", {"parent": s.sheet, "is_counted": 0}):
+            frappe.throw(_("Phiếu {0} còn dòng chưa có SL chốt").format(s.sheet), title=_("F26-BR03"))
+    from supplycore.utils import period_lock
+    for wh in _whs(c):  # BR04
+        period_lock.check(getdate(c.cutoff_time), wh)
+
+
+def on_submit_campaign(c):
+    """(8) AC03: SC Stock Reconciliation theo từng phiếu, ngày ghi sổ = ngày chốt; E3 hàng hỏng → Biệt trữ (nháp)."""
+    cut = get_datetime(c.cutoff_time)
+    for s in c.sheets:
+        sh = frappe.get_doc("SC Inventory Count Sheet", s.sheet)
+        diff = [r for r in sh.items if abs(flt(r.difference)) > 1e-9]
+        if diff:
+            sr = frappe.new_doc("SC Stock Reconciliation")
+            sr.update({"posting_date": cut.date(), "posting_time": cut.strftime("%H:%M:%S"), "warehouse": sh.warehouse,
+                       "count_sheet": sh.name, "remarks": _("Đợt kiểm kê {0}").format(c.name),
+                       "investigation_notes": _("Biên bản đợt {0} — hội đồng ký {1}").format(c.name, c.signed_on)})
+            for r in diff:
+                now_qty = _sle_qty(r.item, sh.warehouse, r.batch)
+                sr.append("items", {"item": r.item, "uom": r.uom, "batch": r.batch, "bin_location": r.bin_location,
+                                    "actual_qty": now_qty + flt(r.difference), "valuation_rate": flt(r.valuation_rate),
+                                    "reason": r.reason, "remarks": r.responsible_party or r.remarks})
+            sr.flags.ignore_permissions = True
+            sr.flags.from_campaign = True
+            sr.insert()
+            sr.submit()
+            s.db_set("stock_reconciliation", sr.name, update_modified=False)
+            sh.db_set("stock_reconciliation", sr.name, update_modified=False)
+        for r in sh.items:  # E3
+            if flt(r.damaged_qty) > 0 and r.batch:
+                ch = frappe.get_doc({"doctype": "SC Batch Status Change", "batch": r.batch, "item": r.item, "to_status": "Biệt trữ",
+                                     "warehouse": sh.warehouse, "qty": flt(r.damaged_qty),
+                                     "reason": _("Hỏng / hết hạn phát hiện khi kiểm kê {0} — đề xuất chuyển Chờ hủy").format(c.name)})
+                ch.flags.ignore_permissions = True
+                try:
+                    with frappe.db.savepoint("f26_e3"):
+                        ch.insert()
+                except Exception:
+                    frappe.log_error(title="F26 E3", message=frappe.get_traceback())
+    c.db_set("status", DONE)
+
+
+def cancel_campaign(c, reason=None):
+    if c.docstatus != 0 or c.status in (DONE,):
+        frappe.throw(_("Không hủy được"))
+    if not _is_manager():
+        frappe.throw(_("Quản lý kho hủy đợt"), frappe.PermissionError)
+    for s in c.sheets:
+        if frappe.db.get_value("SC Inventory Count Sheet", s.sheet, "docstatus") == 0:
+            frappe.db.set_value("SC Inventory Count Sheet", s.sheet, "status", "Cancelled")
+    c.status = "Đã hủy"
+    c.remarks = "\n".join(filter(None, [c.remarks, _("Hủy: {0}").format(reason or "")]))
+    c.save()
+    return c.status
+
+
+# ---------------------------------------------------------------------------
+# Khóa giao dịch kho khi đang đếm (hook SLE before_insert)
+# ---------------------------------------------------------------------------
+def check_freeze(doc, method=None):
+    if doc.voucher_type == "SC Stock Reconciliation" or frappe.flags.in_install or frappe.flags.in_migrate:
+        return
+    hit = frappe.db.sql("""SELECT c.name FROM `tabSC Stock Count Campaign` c JOIN `tabSC User Scope Warehouse` w
+        ON w.parent = c.name AND w.parenttype = 'SC Stock Count Campaign'
+        WHERE c.status IN ('Đang đếm', 'Đếm lại') AND c.freeze_transactions = 1 AND w.warehouse = %s LIMIT 1""", doc.warehouse)
+    if hit:
+        frappe.throw(_("Kho {0} đang kiểm kê (đợt {1}) — giao dịch kho bị khóa đến khi chốt đếm").format(doc.warehouse, hit[0][0]),
+                     title=_("Đang kiểm kê"))
+
+
+@frappe.whitelist()
+def progress(campaign):
+    """Bảng tiến độ: không có tồn sổ (dùng được cho người đếm)."""
+    c = frappe.get_doc("SC Stock Count Campaign", campaign)
+    _summary(c)
+    return {"status": c.status, "blind": c.blind_count, "total": c.total_lines, "counted": c.counted_lines,
+            "recount": c.recount_lines, "diff": c.diff_lines, "surplus": c.surplus_value, "shortage": c.shortage_value,
+            "sheets": [{"sheet": s.sheet, "warehouse": s.warehouse, "total": s.total_lines, "counted": s.counted_lines,
+                        "recount": s.recount_lines, "stock_reconciliation": s.stock_reconciliation} for s in c.sheets]}

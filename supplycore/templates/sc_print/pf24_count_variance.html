@@ -1,0 +1,22 @@
+{#- PF-24 Báo cáo xử lý chênh lệch kiểm kê -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles(landscape=True) }}
+<div class="sc-print">
+{{ header(doc, "Báo cáo xử lý chênh lệch kiểm kê", "PF-24", doc.title) }}
+<div class="meta">Thời điểm chốt sổ: {{ sc_fmt_date(doc.cutoff_time) }} · Hội đồng ký: {{ doc.signed_by or '' }} {{ sc_fmt_date(doc.signed_on) if doc.signed_on else '' }}</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Kho</th><th>Mã</th><th>Tên vật tư</th><th>Lô</th><th>Chênh lệch</th><th>Đơn giá</th><th>Giá trị</th><th>Nguyên nhân</th><th>Bên chịu trách nhiệm</th><th>Đề xuất xử lý</th></tr></thead>
+  <tbody>
+  {% set ns = namespace(i=0) %}
+  {% for s in doc.sheets %}{% for r in frappe.get_doc('SC Inventory Count Sheet', s.sheet).items if r.difference %}{% set ns.i = ns.i + 1 %}
+  <tr><td class="c">{{ ns.i }}</td><td>{{ s.warehouse }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td>{{ r.batch or '' }}</td>
+    <td class="n">{{ sc_fmt_qty(r.difference) }}</td><td class="n">{{ sc_fmt_money(r.valuation_rate) }}</td><td class="n">{{ sc_fmt_money(r.variance_value) }}</td>
+    <td>{{ r.reason or '' }}</td><td>{{ r.responsible_party or '' }}</td>
+    <td>{{ 'Ghi tăng, hạch toán thu nhập khác' if r.difference > 0 else ('Bồi thường' if r.responsible_party else 'Chờ xử lý') }}</td></tr>
+  {% endfor %}{% endfor %}
+  <tr class="total"><td colspan="7" class="n">Thừa</td><td class="n">{{ sc_fmt_money(doc.surplus_value) }}</td><td colspan="3"></td></tr>
+  <tr class="total"><td colspan="7" class="n">Thiếu</td><td class="n">{{ sc_fmt_money(doc.shortage_value) }}</td><td colspan="3"></td></tr>
+  </tbody>
+</table>
+{{ signatures(["Người lập", "Trưởng phòng Vật tư", "Kế toán trưởng", "Giám đốc"], doc.signed_on or doc.cutoff_time) }}
+</div>

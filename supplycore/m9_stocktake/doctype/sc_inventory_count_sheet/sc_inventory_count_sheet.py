@@ -34,6 +34,8 @@ class SCInventoryCountSheet(Document):
             self.status = "Draft"
 
     def before_submit(self):
+        if self.get("campaign") and not self.flags.from_campaign:  # F26: chốt qua đợt kiểm kê
+            frappe.throw(_("Phiếu thuộc đợt kiểm kê {0} — chốt bằng nút \"Chốt đếm\" trên đợt").format(self.campaign))
         """UC-27 6a: third_count_qty yêu cầu manager_witness."""
         has_third = any(flt(r.third_count_qty) > 0 for r in self.items)
         if has_third and not self.manager_witness:
@@ -92,6 +94,8 @@ class SCInventoryCountSheet(Document):
                 row.valuation_rate = self._get_last_valuation(row.item, self.warehouse)
 
     def _compute_variances(self):
+        if self.get("blind_active"):  # F26-BR01: đang đếm mù — tồn sổ nằm trên đợt kiểm kê, chưa so chênh lệch
+            return
         threshold = flt(self.recount_threshold_pct or 5)
         for row in self.items:
             # UC-27 6a priority: third_count > recount > actual

@@ -11,7 +11,7 @@
   {% for r in doc.items %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td><td>{{ r.batch or '' }}</td>
     <td class="c">{{ sc_fmt_date(frappe.db.get_value('SC Batch', r.batch, 'expiry_date') if r.batch else None) }}</td>
-    <td class="n">{{ sc_fmt_qty(r.system_qty) }}</td><td class="n">{{ sc_fmt_qty(r.actual_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.system_qty) }}</td><td class="n">{{ sc_fmt_qty(r.final_qty if r.final_qty else r.actual_qty) }}</td>
     <td class="n">{{ sc_fmt_qty(r.difference) }}</td><td class="n">{{ sc_fmt_money(r.variance_value) }}</td><td>{{ r.reason or r.remarks or '' }}</td></tr>
   {% endfor %}
   <tr class="total"><td colspan="8" class="n">Tổng chênh lệch</td><td class="n">{{ sc_fmt_qty(doc.total_variance_qty) }}</td><td class="n">{{ sc_fmt_money(doc.total_variance_value) }}</td><td></td></tr>

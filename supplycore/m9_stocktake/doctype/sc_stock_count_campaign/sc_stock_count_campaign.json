@@ -1,0 +1,375 @@
+{
+ "actions": [],
+ "autoname": "format:SC-DKK-{YYYY}-{###}",
+ "creation": "2026-12-15 15:06:55",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "title",
+  "campaign_type",
+  "warehouses",
+  "item_group",
+  "cutoff_time",
+  "council",
+  "c1",
+  "status",
+  "blind_count",
+  "freeze_transactions",
+  "recount_threshold_pct",
+  "signed_by",
+  "signed_on",
+  "s2",
+  "sheets",
+  "total_lines",
+  "counted_lines",
+  "recount_lines",
+  "diff_lines",
+  "surplus_value",
+  "shortage_value",
+  "total_abs_diff_value",
+  "s3",
+  "book_lines",
+  "remarks",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Đợt kiểm kê"
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên đợt",
+   "reqd": 1
+  },
+  {
+   "default": "Định kỳ",
+   "fieldname": "campaign_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Loại",
+   "options": "Định kỳ\nĐột xuất\nCuối năm\nLuân phiên",
+   "reqd": 1
+  },
+  {
+   "fieldname": "warehouses",
+   "fieldtype": "Table MultiSelect",
+   "label": "Kho kiểm kê",
+   "options": "SC User Scope Warehouse",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Chỉ nhóm vật tư",
+   "options": "SC Item Group"
+  },
+  {
+   "fieldname": "cutoff_time",
+   "fieldtype": "Datetime",
+   "label": "Thời điểm chốt sổ",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "council",
+   "fieldtype": "Link",
+   "label": "Hội đồng kiểm kê",
+   "options": "SC Council"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Lập kế hoạch",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Lập kế hoạch\nĐang đếm\nĐếm lại\nChờ ký biên bản\nChờ duyệt xử lý\nHoàn tất\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "blind_count",
+   "fieldtype": "Check",
+   "label": "Đếm mù (không hiện tồn sổ)"
+  },
+  {
+   "default": "1",
+   "fieldname": "freeze_transactions",
+   "fieldtype": "Check",
+   "label": "Khóa giao dịch kho khi đếm"
+  },
+  {
+   "default": "2",
+   "fieldname": "recount_threshold_pct",
+   "fieldtype": "Percent",
+   "label": "Chênh quá (%) thì đếm lại"
+  },
+  {
+   "fieldname": "signed_by",
+   "fieldtype": "Link",
+   "label": "Ký biên bản",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_on",
+   "fieldtype": "Datetime",
+   "label": "Ký lúc",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Phiếu đếm và tiến độ"
+  },
+  {
+   "fieldname": "sheets",
+   "fieldtype": "Table",
+   "label": "Phiếu đếm",
+   "options": "SC Count Campaign Sheet",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_lines",
+   "fieldtype": "Int",
+   "label": "Tổng dòng",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "counted_lines",
+   "fieldtype": "Int",
+   "label": "Đã đếm",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "recount_lines",
+   "fieldtype": "Int",
+   "label": "Dòng đếm lại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "diff_lines",
+   "fieldtype": "Int",
+   "label": "Dòng chênh lệch",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "surplus_value",
+   "fieldtype": "Currency",
+   "label": "Giá trị thừa",
+   "no_copy": 1,
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shortage_value",
+   "fieldtype": "Currency",
+   "label": "Giá trị thiếu",
+   "no_copy": 1,
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_abs_diff_value",
+   "fieldtype": "Currency",
+   "label": "Tổng giá trị chênh (tuyệt đối)",
+   "no_copy": 1,
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Tồn sổ tại thời điểm chốt (chỉ quản lý xem)"
+  },
+  {
+   "fieldname": "book_lines",
+   "fieldtype": "Table",
+   "label": "Tồn sổ",
+   "options": "SC Count Book Line",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Stock Count Campaign",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 15:06:55",
+ "modified_by": "Administrator",
+ "module": "M9 Stocktake",
+ "name": "SC Stock Count Campaign",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

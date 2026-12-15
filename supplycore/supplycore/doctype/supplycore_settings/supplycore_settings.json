@@ -63,6 +63,8 @@
   "transfer_receive_overdue_days",
   "default_warehouse",
   "large_variance_threshold",
+  "count_surplus_account",
+  "count_shortage_account",
   "tab_dispensing",
   "section_dispensing",
   "ward_cabinet_deduct_mode",
@@ -736,10 +738,22 @@
    "fieldtype": "Int",
    "label": "Báo bỏ đo sau (giờ) (F25)",
    "default": "2"
+  },
+  {
+   "fieldname": "count_surplus_account",
+   "fieldtype": "Link",
+   "label": "TK ghi nhận hàng thừa khi kiểm kê (F26)",
+   "options": "SC GL Account"
+  },
+  {
+   "fieldname": "count_shortage_account",
+   "fieldtype": "Link",
+   "label": "TK hàng thiếu chờ xử lý / bồi thường (F26)",
+   "options": "SC GL Account"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:59:12",
+ "modified": "2026-12-15 15:06:55",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

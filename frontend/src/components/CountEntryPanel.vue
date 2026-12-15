@@ -29,7 +29,7 @@ const stats = computed(() => {
     const a = Number(r.actual_qty ?? 0)
     const s = Number(r.system_qty ?? 0)
     if (Number(r.is_counted) === 1) counted++
-    if (Number(r.is_counted) === 1 && a !== s) mismatch++
+    if (Number(r.is_counted) === 1 && a !== s && !hideSys.value) mismatch++
     if (r.needs_recount) recount++
   }
   return { total, counted, mismatch, recount, remaining: total - counted }
@@ -59,6 +59,7 @@ const filtered = computed(() => {
 
 // Variance calculation per row
 function variancePct(row) {
+  if (hideSys.value) return 0  // F26-BR01 đếm mù
   const s = Number(row.system_qty || 0)
   const a = Number(row.actual_qty || 0)
   if (s === 0) return a === 0 ? 0 : 100
@@ -79,6 +80,16 @@ async function saveRow(row, key, val) {
     return
   }
   saving.value = true
+  // F26: phiếu thuộc đợt kiểm kê → server ghi người đếm, so ngưỡng với tồn sổ ẩn, chặn đếm lại cùng người
+  if (props.doc.campaign && (key === 'actual_qty' || key === 'recount_actual_qty')) {
+    try {
+      const res = await call('supplycore.utils.stock_count.record_count', {
+        sheet: props.doc.name, row: row.name, qty: val ?? 0, round: key === 'actual_qty' ? 1 : 2 })
+      Object.assign(row, res)
+      if (res.needs_recount && key === 'actual_qty') toast.warning(`${row.item}: chênh quá ngưỡng — cần người khác đếm lại`)
+    } catch (e) { toast.error(e.message) } finally { saving.value = false }
+    return
+  }
   try {
     // Batch update các field tính toán cùng lúc
     const s = Number(row.system_qty || 0)
@@ -252,11 +263,11 @@ function reloadDoc() {
             </td>
             <td class="text-right font-mono"
               :class="Math.abs(variancePct(r)) > threshold ? 'text-red-700 font-bold' : (Math.abs(variancePct(r)) > 0 ? 'text-amber-700' : 'text-sc-text-muted')">
-              {{ Number(r.is_counted) === 1 ? variancePct(r).toFixed(1) + '%' : '—' }}
+              {{ Number(r.is_counted) === 1 && !hideSys ? variancePct(r).toFixed(1) + '%' : '—' }}
             </td>
             <td>
               <span v-if="r.needs_recount" class="sc-badge sc-badge-warning text-xs">Đếm lại</span>
-              <span v-else-if="Number(r.is_counted) === 1 && Number(r.actual_qty) === Number(r.system_qty || 0)"
+              <span v-else-if="!hideSys && Number(r.is_counted) === 1 && Number(r.actual_qty) === Number(r.system_qty || 0)"
                 class="text-green-700"><Icon name="check" :size="14" /></span>
             </td>
             <td class="text-right">

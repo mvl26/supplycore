@@ -559,6 +559,45 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F26 — Đợt kiểm kê theo hội đồng
+  'SC Stock Count Campaign': {
+    sections: [
+      { title: 'Đợt kiểm kê', fields: [
+        { name: 'title', label: 'Tên đợt', type: 'Data', required: true },
+        { name: 'campaign_type', label: 'Loại', type: 'Select', options: ['Định kỳ', 'Đột xuất', 'Cuối năm', 'Luân phiên'], required: true, default: 'Định kỳ' },
+        { name: 'warehouses', label: 'Kho kiểm kê', type: 'MultiLink', linkTo: 'SC Warehouse', childField: 'warehouse', required: true },
+        { name: 'item_group', label: 'Chỉ nhóm vật tư', type: 'Link', linkTo: 'SC Item Group' },
+        { name: 'council', label: 'Hội đồng kiểm kê', type: 'Link', linkTo: 'SC Council', filters: { council_type: 'Kiểm kê', docstatus: 1 } },
+        { name: 'blind_count', label: 'Đếm mù (không hiện tồn sổ)', type: 'Check', default: 1 },
+        { name: 'freeze_transactions', label: 'Khóa giao dịch kho khi đếm', type: 'Check', default: 1,
+          hint: 'Bỏ chọn cho kho cấp cứu: tồn sổ sẽ cộng/trừ giao dịch phát sinh sau thời điểm chốt' },
+        { name: 'recount_threshold_pct', label: 'Chênh quá (%) thì đếm lại', type: 'Float', default: 2 },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'cutoff_time', label: 'Thời điểm chốt sổ', type: 'Datetime', readonly: true },
+      ]},
+      { title: 'Tiến độ và kết quả', fields: [
+        { name: 'counted_lines', label: 'Đã đếm', type: 'Int', readonly: true },
+        { name: 'total_lines', label: 'Tổng dòng', type: 'Int', readonly: true },
+        { name: 'recount_lines', label: 'Dòng chờ đếm lại', type: 'Int', readonly: true },
+        { name: 'diff_lines', label: 'Dòng chênh lệch', type: 'Int', readonly: true },
+        { name: 'surplus_value', label: 'Giá trị thừa', type: 'Currency', readonly: true },
+        { name: 'shortage_value', label: 'Giá trị thiếu', type: 'Currency', readonly: true },
+        { name: 'signed_by', label: 'Ký biên bản', type: 'Link', linkTo: 'User', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'sheets', label: 'Phiếu đếm theo kho', readonly: true,
+        columns: [
+          { name: 'sheet', label: 'Phiếu đếm', type: 'Link', linkTo: 'SC Inventory Count Sheet', readonly: true, width: '25%' },
+          { name: 'warehouse', label: 'Kho', type: 'Data', readonly: true, width: '25%' },
+          { name: 'counted_lines', label: 'Đã đếm', type: 'Int', readonly: true, width: '10%' },
+          { name: 'total_lines', label: 'Số dòng', type: 'Int', readonly: true, width: '10%' },
+          { name: 'recount_lines', label: 'Đếm lại', type: 'Int', readonly: true, width: '10%' },
+          { name: 'stock_reconciliation', label: 'Phiếu điều chỉnh', type: 'Link', linkTo: 'SC Stock Reconciliation', readonly: true, width: '20%' },
+        ] },
+    ],
+  },
+
   // F25 — Nhiệt độ, độ ẩm
   'SC Monitoring Point': {
     sections: [

@@ -6,6 +6,14 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F26: đợt kiểm kê ===
+  'SC Stock Count Campaign': [
+    { method: 'start', label: 'Mở đợt — chốt sổ, sinh phiếu đếm', icon: 'play', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Lập kế hoạch' },
+    { method: 'close_counting', label: 'Chốt đếm', icon: 'lock', variant: 'primary', when: (d) => d.docstatus === 0 && ['Đang đếm', 'Đếm lại'].includes(d.status) },
+    { method: 'sign_minutes', label: 'Hội đồng ký biên bản', icon: 'edit', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Chờ ký biên bản' },
+    { method: 'cancel_campaign', label: 'Hủy đợt', icon: 'x', variant: 'danger', when: (d) => d.docstatus === 0 && !['Hoàn tất', 'Đã hủy'].includes(d.status),
+      args: [{ name: 'reason', label: 'Lý do', type: 'text', required: true }] },
+  ],
   // === F25: nhiệt độ, độ ẩm ===
   'SC Monitoring Point': [
     { route: (d) => `/env-monitoring?point=${encodeURIComponent(d.name)}`, label: 'Ghi lần đo / biểu đồ', icon: 'thermometer', variant: 'primary' },

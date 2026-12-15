@@ -1,0 +1,30 @@
+{#- PF-08 Biên bản kiểm kê (đợt kiểm kê theo hội đồng) -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles(landscape=True) }}
+<div class="sc-print">
+{{ header(doc, "Biên bản kiểm kê vật tư", "PF-08", doc.title ~ " — chốt sổ " ~ sc_fmt_date(doc.cutoff_time)) }}
+{% set council = doc.council and frappe.get_doc('SC Council', doc.council) %}
+{% if council %}<div class="meta"><b>Hội đồng kiểm kê</b> ({{ council.council_name }} — QĐ {{ council.decision_no }}):
+  {% for m in council.members %}{{ m.full_name }} – {{ m.position }} ({{ m.council_role }}){{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
+<div class="meta">Hình thức: {{ doc.campaign_type }}{% if doc.blind_count %} · đếm mù{% endif %}{% if doc.freeze_transactions %} · khóa giao dịch khi đếm{% endif %} · ngưỡng đếm lại {{ doc.recount_threshold_pct }}%</div>
+{% for s in doc.sheets %}{% set sh = frappe.get_doc('SC Inventory Count Sheet', s.sheet) %}
+<h3 style="margin:8px 0 4px">Kho {{ s.warehouse }} — phiếu {{ s.sheet }}</h3>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>Lô</th><th>Hạn dùng</th><th>Sổ sách</th><th>Đếm 1</th><th>Đếm 2</th><th>Thực tế</th><th>Chênh</th><th>Giá trị chênh</th><th>Nguyên nhân</th></tr></thead>
+  <tbody>
+  {% for r in sh.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}{% if r.added_in_count %} (phát hiện khi đếm){% endif %}</td><td class="c">{{ r.uom }}</td><td>{{ r.batch or '' }}</td>
+    <td class="c">{{ sc_fmt_date(frappe.db.get_value('SC Batch', r.batch, 'expiry_date') if r.batch else None) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.system_qty) }}</td><td class="n">{{ sc_fmt_qty(r.actual_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.recount_actual_qty) if r.counted_by_2 else '' }}</td><td class="n">{{ sc_fmt_qty(r.final_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.difference) if r.difference else '' }}</td><td class="n">{{ sc_fmt_money(r.variance_value) if r.variance_value else '' }}</td>
+    <td>{{ r.reason or '' }}{% if r.responsible_party %} — {{ r.responsible_party }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>{% endfor %}
+<div class="meta" style="margin-top:6px"><b>Tổng:</b> thừa {{ sc_fmt_money(doc.surplus_value) }} đ · thiếu {{ sc_fmt_money(doc.shortage_value) }} đ · {{ doc.diff_lines }} dòng chênh / {{ doc.total_lines }} dòng</div>
+{% if council %}
+<div class="date">{{ sc_date_line(doc.signed_on or doc.cutoff_time) }}</div>
+<div class="sig">{% for m in council.members %}<div><div class="t">{{ m.council_role }}</div><div class="h">{{ m.position }}</div><div class="nm">{{ m.full_name }}</div></div>{% endfor %}</div>
+{% else %}{{ signatures(["Người kiểm đếm", "Thủ kho", "Kế toán", "Trưởng khoa Dược"], doc.cutoff_time) }}{% endif %}
+</div>

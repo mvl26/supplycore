@@ -92,7 +92,7 @@ export const WORKSPACES = [
     desc: 'Tồn theo lô và hạn dùng, sổ kho, kiểm kê, thu hồi, truy xuất.',
     items: [
       { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Disposal Request' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
-      { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' }, { dt: 'SC Period Closing' },
+      { dt: 'SC Stock Count Campaign' }, { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' }, { dt: 'SC Period Closing' },
       { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' }, { dt: 'SC Scan Log' }, { dt: 'SC Monitoring Point' }, { dt: 'SC Environment Reading' }, { dt: 'SC Environment Incident' },
     ],
     tools: [{ to: '/env-monitoring', label: 'Nhiệt độ, độ ẩm kho', icon: 'thermometer', needDt: 'SC Monitoring Point' },

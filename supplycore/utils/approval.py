@@ -58,6 +58,8 @@ REGISTRY = {
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
                             "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+    "SC Stock Count Campaign": {"label": "Xử lý chênh lệch kiểm kê", "amount": "total_abs_diff_value", "auto_submit": True,
+                                "party": "campaign_type"},  # F26
     "SC Forecast Consolidation": {"label": "Tổng hợp dự trù", "amount": "total_amount", "auto_submit": True,
                                   "party": "period_type"},  # F18
     "SC Contract Amendment": {"label": "Phụ lục hợp đồng", "auto_submit": True, "party": "supplier"},  # F16
@@ -367,6 +369,7 @@ def start(doc, persist=True):
         frappe.throw(_("Chứng từ đang ở trạng thái {0}, không trình lại được").format(doc.approval_status))
     if not c.get("post_submit") and doc.docstatus != 0:
         frappe.throw(_("Chỉ trình duyệt chứng từ nháp"))
+    _call_hook(doc, "before_approval_start")  # điều kiện nghiệp vụ riêng trước khi trình (F26)
     rule, steps = _plan(doc, rule=find_rule(doc))
     if not steps:
         # E1: không quy tắc nào khớp → duyệt ngay

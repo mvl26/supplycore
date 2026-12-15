@@ -1,0 +1,84 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:06:55",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sheet",
+  "row",
+  "item",
+  "batch",
+  "warehouse",
+  "book_qty",
+  "valuation_rate"
+ ],
+ "fields": [
+  {
+   "fieldname": "sheet",
+   "fieldtype": "Link",
+   "label": "Phiếu đếm",
+   "options": "SC Inventory Count Sheet",
+   "read_only": 1
+  },
+  {
+   "fieldname": "row",
+   "fieldtype": "Data",
+   "label": "Dòng",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Lô",
+   "options": "SC Batch",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Kho",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "book_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tồn sổ tại thời điểm chốt",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "valuation_rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đơn giá",
+   "options": "VND",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:06:55",
+ "modified_by": "Administrator",
+ "module": "M9 Stocktake",
+ "name": "SC Count Book Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
