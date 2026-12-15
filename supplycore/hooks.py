@@ -35,11 +35,14 @@ doc_events = {
         "validate": "supplycore.utils.batch_status.check_source_warehouse",  # F23-BR01
     },
     "SC Purchase Receipt": {
-        "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
+        "before_validate": ["supplycore.utils.item_master.set_stock_qty",  # F08-BR03
+                            "supplycore.utils.receipt_docs.generate"],  # F20: danh mục chứng từ theo dòng hàng
+        "on_update_after_submit": "supplycore.utils.receipt_docs.on_update_after_submit",  # F20: bổ sung sau
         "validate": ["supplycore.utils.legal.block_lines",  # F06-BR01
                      "supplycore.utils.item_master.check_doc_storage",  # F08-BR04
                      "supplycore.utils.supplier_docs.warn_pr"],  # F11-E1
-        "before_submit": "supplycore.utils.legal.block_lines_on_submit",
+        "before_submit": ["supplycore.utils.legal.block_lines_on_submit",
+                          "supplycore.utils.receipt_docs.before_submit"],  # F20: thiếu chặn
     },
     "SC Supplier": {
         "validate": "supplycore.utils.supplier_docs.validate_supplier",  # F11
@@ -96,7 +99,8 @@ doc_events["SC Purchase Order"]["validate"].insert(1, "supplycore.utils.po_sourc
 doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source.on_po_change",
                                         "on_cancel": "supplycore.utils.po_source.on_po_change"})
 doc_events["SC Purchase Receipt"].update({"on_submit": ["supplycore.utils.po_source.on_pr_change",
-                                                        "supplycore.utils.batch_status.after_pr_submit"],  # F23
+                                                        "supplycore.utils.batch_status.after_pr_submit",  # F23
+                                                        "supplycore.utils.receipt_docs.on_submit"],  # F20
                                           "on_cancel": "supplycore.utils.po_source.on_pr_change"})
 doc_events.setdefault("Framework Contract", {}).setdefault("validate", [])
 if isinstance(doc_events["Framework Contract"]["validate"], str):
@@ -124,6 +128,7 @@ scheduler_events = {
         "supplycore.utils.supplier_docs.daily_check",  # F11: giấy tờ NCC sắp hết hạn, trạng thái hồ sơ
         "supplycore.utils.po_source.daily_check",  # F17: PO khẩn cấp chưa gắn nguồn, HĐ sắp hết, báo giá hết hạn
         "supplycore.utils.batch_status.daily_check",  # F23: lô hết hạn → Tạm khóa, quá hạn kiểm nhập
+        "supplycore.utils.receipt_docs.daily_check",  # F20-E2: quá hạn bổ sung chứng từ → lô Tạm khóa
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

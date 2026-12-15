@@ -1,0 +1,78 @@
+<script setup>
+// F20 — Danh mục chứng từ nhận hàng: tích đã nhận, nhập số, tải tệp / chụp ảnh (mobile). Dùng cả khi phiếu đã nhập kho
+// (chứng từ cho phép bổ sung sau). Tệp riêng tư, xem theo quyền phiếu nhận (BR03).
+import { ref, computed, watch } from 'vue'
+import { call, uploadFile } from '../api'
+import { useToastStore } from '../stores/toast'
+import Icon from './Icon.vue'
+import { fmtDate } from '../utils'
+
+const props = defineProps({ name: { type: String, required: true }, mobile: Boolean })
+const emit = defineEmits(['changed'])
+const toast = useToastStore()
+const rows = ref([])
+const busy = ref('')
+
+async function load() {
+  try { rows.value = await call('supplycore.utils.receipt_docs.checklist', { purchase_receipt: props.name }) }
+  catch (e) { rows.value = [] }
+}
+watch(() => props.name, load, { immediate: true })
+defineExpose({ load })
+
+const missing = computed(() => rows.value.filter(r => !r.received))
+const blocking = computed(() => missing.value.filter(r => r.is_blocking && !r.allow_later_days))
+
+async function save(r, extra = {}) {
+  busy.value = r.name
+  try {
+    const res = await call('supplycore.utils.receipt_docs.mark_received', {
+      purchase_receipt: props.name, row: r.name, doc_no: r.doc_no || '', note: r.note || '',
+      received: extra.received ?? (r.received ? 1 : 0), attachment: extra.attachment || r.attachment || '' })
+    rows.value = res.rows
+    emit('changed', res.sc_doc_complete)
+  } catch (e) { toast.error(e.message); load() } finally { busy.value = '' }
+}
+async function onFile(r, ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+  busy.value = r.name
+  try {
+    const up = await uploadFile(file, { isPrivate: true })
+    await save(r, { attachment: up.file_url, received: 1 })
+    toast.success('Đã tải chứng từ')
+  } catch (e) { toast.error(e.message) } finally { busy.value = ''; ev.target.value = '' }
+}
+function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) < new Date(new Date().toDateString()) }
+</script>
+
+<template>
+  <div v-if="rows.length" :class="mobile ? 'm-card' : 'sc-card p-4 mb-4'">
+    <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
+      <h3 class="font-semibold flex items-center gap-2"><Icon name="file-text" :size="16" /> Chứng từ nhận hàng</h3>
+      <span v-if="!missing.length" class="sc-badge sc-badge-success">Đủ</span>
+      <span v-else-if="blocking.length" class="sc-badge sc-badge-critical">Thiếu {{ blocking.length }} chứng từ chặn nhập kho</span>
+      <span v-else class="sc-badge sc-badge-warning">Thiếu {{ missing.length }}, được bổ sung sau</span>
+    </div>
+    <div v-for="r in rows" :key="r.name" class="border-t border-sc-border py-2 flex flex-wrap items-center gap-2 text-sm">
+      <label class="flex items-center gap-2 min-w-[14rem] flex-1">
+        <input type="checkbox" :checked="!!r.received" :disabled="busy === r.name"
+          @change="save(r, { received: $event.target.checked ? 1 : 0 })" />
+        <span>
+          <span class="font-medium">{{ r.doc_type }}</span>
+          <span v-if="r.batch_no" class="text-xs text-sc-text-muted font-mono"> · lô {{ r.batch_no }}</span>
+          <span v-if="r.is_blocking && !r.allow_later_days && !r.received" class="sc-badge sc-badge-critical ml-1">Bắt buộc</span>
+          <span v-else-if="r.due_date && !r.received" :class="['ml-1 text-xs', overdue(r) ? 'text-sc-critical font-semibold' : 'text-amber-600']">
+            Hạn bổ sung {{ fmtDate(r.due_date) }}</span>
+        </span>
+      </label>
+      <input v-model="r.doc_no" class="sc-input w-32" placeholder="Số chứng từ" @change="save(r)" />
+      <a v-if="r.attachment" :href="r.attachment" target="_blank" class="text-sc-royal text-xs underline">Xem tệp</a>
+      <label class="sc-btn-secondary text-xs cursor-pointer">
+        <Icon name="download" :size="12" /> {{ mobile ? 'Chụp / tải' : 'Tải tệp' }}
+        <input type="file" class="hidden" accept="image/*,application/pdf" :capture="mobile ? 'environment' : undefined"
+          @change="onFile(r, $event)" />
+      </label>
+    </div>
+  </div>
+</template>

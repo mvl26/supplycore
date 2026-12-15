@@ -18,6 +18,7 @@ import FefoPickGuide from '../components/FefoPickGuide.vue'
 import WarehouseStockPanel from '../components/WarehouseStockPanel.vue'
 import FetchUpstream from '../components/FetchUpstream.vue'
 import RecallRecoveryPanel from '../components/RecallRecoveryPanel.vue'
+import ReceiptDocsPanel from '../components/ReceiptDocsPanel.vue'
 import CountEntryPanel from '../components/CountEntryPanel.vue'
 import IcsSummaryPanel from '../components/IcsSummaryPanel.vue'
 import IrScopePanel from '../components/IrScopePanel.vue'
@@ -669,6 +670,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       :title="barcodeInfo.title" :subtitle="barcodeInfo.subtitle" />
 
     <!-- M10 Recall Notice: panel theo dõi thu hồi với inline edit per row -->
+    <ReceiptDocsPanel v-if="doctype === 'SC Purchase Receipt' && !isNew && doc?.name && !doc.is_return && doc.docstatus < 2"
+      :name="doc.name" @changed="load" />
     <RecallRecoveryPanel v-if="doctype === 'SC Recall Notice' && !isNew && doc?.name"
       :doctype="doctype" :doc="doc" @after="load" />
 

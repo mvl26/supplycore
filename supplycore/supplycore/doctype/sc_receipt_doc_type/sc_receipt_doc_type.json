@@ -1,0 +1,173 @@
+{
+ "actions": [],
+ "autoname": "field:doc_name",
+ "creation": "2026-12-15 13:34:15",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "doc_name",
+  "apply_rule",
+  "item_groups",
+  "column_break_1",
+  "level",
+  "is_blocking",
+  "allow_later_days",
+  "enabled",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "doc_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên chứng từ",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "Mọi phiếu",
+   "fieldname": "apply_rule",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Điều kiện áp dụng",
+   "options": "Mọi phiếu\nTheo nhóm hàng\nHàng nhập khẩu\nHóa chất\nTBYT loại B-D\nHàng lạnh",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.apply_rule=='Theo nhóm hàng'",
+   "fieldname": "item_groups",
+   "fieldtype": "Table MultiSelect",
+   "label": "Nhóm hàng",
+   "mandatory_depends_on": "eval:doc.apply_rule=='Theo nhóm hàng'",
+   "options": "SC User Scope Item Group"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Theo phiếu",
+   "fieldname": "level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Mức",
+   "options": "Theo phiếu\nTheo lô",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_blocking",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Thiếu thì không cho nhập kho"
+  },
+  {
+   "default": "0",
+   "description": "> 0: thiếu vẫn submit được, phải bổ sung trong số ngày này (F20-E1)",
+   "fieldname": "allow_later_days",
+   "fieldtype": "Int",
+   "label": "Cho bổ sung sau (ngày)"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Đang dùng"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "modified": "2026-12-15 13:34:15",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Receipt Doc Type",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Warehouse Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "QC Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Officer",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "doc_name",
+ "track_changes": 1
+}

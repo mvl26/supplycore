@@ -26,6 +26,7 @@
   "quota_enforcement",
   "supplier_doc_warning_days",
   "require_supplier_docs",
+  "enforce_receipt_docs",
   "import_license_warning_days",
   "default_safety_stock_pct",
   "contract_expiry_alert_days",
@@ -636,10 +637,17 @@
    "options": "VND",
    "default": "0",
    "description": "Cảnh báo khi tổng mua theo báo giá của một vật tư trong năm vượt mức này (0 = không cảnh báo)"
+  },
+  {
+   "fieldname": "enforce_receipt_docs",
+   "fieldtype": "Check",
+   "label": "Chặn nhập kho khi thiếu chứng từ bắt buộc (F20)",
+   "default": "0",
+   "description": "Tắt: vẫn sinh danh mục và cảnh báo, không chặn submit phiếu nhận"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 13:21:20",
+ "modified": "2026-12-15 13:34:15",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

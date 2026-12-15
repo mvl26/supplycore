@@ -32,6 +32,9 @@
   "section_delivery_note",
   "delivery_note_attachment",
   "no_po_reason",
+  "section_receipt_docs",
+  "sc_doc_complete",
+  "receipt_docs",
   "section_items",
   "items",
   "section_total",
@@ -282,6 +285,30 @@
    "fieldtype": "Long Text",
    "label": "Tài liệu đính kèm (nhiều tệp)",
    "description": "JSON [{url,name}] — quản lý qua form SPA"
+  },
+  {
+   "fieldname": "section_receipt_docs",
+   "fieldtype": "Section Break",
+   "label": "Chứng từ"
+  },
+  {
+   "fieldname": "sc_doc_complete",
+   "fieldtype": "Select",
+   "label": "Tình trạng chứng từ",
+   "options": "\nĐủ\nThiếu được phép bổ sung\nThiếu chặn",
+   "read_only": 1,
+   "allow_on_submit": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "receipt_docs",
+   "fieldtype": "Table",
+   "label": "Danh mục chứng từ",
+   "options": "SC Receipt Doc Checklist",
+   "allow_on_submit": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [
@@ -345,7 +372,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-05-11 00:00:00",
+ "modified": "2026-12-15 13:34:15",
  "module": "Supplycore",
  "name": "SC Purchase Receipt",
  "sort_field": "modified",

@@ -348,8 +348,9 @@ export const DT = {
       { key: 'purchase_order', label: 'PO', mono: true },
       { key: 'is_return', label: 'Trả', type: 'check' },
       { key: 'qc_status', label: 'QC', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'sc_doc_complete', label: 'Chứng từ', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'posting_date', 'supplier', 'supplier_name', 'purchase_order', 'is_return', 'qc_status', 'docstatus'],
+    listFields: ['name', 'posting_date', 'supplier', 'supplier_name', 'purchase_order', 'is_return', 'qc_status', 'sc_doc_complete', 'docstatus'],
     actions: ['submit', 'cancel', 'make_debit_note', 'make_credit_note'],
   },
   'SC Quality Inspection': {
@@ -731,5 +732,18 @@ DT['SC Batch Status Change'] = {
 }
 Object.assign(STATUS_BADGE, {
   'Chờ kiểm nhập': 'sc-badge-warning', 'Khả dụng': 'sc-badge-success', 'Biệt trữ': 'sc-badge-warning',
+  'Đủ': 'sc-badge-success', 'Thiếu được phép bổ sung': 'sc-badge-warning', 'Thiếu chặn': 'sc-badge-critical',
   'Tạm khóa': 'sc-badge-critical', 'Thu hồi': 'sc-badge-critical', 'Chờ hủy': 'sc-badge-critical', 'Đã hủy': 'sc-badge-neutral',
 })
+DT['SC Receipt Doc Type'] = {
+  module: 'm3', label: 'Loại chứng từ nhận hàng', icon: 'file-text',
+  listColumns: [
+    { key: 'doc_name', label: 'Chứng từ' },
+    { key: 'apply_rule', label: 'Áp dụng' },
+    { key: 'level', label: 'Mức' },
+    { key: 'is_blocking', label: 'Chặn nhập kho', type: 'check' },
+    { key: 'allow_later_days', label: 'Bổ sung sau (ngày)', align: 'right' },
+    { key: 'enabled', label: 'Đang dùng', type: 'check' },
+  ],
+  listFields: ['name', 'doc_name', 'apply_rule', 'level', 'is_blocking', 'allow_later_days', 'enabled'],
+}

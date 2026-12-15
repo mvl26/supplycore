@@ -24,7 +24,7 @@ class TestF23BatchStatus(FrappeTestCase):
     def _pr(self, qty=100):
         src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
         pr = frappe.copy_doc(src)
-        pr.posting_date, pr.to_warehouse, pr.qc_required = today(), self.store, 1
+        pr.posting_date, pr.to_warehouse, pr.qc_required, pr.docstatus = today(), self.store, 1, 0
         pr.items = pr.items[:1]
         r = pr.items[0]
         r.qty, r.batch_no, r.target_bin, r.warehouse = qty, None, None, self.store

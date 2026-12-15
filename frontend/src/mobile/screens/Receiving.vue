@@ -197,6 +197,9 @@
           </li>
         </ul>
 
+        <!-- F20: chứng từ nhận hàng — chụp ảnh tải trực tiếp -->
+        <ReceiptDocsPanel v-if="!current.is_return" :name="current.name" mobile style="margin-bottom:12px" />
+
         <!-- Nút xác nhận — chặn khi offline (hành động posts tồn kho) -->
         <button
           class="m-btn m-btn--ok"
@@ -227,6 +230,7 @@ import MPullRefresh from '../ui/MPullRefresh.vue'
 import { tapLight, notifySuccess, notifyError } from '../native'
 import { useNetwork } from '../useNetwork'
 import { getList, getDoc, updateDoc, submitDoc } from '../../api'
+import ReceiptDocsPanel from '../../components/ReceiptDocsPanel.vue'
 import { useScanner } from '../useScanner'
 import { useScannerStore } from '../scanner'
 import { useToastStore } from '../../stores/toast'

@@ -1,0 +1,130 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 13:34:15",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "doc_type",
+  "batch_no",
+  "item",
+  "is_blocking",
+  "allow_later_days",
+  "received",
+  "doc_no",
+  "attachment",
+  "note",
+  "checked_by",
+  "qc_confirmed",
+  "due_date",
+  "auto_generated"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "doc_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Chứng từ",
+   "options": "SC Receipt Doc Type",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "description": "Theo lô; một chứng từ dùng chung nhiều lô: cách nhau dấu phẩy (E3)",
+   "fieldname": "batch_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Lô"
+  },
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "label": "Vật tư",
+   "options": "SC Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_blocking",
+   "fieldtype": "Check",
+   "label": "Chặn nhập kho",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allow_later_days",
+   "fieldtype": "Int",
+   "label": "Bổ sung sau (ngày)",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "fieldname": "received",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Đã nhận"
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "fieldname": "doc_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số chứng từ"
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 2,
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "in_list_view": 1,
+   "label": "Tệp"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "checked_by",
+   "fieldtype": "Link",
+   "label": "Người kiểm",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "qc_confirmed",
+   "fieldtype": "Check",
+   "label": "QC xác nhận",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Hạn bổ sung",
+   "read_only": 1
+  },
+  {
+   "fieldname": "auto_generated",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Sinh tự động",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 13:34:15",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Receipt Doc Checklist",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
