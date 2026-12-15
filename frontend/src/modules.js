@@ -827,3 +827,29 @@ DT['SC Supplier Onboarding'] = {
 }
 Object.assign(STATUS_BADGE, { 'Đề nghị': 'sc-badge-info', 'Đang thẩm định': 'sc-badge-warning', 'Tạm ngừng': 'sc-badge-warning',
   'Ngừng': 'sc-badge-critical' })
+DT['SC Tender Plan'] = {
+  module: 'm1', label: 'Kế hoạch lựa chọn nhà thầu', icon: 'file-text',
+  listColumns: [
+    { key: 'name', label: 'Số', mono: true },
+    { key: 'plan_name', label: 'Tên kế hoạch' },
+    { key: 'fiscal_year', label: 'Năm' },
+    { key: 'total_value', label: 'Giá trị', type: 'currency' },
+    { key: 'packages_value', label: 'Tổng giá gói', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'plan_name', 'fiscal_year', 'total_value', 'packages_value', 'status', 'docstatus'],
+}
+DT['SC Tender Package'] = {
+  module: 'm1', label: 'Gói thầu', icon: 'file-text',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true },
+    { key: 'package_code', label: 'Mã gói' },
+    { key: 'package_name', label: 'Tên gói' },
+    { key: 'selection_method', label: 'Hình thức' },
+    { key: 'package_value', label: 'Giá gói', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'package_code', 'package_name', 'selection_method', 'package_value', 'status', 'tender_plan'],
+}
+Object.assign(STATUS_BADGE, { 'Dự kiến': 'sc-badge-neutral', 'Đã phê duyệt KHLCNT': 'sc-badge-info', 'Đã phát hành hồ sơ': 'sc-badge-info',
+  'Đang đánh giá': 'sc-badge-warning', 'Có kết quả': 'sc-badge-success', 'Hủy thầu': 'sc-badge-critical', 'Đã phê duyệt': 'sc-badge-success' })

@@ -1,0 +1,265 @@
+{
+ "actions": [],
+ "autoname": "format:SC-GT-{YYYY}-{####}",
+ "creation": "2026-12-15 14:16:13",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "tender_plan",
+  "package_code",
+  "package_name",
+  "item_group",
+  "selection_method",
+  "procedure",
+  "column_break_1",
+  "contract_type",
+  "package_value",
+  "duration_months",
+  "option_pct",
+  "allow_multiple_awards",
+  "status",
+  "egp_ref",
+  "section_lots",
+  "lots",
+  "section_basis",
+  "price_basis_docs",
+  "section_progress",
+  "milestones",
+  "cancel_reason",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Gói thầu"
+  },
+  {
+   "fieldname": "tender_plan",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Kế hoạch",
+   "options": "SC Tender Plan",
+   "reqd": 1
+  },
+  {
+   "fieldname": "package_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mã gói",
+   "reqd": 1
+  },
+  {
+   "fieldname": "package_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên gói",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Nhóm hàng",
+   "options": "SC Item Group"
+  },
+  {
+   "default": "Đấu thầu rộng rãi",
+   "fieldname": "selection_method",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Hình thức lựa chọn",
+   "options": "Đấu thầu rộng rãi\nĐấu thầu hạn chế\nChỉ định thầu\nChỉ định thầu rút gọn\nChào hàng cạnh tranh\nMua sắm trực tiếp\nTự thực hiện\nMua sắm tập trung\nĐàm phán giá\nKhác",
+   "reqd": 1
+  },
+  {
+   "default": "Một giai đoạn một túi hồ sơ",
+   "fieldname": "procedure",
+   "fieldtype": "Select",
+   "label": "Phương thức",
+   "options": "Một giai đoạn một túi hồ sơ\nMột giai đoạn hai túi hồ sơ\nKhác",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Theo đơn giá cố định",
+   "fieldname": "contract_type",
+   "fieldtype": "Select",
+   "label": "Loại hợp đồng",
+   "options": "Trọn gói\nTheo đơn giá cố định\nTheo đơn giá điều chỉnh",
+   "reqd": 1
+  },
+  {
+   "fieldname": "package_value",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Giá gói thầu",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "default": "12",
+   "fieldname": "duration_months",
+   "fieldtype": "Int",
+   "label": "Thời gian thực hiện HĐ (tháng)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "option_pct",
+   "fieldtype": "Percent",
+   "label": "Tùy chọn mua thêm (%)"
+  },
+  {
+   "fieldname": "allow_multiple_awards",
+   "fieldtype": "Check",
+   "label": "Cho phép nhiều nhà thầu trúng một phần"
+  },
+  {
+   "default": "Dự kiến",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Dự kiến\nĐã phê duyệt KHLCNT\nĐã phát hành hồ sơ\nĐang đánh giá\nCó kết quả\nHủy thầu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "egp_ref",
+   "fieldtype": "Data",
+   "label": "Số TBMT trên mạng đấu thầu"
+  },
+  {
+   "fieldname": "section_lots",
+   "fieldtype": "Section Break",
+   "label": "Phần / lô"
+  },
+  {
+   "fieldname": "lots",
+   "fieldtype": "Table",
+   "label": "Phần / lô",
+   "options": "SC Tender Lot",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_basis",
+   "fieldtype": "Section Break",
+   "label": "Căn cứ giá và tài liệu"
+  },
+  {
+   "fieldname": "price_basis_docs",
+   "fieldtype": "Table",
+   "label": "Căn cứ giá",
+   "options": "SC Tender Attachment"
+  },
+  {
+   "fieldname": "section_progress",
+   "fieldtype": "Section Break",
+   "label": "Tiến độ"
+  },
+  {
+   "fieldname": "milestones",
+   "fieldtype": "Table",
+   "label": "Mốc tiến độ",
+   "options": "SC Tender Milestone"
+  },
+  {
+   "fieldname": "cancel_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do hủy thầu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  }
+ ],
+ "modified": "2026-12-15 14:16:13",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Tender Package",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Tender Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Council Member",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "package_name",
+ "track_changes": 1
+}

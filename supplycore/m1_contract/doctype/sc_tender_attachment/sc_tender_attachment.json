@@ -1,0 +1,37 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:16:13",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "file",
+  "description"
+ ],
+ "fields": [
+  {
+   "columns": 4,
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "in_list_view": 1,
+   "label": "Tệp",
+   "reqd": 1
+  },
+  {
+   "columns": 6,
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mô tả"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:16:13",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Tender Attachment",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

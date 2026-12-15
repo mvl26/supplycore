@@ -77,7 +77,7 @@ async function printList() {
         </tbody>
       </table>
     </div>
-    <div v-if="tab === 'Chờ hội đồng' && rows.length" class="sc-card mt-3 flex flex-wrap items-center gap-2">
+    <div v-if="tab === 'Chờ hội đồng' && rows.length" class="sc-card p-4 mt-3 flex flex-wrap items-center gap-2">
       <input v-model="note" class="sc-input flex-1 min-w-[240px]" placeholder="Ý kiến hội đồng (ghi vào các phiếu đã chọn)" />
       <button class="sc-btn-primary text-sm" @click="decide('Đồng ý')"><Icon name="check" :size="14" /> Đồng ý ({{ picked.length }})</button>
       <button class="sc-btn-secondary text-sm" @click="decide('Bổ sung')">Yêu cầu bổ sung</button>

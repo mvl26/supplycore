@@ -40,6 +40,7 @@
   "disposal_inventory_account",
   "require_item_approval",
   "supplier_group_check",
+  "shortened_appointment_limit",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -692,10 +693,18 @@
    "label": "Vật tư ngoài nhóm NCC được phép (F12-BR02)",
    "options": "Cảnh báo\nChặn\nTắt",
    "default": "Cảnh báo"
+  },
+  {
+   "fieldname": "shortened_appointment_limit",
+   "fieldtype": "Currency",
+   "label": "Hạn mức chỉ định thầu rút gọn (F14-BR03)",
+   "options": "VND",
+   "default": "0",
+   "description": "Giá gói tối đa cho Chỉ định thầu rút gọn theo quy định hiện hành. 0 = chưa cấu hình (chỉ cảnh báo)"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:11:06",
+ "modified": "2026-12-15 14:16:13",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

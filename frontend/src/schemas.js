@@ -503,6 +503,82 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F14 — Kế hoạch lựa chọn nhà thầu, gói thầu
+  'SC Tender Plan': {
+    sections: [
+      { title: 'Kế hoạch', fields: [
+        { name: 'plan_name', label: 'Tên kế hoạch', type: 'Data', required: true },
+        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true },
+        { name: 'funding_source', label: 'Nguồn vốn', type: 'Select', options: ['NSNN', 'Quỹ BHYT', 'Nguồn thu sự nghiệp', 'Khác'], required: true, default: 'Quỹ BHYT' },
+        { name: 'total_value', label: 'Tổng giá trị kế hoạch', type: 'Currency', required: true },
+        { name: 'packages_value', label: 'Tổng giá các gói', type: 'Currency', readonly: true },
+        { name: 'procurement_plan', label: 'Từ dự trù tổng hợp', type: 'Link', linkTo: 'Procurement Plan', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+      ]},
+      { title: 'Quyết định phê duyệt', fields: [
+        { name: 'decision_no', label: 'Số quyết định', type: 'Data' },
+        { name: 'decision_date', label: 'Ngày quyết định', type: 'Date' },
+        { name: 'decision_file', label: 'Quyết định (scan)', type: 'Attach' },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+    tables: [
+      { field: 'packages', label: 'Gói thầu (thêm bằng nút "Thêm gói thầu" hoặc mở gói để sửa phần lô)', readonly: true,
+        columns: [
+          { name: 'package', label: 'Gói', type: 'Link', linkTo: 'SC Tender Package', readonly: true, width: '18%' },
+          { name: 'package_name', label: 'Tên gói', type: 'Data', readonly: true, width: '32%' },
+          { name: 'selection_method', label: 'Hình thức', type: 'Data', readonly: true, width: '18%' },
+          { name: 'package_value', label: 'Giá gói', type: 'Currency', readonly: true, width: '17%' },
+          { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true, width: '15%' },
+        ] },
+    ],
+  },
+  'SC Tender Package': {
+    sections: [
+      { title: 'Gói thầu', fields: [
+        { name: 'tender_plan', label: 'Kế hoạch', type: 'Link', linkTo: 'SC Tender Plan', required: true },
+        { name: 'package_code', label: 'Mã gói', type: 'Data', required: true },
+        { name: 'package_name', label: 'Tên gói', type: 'Data', required: true },
+        { name: 'item_group', label: 'Nhóm hàng', type: 'Link', linkTo: 'SC Item Group' },
+        { name: 'selection_method', label: 'Hình thức lựa chọn', type: 'Select', options: ['Đấu thầu rộng rãi', 'Đấu thầu hạn chế', 'Chỉ định thầu', 'Chỉ định thầu rút gọn', 'Chào hàng cạnh tranh', 'Mua sắm trực tiếp', 'Tự thực hiện', 'Mua sắm tập trung', 'Đàm phán giá', 'Khác'], required: true, default: 'Đấu thầu rộng rãi' },
+        { name: 'procedure', label: 'Phương thức', type: 'Select', options: ['Một giai đoạn một túi hồ sơ', 'Một giai đoạn hai túi hồ sơ', 'Khác'], required: true, default: 'Một giai đoạn một túi hồ sơ' },
+        { name: 'contract_type', label: 'Loại hợp đồng', type: 'Select', options: ['Trọn gói', 'Theo đơn giá cố định', 'Theo đơn giá điều chỉnh'], required: true, default: 'Theo đơn giá cố định' },
+        { name: 'duration_months', label: 'Thời gian thực hiện HĐ (tháng)', type: 'Int', required: true, default: 12 },
+        { name: 'option_pct', label: 'Tùy chọn mua thêm (%)', type: 'Percent' },
+        { name: 'allow_multiple_awards', label: 'Cho phép nhiều nhà thầu trúng một phần', type: 'Check' },
+        { name: 'package_value', label: 'Giá gói thầu', type: 'Currency', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'egp_ref', label: 'Số TBMT', type: 'Data' },
+      ]},
+    ],
+    tables: [
+      { field: 'lots', label: 'Phần / lô',
+        columns: [
+          { name: 'lot_no', label: 'Phần', type: 'Data', required: true, width: '6%' },
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', width: '22%' },
+          { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', width: '8%' },
+          { name: 'qty', label: 'SL', type: 'Float', required: true, width: '9%' },
+          { name: 'est_rate', label: 'Đơn giá dự toán', type: 'Currency', width: '12%' },
+          { name: 'est_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '12%' },
+          { name: 'price_basis', label: 'Căn cứ giá', type: 'Select', options: ['', 'Báo giá', 'Giá trúng thầu tham khảo', 'Thẩm định giá', 'Khác'], width: '14%' },
+          { name: 'price_ref', label: 'Số tham chiếu', type: 'Data', width: '12%' },
+          { name: 'lot_status', label: 'TT', type: 'Data', readonly: true, width: '5%' },
+        ] },
+      { field: 'price_basis_docs', label: 'Tài liệu căn cứ giá',
+        columns: [
+          { name: 'file', label: 'Tệp', type: 'Attach', required: true, width: '50%' },
+          { name: 'description', label: 'Mô tả', type: 'Data', width: '50%' },
+        ] },
+      { field: 'milestones', label: 'Mốc tiến độ',
+        columns: [
+          { name: 'milestone', label: 'Mốc', type: 'Data', required: true, width: '40%' },
+          { name: 'planned_date', label: 'Dự kiến', type: 'Date', width: '20%' },
+          { name: 'actual_date', label: 'Thực tế', type: 'Date', width: '20%' },
+          { name: 'note', label: 'Ghi chú', type: 'Data', width: '20%' },
+        ] },
+    ],
+  },
+
   // F12 — Thẩm định NCC mới
   'SC Supplier Onboarding': {
     sections: [

@@ -42,6 +42,7 @@ const router = createRouter({
     { path: '/list/:dt', name: 'docList', component: DocList, meta: { title: 'Danh sách', requireDoctype: true } },
     { path: '/doc/:dt/:name', name: 'docView', component: DocView, meta: { title: 'Chi tiết', requireDoctype: true } },
     { path: '/contract-execution', name: 'contractExecution', component: () => import('./pages/ContractExecution.vue'), meta: { title: 'Tình hình thực hiện hợp đồng' } },
+    { path: '/tender-plans', name: 'tenderPlans', component: () => import('./pages/TenderPlans.vue'), meta: { title: 'Kế hoạch lựa chọn nhà thầu' } },
     { path: '/item-requests', name: 'itemRequests', component: () => import('./pages/ItemRequestCouncil.vue'), meta: { title: 'Duyệt danh mục vật tư' } },
     { path: '/transfer-receiving', name: 'transferReceiving', component: () => import('./pages/TransferReceiving.vue'), meta: { title: 'Hàng chuyển đến chờ nhận' } },
     { path: '/stock-reports', name: 'stockReports', component: () => import('./pages/StockReports.vue'), meta: { title: 'Báo cáo kho' } },

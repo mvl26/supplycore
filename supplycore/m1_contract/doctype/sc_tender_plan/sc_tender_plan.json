@@ -1,0 +1,311 @@
+{
+ "actions": [],
+ "autoname": "format:SC-KHLCNT-{YYYY}-{###}",
+ "creation": "2026-12-15 14:16:13",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "plan_name",
+  "fiscal_year",
+  "funding_source",
+  "procurement_plan",
+  "column_break_1",
+  "total_value",
+  "packages_value",
+  "status",
+  "decision_no",
+  "decision_date",
+  "decision_file",
+  "section_packages",
+  "packages",
+  "remarks",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Kế hoạch lựa chọn nhà thầu"
+  },
+  {
+   "fieldname": "plan_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên kế hoạch",
+   "reqd": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Năm",
+   "reqd": 1
+  },
+  {
+   "default": "Quỹ BHYT",
+   "fieldname": "funding_source",
+   "fieldtype": "Select",
+   "label": "Nguồn vốn",
+   "options": "NSNN\nQuỹ BHYT\nNguồn thu sự nghiệp\nKhác",
+   "reqd": 1
+  },
+  {
+   "fieldname": "procurement_plan",
+   "fieldtype": "Link",
+   "label": "Từ dự trù tổng hợp",
+   "options": "Procurement Plan",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_value",
+   "fieldtype": "Currency",
+   "label": "Tổng giá trị kế hoạch",
+   "options": "VND",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "packages_value",
+   "fieldtype": "Currency",
+   "label": "Tổng giá các gói",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã phê duyệt\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "decision_no",
+   "fieldtype": "Data",
+   "label": "Số quyết định phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "decision_date",
+   "fieldtype": "Date",
+   "label": "Ngày quyết định"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "decision_file",
+   "fieldtype": "Attach",
+   "label": "Quyết định (bản scan)"
+  },
+  {
+   "fieldname": "section_packages",
+   "fieldtype": "Section Break",
+   "label": "Gói thầu"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "packages",
+   "fieldtype": "Table",
+   "label": "Gói thầu",
+   "options": "SC Tender Plan Package",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Tender Plan",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 14:16:13",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Tender Plan",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Tender Officer",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Council Member",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "plan_name",
+ "track_changes": 1
+}

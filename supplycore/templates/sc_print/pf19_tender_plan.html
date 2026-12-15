@@ -1,0 +1,29 @@
+{#- PF-19 Biểu kế hoạch lựa chọn nhà thầu -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Biểu kế hoạch lựa chọn nhà thầu", "PF-19", doc.plan_name) }}
+<div class="meta">
+  <div><span class="k">Nguồn vốn:</span> {{ doc.funding_source }} &nbsp; <span class="k">Năm:</span> {{ doc.fiscal_year }}</div>
+  <div><span class="k">Tổng giá trị kế hoạch:</span> {{ sc_fmt_money(doc.total_value) }} đ &nbsp;
+    {% if doc.decision_no %}<span class="k">Quyết định:</span> {{ doc.decision_no }} ngày {{ sc_fmt_date(doc.decision_date) }}{% endif %}</div>
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Tên gói thầu</th><th>Giá gói thầu (đồng)</th><th>Nguồn vốn</th><th>Hình thức lựa chọn nhà thầu</th>
+    <th>Phương thức lựa chọn nhà thầu</th><th>Thời gian bắt đầu tổ chức lựa chọn</th><th>Loại hợp đồng</th><th>Thời gian thực hiện hợp đồng</th>
+    <th>Tùy chọn mua thêm</th></tr></thead>
+  <tbody>
+  {% set ns = namespace(total=0) %}
+  {% for p in doc.packages %}{% set pkg = frappe.get_doc('SC Tender Package', p.package) %}
+  {% if pkg.status != 'Hủy thầu' %}{% set ns.total = ns.total + (pkg.package_value or 0) %}
+  {% set start = (pkg.milestones | selectattr('milestone', 'equalto', 'Phát hành hồ sơ mời thầu') | list) %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ pkg.package_name }} ({{ pkg.lots|length }} phần)</td><td class="n">{{ sc_fmt_money(pkg.package_value) }}</td>
+    <td>{{ doc.funding_source }}</td><td>{{ pkg.selection_method }}</td><td>{{ pkg.procedure }}</td>
+    <td>{{ sc_fmt_date(start[0].planned_date) if start and start[0].planned_date else '' }}</td><td>{{ pkg.contract_type }}</td>
+    <td class="c">{{ pkg.duration_months }} tháng</td><td class="c">{{ (pkg.option_pct or 0)|int }}%</td></tr>
+  {% endif %}{% endfor %}
+  <tr><td></td><td><b>Tổng cộng</b></td><td class="n"><b>{{ sc_fmt_money(ns.total) }}</b></td><td colspan="7"></td></tr>
+  </tbody>
+</table>
+{{ signatures(["Người lập", "Trưởng phòng Vật tư", "Giám đốc"]) }}
+</div>

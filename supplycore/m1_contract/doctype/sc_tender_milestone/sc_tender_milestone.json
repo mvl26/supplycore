@@ -1,0 +1,53 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:16:13",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "milestone",
+  "planned_date",
+  "actual_date",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 4,
+   "fieldname": "milestone",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mốc",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "planned_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày dự kiến"
+  },
+  {
+   "columns": 2,
+   "fieldname": "actual_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày thực tế"
+  },
+  {
+   "columns": 2,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:16:13",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Tender Milestone",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

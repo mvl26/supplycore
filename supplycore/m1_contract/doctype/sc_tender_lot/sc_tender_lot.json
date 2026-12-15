@@ -1,0 +1,129 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:16:13",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "lot_no",
+  "lot_name",
+  "item",
+  "item_name",
+  "spec",
+  "uom",
+  "qty",
+  "est_rate",
+  "est_amount",
+  "price_basis",
+  "price_ref",
+  "lot_status",
+  "pp_item"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "lot_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Phần số",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "lot_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên phần"
+  },
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Mã vật tư",
+   "options": "SC Item"
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên vật tư",
+   "read_only": 1
+  },
+  {
+   "fieldname": "spec",
+   "fieldtype": "Small Text",
+   "label": "Thông số kỹ thuật"
+  },
+  {
+   "columns": 1,
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "ĐVT",
+   "options": "SC UOM"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Số lượng",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "est_rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đơn giá dự toán",
+   "options": "VND"
+  },
+  {
+   "columns": 1,
+   "fieldname": "est_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Thành tiền",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "price_basis",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Căn cứ giá",
+   "options": "\nBáo giá\nGiá trúng thầu tham khảo\nThẩm định giá\nKhác"
+  },
+  {
+   "fieldname": "price_ref",
+   "fieldtype": "Data",
+   "label": "Số báo giá / kết quả tham khảo"
+  },
+  {
+   "default": "Dự kiến",
+   "fieldname": "lot_status",
+   "fieldtype": "Select",
+   "label": "Trạng thái phần",
+   "options": "Dự kiến\nCó kết quả\nKhông có kết quả\nHủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pp_item",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Dòng dự trù",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:16:13",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "SC Tender Lot",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

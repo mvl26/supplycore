@@ -6,6 +6,28 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F14: gói thầu — gợi ý giá, cập nhật tiến độ, hủy thầu (cả gói / từng phần) ===
+  'SC Tender Package': [
+    { method: 'suggest_prices', label: 'Lấy giá từ báo giá / kết quả kỳ trước', icon: 'tag', variant: 'secondary',
+      when: (d) => d.status === 'Dự kiến' },
+    { method: 'advance', label: 'Đã phát hành hồ sơ', icon: 'check', variant: 'primary',
+      when: (d) => d.status === 'Đã phê duyệt KHLCNT' || (d.selection_method === 'Mua sắm tập trung' && d.status === 'Dự kiến'),
+      args: [{ key: 'status', label: 'Trạng thái', type: 'select', options: ['Đã phát hành hồ sơ'], default: 'Đã phát hành hồ sơ', required: true },
+             { key: 'egp_ref', label: 'Số TBMT trên mạng đấu thầu', type: 'text' }] },
+    { method: 'advance', label: 'Đang đánh giá', icon: 'check', variant: 'primary', when: (d) => d.status === 'Đã phát hành hồ sơ',
+      args: [{ key: 'status', label: 'Trạng thái', type: 'select', options: ['Đang đánh giá'], default: 'Đang đánh giá', required: true }] },
+    { method: 'cancel_tender', label: 'Hủy thầu', icon: 'alert-triangle', variant: 'secondary',
+      when: (d) => !['Hủy thầu', 'Có kết quả'].includes(d.status),
+      args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true },
+             { key: 'lots', label: 'Chỉ hủy các phần (số phần, cách nhau dấu phẩy; trống = cả gói)', type: 'text' }] },
+  ],
+  'SC Tender Plan': [
+    { method: 'add_package', label: 'Thêm gói thầu', icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 0,
+      args: [{ key: 'package_name', label: 'Tên gói', type: 'text', required: true }] },
+    { method: 'set_decision', label: 'Nhập quyết định phê duyệt', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 1,
+      args: [{ key: 'decision_no', label: 'Số quyết định', type: 'text', required: true },
+             { key: 'decision_date', label: 'Ngày quyết định', type: 'date', required: true }] },
+  ],
   // === F09: đề nghị mã — gửi chuẩn hóa → chuyên viên chuẩn hóa → hội đồng quyết định ===
   'SC Item Request': [
     { method: 'send', label: 'Gửi chuẩn hóa', icon: 'check', variant: 'primary',
