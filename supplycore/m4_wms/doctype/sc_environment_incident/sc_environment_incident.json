@@ -1,0 +1,234 @@
+{
+ "actions": [],
+ "autoname": "format:SC-SCMT-{YYYY}-{#####}",
+ "creation": "2026-12-15 14:59:12",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "point",
+  "warehouse",
+  "start_time",
+  "end_time",
+  "c1",
+  "status",
+  "reading_count",
+  "min_temperature",
+  "max_temperature",
+  "max_deviation",
+  "s2",
+  "affected_items",
+  "s3",
+  "assessment",
+  "decision",
+  "approved_by",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Sự cố nhiệt độ, độ ẩm"
+  },
+  {
+   "fieldname": "point",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Điểm đo",
+   "options": "SC Monitoring Point",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "point.warehouse",
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Kho",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Bắt đầu",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "end_time",
+   "fieldtype": "Datetime",
+   "label": "Kết thúc (trở lại ngưỡng)"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Mở",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Mở\nĐã xử lý\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "reading_count",
+   "fieldtype": "Int",
+   "label": "Số lần đo ngoài ngưỡng",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "min_temperature",
+   "fieldtype": "Float",
+   "label": "Nhiệt độ thấp nhất",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "max_temperature",
+   "fieldtype": "Float",
+   "label": "Nhiệt độ cao nhất",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "max_deviation",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Mức lệch lớn nhất",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Hàng bị ảnh hưởng"
+  },
+  {
+   "fieldname": "affected_items",
+   "fieldtype": "Table",
+   "label": "Hàng tồn tại điểm đo",
+   "options": "SC Environment Incident Item"
+  },
+  {
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Đánh giá và quyết định"
+  },
+  {
+   "fieldname": "assessment",
+   "fieldtype": "Small Text",
+   "label": "Đánh giá"
+  },
+  {
+   "fieldname": "decision",
+   "fieldtype": "Select",
+   "label": "Quyết định",
+   "options": "\nGiữ nguyên\nBiệt trữ\nHủy"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Người duyệt",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Environment Incident",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 14:59:12",
+ "modified_by": "Administrator",
+ "module": "M4 WMS",
+ "name": "SC Environment Incident",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "QC Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

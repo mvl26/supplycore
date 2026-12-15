@@ -1,0 +1,191 @@
+{
+ "actions": [],
+ "autoname": "format:ENV-{YYYY}{MM}{DD}-{#####}",
+ "creation": "2026-12-15 14:59:12",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "point",
+  "warehouse",
+  "reading_time",
+  "temperature",
+  "humidity",
+  "c1",
+  "source",
+  "recorded_by",
+  "out_of_range",
+  "deviation",
+  "incident",
+  "s2",
+  "action_taken",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "point",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Điểm đo",
+   "options": "SC Monitoring Point",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "point.warehouse",
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Kho",
+   "options": "SC Warehouse",
+   "read_only": 1
+  },
+  {
+   "default": "Now",
+   "fieldname": "reading_time",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Thời điểm đo",
+   "reqd": 1
+  },
+  {
+   "fieldname": "temperature",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Nhiệt độ (°C)"
+  },
+  {
+   "fieldname": "humidity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Độ ẩm (%)"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Tay",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Nguồn",
+   "options": "Tay\nCảm biến"
+  },
+  {
+   "fieldname": "recorded_by",
+   "fieldtype": "Link",
+   "label": "Người ghi",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "out_of_range",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ngoài ngưỡng",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deviation",
+   "fieldtype": "Float",
+   "label": "Mức lệch",
+   "read_only": 1
+  },
+  {
+   "fieldname": "incident",
+   "fieldtype": "Link",
+   "label": "Sự cố",
+   "options": "SC Environment Incident",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Xử lý"
+  },
+  {
+   "fieldname": "action_taken",
+   "fieldtype": "Small Text",
+   "label": "Hành động đã làm (bắt buộc khi ngoài ngưỡng)"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú bổ sung (thêm được sau 24 giờ)"
+  }
+ ],
+ "modified": "2026-12-15 14:59:12",
+ "modified_by": "Administrator",
+ "module": "M4 WMS",
+ "name": "SC Environment Reading",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  }
+ ],
+ "sort_field": "reading_time",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

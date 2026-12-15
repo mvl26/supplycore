@@ -559,6 +559,75 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F25 — Nhiệt độ, độ ẩm
+  'SC Monitoring Point': {
+    sections: [
+      { title: 'Điểm đo', fields: [
+        { name: 'point_name', label: 'Tên điểm đo', type: 'Data', required: true },
+        { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'bin_location', label: 'Vị trí / tủ', type: 'Link', linkTo: 'Bin Location' },
+        { name: 'point_type', label: 'Loại', type: 'Select', options: ['Kho', 'Tủ lạnh 2–8 °C', 'Tủ âm', 'Khác'], required: true, default: 'Kho',
+          hint: 'Để trống ngưỡng → lấy mặc định theo loại (tủ lạnh 2–8 °C, tủ âm −25…−15 °C, kho 15–30 °C, RH ≤ 75%)' },
+        { name: 'responsible_user', label: 'Người phụ trách đo', type: 'Link', linkTo: 'User' },
+        { name: 'is_active', label: 'Đang theo dõi', type: 'Check', default: 1 },
+      ]},
+      { title: 'Ngưỡng và lịch đo', fields: [
+        { name: 'temp_min', label: 'Nhiệt độ tối thiểu (°C)', type: 'Float' },
+        { name: 'temp_max', label: 'Nhiệt độ tối đa (°C)', type: 'Float' },
+        { name: 'rh_min', label: 'Độ ẩm tối thiểu (%)', type: 'Float' },
+        { name: 'rh_max', label: 'Độ ẩm tối đa (%)', type: 'Float' },
+        { name: 'reading_times', label: 'Giờ đo', type: 'Data', default: '08:00, 15:00' },
+        { name: 'sensor_id', label: 'Mã cảm biến (nếu có)', type: 'Data' },
+      ]},
+    ],
+  },
+  'SC Environment Reading': {
+    sections: [
+      { title: 'Lần đo', fields: [
+        { name: 'point', label: 'Điểm đo', type: 'Link', linkTo: 'SC Monitoring Point', required: true },
+        { name: 'reading_time', label: 'Thời điểm đo', type: 'Datetime', required: true },
+        { name: 'temperature', label: 'Nhiệt độ (°C)', type: 'Float' },
+        { name: 'humidity', label: 'Độ ẩm (%)', type: 'Float' },
+        { name: 'source', label: 'Nguồn', type: 'Select', options: ['Tay', 'Cảm biến'], default: 'Tay' },
+        { name: 'out_of_range', label: 'Ngoài ngưỡng', type: 'Check', readonly: true },
+        { name: 'incident', label: 'Sự cố', type: 'Link', linkTo: 'SC Environment Incident', readonly: true },
+        { name: 'action_taken', label: 'Hành động đã làm', type: 'Small Text' },
+        { name: 'remarks', label: 'Ghi chú bổ sung', type: 'Small Text' },
+      ]},
+    ],
+  },
+  'SC Environment Incident': {
+    sections: [
+      { title: 'Sự cố', fields: [
+        { name: 'point', label: 'Điểm đo', type: 'Link', linkTo: 'SC Monitoring Point', required: true },
+        { name: 'start_time', label: 'Bắt đầu', type: 'Datetime', required: true },
+        { name: 'end_time', label: 'Kết thúc', type: 'Datetime' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'reading_count', label: 'Số lần ngoài ngưỡng', type: 'Int', readonly: true },
+        { name: 'max_temperature', label: 'Nhiệt độ cao nhất', type: 'Float', readonly: true },
+        { name: 'min_temperature', label: 'Nhiệt độ thấp nhất', type: 'Float', readonly: true },
+        { name: 'max_deviation', label: 'Mức lệch lớn nhất', type: 'Float', readonly: true },
+      ]},
+      { title: 'Đánh giá và quyết định', fields: [
+        { name: 'assessment', label: 'Đánh giá', type: 'Small Text' },
+        { name: 'decision', label: 'Quyết định', type: 'Select', options: ['Giữ nguyên', 'Biệt trữ', 'Hủy'],
+          hint: 'Biệt trữ / Hủy: khi duyệt, các lô bị ảnh hưởng chuyển sang Biệt trữ (F23)' },
+        { name: 'approved_by', label: 'Người duyệt', type: 'Link', linkTo: 'User', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'affected_items', label: 'Hàng tồn tại điểm đo', readonly: true,
+        columns: [
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', width: '25%' },
+          { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '18%' },
+          { name: 'warehouse', label: 'Kho', type: 'Data', width: '17%' },
+          { name: 'qty', label: 'Tồn', type: 'Float', width: '10%' },
+          { name: 'storage_condition', label: 'Điều kiện BQ', type: 'Data', width: '15%' },
+          { name: 'status_change', label: 'Phiếu đổi trạng thái', type: 'Link', linkTo: 'SC Batch Status Change', width: '15%' },
+        ] },
+    ],
+  },
+
   // F18 — Dự trù của khoa, tổng hợp dự trù
   'SC Department Forecast': {
     sections: [

@@ -44,6 +44,8 @@
   "award_publish_columns",
   "forecast_variance_pct",
   "scan_storekeeper_link_gtin",
+  "env_sensor_token",
+  "env_missed_after_hours",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -723,10 +725,21 @@
    "fieldtype": "Check",
    "label": "Thủ kho được gắn GTIN mới cho vật tư khi quét (F22-E1)",
    "default": "0"
+  },
+  {
+   "fieldname": "env_sensor_token",
+   "fieldtype": "Password",
+   "label": "Token API cảm biến nhiệt độ (F25)"
+  },
+  {
+   "fieldname": "env_missed_after_hours",
+   "fieldtype": "Int",
+   "label": "Báo bỏ đo sau (giờ) (F25)",
+   "default": "2"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:54:04",
+ "modified": "2026-12-15 14:59:12",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

@@ -1,0 +1,40 @@
+{#- PF-23 Sổ theo dõi nhiệt độ, độ ẩm (tháng) -#}
+{% from "templates/sc_print/_layout.html" import styles %}
+{{ styles(landscape=True) }}
+{% set h = sc_print_header() %}
+{% set p = data.point %}
+<style>.oor{color:#b91c1c;font-weight:700} .small{font-size:10px;color:#555}</style>
+<div class="sc-print">
+<div class="hd"><div class="l"><b>{{ (h.hospital_name or '') | upper }}</b><span>Kho: {{ p.warehouse }}</span></div>
+  <div class="r"><b>PF-23</b></div></div>
+<h1>Sổ theo dõi nhiệt độ, độ ẩm</h1>
+<div class="sub">Tháng {{ data.month }} — {{ p.point_name }} ({{ p.point_type }}{% if p.bin_location %}, {{ p.bin_location }}{% endif %}) — ngưỡng {{ data.range_text }}</div>
+<table class="lines">
+  <thead>
+    <tr><th rowspan="2">Ngày</th>{% for s in data.slots %}<th colspan="2">Lần đo {{ s }}</th>{% endfor %}<th rowspan="2">Lần đo khác</th><th rowspan="2">Người ghi</th></tr>
+    <tr>{% for s in data.slots %}<th>°C</th><th>%RH</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for d in data.days %}
+  <tr><td class="c">{{ d.date.strftime('%d/%m') }}</td>
+    {% for c in d.cells %}
+      {% if c %}<td class="n {{ 'oor' if c.out_of_range }}">{{ '%.1f'|format(c.temperature) if c.temperature is not none else '' }}</td>
+        <td class="n {{ 'oor' if c.out_of_range }}">{{ '%.0f'|format(c.humidity) if c.humidity else '' }}</td>
+      {% else %}<td></td><td></td>{% endif %}
+    {% endfor %}
+    <td class="small">{% for r in d.extra[:6] %}<span class="{{ 'oor' if r.out_of_range }}">{{ r.reading_time.strftime('%H:%M') }}: {{ '%.1f'|format(r.temperature) if r.temperature is not none else '' }}°{% if r.humidity %}/{{ '%.0f'|format(r.humidity) }}%{% endif %}</span>{{ '; ' if not loop.last }}{% endfor %}{% if d.extra|length > 6 %} (+{{ d.extra|length - 6 }}){% endif %}</td>
+    <td class="small">{{ d.recorder }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if data.out %}
+<h3 style="margin-top:10px">Các lần đo ngoài ngưỡng ({{ data.out|length }}/{{ data.total }})</h3>
+<table class="lines"><thead><tr><th>Thời điểm</th><th>°C</th><th>%RH</th><th>Nguồn</th><th>Hành động đã làm</th></tr></thead><tbody>
+{% for r in data.out %}<tr><td>{{ r.reading_time.strftime('%d/%m/%Y %H:%M') }}</td><td class="n oor">{{ r.temperature if r.temperature is not none else '' }}</td>
+  <td class="n oor">{{ r.humidity or '' }}</td><td>{{ r.source }}</td><td>{{ r.action_taken or '' }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+<div class="sig"><div><div class="t">Người theo dõi</div><div class="h">(Ký, ghi rõ họ tên)</div></div>
+  <div><div class="t">Thủ kho</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Thủ kho') }}</div></div>
+  <div><div class="t">Trưởng khoa Dược</div><div class="h">(Ký, ghi rõ họ tên)</div></div></div>
+</div>

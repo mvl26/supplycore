@@ -46,3 +46,4 @@ supplycore.patches.v0_6.f16_contract_amendment
 supplycore.patches.v0_6.f18_dept_forecast
 supplycore.patches.v0_6.f19_po_dispatch
 supplycore.patches.v0_6.f22_gs1_scan
+supplycore.patches.v0_6.f25_env_monitoring

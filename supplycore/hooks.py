@@ -172,6 +172,7 @@ scheduler_events = {
         "supplycore.utils.approval.check_overdue_approvals",  # F03-E2: quá SLA duyệt
         "supplycore.utils.transfer_receipt.hourly_check",  # F28-E3: chuyển kho chưa xác nhận nhận
         "supplycore.m2_planning.tasks.check_po_response",  # F19-E1/E4: NCC chưa phản hồi, email đơn lỗi
+        "supplycore.utils.env_monitor.hourly_check",  # F25: nhắc giờ đo, báo bỏ đo
     ],
     "cron": {
         "0 1 * * *": ["supplycore.m9_stocktake.tasks.create_periodic_count"],

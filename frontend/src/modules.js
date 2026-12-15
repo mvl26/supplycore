@@ -909,7 +909,7 @@ DT['SC Forecast Consolidation'] = {
 Object.assign(STATUS_BADGE, { 'Trưởng khoa duyệt': 'sc-badge-info', 'Đã gửi phòng VT': 'sc-badge-info', 'Đã điều chỉnh': 'sc-badge-warning',
   'Đã tạo kế hoạch': 'sc-badge-success' })
 Object.assign(STATUS_BADGE, { 'Chưa phản hồi': 'sc-badge-warning', 'Xác nhận đủ': 'sc-badge-success',
-  'Xác nhận một phần': 'sc-badge-warning', 'Từ chối': 'sc-badge-danger' })
+  'Xác nhận một phần': 'sc-badge-warning', 'Từ chối': 'sc-badge-critical' })
 DT['SC Scan Log'] = {
   module: 'm4', label: 'Nhật ký quét mã', icon: 'scan',
   listColumns: [
@@ -920,8 +920,36 @@ DT['SC Scan Log'] = {
     { key: 'batch_no', label: 'Lô' },
     { key: 'serial_no', label: 'Seri' },
     { key: 'reference_name', label: 'Chứng từ', mono: true },
-    { key: 'result', label: 'Kết quả', type: 'badge', badgeMap: { OK: 'sc-badge-success', 'Cảnh báo': 'sc-badge-warning', 'Lỗi': 'sc-badge-danger' } },
+    { key: 'result', label: 'Kết quả', type: 'badge', badgeMap: { OK: 'sc-badge-success', 'Cảnh báo': 'sc-badge-warning', 'Lỗi': 'sc-badge-critical' } },
   ],
   listFields: ['name', 'scanned_at', 'user', 'context', 'item', 'batch_no', 'serial_no', 'reference_name', 'result'],
   readonly: true,
 }
+DT['SC Monitoring Point'] = {
+  module: 'm4', label: 'Điểm đo nhiệt độ', icon: 'thermometer',
+  listColumns: [
+    { key: 'point_name', label: 'Điểm đo' }, { key: 'warehouse', label: 'Kho' }, { key: 'point_type', label: 'Loại' },
+    { key: 'reading_times', label: 'Giờ đo' }, { key: 'last_temperature', label: '°C gần nhất' },
+    { key: 'last_reading_time', label: 'Lúc', type: 'datetime' },
+  ],
+  listFields: ['name', 'point_name', 'warehouse', 'point_type', 'reading_times', 'last_temperature', 'last_reading_time'],
+}
+DT['SC Environment Reading'] = {
+  module: 'm4', label: 'Lần đo nhiệt độ, độ ẩm', icon: 'thermometer',
+  listColumns: [
+    { key: 'reading_time', label: 'Thời điểm', type: 'datetime' }, { key: 'point', label: 'Điểm đo' },
+    { key: 'temperature', label: '°C' }, { key: 'humidity', label: '%RH' }, { key: 'source', label: 'Nguồn' },
+    { key: 'out_of_range', label: 'Ngoài ngưỡng', type: 'check' }, { key: 'incident', label: 'Sự cố', mono: true },
+  ],
+  listFields: ['name', 'reading_time', 'point', 'temperature', 'humidity', 'source', 'out_of_range', 'incident'],
+}
+DT['SC Environment Incident'] = {
+  module: 'm4', label: 'Sự cố nhiệt độ, độ ẩm', icon: 'siren',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'point', label: 'Điểm đo' }, { key: 'start_time', label: 'Bắt đầu', type: 'datetime' },
+    { key: 'max_deviation', label: 'Lệch lớn nhất' }, { key: 'decision', label: 'Quyết định' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'point', 'start_time', 'max_deviation', 'decision', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Mở': 'sc-badge-critical', 'Đã xử lý': 'sc-badge-success' })

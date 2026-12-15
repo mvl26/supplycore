@@ -6,6 +6,13 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F25: nhiệt độ, độ ẩm ===
+  'SC Monitoring Point': [
+    { route: (d) => `/env-monitoring?point=${encodeURIComponent(d.name)}`, label: 'Ghi lần đo / biểu đồ', icon: 'thermometer', variant: 'primary' },
+  ],
+  'SC Environment Incident': [
+    { method: 'refresh_affected', label: 'Cập nhật hàng bị ảnh hưởng', icon: 'rotate-cw', variant: 'secondary', when: (d) => d.docstatus === 0 },
+  ],
   // === F18: dự trù khoa — Trưởng khoa duyệt gửi, phòng VT điều chỉnh; đợt dự trù — mở đợt, tổng hợp, tạo kế hoạch ===
   'SC Department Forecast': [
     { method: 'refresh_reference', label: 'Cập nhật số liệu tham chiếu', icon: 'rotate-cw', variant: 'secondary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },

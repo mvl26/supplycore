@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:59:12",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "batch",
+  "warehouse",
+  "qty",
+  "storage_condition",
+  "status_change"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư",
+   "options": "SC Item"
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Lô",
+   "options": "SC Batch"
+  },
+  {
+   "columns": 2,
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Kho",
+   "options": "SC Warehouse"
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Tồn"
+  },
+  {
+   "columns": 2,
+   "fieldname": "storage_condition",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Điều kiện bảo quản",
+   "options": "SC Storage Condition",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "status_change",
+   "fieldtype": "Link",
+   "label": "Phiếu đổi trạng thái lô",
+   "options": "SC Batch Status Change",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:59:12",
+ "modified_by": "Administrator",
+ "module": "M4 WMS",
+ "name": "SC Environment Incident Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

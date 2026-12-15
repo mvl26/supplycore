@@ -1,0 +1,228 @@
+{
+ "actions": [],
+ "autoname": "field:point_name",
+ "creation": "2026-12-15 14:59:12",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s1",
+  "point_name",
+  "warehouse",
+  "bin_location",
+  "point_type",
+  "responsible_user",
+  "is_active",
+  "c1",
+  "temp_min",
+  "temp_max",
+  "rh_min",
+  "rh_max",
+  "readings_per_day",
+  "reading_times",
+  "s2",
+  "sensor_id",
+  "last_reading_time",
+  "last_temperature",
+  "last_humidity",
+  "last_out_of_range"
+ ],
+ "fields": [
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Điểm đo nhiệt độ, độ ẩm"
+  },
+  {
+   "fieldname": "point_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên điểm đo",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Kho",
+   "options": "SC Warehouse",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bin_location",
+   "fieldtype": "Link",
+   "label": "Vị trí / tủ",
+   "options": "Bin Location"
+  },
+  {
+   "default": "Kho",
+   "fieldname": "point_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Loại",
+   "options": "Kho\nTủ lạnh 2–8 °C\nTủ âm\nKhác",
+   "reqd": 1
+  },
+  {
+   "fieldname": "responsible_user",
+   "fieldtype": "Link",
+   "label": "Người phụ trách đo",
+   "options": "User"
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Đang theo dõi"
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "temp_min",
+   "fieldtype": "Float",
+   "label": "Nhiệt độ tối thiểu (°C)"
+  },
+  {
+   "fieldname": "temp_max",
+   "fieldtype": "Float",
+   "label": "Nhiệt độ tối đa (°C)"
+  },
+  {
+   "fieldname": "rh_min",
+   "fieldtype": "Float",
+   "label": "Độ ẩm tối thiểu (%)"
+  },
+  {
+   "fieldname": "rh_max",
+   "fieldtype": "Float",
+   "label": "Độ ẩm tối đa (%)"
+  },
+  {
+   "default": "2",
+   "fieldname": "readings_per_day",
+   "fieldtype": "Int",
+   "label": "Số lần đo / ngày"
+  },
+  {
+   "default": "08:00, 15:00",
+   "fieldname": "reading_times",
+   "fieldtype": "Data",
+   "label": "Giờ đo (cách nhau dấu phẩy)"
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Cảm biến"
+  },
+  {
+   "fieldname": "sensor_id",
+   "fieldtype": "Data",
+   "label": "Mã cảm biến",
+   "unique": 1
+  },
+  {
+   "fieldname": "last_reading_time",
+   "fieldtype": "Datetime",
+   "label": "Lần đo gần nhất",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_temperature",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Nhiệt độ gần nhất",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_humidity",
+   "fieldtype": "Float",
+   "label": "Độ ẩm gần nhất",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_out_of_range",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Lần gần nhất ngoài ngưỡng",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "modified": "2026-12-15 14:59:12",
+ "modified_by": "Administrator",
+ "module": "M4 WMS",
+ "name": "SC Monitoring Point",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Ward Staff",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "point_name",
+ "track_changes": 1
+}

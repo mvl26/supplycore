@@ -143,7 +143,7 @@ async function makePOs() {
             <td><span class="font-mono text-xs">{{ r.item }}</span> {{ r.item_name }}</td>
             <td class="text-right">{{ fmtNumber(r.qty) }}</td><td class="text-right">{{ r.confirmed_qty ? fmtNumber(r.confirmed_qty) : '—' }}</td>
             <td class="text-right">{{ fmtNumber(r.received_qty) }}</td><td>{{ fmtDate(r.due_date) }}</td>
-            <td class="text-right font-semibold text-sc-danger">{{ r.days_late }}</td><td>{{ r.supplier_ack || '—' }}</td>
+            <td class="text-right font-semibold text-red-700">{{ r.days_late }}</td><td>{{ r.supplier_ack || '—' }}</td>
           </tr>
         </tbody>
       </table>
