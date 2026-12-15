@@ -1,0 +1,24 @@
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Phiếu thu hồi vật tư") }}
+<div class="meta">
+  <div><span class="k">Văn bản căn cứ:</span> {{ doc.regulatory_reference or '' }}</div>
+  <div><span class="k">Vật tư:</span> {{ doc.item }} – {{ sc_item(doc.item, 'item_name') }}</div>
+  <div><span class="k">Lô:</span> {{ doc.batch_no or '' }} &nbsp; <span class="k">Nhà cung cấp:</span> {{ doc.supplier or '' }}</div>
+  <div><span class="k">Mức độ / loại:</span> {{ doc.severity or '' }} / {{ doc.recall_type or '' }}</div>
+  <div><span class="k">Lý do:</span> {{ doc.recall_reason or '' }}</div>
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Nơi đang giữ</th><th>Chứng từ</th><th>SL đã cấp</th><th>SL thu hồi</th><th>SL hủy</th><th>Còn lại</th><th>Trạng thái</th></tr></thead>
+  <tbody>
+  {% for r in doc.affected_items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.warehouse or r.department or '' }}</td><td>{{ r.voucher_no or '' }}</td>
+    <td class="n">{{ sc_fmt_qty(r.qty_dispensed) }}</td><td class="n">{{ sc_fmt_qty(r.recovered_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.destroyed_qty) }}</td><td class="n">{{ sc_fmt_qty(r.outstanding_qty) }}</td><td>{{ r.status or '' }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="3" class="n">Tổng</td><td class="n">{{ sc_fmt_qty(doc.total_affected_qty) }}</td><td class="n">{{ sc_fmt_qty(doc.recovered_qty) }}</td><td class="n">{{ sc_fmt_qty(doc.destroyed_qty) }}</td><td class="n">{{ sc_fmt_qty(doc.outstanding_qty) }}</td><td></td></tr>
+  </tbody>
+</table>
+{{ signatures(["Trưởng khoa Dược", "Thủ kho"], doc.recall_date) }}
+</div>

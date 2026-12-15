@@ -128,3 +128,11 @@ before_uninstall = "supplycore.uninstall.before_uninstall"
 
 # Outbound webhooks (HIS / Cổng BHYT) — runtime qua DocType "Webhook"
 webhooks = []
+
+
+# F04 — hàm dùng trong biểu mẫu in Jinja
+jinja = {
+    "methods": [f"supplycore.utils.printing.{fn}" for fn in (
+        "sc_money_in_words", "sc_fmt_money", "sc_fmt_qty", "sc_fmt_date", "sc_date_line", "sc_print_header",
+        "sc_signer", "sc_watermark", "sc_qty", "sc_item", "sc_setting", "sc_code128")],
+}

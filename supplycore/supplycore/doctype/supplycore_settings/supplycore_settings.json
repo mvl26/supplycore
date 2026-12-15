@@ -68,6 +68,11 @@
   "hospital_logo",
   "section_signers",
   "signers",
+  "section_print",
+  "require_signed_scan",
+  "column_break_print",
+  "label_width_mm",
+  "label_height_mm",
   "tab_system",
   "section_approval",
   "self_approval_doctypes",
@@ -577,10 +582,38 @@
    "fieldtype": "Data",
    "label": "Nhãn cổng",
    "default": "Cổng chính"
+  },
+  {
+   "fieldname": "section_print",
+   "fieldtype": "Section Break",
+   "label": "Biểu mẫu in"
+  },
+  {
+   "fieldname": "require_signed_scan",
+   "fieldtype": "Check",
+   "label": "Bắt buộc bản quét đã ký cho biên bản",
+   "default": "1",
+   "description": "Biên bản kiểm nhập, hủy, kiểm kê không submit được khi chưa tải bản quét có chữ ký (F04-BR04)"
+  },
+  {
+   "fieldname": "column_break_print",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "label_width_mm",
+   "fieldtype": "Int",
+   "label": "Khổ nhãn lô — rộng (mm)",
+   "default": "50"
+  },
+  {
+   "fieldname": "label_height_mm",
+   "fieldtype": "Int",
+   "label": "Khổ nhãn lô — cao (mm)",
+   "default": "30"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 12:00:00",
+ "modified": "2026-12-15 12:56:10",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

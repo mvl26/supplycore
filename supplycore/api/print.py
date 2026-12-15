@@ -1,0 +1,72 @@
+"""F04 — In biểu mẫu: danh sách mẫu, ghi vết in (BR05), tải PDF, in nhãn lô hàng loạt."""
+
+import frappe
+from frappe import _
+from frappe.utils import now_datetime
+
+
+def _check(doctype, name):
+    if not frappe.has_permission(doctype, "read", doc=name):
+        frappe.throw(_("Không có quyền đọc {0} {1}").format(doctype, name), frappe.PermissionError)
+
+
+def _default_format(doctype, name, names):
+    if doctype == "SC Stock Entry" and frappe.db.get_value(doctype, name, "entry_type") == "Material Transfer":
+        return next((n for n in names if n.startswith("PF-03")), names[0] if names else None)
+    return names[0] if names else None
+
+
+@frappe.whitelist()
+def formats(doctype, name=None):
+    names = frappe.get_all("Print Format", filters={"doc_type": doctype, "disabled": 0},
+                           order_by="standard desc, name asc", pluck="name")
+    return {"formats": names, "default": _default_format(doctype, name, names) if name else (names[0] if names else None)}
+
+
+@frappe.whitelist(methods=["POST"])
+def log_print(doctype, name, print_format=None, pdf=0):
+    """F04-BR05: Comment 'Đã in bởi … lúc …' để truy vết."""
+    _check(doctype, name)
+    who = frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
+    frappe.get_doc({
+        "doctype": "Comment", "comment_type": "Info", "reference_doctype": doctype, "reference_name": name,
+        "content": _("Đã in{0} bởi {1} lúc {2}{3}").format(" PDF" if int(pdf or 0) else "", who,
+                                                          now_datetime().strftime("%H:%M %d/%m/%Y"),
+                                                          f" — mẫu {print_format}" if print_format else ""),
+    }).insert(ignore_permissions=True)
+    return True
+
+
+@frappe.whitelist()
+def download_pdf(doctype, name, print_format=None):
+    _check(doctype, name)
+    print_format = print_format or formats(doctype, name)["default"]
+    try:
+        pdf = frappe.get_print(doctype, name, print_format, as_pdf=True, no_letterhead=1)
+    except OSError as e:
+        frappe.throw(_("Máy chủ chưa cài wkhtmltopdf nên chưa xuất PDF được. Dùng nút In (trình duyệt → Lưu PDF). Chi tiết: {0}").format(e))
+    log_print(doctype, name, print_format, pdf=1)
+    frappe.local.response.filename = f"{name}.pdf"
+    frappe.local.response.filecontent = pdf
+    frappe.local.response.type = "pdf"
+
+
+@frappe.whitelist()
+def batch_labels_html(purchase_receipt=None, batches=None):
+    """In nhãn cho mọi lô của phiếu nhập (hoặc danh sách lô) — HTML để trình duyệt in."""
+    names = frappe.parse_json(batches) if batches else []
+    if purchase_receipt:
+        _check("SC Purchase Receipt", purchase_receipt)
+        names += [b for b in frappe.get_all("SC Purchase Receipt Item", filters={"parent": purchase_receipt},
+                                             pluck="batch_no") if b]
+    names = list(dict.fromkeys(names))
+    if not names:
+        frappe.throw(_("Phiếu chưa có lô nào để in nhãn"))
+    pages = []
+    for b in names:
+        _check("SC Batch", b)
+        html = frappe.get_print("SC Batch", b, "PF-14 Nhãn lô nội bộ", no_letterhead=1)
+        pages.append(f'<div style="page-break-after: always">{html}</div>')
+    if purchase_receipt:
+        log_print("SC Purchase Receipt", purchase_receipt, "PF-14 Nhãn lô nội bộ")
+    return "".join(pages)

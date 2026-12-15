@@ -1,0 +1,69 @@
+{#- F04 — bố cục chung biểu mẫu in SupplyCore (A4). Dùng: {% from "templates/sc_print/_layout.html" import page, signatures, money_words %} -#}
+{% macro styles(landscape=False) -%}
+<style>
+  @page { size: A4 {{ 'landscape' if landscape else 'portrait' }}; margin: 12mm 12mm 14mm 14mm; }
+  .sc-print { font-family: "Times New Roman", "DejaVu Serif", serif; font-size: 12.5px; color: #000; position: relative; }
+  .sc-print .hd { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+  .sc-print .hd .l, .sc-print .hd .r { text-align: center; line-height: 1.35; }
+  .sc-print .hd .l b, .sc-print .hd .r b { display: block; }
+  .sc-print .hd img { max-height: 46px; margin-bottom: 4px; }
+  .sc-print h1 { text-align: center; font-size: 17px; margin: 8px 0 2px; text-transform: uppercase; }
+  .sc-print .sub { text-align: center; font-style: italic; margin-bottom: 8px; }
+  .sc-print .meta { margin: 6px 0 8px; line-height: 1.6; }
+  .sc-print .meta span.k { display: inline-block; min-width: 130px; }
+  .sc-print table.lines { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  .sc-print table.lines th, .sc-print table.lines td { border: 1px solid #000; padding: 3px 4px; vertical-align: top; }
+  .sc-print table.lines th { text-align: center; font-weight: bold; background: #f2f2f2; }
+  .sc-print table.lines tr { page-break-inside: avoid; }
+  .sc-print table.lines thead { display: table-header-group; }
+  .sc-print td.n, .sc-print th.n { text-align: right; white-space: nowrap; }
+  .sc-print td.c { text-align: center; }
+  .sc-print .total { font-weight: bold; }
+  .sc-print .words { margin: 6px 0; font-style: italic; }
+  .sc-print .sig { display: flex; justify-content: space-around; margin-top: 14px; text-align: center; page-break-inside: avoid; }
+  .sc-print .sig div { flex: 1; }
+  .sc-print .sig .t { font-weight: bold; }
+  .sc-print .sig .h { font-style: italic; font-size: 11px; }
+  .sc-print .sig .nm { margin-top: 58px; font-weight: bold; }
+  .sc-print .date { text-align: right; font-style: italic; margin-top: 10px; }
+  .sc-print .wm { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 110px; font-weight: bold;
+                  color: rgba(200, 0, 0, .12); transform: rotate(-24deg); z-index: 0; pointer-events: none; }
+</style>
+{%- endmacro %}
+
+{% macro header(doc, title, form_no="", subtitle="") -%}
+{% set h = sc_print_header() %}
+{% set wm = sc_watermark(doc) %}
+{% if wm %}<div class="wm">{{ wm }}</div>{% endif %}
+<div class="hd">
+  <div class="l">
+    {% if h.logo %}<img src="{{ h.logo }}" alt="">{% endif %}
+    {% if h.parent_agency %}<span>{{ h.parent_agency | upper }}</span>{% endif %}
+    <b>{{ (h.hospital_name or '') | upper }}</b>
+    {% if h.address %}<span style="font-size:11px">{{ h.address }}</span>{% endif %}
+  </div>
+  <div class="r">
+    {% if form_no %}<b>Mẫu số: {{ form_no }}</b>{% endif %}
+    <span>Số: <b style="display:inline">{{ doc.name }}</b></span><br>
+    {% set d = doc.get('posting_date') or doc.get('transaction_date') or doc.get('request_date') or doc.get('count_date') or doc.get('recall_date') or doc.get('creation') %}
+    <span>Ngày: {{ sc_fmt_date(d) }}</span>
+  </div>
+</div>
+<h1>{{ title }}</h1>
+{% if subtitle %}<div class="sub">{{ subtitle }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro signatures(roles, date=None) -%}
+<div class="date">{{ sc_date_line(date) }}</div>
+<div class="sig">
+  {% for r in roles %}
+  {% set title = r[0] if r is not string else r %}
+  {% set who = (r[1] if r is not string and r|length > 1 else '') or sc_signer(title) %}
+  <div><div class="t">{{ title }}</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ who }}</div></div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro money_words(amount) -%}
+<div class="words">Tổng số tiền (viết bằng chữ): <b>{{ sc_money_in_words(amount) }}</b></div>
+{%- endmacro %}

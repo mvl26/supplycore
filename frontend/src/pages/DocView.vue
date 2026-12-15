@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import ActionPanel from '../components/ActionPanel.vue'
 import ApprovalCard from '../components/ApprovalCard.vue'
+import PrintMenu from '../components/PrintMenu.vue'
 import { schemaFor, ensureSchema } from '../autoSchema'
 import { APPROVAL_DOCTYPES } from '../api'
 import DocForm from '../components/DocForm.vue'
@@ -610,6 +611,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         `Cập nhật: ${doc.modified ? fmtDateTime(doc.modified) : ''}`">
       <template #actions>
         <button @click="backToList" class="sc-btn-secondary text-sm"><Icon name="chevron-left" :size="14" /> Danh sách</button>
+        <PrintMenu v-if="!isNew && doc?.name" :doctype="doctype" :name="doc.name" />
         <span v-if="statusBadge && !isNew" :class="['sc-badge', statusBadge.cls]">{{ statusBadge.text }}</span>
 
         <template v-if="isNew">

@@ -1,0 +1,223 @@
+"""F04 — Hàm dùng chung cho biểu mẫu in tiếng Việt (đăng ký jinja methods trong hooks.py)."""
+
+import frappe
+from frappe.utils import cint, flt, formatdate, getdate, today
+
+_DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
+_SCALES = ["", "nghìn", "triệu", "tỷ"]
+
+
+def _read_triple(n, full):
+    """Đọc 0..999. full=True: đọc đủ 'không trăm' (nhóm không đứng đầu)."""
+    h, t, u = n // 100, (n // 10) % 10, n % 10
+    words = []
+    if h or full:
+        words += [_DIGITS[h], "trăm"]
+    if t == 0:
+        if u and (h or full):
+            words.append("lẻ")
+    elif t == 1:
+        words.append("mười")
+    else:
+        words += [_DIGITS[t], "mươi"]
+    if u:
+        if u == 1 and t > 1:
+            words.append("mốt")
+        elif u == 4 and t > 1:
+            words.append("tư")
+        elif u == 5 and t >= 1:
+            words.append("lăm")
+        else:
+            words.append(_DIGITS[u])
+    return words
+
+
+def number_in_words_vi(n) -> str:
+    n = int(round(flt(n)))
+    if n == 0:
+        return "không"
+    neg, n = n < 0, abs(n)
+    groups = []
+    while n:
+        groups.append(n % 1000)
+        n //= 1000
+    words = []
+    for i in range(len(groups) - 1, -1, -1):
+        g = groups[i]
+        if g == 0:
+            continue
+        words += _read_triple(g, full=bool(words))
+        scale = " ".join(x for x in [_SCALES[i % 3]] + ["tỷ"] * (i // 3) if x)
+        if scale:
+            words.append(scale)
+    out = " ".join(w for w in words if w)
+    return ("âm " if neg else "") + out
+
+
+def money_in_words_vi(amount, currency="đồng") -> str:
+    """F04-BR01: 1234567 → 'Một triệu hai trăm ba mươi tư nghìn năm trăm sáu mươi bảy đồng'."""
+    s = f"{number_in_words_vi(amount)} {currency}".strip()
+    return s[:1].upper() + s[1:]
+
+
+def fmt_money(v) -> str:
+    return f"{flt(v):,.0f}".replace(",", ".")
+
+
+def fmt_qty(v) -> str:
+    v = flt(v, 3)
+    s = f"{v:,.3f}".rstrip("0").rstrip(".")
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def fmt_date(d) -> str:
+    return formatdate(d, "dd/MM/yyyy") if d else ""
+
+
+def date_line(d=None, place=None) -> str:
+    d = getdate(d or today())
+    p = place or (get_settings_value("site_address") or "").split(",")[-1].strip()
+    return f"{p + ', ' if p else ''}ngày {d.day:02d} tháng {d.month:02d} năm {d.year}"
+
+
+def get_settings_value(field):
+    try:
+        return frappe.get_cached_doc("SupplyCore Settings").get(field)
+    except Exception:
+        return None
+
+
+def print_header():
+    s = frappe.get_cached_doc("SupplyCore Settings")
+    return {
+        "parent_agency": s.get("parent_agency") or "",
+        "hospital_name": s.get("site_name") or "",
+        "short_name": s.get("hospital_short_name") or "",
+        "address": s.get("site_address") or "",
+        "tax_id": s.get("hospital_tax_id") or "",
+        "logo": s.get("hospital_logo") or "",
+    }
+
+
+def signer(chuc_danh, fallback_user=None) -> str:
+    """Họ tên người ký theo chức danh trong Cấu hình (F01) — rỗng nếu chưa khai."""
+    for r in frappe.get_cached_doc("SupplyCore Settings").get("signers") or []:
+        if (r.chuc_danh or "").lower() == (chuc_danh or "").lower():
+            return r.ho_ten or (frappe.db.get_value("User", r.user, "full_name") if r.user else "")
+    if fallback_user:
+        return frappe.db.get_value("User", fallback_user, "full_name") or ""
+    return ""
+
+
+def watermark(doc) -> str:
+    """F04-BR02."""
+    ds = cint(doc.get("docstatus"))
+    return "NHÁP" if ds == 0 else ("ĐÃ HỦY" if ds == 2 else "")
+
+
+def qty_with_conversion(row, qty_field="qty") -> str:
+    """F04-BR03: '2 Hộp (= 200 Cái)' khi ĐVT dòng khác ĐVT gốc của vật tư."""
+    qty, uom = flt(row.get(qty_field)), row.get("uom")
+    text = f"{fmt_qty(qty)}"
+    item = row.get("item") or row.get("item_code")
+    if not item or not uom:
+        return text
+    base, buy, factor = frappe.get_cached_value("SC Item", item, ["uom", "buy_uom", "uom_conversion_factor"]) or (None, None, 0)
+    if base and uom != base and flt(factor) and uom == buy:
+        text += f" (= {fmt_qty(qty * flt(factor))} {base})"
+    return text
+
+
+def item_attr(item, field):
+    return frappe.get_cached_value("SC Item", item, field) if item else ""
+
+
+# ---------------------------------------------------------------------------
+# Code 128-B dạng SVG (nhãn lô PF-14) — không phụ thuộc thư viện ngoài
+# ---------------------------------------------------------------------------
+_C128 = [
+    "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
+    "221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
+    "221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
+    "212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+    "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
+    "231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
+    "314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
+    "112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+    "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
+    "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
+    "114131", "311141", "411131", "211412", "211214", "211232", "2331112",
+]
+
+
+def code128_svg(value, height=40, module=1.4, show_text=True) -> str:
+    value = "".join(ch for ch in str(value or "") if 32 <= ord(ch) <= 126)
+    if not value:
+        return ""
+    codes = [104] + [ord(ch) - 32 for ch in value]
+    check = (codes[0] + sum(i * c for i, c in enumerate(codes[1:], 1))) % 103
+    codes += [check, 106]
+    x, bars = 10 * module, []
+    for c in codes:
+        for i, w in enumerate(_C128[c]):
+            width = int(w) * module
+            if i % 2 == 0:
+                bars.append(f'<rect x="{x:.2f}" y="0" width="{width:.2f}" height="{height}"/>')
+            x += width
+    total = x + 10 * module
+    text = (f'<text x="{total / 2:.1f}" y="{height + 11}" font-size="10" text-anchor="middle" '
+            f'font-family="monospace">{frappe.utils.escape_html(value)}</text>') if show_text else ""
+    h = height + (14 if show_text else 0)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" width="{total:.0f}" height="{h}" '
+            f'viewBox="0 0 {total:.2f} {h}"><g fill="#000">{"".join(bars)}</g>{text}</svg>')
+
+
+# ---------------------------------------------------------------------------
+# Tên dùng trong Jinja (hooks.jinja.methods) — tiền tố sc_ để không trùng hàm của Frappe
+# ---------------------------------------------------------------------------
+def sc_money_in_words(amount):
+    return money_in_words_vi(amount)
+
+
+def sc_fmt_money(v):
+    return fmt_money(v)
+
+
+def sc_fmt_qty(v):
+    return fmt_qty(v)
+
+
+def sc_fmt_date(d):
+    return fmt_date(d)
+
+
+def sc_date_line(d=None):
+    return date_line(d)
+
+
+def sc_print_header():
+    return frappe._dict(print_header())
+
+
+def sc_signer(chuc_danh, fallback_user=None):
+    return signer(chuc_danh, fallback_user)
+
+
+def sc_watermark(doc):
+    return watermark(doc)
+
+
+def sc_qty(row, qty_field="qty"):
+    return qty_with_conversion(row, qty_field)
+
+
+def sc_item(item, field):
+    return item_attr(item, field)
+
+
+def sc_setting(field):
+    return get_settings_value(field)
+
+
+def sc_code128(value):
+    return code128_svg(value)

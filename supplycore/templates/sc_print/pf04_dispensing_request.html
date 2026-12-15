@@ -1,0 +1,21 @@
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Phiếu lĩnh vật tư", "", "Khoa: " ~ (doc.department or '')) }}
+<div class="meta">
+  <div><span class="k">Kho cấp:</span> {{ doc.from_warehouse or '' }}</div>
+  <div><span class="k">Ngày cần:</span> {{ sc_fmt_date(doc.required_by) }}</div>
+  {% if doc.reason or doc.remarks %}<div><span class="k">Ghi chú:</span> {{ doc.reason or doc.remarks }}</div>{% endif %}
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>SL yêu cầu</th><th>SL duyệt</th><th>SL phát</th><th>Lô</th><th>Ghi chú</th></tr></thead>
+  <tbody>
+  {% for r in doc.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
+    <td class="n">{{ sc_fmt_qty(r.requested_qty) }}</td><td class="n">{{ sc_fmt_qty(r.approved_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.issued_qty) }}</td><td>{{ r.batch or '' }}</td><td>{{ r.shortage_note or r.remarks or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{{ signatures(["Trưởng khoa lâm sàng", "Người lĩnh", "Thủ kho", "Trưởng khoa Dược"], doc.request_date) }}
+</div>

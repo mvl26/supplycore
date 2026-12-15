@@ -1,0 +1,14 @@
+{#- PF-14 nhãn lô nội bộ — khổ nhãn lấy từ Cấu hình (label_width_mm × label_height_mm, mặc định 50 × 30) -#}
+{% set w = sc_setting('label_width_mm') or 50 %}{% set hgt = sc_setting('label_height_mm') or 30 %}
+<style>
+  @page { size: {{ w }}mm {{ hgt }}mm; margin: 1.5mm; }
+  .sc-label { width: {{ w - 3 }}mm; height: {{ hgt - 3 }}mm; font-family: Arial, sans-serif; font-size: 7.5pt; overflow: hidden; }
+  .sc-label .nm { font-weight: bold; font-size: 8pt; line-height: 1.1; max-height: 2.3em; overflow: hidden; }
+  .sc-label svg { width: 100%; height: 11mm; }
+  .sc-label .row { display: flex; justify-content: space-between; }
+</style>
+<div class="sc-label">
+  <div class="nm">{{ doc.item_name or sc_item(doc.item, 'item_name') }}</div>
+  {{ sc_code128(doc.barcode or doc.name) }}
+  <div class="row"><span>Lô NCC: <b>{{ doc.supplier_batch_no or '' }}</b></span><span>HD: <b>{{ sc_fmt_date(doc.expiry_date) }}</b></span></div>
+</div>

@@ -1,0 +1,25 @@
+{% from "templates/sc_print/_layout.html" import styles, header, signatures, money_words %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Đơn đặt hàng") }}
+<div class="meta">
+  <div><span class="k">Kính gửi:</span> <b>{{ doc.supplier_name or doc.supplier }}</b></div>
+  {% if doc.framework_contract %}<div><span class="k">Căn cứ hợp đồng:</span> {{ frappe.db.get_value('Framework Contract', doc.framework_contract, 'contract_number') or doc.framework_contract }}</div>{% endif %}
+  <div><span class="k">Thời hạn giao hàng:</span> {{ sc_fmt_date(doc.schedule_date) }}</div>
+  <div><span class="k">Địa điểm giao:</span> {{ doc.to_warehouse or '' }}{% if sc_print_header().address %} — {{ sc_print_header().address }}{% endif %}</div>
+  {% if doc.payment_terms %}<div><span class="k">Điều khoản thanh toán:</span> {{ doc.payment_terms }}</div>{% endif %}
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Tên hàng</th><th>Hãng / Nước SX</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+  <tbody>
+  {% for r in doc.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name }}<br><small>{{ r.item }}</small></td>
+    <td>{{ sc_item(r.item, 'manufacturer') or '' }}{% if sc_item(r.item, 'country_of_origin') %} / {{ sc_item(r.item, 'country_of_origin') }}{% endif %}</td>
+    <td class="c">{{ r.uom }}</td><td class="n">{{ sc_qty(r) }}</td><td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="6" class="n">Tổng cộng</td><td class="n">{{ sc_fmt_money(doc.grand_total) }}</td></tr>
+  </tbody>
+</table>
+{{ money_words(doc.grand_total) }}
+{{ signatures(["Người lập", "Thủ trưởng đơn vị"], doc.transaction_date) }}
+</div>
