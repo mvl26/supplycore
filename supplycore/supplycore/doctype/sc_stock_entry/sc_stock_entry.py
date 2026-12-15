@@ -324,6 +324,9 @@ class SCStockEntry(Document):
                 remarks=f"Cancel của SLE {s.name}",
             )
             frappe.db.set_value("SC Stock Ledger Entry", s.name, "is_cancelled", 1)
+            # Cặp gốc + đối ứng cùng is_cancelled = 1: tổng (lọc is_cancelled = 0) không bị trừ hai lần
+            frappe.db.sql("UPDATE `tabSC Stock Ledger Entry` SET is_cancelled = 1 WHERE voucher_detail_no = %s",
+                          (s.name + "-CANCEL",))
 
 
     # ------------------------------------------------------------------

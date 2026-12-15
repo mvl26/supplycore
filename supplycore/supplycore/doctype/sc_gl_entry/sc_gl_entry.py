@@ -84,6 +84,10 @@ class SCGLEntry(Document):
                 remarks=f"Cancel of GL {r.name}",
             )
             frappe.db.set_value("SC GL Entry", r.name, "is_cancelled", 1)
+        # Cặp gốc + đối ứng cùng is_cancelled = 1: số dư (lọc is_cancelled = 0) không bị đảo hai lần
+        if rows:
+            frappe.db.sql("UPDATE `tabSC GL Entry` SET is_cancelled = 1 WHERE voucher_type = %s AND voucher_no = %s",
+                          (voucher_type, voucher_no))
 
     @staticmethod
     def get_balance(account: str, party: str = None) -> float:
