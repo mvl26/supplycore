@@ -799,3 +799,17 @@ DT['SC Transfer Receipt'] = {
   listFields: ['name', 'transfer', 'to_warehouse', 'received_on', 'result', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Chờ nhận': 'sc-badge-warning', 'Đã nhận đủ': 'sc-badge-success', 'Nhận có chênh lệch': 'sc-badge-warning' })
+DT['SC Item Request'] = {
+  module: 'm0', label: 'Đề nghị mã vật tư', icon: 'tag',
+  listColumns: [
+    { key: 'name', label: 'Số phiếu', mono: true },
+    { key: 'request_type', label: 'Loại' },
+    { key: 'proposed_name', label: 'Tên đề xuất' },
+    { key: 'requested_by_dept', label: 'Khoa' },
+    { key: 'max_score', label: 'Trùng', type: 'number' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'request_type', 'proposed_name', 'requested_by_dept', 'max_score', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Chờ chuẩn hóa': 'sc-badge-info', 'Chờ hội đồng': 'sc-badge-warning', 'Yêu cầu bổ sung': 'sc-badge-warning',
+  'Dùng mã hiện có': 'sc-badge-neutral' })

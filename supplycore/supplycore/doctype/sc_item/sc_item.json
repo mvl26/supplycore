@@ -79,6 +79,11 @@
   "country_of_origin",
   "column_break_legal_2",
   "brand_name",
+  "model",
+  "sc_item_request",
+  "is_discontinued",
+  "discontinue_from",
+  "replaced_by",
   "specification",
   "registration_doc",
   "section_storage",
@@ -592,6 +597,38 @@
    "label": "Hóa chất nguy hiểm",
    "description": "Hủy phải thuê đơn vị xử lý chất thải nguy hại (F24-E3)",
    "depends_on": "eval:(doc.item_type||'').startsWith('Hóa chất')"
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model / mã sản phẩm"
+  },
+  {
+   "fieldname": "sc_item_request",
+   "fieldtype": "Link",
+   "label": "Phiếu đề nghị mã",
+   "options": "SC Item Request",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_discontinued",
+   "fieldtype": "Check",
+   "label": "Ngừng sử dụng",
+   "read_only": 1,
+   "description": "Chặn đặt hàng mới, vẫn cấp phát tồn (F09-E2)"
+  },
+  {
+   "fieldname": "discontinue_from",
+   "fieldtype": "Date",
+   "label": "Ngừng từ ngày",
+   "read_only": 1
+  },
+  {
+   "fieldname": "replaced_by",
+   "fieldtype": "Link",
+   "label": "Được thay bằng mã",
+   "options": "SC Item",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -657,7 +694,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:48:52",
+ "modified": "2026-12-15 14:05:12",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",

@@ -51,7 +51,9 @@ doc_events = {
         "validate": "supplycore.utils.supplier_docs.validate_supplier",  # F11
     },
     "SC Item": {
-        "validate": ["supplycore.utils.legal.validate_item",  # F06
+        "before_insert": "supplycore.utils.item_request.guard_item_insert",  # F09-AC03
+        "validate": ["supplycore.utils.item_request.validate_unique",  # F09-BR01
+                     "supplycore.utils.legal.validate_item",  # F06
                      "supplycore.utils.bhyt_catalog.validate_item",  # F07
                      "supplycore.utils.item_master.validate_item"],  # F08
     },
@@ -85,11 +87,13 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
-# F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt
+# F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
 for _dt in ("SC Purchase Order", "SC Material Request"):
     doc_events[_dt]["before_validate"] = ["supplycore.utils.item_master.set_stock_qty"]  # F08-BR03
     _v = doc_events[_dt]["validate"]
-    doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (_v if isinstance(_v, list) else [_v])
+    doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (
+        ["supplycore.utils.item_request.block_discontinued"] if _dt == "SC Purchase Order" else []) + (
+        _v if isinstance(_v, list) else [_v])
 doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
                                               doc_events["SC Payment Entry"]["validate"]]
 # F11-E1/E4: NCC thiếu / hết hạn giấy tờ bắt buộc → chặn (hoặc cảnh báo) submit PO; chạy trước bộ máy duyệt
@@ -144,6 +148,7 @@ scheduler_events = {
         "supplycore.utils.batch_status.daily_check",  # F23: lô hết hạn → Tạm khóa, quá hạn kiểm nhập
         "supplycore.utils.receipt_docs.daily_check",  # F20-E2: quá hạn bổ sung chứng từ → lô Tạm khóa
         "supplycore.utils.disposal.daily_check",  # F24: đề xuất danh sách lô cần hủy
+        "supplycore.utils.item_request.daily_check",  # F09: ngừng mã hết tồn, phiếu khẩn chưa phê chuẩn
     ],
     "weekly": [
         "supplycore.m2_planning.tasks.generate_procurement_forecast",

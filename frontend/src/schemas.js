@@ -496,6 +496,51 @@ export const FORM_SCHEMAS = {
     },
   },
 
+  // F09 — Đề nghị mã vật tư (form đơn giản cho khoa)
+  'SC Item Request': {
+    sections: [
+      { title: 'Đề nghị', fields: [
+        { name: 'request_type', label: 'Loại đề nghị', type: 'Select', options: ['Mã mới', 'Sửa thông tin', 'Ngừng sử dụng'], required: true, default: 'Mã mới' },
+        { name: 'ref_item', label: 'Mã hiện có (khi sửa / ngừng)', type: 'Link', linkTo: 'SC Item' },
+        { name: 'requested_by_dept', label: 'Khoa đề nghị', type: 'Link', linkTo: 'SC Department', required: true },
+        { name: 'is_urgent', label: 'Khẩn cấp', type: 'Check' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'created_item', label: 'Mã đã tạo', type: 'Link', linkTo: 'SC Item', readonly: true },
+      ]},
+      { title: 'Vật tư đề xuất', fields: [
+        { name: 'proposed_name', label: 'Tên đề xuất', type: 'Data', required: true },
+        { name: 'technical_spec', label: 'Thông số kỹ thuật', type: 'Small Text', required: true },
+        { name: 'brand', label: 'Hãng', type: 'Data' },
+        { name: 'model', label: 'Model / mã sản phẩm', type: 'Data' },
+        { name: 'origin', label: 'Nước sản xuất', type: 'Data' },
+        { name: 'item_group', label: 'Nhóm hàng', type: 'Link', linkTo: 'SC Item Group', required: true },
+        { name: 'uom', label: 'Đơn vị tính', type: 'Link', linkTo: 'SC UOM', required: true },
+        { name: 'tbyt_class', label: 'Loại TBYT', type: 'Select', options: ['', 'A', 'B', 'C', 'D', 'Không phải TBYT'] },
+        { name: 'reg_no', label: 'Số lưu hành / GPNK', type: 'Data' },
+        { name: 'common_code', label: 'Mã dùng chung BHYT', type: 'Data' },
+        { name: 'est_annual_qty', label: 'Dự kiến SL/năm', type: 'Float', required: true },
+        { name: 'est_price', label: 'Giá dự kiến', type: 'Currency', required: true },
+        { name: 'replaces_item', label: 'Thay thế mã', type: 'Link', linkTo: 'SC Item' },
+        { name: 'photo', label: 'Ảnh', type: 'Attach' },
+      ]},
+      { title: 'Lý do và quyết định', fields: [
+        { name: 'reason', label: 'Lý do cần dùng', type: 'Small Text', required: true },
+        { name: 'discontinue_from', label: 'Ngừng từ ngày', type: 'Date' },
+        { name: 'decision', label: 'Quyết định', type: 'Data', readonly: true },
+        { name: 'decision_note', label: 'Ý kiến', type: 'Small Text', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'duplicate_check', label: 'Mã gần giống (kiểm tra trùng tự động)', readonly: true,
+        columns: [
+          { name: 'item', label: 'Mã', type: 'Data', readonly: true, width: '22%' },
+          { name: 'item_name', label: 'Tên', type: 'Data', readonly: true, width: '48%' },
+          { name: 'score', label: 'Độ giống', type: 'Float', readonly: true, width: '12%' },
+          { name: 'matched_on', label: 'Khớp theo', type: 'Data', readonly: true, width: '18%' },
+        ] },
+    ],
+  },
+
   // F28 — Xác nhận nhận hàng chuyển kho
   'SC Transfer Receipt': {
     sections: [

@@ -6,6 +6,23 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F09: đề nghị mã — gửi chuẩn hóa → chuyên viên chuẩn hóa → hội đồng quyết định ===
+  'SC Item Request': [
+    { method: 'send', label: 'Gửi chuẩn hóa', icon: 'check', variant: 'primary',
+      when: (d) => d.docstatus === 0 && ['Nháp', 'Yêu cầu bổ sung'].includes(d.status) && d.name && !d.__islocal },
+    { method: 'standardize', label: 'Chuẩn hóa xong, trình hội đồng', icon: 'check', variant: 'primary',
+      when: (d) => d.docstatus === 0 && d.status === 'Chờ chuẩn hóa',
+      args: [{ key: 'note', label: 'Ghi chú chuẩn hóa (bắt buộc nếu trùng ≥ 0,95)', type: 'text' }] },
+    { method: 'standardize', label: 'Dùng mã hiện có', icon: 'tag', variant: 'secondary',
+      when: (d) => d.docstatus === 0 && d.status === 'Chờ chuẩn hóa' && (d.duplicate_check || []).length,
+      args: [{ key: 'use_existing', label: 'Mã hiện có', type: 'text', required: true }, { key: 'note', label: 'Ghi chú', type: 'text' }] },
+    { method: 'decide', label: 'Quyết định', icon: 'check', variant: 'primary',
+      when: (d, me) => d.docstatus === 0 && me !== d.owner && (d.status === 'Chờ hội đồng' || (d.is_urgent && d.status === 'Chờ chuẩn hóa')),
+      args: [{ key: 'decision', label: 'Quyết định', type: 'select', options: ['Đồng ý', 'Không đồng ý', 'Bổ sung'], required: true },
+             { key: 'note', label: 'Ý kiến', type: 'text' }] },
+    { method: 'ratify', label: 'Hội đồng phê chuẩn', icon: 'shield', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && d.is_urgent && d.provisional_by && !d.ratified_on },
+  ],
   // === F28: quản lý kho xử lý phần thiếu khi chuyển kho ===
   'SC Transfer Receipt': [
     { method: 'resolve_shortage', label: 'Xử lý phần thiếu', icon: 'alert-triangle', variant: 'secondary',

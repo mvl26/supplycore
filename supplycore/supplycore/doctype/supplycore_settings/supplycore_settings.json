@@ -39,6 +39,7 @@
   "disposal_expense_account",
   "disposal_inventory_account",
   "transfer_confirm_hours",
+  "require_item_approval",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -683,10 +684,17 @@
    "fieldtype": "Int",
    "label": "Cảnh báo chuyển kho chưa xác nhận sau (giờ) (F28)",
    "default": "24"
+  },
+  {
+   "fieldname": "require_item_approval",
+   "fieldtype": "Check",
+   "label": "Bắt buộc duyệt mã vật tư mới (F09)",
+   "default": "0",
+   "description": "Bật: chỉ System Manager / SupplyCore Item Master tạo SC Item trực tiếp; còn lại qua Phiếu đề nghị mã"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:00:39",
+ "modified": "2026-12-15 14:05:12",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

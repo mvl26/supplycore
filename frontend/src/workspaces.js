@@ -15,11 +15,11 @@ export const WORKSPACES = [
     id: 'danh-muc', title: 'Danh mục', icon: 'box', legacy: ['m0'],
     desc: 'Vật tư, nhóm hàng, đơn vị tính, kho và vị trí, khoa phòng, mã BHYT.',
     items: [
-      { dt: 'SC Item' }, { dt: 'SC Item Group' }, { dt: 'SC UOM' },
+      { dt: 'SC Item' }, { dt: 'SC Item Request' }, { dt: 'SC Item Group' }, { dt: 'SC UOM' },
       { dt: 'SC Warehouse' }, { dt: 'Bin Location' }, { dt: 'SC Department' }, { dt: 'SC Council' }, { dt: 'SC Storage Condition' },
       { dt: 'SC BHYT Code Config', bhyt: true }, { dt: 'SC Code Format Rule', bhyt: true },
     ],
-    tools: [
+    tools: [{ to: '/item-requests', label: 'Duyệt danh mục vật tư', icon: 'check', needDt: 'SC Item Request' }, 
       { to: '/item-review', label: 'Rà soát danh mục', icon: 'search', needDt: 'SC Item' },
       { to: '/bhyt-catalog', label: 'Xuất danh mục BHYT', icon: 'file-text', needDt: 'SC BHYT Code Config', bhyt: true },
       { to: '/warehouses', label: 'Cấu trúc kho', icon: 'warehouse', feature: 'warehouses' },

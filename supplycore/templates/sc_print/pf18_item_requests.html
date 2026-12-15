@@ -1,0 +1,20 @@
+{#- PF-18 Danh sách đề nghị bổ sung danh mục -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{{ header(doc, "Danh sách đề nghị bổ sung danh mục vật tư", "PF-18") }}
+<table class="lines">
+  <thead><tr><th>STT</th><th>Số phiếu</th><th>Loại</th><th>Khoa đề nghị</th><th>Tên đề xuất</th><th>Hãng / model / nước SX</th><th>ĐVT</th>
+    <th>SL/năm</th><th>Giá dự kiến</th><th>Thành tiền</th><th>Lý do</th><th>Mã gần giống</th><th>Ý kiến HĐ</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.name }}</td><td>{{ r.request_type }}{% if r.is_urgent %} (khẩn){% endif %}</td><td>{{ r.requested_by_dept }}</td>
+    <td>{{ r.proposed_name }}</td><td>{{ [r.brand, r.model, r.origin]|select|join(' / ') }}</td><td class="c">{{ r.uom }}</td>
+    <td class="n">{{ sc_fmt_qty(r.est_annual_qty) }}</td><td class="n">{{ sc_fmt_money(r.est_price) }}</td>
+    <td class="n">{{ sc_fmt_money((r.est_annual_qty or 0) * (r.est_price or 0)) }}</td><td>{{ r.reason or '' }}</td>
+    <td class="c">{{ '%.2f'|format(r.max_score or 0) }}</td><td>{{ r.decision or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{{ signatures(["Thư ký hội đồng", "Trưởng phòng Vật tư", "Chủ tịch hội đồng"]) }}
+</div>
