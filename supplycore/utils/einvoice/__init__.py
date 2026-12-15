@@ -1,0 +1,422 @@
+"""F33 — Nhận hóa đơn điện tử XML và đối chiếu ba chiều PO – phiếu nhận – hóa đơn.
+
+Luồng: tải XML (hoặc job đọc hộp thư) → parse theo bộ đọc có phiên bản (BR03) → kiểm trùng (E1) và chữ ký (E2)
+→ khớp NCC theo MST → khớp dòng với phiếu nhận chưa lập hóa đơn (bảng ánh xạ tên hàng NCC học dần, E5 nhiều phiếu)
+→ kiểm SL ≤ SL nhận, đơn giá = đơn giá PO (sai số cấu hình), thuế suất → Đã khớp: tạo SC Purchase Invoice nháp (AC01);
+Chênh lệch: KT chọn yêu cầu NCC điều chỉnh hoặc ghi nhận có duyệt KTT (E3, AC03).
+"""
+
+import hashlib
+import json
+import re
+import unicodedata
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, getdate, now
+
+from supplycore.utils.einvoice.parsers import parse_xml
+from supplycore.utils.einvoice.xmldsig import verify
+
+NEW, OK, DIFF, DONE, REJECTED = "Mới", "Đã khớp", "Chênh lệch", "Đã tạo hóa đơn", "Từ chối"
+INVOICE_DOC_TYPE = "Hóa đơn GTGT hoặc phiếu giao hàng"
+DECIDERS = {"SupplyCore Accountant", "SupplyCore Manager", "System Manager"}
+
+
+def norm_tax(v):
+    return re.sub(r"[^0-9]", "", v or "")
+
+
+def norm_name(v):
+    s = unicodedata.normalize("NFD", (v or "").lower())
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn").replace("đ", "d")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9%.,/ ]", " ", s)).strip()
+
+
+def _tol():
+    return flt(frappe.db.get_single_value("SupplyCore Settings", "einvoice_price_tolerance") or 1)
+
+
+def _file_bytes(file_url):
+    f = frappe.get_doc("File", {"file_url": file_url})
+    c = f.get_content()
+    return c.encode() if isinstance(c, str) else c
+
+
+# ---------------------------------------------------------------------------
+# Nhập
+# ---------------------------------------------------------------------------
+def _fill(doc, content):
+    data, root = parse_xml(content)
+    doc.xml_sha256 = hashlib.sha256(content).hexdigest()
+    lines = data.pop("lines")
+    data.pop("currency", None)
+    doc.update(data)
+    doc.invoice_date = getdate(data["invoice_date"]) if data["invoice_date"] else None
+    doc.set("lines", [{k: v for k, v in ln.items() if k != "nature"} | {"match_note": "" if ln["nature"] == "1" else
+                       _("Dòng loại {0} (khuyến mại / chiết khấu / ghi chú) — không đối chiếu").format(ln["nature"])}
+                      for ln in lines])
+    doc.signature_present, doc.signature_valid, doc.signature_note = verify(root)
+
+
+def _duplicate(doc):
+    """E1: cùng MST người bán, ký hiệu mẫu + ký hiệu, số hóa đơn."""
+    d = frappe.db.sql("""SELECT name FROM `tabSC E-Invoice Inbox` WHERE name != %s AND status != %s
+        AND REPLACE(REPLACE(seller_tax_id, '-', ''), ' ', '') = %s AND invoice_template = %s AND invoice_series = %s
+        AND invoice_no = %s LIMIT 1""", (doc.name or "", REJECTED, norm_tax(doc.seller_tax_id), doc.invoice_template or "",
+                                       doc.invoice_series or "", doc.invoice_no or ""))
+    if d:
+        return d[0][0]
+    if doc.matched_supplier:
+        p = frappe.db.get_value("SC Purchase Invoice", {"supplier": doc.matched_supplier, "supplier_invoice_no": doc.invoice_no,
+                                                        "sc_invoice_series": f"{doc.invoice_template}{doc.invoice_series}",
+                                                        "docstatus": ["<", 2], "sc_einvoice": ["!=", doc.name or ""]})
+        return p
+    return None
+
+
+def validate_inbox(doc):
+    if doc.is_new() and not doc.xml_sha256:
+        if not doc.xml_file:
+            frappe.throw(_("Chọn tệp XML hóa đơn"))
+        try:
+            _fill(doc, _file_bytes(doc.xml_file))
+        except ValueError as e:
+            frappe.throw(str(e))
+        except Exception as e:  # noqa: BLE001
+            frappe.throw(_("Không đọc được XML hóa đơn: {0}").format(str(e)[:200]))
+        doc.matched_supplier = _supplier(doc.seller_tax_id)
+        dup = _duplicate(doc)
+        if dup:  # E1, AC02
+            frappe.throw(_("Hóa đơn {0}{1} số {2} của MST {3} đã nhận ({4})").format(
+                doc.invoice_template, doc.invoice_series, doc.invoice_no, doc.seller_tax_id, dup), title=_("Trùng hóa đơn"))
+        rep_note = _link_replacement(doc)  # E4 trước khi khớp: giải phóng SL của hóa đơn gốc
+        match(doc)
+        if rep_note:
+            doc.issues = "\n".join(filter(None, [doc.issues, rep_note]))
+    elif not doc.is_new():
+        old = doc.get_doc_before_save()
+        if old and (old.xml_sha256 != doc.xml_sha256 or old.xml_file != doc.xml_file):  # BR01
+            frappe.throw(_("F33-BR01: không sửa tệp XML gốc"))
+
+
+def after_insert(doc):
+    if doc.status == OK and not doc.purchase_invoice:
+        make_pi(doc)
+
+
+@frappe.whitelist(methods=["POST"])
+def import_file(file_url, source="Tải lên"):
+    """Tải một hoặc nhiều XML: SPA gọi sau khi upload từng tệp."""
+    if not frappe.has_permission("SC E-Invoice Inbox", "create"):
+        frappe.throw(_("Không có quyền nhận hóa đơn điện tử"), frappe.PermissionError)
+    doc = frappe.get_doc({"doctype": "SC E-Invoice Inbox", "xml_file": file_url, "source": source})
+    doc.insert()
+    doc.reload()
+    return {"name": doc.name, "status": doc.status, "purchase_invoice": doc.purchase_invoice, "issues": doc.issues}
+
+
+# ---------------------------------------------------------------------------
+# Khớp
+# ---------------------------------------------------------------------------
+def _supplier(tax_id):
+    t = norm_tax(tax_id)
+    if not t:
+        return None
+    r = frappe.db.sql("""SELECT name FROM `tabSC Supplier` WHERE REPLACE(REPLACE(IFNULL(tax_id, ''), '-', ''), ' ', '') = %s
+        ORDER BY disabled, creation LIMIT 1""", t)
+    return r[0][0] if r else None
+
+
+def _open_receipt_items(supplier, exclude_pi=None):
+    """Dòng phiếu nhận đã submit của NCC còn SL chưa lập hóa đơn."""
+    rows = frappe.db.sql("""SELECT pri.name, pri.parent AS pr, pr.purchase_order, pri.item, i.item_name, pri.qty, pri.rate,
+            pri.uom, pri.po_item_ref, pri.warehouse, pr.to_warehouse, pri.batch_no, pr.posting_date,
+            (SELECT COALESCE(SUM(pii.qty), 0) FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
+             WHERE pii.pr_item_ref = pri.name AND pi.docstatus < 2 AND pi.name != %(x)s) AS invoiced
+        FROM `tabSC Purchase Receipt Item` pri JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
+        JOIN `tabSC Item` i ON i.name = pri.item
+        WHERE pr.supplier = %(s)s AND pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0
+        ORDER BY pr.posting_date, pr.creation, pri.idx""", {"s": supplier, "x": exclude_pi or ""}, as_dict=True)
+    for r in rows:
+        r.remaining = flt(r.qty) - flt(r.invoiced)
+    return [r for r in rows if r.remaining > 1e-9]
+
+
+def _resolve_item(supplier, line, pool):
+    if line.item:
+        return line.item
+    code, name = (line.seller_item_code or "").strip(), norm_name(line.item_name)
+    if code:
+        a = frappe.db.get_value("SC Supplier Item Alias", {"supplier": supplier, "seller_item_code": code}, "item")
+        if a:
+            return a
+    a = frappe.db.get_value("SC Supplier Item Alias", {"supplier": supplier, "seller_item_name": name}, "item")
+    if a:
+        return a
+    if code and frappe.db.exists("SC Item", code):
+        return code
+    cands = {}
+    for r in pool:
+        cands.setdefault(r.item, norm_name(r.item_name))
+    exact = [i for i, n in cands.items() if n == name]
+    if len(exact) == 1:
+        return exact[0]
+    part = [i for i, n in cands.items() if n and name and (n in name or name in n)]
+    return part[0] if len(part) == 1 else None
+
+
+def _learn(doc):
+    for ln in doc.lines:
+        if ln.item and doc.matched_supplier and ln.item_name:
+            key = {"supplier": doc.matched_supplier, "seller_item_name": norm_name(ln.item_name)}
+            name = frappe.db.get_value("SC Supplier Item Alias", key)
+            if name:
+                frappe.db.set_value("SC Supplier Item Alias", name, {"item": ln.item, "seller_item_code": ln.seller_item_code,
+                                                                    "hits": cint(frappe.db.get_value("SC Supplier Item Alias", name, "hits")) + 1})
+            else:
+                frappe.get_doc(dict(key, doctype="SC Supplier Item Alias", item=ln.item, seller_item_code=ln.seller_item_code,
+                                    hits=1)).insert(ignore_permissions=True)
+
+
+def _ref_vat(po_item):
+    if not po_item:
+        return None
+    sq = frappe.db.get_value("SC Purchase Order Item", po_item, "sc_quotation_item")
+    if sq and frappe.db.exists("SC Supplier Quotation Item", sq):
+        v = frappe.db.get_value("SC Supplier Quotation Item", sq, "vat_pct")
+        return flt(v) if v is not None else None
+    return None
+
+
+def match(doc, learn=False):
+    """(3)(4): đối chiếu ba chiều theo dòng; cập nhật status / issues / matched_receipts."""
+    if doc.status in (DONE, REJECTED):
+        return doc.status
+    issues = []
+    doc.matched_supplier = doc.matched_supplier or _supplier(doc.seller_tax_id)
+    if learn:
+        _learn(doc)
+    hard = False
+    # E2: chữ ký không hợp lệ / thiếu, thiếu mã CQT → cảnh báo, không tự tạo hóa đơn — KT quyết định
+    if doc.signature_present and not doc.signature_valid:
+        issues.append(_("E2: {0}").format(doc.signature_note))
+        hard = True
+    elif not doc.signature_present:
+        issues.append(_("E2: hóa đơn không có chữ ký số người bán"))
+        hard = True
+    if (doc.invoice_series or "")[:1].upper() == "C" and not doc.tax_authority_code:  # có mã CQT
+        issues.append(_("E2: ký hiệu loại có mã của cơ quan thuế nhưng thiếu mã CQT"))
+        hard = True
+    if not doc.matched_supplier:
+        issues.append(_("Không tìm thấy NCC có MST {0}").format(doc.seller_tax_id))
+        hard = True
+    if doc.invoice_kind == "Điều chỉnh":
+        issues.append(_("E4: hóa đơn điều chỉnh cho {0} — kế toán xử lý điều chỉnh hóa đơn mua tương ứng").format(doc.original_ref))
+        hard = True
+    pool = _open_receipt_items(doc.matched_supplier, doc.purchase_invoice) if doc.matched_supplier else []
+    left = {r.name: r.remaining for r in pool}
+    tol = _tol()
+    recs = {}
+    for ln in doc.lines:
+        if ln.match_note and ln.match_note.startswith(_("Dòng loại")):
+            continue
+        ln.match_status, notes, alloc = None, [], []
+        ln.item = _resolve_item(doc.matched_supplier, ln, pool) if doc.matched_supplier else ln.item
+        if not ln.item:
+            ln.match_status = "Chưa khớp vật tư"
+            ln.match_note = _("Chọn vật tư tương ứng rồi bấm Đối chiếu lại (hệ thống ghi nhớ cho lần sau)")
+            hard = True
+            continue
+        need = flt(ln.qty)
+        for r in [p for p in pool if p.item == ln.item]:
+            if need <= 1e-9:
+                break
+            take = min(need, left[r.name])
+            if take <= 1e-9:
+                continue
+            left[r.name] -= take
+            need -= take
+            alloc.append({"pr_item": r.name, "pr": r.pr, "po": r.purchase_order, "qty": take, "uom": r.uom,
+                          "warehouse": r.warehouse or r.to_warehouse, "batch_no": r.batch_no, "po_item": r.po_item_ref})
+            ref = flt(frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, "rate")) if r.po_item_ref else flt(r.rate)
+            if abs(flt(ln.rate) - ref) > tol + 1e-9:
+                notes.append(_("Đơn giá HĐ {0} ≠ đơn giá {1} {2}").format(frappe.format(ln.rate, {"fieldtype": "Currency"}),
+                                                                       "PO" if r.po_item_ref else _("phiếu nhận"),
+                                                                       frappe.format(ref, {"fieldtype": "Currency"})))
+            rv = _ref_vat(r.po_item_ref)
+            if rv is not None and abs(rv - flt(ln.vat_pct)) > 1e-6:
+                notes.append(_("Thuế suất HĐ {0}% ≠ báo giá {1}%").format(flt(ln.vat_pct), rv))
+            recs.setdefault((r.pr, r.purchase_order), 0.0)
+            recs[(r.pr, r.purchase_order)] += take * flt(ln.rate)
+        if need > 1e-9:
+            notes.append(_("SL hóa đơn {0:g} > SL đã nhận chưa lập hóa đơn {1:g}").format(flt(ln.qty), flt(ln.qty) - need))
+        ln.allocations = json.dumps(alloc)
+        ln.match_status = "Chênh lệch" if notes else "Khớp"
+        ln.match_note = "; ".join(dict.fromkeys(notes))[:500]
+        hard = hard or bool(notes)
+    calc = sum(flt(ln.amount) for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại")))
+    if doc.total_before_tax and abs(calc - flt(doc.total_before_tax)) > tol * max(1, len(doc.lines)):
+        issues.append(_("Tổng dòng {0} ≠ tiền trước thuế {1}").format(calc, doc.total_before_tax))
+    doc.set("matched_receipts", [{"purchase_receipt": pr, "purchase_order": po, "amount": v} for (pr, po), v in recs.items()])
+    bad = [f"#{ln.line_no} {ln.item_name[:40]}: {ln.match_note or ln.match_status}" for ln in doc.lines
+           if ln.match_status in ("Chênh lệch", "Chưa khớp vật tư")]
+    doc.issues = "\n".join(issues + bad)[:3000]
+    doc.status = DIFF if hard else OK
+    return doc.status
+
+
+# ---------------------------------------------------------------------------
+# Hóa đơn mua
+# ---------------------------------------------------------------------------
+def make_pi(doc, force=False, note=None):
+    if doc.purchase_invoice:
+        return doc.purchase_invoice
+    if doc.status != OK and not force:
+        frappe.throw(_("Hóa đơn còn chênh lệch — không tự tạo hóa đơn mua"))
+    items = []
+    for ln in doc.lines:
+        if (ln.match_note or "").startswith(_("Dòng loại")):
+            continue
+        if not ln.item:
+            frappe.throw(_("Dòng {0}: chọn vật tư trước khi ghi nhận").format(ln.line_no))
+        alloc = json.loads(ln.allocations or "[]")
+        rest = flt(ln.qty) - sum(flt(a["qty"]) for a in alloc)
+        for a in alloc:
+            items.append({"item": ln.item, "qty": a["qty"], "uom": a["uom"], "rate": ln.rate, "warehouse": a["warehouse"],
+                          "batch_no": a["batch_no"], "po_item_ref": a["po_item"], "pr_item_ref": a["pr_item"]})
+        if rest > 1e-9:
+            items.append({"item": ln.item, "qty": rest, "uom": frappe.db.get_value("SC Item", ln.item, "uom"), "rate": ln.rate})
+    sub = sum(flt(i["qty"]) * flt(i["rate"]) for i in items)
+    rates = {flt(ln.vat_pct) for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))}
+    vat_rate = rates.pop() if len(rates) == 1 else (round(flt(doc.vat_amount) / sub * 100, 6) if sub else 0)
+    prs = [r.purchase_receipt for r in doc.matched_receipts]
+    pi = frappe.get_doc({
+        "doctype": "SC Purchase Invoice", "supplier": doc.matched_supplier, "supplier_invoice_no": doc.invoice_no,
+        "sc_invoice_series": f"{doc.invoice_template}{doc.invoice_series}", "sc_tax_authority_code": doc.tax_authority_code,
+        "sc_einvoice": doc.name, "sc_match_status": "Ghi nhận có duyệt KTT" if force else "Khớp",
+        "invoice_date": doc.invoice_date, "purchase_receipt": prs[0] if prs else None, "vat_rate": vat_rate,
+        "mismatch_explanation": note if force else None,
+        "remarks": _("Tạo từ hóa đơn điện tử {0}{1} số {2} ({3})").format(doc.invoice_template, doc.invoice_series, doc.invoice_no,
+                                                                          doc.name),
+        "items": items})
+    pi.flags.ignore_permissions = True
+    pi.insert()
+    doc.db_set({"purchase_invoice": pi.name, "status": DONE})
+    doc.purchase_invoice, doc.status = pi.name, DONE
+    _tick_receipt_docs(doc, prs)
+    return pi.name
+
+
+def _tick_receipt_docs(doc, prs):
+    """F20: tích dòng chứng từ "Hóa đơn GTGT" trên các phiếu nhận đã khớp."""
+    for pr in set(prs):
+        for row in frappe.get_all("SC Receipt Doc Checklist", filters={"parent": pr, "parenttype": "SC Purchase Receipt",
+                                                                        "doc_type": INVOICE_DOC_TYPE, "received": 0}, pluck="name"):
+            frappe.db.set_value("SC Receipt Doc Checklist", row, {"received": 1, "doc_no": f"{doc.invoice_series}/{doc.invoice_no}",
+                                                                  "attachment": doc.xml_file, "note": _("Từ hóa đơn điện tử {0}").format(doc.name)})
+        try:
+            from supplycore.utils import receipt_docs
+            p = frappe.get_doc("SC Purchase Receipt", pr)
+            receipt_docs.refresh_rows(p)
+            frappe.db.set_value("SC Purchase Receipt", pr, "sc_doc_complete", p.sc_doc_complete)
+        except Exception:
+            frappe.log_error(title="F33 tick F20", message=frappe.get_traceback())
+
+
+def _link_replacement(doc):
+    """E4: hóa đơn thay thế / điều chỉnh — gắn hóa đơn gốc; thay thế: gốc chuyển Từ chối, hóa đơn mua nháp của gốc bị xóa,
+    đã submit thì nhắc hủy / điều chỉnh. Trả ghi chú bổ sung vào issues."""
+    if doc.invoice_kind == "Gốc" or not doc.original_ref:
+        return None
+    tpl_series, _sep, no = doc.original_ref.partition("/")
+    orig = frappe.db.sql("""SELECT name, purchase_invoice FROM `tabSC E-Invoice Inbox`
+        WHERE CONCAT(invoice_template, invoice_series) = %s AND invoice_no = %s
+          AND REPLACE(seller_tax_id, '-', '') = %s LIMIT 1""", (tpl_series, no, norm_tax(doc.seller_tax_id)), as_dict=True)
+    if not orig:
+        return _("E4: chưa nhận hóa đơn gốc {0}").format(doc.original_ref)
+    o = orig[0]
+    doc.original_inbox = o.name
+    if doc.invoice_kind != "Thay thế":
+        return None
+    out, keep_pi = None, o.purchase_invoice
+    if o.purchase_invoice:
+        ds = frappe.db.get_value("SC Purchase Invoice", o.purchase_invoice, "docstatus")
+        if ds == 0:
+            frappe.db.set_value("SC E-Invoice Inbox", o.name, "purchase_invoice", None)
+            frappe.delete_doc("SC Purchase Invoice", o.purchase_invoice, ignore_permissions=True, force=True)
+            keep_pi = None
+        elif ds == 1:
+            out = _("E4: hóa đơn mua {0} của hóa đơn gốc đã submit — cần hủy hoặc điều chỉnh").format(o.purchase_invoice)
+    frappe.db.set_value("SC E-Invoice Inbox", o.name, {"status": REJECTED, "purchase_invoice": keep_pi,
+                                                       "issues": _("Bị thay thế bởi hóa đơn {0}{1} số {2}").format(
+                                                           doc.invoice_template, doc.invoice_series, doc.invoice_no)})
+    return out
+
+
+def apply_decision(doc, decision, note=None):
+    """E3: KT chọn cách xử lý chênh lệch."""
+    if not (DECIDERS & set(frappe.get_roles())):
+        frappe.throw(_("Kế toán xử lý chênh lệch hóa đơn"), frappe.PermissionError)
+    if doc.status != DIFF:
+        frappe.throw(_("Chỉ xử lý hóa đơn đang Chênh lệch"))
+    if not (note or "").strip():
+        frappe.throw(_("Ghi chú xử lý bắt buộc"))
+    doc.decision, doc.decision_note, doc.decided_by = decision, note, frappe.session.user
+    if decision == "Yêu cầu NCC điều chỉnh":
+        doc.save()
+        to = frappe.db.get_value("SC Supplier", doc.matched_supplier, ["sc_order_email", "email_id"]) if doc.matched_supplier else None
+        to = next((x for x in (to or []) if x), None)
+        if to:
+            frappe.sendmail(recipients=[to], subject=_("Đề nghị điều chỉnh hóa đơn {0}{1} số {2}").format(
+                doc.invoice_template, doc.invoice_series, doc.invoice_no),
+                message=_("Kính gửi {0},<br>Bệnh viện đề nghị điều chỉnh hóa đơn do chênh lệch:<br><pre>{1}</pre><br>{2}").format(
+                    doc.seller_name, frappe.utils.escape_html(doc.issues or ""), frappe.utils.escape_html(note)),
+                reference_doctype=doc.doctype, reference_name=doc.name)
+        return doc.status
+    if decision == "Ghi nhận có duyệt KTT":
+        doc.save()
+        return make_pi(doc, force=True, note=note)
+    frappe.throw(_("Cách xử lý không hợp lệ"))
+
+
+# ---------------------------------------------------------------------------
+# Hóa đơn mua: BR02, chặn submit khi còn chênh lệch
+# ---------------------------------------------------------------------------
+def pi_before_submit(doc, method=None):
+    if doc.get("sc_match_status") == "Chênh lệch":
+        frappe.throw(_("Hóa đơn điện tử còn chênh lệch — xử lý trước khi submit"))
+    if not cint(frappe.db.get_single_value("SupplyCore Settings", "require_receipt_for_invoice")):
+        return
+    if doc.get("is_credit_note") or doc.get("is_debit_note") or doc.purchase_receipt or any(r.pr_item_ref for r in doc.items):
+        return
+    service = {g.strip() for g in (frappe.db.get_single_value("SupplyCore Settings", "einvoice_service_groups") or "").splitlines()
+               if g.strip()}
+    goods = [r.item for r in doc.items if frappe.get_cached_value("SC Item", r.item, "item_group") not in service]
+    if goods:
+        frappe.throw(_("F33-BR02: hóa đơn mua hàng hóa phải gắn phiếu nhận ({0})").format(", ".join(goods[:5])))
+
+
+# ---------------------------------------------------------------------------
+# Hộp thư (tùy chọn)
+# ---------------------------------------------------------------------------
+def poll_mailbox():
+    acct = frappe.db.get_single_value("SupplyCore Settings", "einvoice_email_account")
+    if not acct:
+        return 0
+    n = 0
+    for f in frappe.db.sql("""SELECT f.file_url FROM `tabFile` f JOIN `tabCommunication` c
+            ON f.attached_to_doctype = 'Communication' AND f.attached_to_name = c.name
+        WHERE c.email_account = %s AND c.sent_or_received = 'Received' AND LOWER(f.file_name) LIKE '%%.xml'
+          AND f.creation > DATE_SUB(NOW(), INTERVAL 30 DAY)""", acct, as_dict=True):
+        try:
+            content = _file_bytes(f.file_url)
+            if frappe.db.exists("SC E-Invoice Inbox", {"xml_sha256": hashlib.sha256(content).hexdigest()}):
+                continue
+            with frappe.db.savepoint("f33_mail"):
+                frappe.get_doc({"doctype": "SC E-Invoice Inbox", "xml_file": f.file_url, "source": "Hộp thư"}).insert(
+                    ignore_permissions=True)
+            n += 1
+        except Exception:
+            frappe.log_error(title="F33 hộp thư hóa đơn", message=frappe.get_traceback())
+    return n

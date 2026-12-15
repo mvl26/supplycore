@@ -11,6 +11,10 @@
   "supplier",
   "supplier_name",
   "supplier_invoice_no",
+  "sc_einvoice",
+  "sc_invoice_series",
+  "sc_tax_authority_code",
+  "sc_match_status",
   "column_break_1",
   "invoice_date",
   "due_date",
@@ -386,6 +390,30 @@
    "no_copy": 1,
    "options": "SC Approval Log",
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_einvoice",
+   "fieldtype": "Link",
+   "label": "Hóa đơn điện tử",
+   "options": "SC E-Invoice Inbox",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_invoice_series",
+   "fieldtype": "Data",
+   "label": "Ký hiệu hóa đơn"
+  },
+  {
+   "fieldname": "sc_tax_authority_code",
+   "fieldtype": "Data",
+   "label": "Mã cơ quan thuế"
+  },
+  {
+   "fieldname": "sc_match_status",
+   "fieldtype": "Select",
+   "label": "Đối chiếu hóa đơn điện tử",
+   "options": "\nKhớp\nChênh lệch\nGhi nhận có duyệt KTT",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -441,7 +469,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 16:00:00",
+ "modified": "2026-12-15 15:25:19",
  "module": "M8 Accounting",
  "name": "SC Purchase Invoice",
  "search_fields": "supplier,supplier_invoice_no,purchase_order",

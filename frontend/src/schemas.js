@@ -235,6 +235,71 @@ export const FORM_SCHEMAS = {
       ]},
     ],
   },
+  // F33 — Hóa đơn điện tử đầu vào
+  'SC E-Invoice Inbox': {
+    sections: [
+      { title: 'Tệp và kiểm tra', fields: [
+        { name: 'xml_file', label: 'Tệp XML', type: 'Attach', required: true, readonly: true },
+        { name: 'pdf_file', label: 'Bản thể hiện PDF', type: 'Attach' },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'signature_note', label: 'Chữ ký số', type: 'Small Text', readonly: true },
+        { name: 'xml_sha256', label: 'SHA-256 XML gốc', type: 'Data', readonly: true },
+        { name: 'parser_version', label: 'Bộ đọc', type: 'Data', readonly: true },
+      ]},
+      { title: 'Hóa đơn', fields: [
+        { name: 'seller_name', label: 'Người bán', type: 'Data', readonly: true },
+        { name: 'seller_tax_id', label: 'MST người bán', type: 'Data', readonly: true },
+        { name: 'matched_supplier', label: 'NCC khớp', type: 'Link', linkTo: 'SC Supplier', readonly: true },
+        { name: 'invoice_template', label: 'Ký hiệu mẫu', type: 'Data', readonly: true },
+        { name: 'invoice_series', label: 'Ký hiệu', type: 'Data', readonly: true },
+        { name: 'invoice_no', label: 'Số', type: 'Data', readonly: true },
+        { name: 'invoice_date', label: 'Ngày', type: 'Date', readonly: true },
+        { name: 'tax_authority_code', label: 'Mã cơ quan thuế', type: 'Data', readonly: true },
+        { name: 'invoice_kind', label: 'Loại', type: 'Data', readonly: true },
+        { name: 'original_inbox', label: 'Hóa đơn gốc', type: 'Link', linkTo: 'SC E-Invoice Inbox', readonly: true },
+        { name: 'total_before_tax', label: 'Tiền trước thuế', type: 'Currency', readonly: true },
+        { name: 'vat_amount', label: 'Tiền thuế', type: 'Currency', readonly: true },
+        { name: 'total', label: 'Tổng thanh toán', type: 'Currency', readonly: true },
+      ]},
+      { title: 'Đối chiếu ba chiều', fields: [
+        { name: 'issues', label: 'Chênh lệch / cảnh báo', type: 'Small Text', readonly: true, wide: true },
+        { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', readonly: true },
+        { name: 'decision', label: 'Đã xử lý', type: 'Data', readonly: true },
+        { name: 'decision_note', label: 'Ghi chú xử lý', type: 'Small Text', readonly: true },
+      ]},
+    ],
+    tables: [
+      { field: 'lines', label: 'Dòng hàng (chọn vật tư cho dòng chưa khớp rồi bấm Đối chiếu lại)',
+        columns: [
+          { name: 'line_no', label: 'STT', type: 'Int', readonly: true, width: '5%' },
+          { name: 'item_name', label: 'Tên hàng trên hóa đơn', type: 'Data', readonly: true, width: '22%' },
+          { name: 'qty', label: 'SL', type: 'Float', readonly: true, width: '7%' },
+          { name: 'rate', label: 'Đơn giá', type: 'Currency', readonly: true, width: '10%' },
+          { name: 'vat_pct', label: 'Thuế %', type: 'Float', readonly: true, width: '6%' },
+          { name: 'item', label: 'Vật tư khớp', type: 'Link', linkTo: 'SC Item', width: '18%' },
+          { name: 'match_status', label: 'Kết quả', type: 'Data', readonly: true, width: '10%' },
+          { name: 'match_note', label: 'Ghi chú', type: 'Data', readonly: true, width: '22%' },
+        ] },
+      { field: 'matched_receipts', label: 'Phiếu nhận khớp', readonly: true,
+        columns: [
+          { name: 'purchase_receipt', label: 'Phiếu nhận', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, width: '40%' },
+          { name: 'purchase_order', label: 'Đơn mua', type: 'Link', linkTo: 'SC Purchase Order', readonly: true, width: '30%' },
+          { name: 'amount', label: 'Giá trị', type: 'Currency', readonly: true, width: '30%' },
+        ] },
+    ],
+  },
+  'SC Supplier Item Alias': {
+    sections: [
+      { title: 'Ánh xạ tên hàng NCC → vật tư', fields: [
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'seller_item_code', label: 'Mã hàng NCC', type: 'Data' },
+        { name: 'seller_item_name', label: 'Tên hàng NCC (chuẩn hóa)', type: 'Data', required: true },
+        { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true },
+        { name: 'hits', label: 'Số lần dùng', type: 'Int', readonly: true },
+      ]},
+    ],
+  },
+
   // F29 — Cơ số tủ trực, phiếu bù tủ
   'SC Cabinet Par Level': {
     sections: [
@@ -1429,6 +1494,10 @@ export const FORM_SCHEMAS = {
         { name: 'due_date', label: 'Hạn thanh toán', type: 'Date' },
         { name: 'purchase_receipt', label: 'PR tham chiếu', type: 'Link', linkTo: 'SC Purchase Receipt' },
         { name: 'supplier_invoice_no', label: 'Số HD NCC', type: 'Data' },
+        { name: 'sc_invoice_series', label: 'Ký hiệu hóa đơn', type: 'Data' },
+        { name: 'sc_tax_authority_code', label: 'Mã cơ quan thuế', type: 'Data' },
+        { name: 'sc_einvoice', label: 'Hóa đơn điện tử', type: 'Link', linkTo: 'SC E-Invoice Inbox', readonly: true },
+        { name: 'sc_match_status', label: 'Đối chiếu hóa đơn điện tử', type: 'Data', readonly: true },
       ]},
       { title: 'Tài liệu đính kèm', fields: [
         { name: 'attachments', label: 'Tệp đính kèm (1 hoặc nhiều)', type: 'AttachMultiple',

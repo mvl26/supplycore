@@ -1,0 +1,354 @@
+{
+ "actions": [],
+ "autoname": "format:SC-HDDT-{YYYY}-{#####}",
+ "creation": "2026-12-15 15:25:19",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "s0",
+  "xml_file",
+  "pdf_file",
+  "xml_sha256",
+  "parser_version",
+  "source",
+  "c0",
+  "status",
+  "signature_present",
+  "signature_valid",
+  "signature_note",
+  "s1",
+  "seller_tax_id",
+  "seller_name",
+  "buyer_tax_id",
+  "matched_supplier",
+  "c1",
+  "invoice_template",
+  "invoice_series",
+  "invoice_no",
+  "invoice_date",
+  "tax_authority_code",
+  "invoice_kind",
+  "original_ref",
+  "original_inbox",
+  "s2",
+  "lines",
+  "total_before_tax",
+  "vat_amount",
+  "total",
+  "s3",
+  "matched_receipts",
+  "issues",
+  "purchase_invoice",
+  "c3",
+  "decision",
+  "decision_note",
+  "decided_by"
+ ],
+ "fields": [
+  {
+   "fieldname": "s0",
+   "fieldtype": "Section Break",
+   "label": "Tệp hóa đơn"
+  },
+  {
+   "fieldname": "xml_file",
+   "fieldtype": "Attach",
+   "label": "Tệp XML",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "pdf_file",
+   "fieldtype": "Attach",
+   "label": "Bản thể hiện PDF"
+  },
+  {
+   "fieldname": "xml_sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256 XML gốc",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "parser_version",
+   "fieldtype": "Data",
+   "label": "Phiên bản bộ đọc",
+   "read_only": 1
+  },
+  {
+   "default": "Tải lên",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Nguồn",
+   "options": "Tải lên\nHộp thư",
+   "read_only": 1
+  },
+  {
+   "fieldname": "c0",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Mới",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Mới\nĐã khớp\nChênh lệch\nĐã tạo hóa đơn\nTừ chối",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signature_present",
+   "fieldtype": "Check",
+   "label": "Có chữ ký số",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signature_valid",
+   "fieldtype": "Check",
+   "label": "Chữ ký hợp lệ",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signature_note",
+   "fieldtype": "Small Text",
+   "label": "Kiểm tra chữ ký",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s1",
+   "fieldtype": "Section Break",
+   "label": "Thông tin hóa đơn"
+  },
+  {
+   "fieldname": "seller_tax_id",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "MST người bán",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seller_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Người bán",
+   "read_only": 1
+  },
+  {
+   "fieldname": "buyer_tax_id",
+   "fieldtype": "Data",
+   "label": "MST người mua",
+   "read_only": 1
+  },
+  {
+   "fieldname": "matched_supplier",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "NCC khớp",
+   "options": "SC Supplier",
+   "read_only": 1
+  },
+  {
+   "fieldname": "c1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "invoice_template",
+   "fieldtype": "Data",
+   "label": "Ký hiệu mẫu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice_series",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ký hiệu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Số hóa đơn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invoice_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Ngày hóa đơn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tax_authority_code",
+   "fieldtype": "Data",
+   "label": "Mã cơ quan thuế",
+   "read_only": 1
+  },
+  {
+   "default": "Gốc",
+   "fieldname": "invoice_kind",
+   "fieldtype": "Select",
+   "label": "Loại",
+   "options": "Gốc\nThay thế\nĐiều chỉnh",
+   "read_only": 1
+  },
+  {
+   "fieldname": "original_ref",
+   "fieldtype": "Data",
+   "label": "Hóa đơn gốc (ký hiệu/số)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "original_inbox",
+   "fieldtype": "Link",
+   "label": "Hóa đơn gốc trong hệ thống",
+   "options": "SC E-Invoice Inbox",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s2",
+   "fieldtype": "Section Break",
+   "label": "Dòng hàng"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Dòng hàng",
+   "options": "SC E-Invoice Line"
+  },
+  {
+   "fieldname": "total_before_tax",
+   "fieldtype": "Currency",
+   "label": "Tiền trước thuế",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vat_amount",
+   "fieldtype": "Currency",
+   "label": "Tiền thuế",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tổng thanh toán",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "s3",
+   "fieldtype": "Section Break",
+   "label": "Đối chiếu ba chiều"
+  },
+  {
+   "fieldname": "matched_receipts",
+   "fieldtype": "Table",
+   "label": "Phiếu nhận khớp",
+   "options": "SC E-Invoice Receipt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "issues",
+   "fieldtype": "Small Text",
+   "label": "Chênh lệch / cảnh báo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Hóa đơn mua",
+   "no_copy": 1,
+   "options": "SC Purchase Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "c3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "decision",
+   "fieldtype": "Select",
+   "label": "Xử lý chênh lệch",
+   "options": "\nYêu cầu NCC điều chỉnh\nGhi nhận có duyệt KTT"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú xử lý"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Người xử lý",
+   "options": "User",
+   "read_only": 1
+  }
+ ],
+ "modified": "2026-12-15 15:25:19",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC E-Invoice Inbox",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Storekeeper",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "invoice_no",
+ "track_changes": 1
+}

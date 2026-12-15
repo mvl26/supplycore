@@ -139,10 +139,11 @@ export const WORKSPACES = [
     id: 'thanh-toan', title: 'Thanh toán & công nợ', icon: 'wallet', legacy: ['m8'],
     desc: 'Hoá đơn mua, phiếu chi, sổ cái, công nợ nhà cung cấp.',
     items: [
-      { dt: 'SC Purchase Invoice' }, { dt: 'SC Payment Entry' },
+      { dt: 'SC Purchase Invoice' }, { dt: 'SC E-Invoice Inbox' }, { dt: 'SC Supplier Item Alias' }, { dt: 'SC Payment Entry' },
       { dt: 'SC GL Entry' }, { dt: 'SC GL Account' },
     ],
-    tools: [{ to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' }],
+    tools: [{ to: '/einvoice', label: 'Nhận hóa đơn điện tử XML', icon: 'upload', needDt: 'SC E-Invoice Inbox' },
+      { to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' }],
     flow: [
       'Tạo hoá đơn từ phiếu nhận',
       'Đối chiếu 3 chiều đơn mua, phiếu nhận, hoá đơn',

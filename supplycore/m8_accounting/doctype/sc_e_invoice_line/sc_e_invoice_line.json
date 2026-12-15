@@ -1,0 +1,122 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 15:25:19",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "line_no",
+  "seller_item_code",
+  "item_name",
+  "uom",
+  "qty",
+  "rate",
+  "amount",
+  "vat_pct",
+  "item",
+  "match_status",
+  "allocations",
+  "match_note"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "fieldname": "line_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "STT",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seller_item_code",
+   "fieldtype": "Data",
+   "label": "Mã hàng NCC",
+   "read_only": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên hàng trên hóa đơn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "ĐVT",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "SL",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Đơn giá",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Thành tiền",
+   "options": "VND",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "vat_pct",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Thuế suất",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Vật tư khớp",
+   "options": "SC Item"
+  },
+  {
+   "columns": 1,
+   "fieldname": "match_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Kết quả",
+   "options": "\nKhớp\nChênh lệch\nChưa khớp vật tư",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allocations",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Phân bổ phiếu nhận (JSON)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "match_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú đối chiếu",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 15:25:19",
+ "modified_by": "Administrator",
+ "module": "M8 Accounting",
+ "name": "SC E-Invoice Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

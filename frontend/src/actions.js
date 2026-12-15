@@ -6,6 +6,13 @@
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
 export const ACTIONS = {
+  // === F33: hóa đơn điện tử ===
+  'SC E-Invoice Inbox': [
+    { method: 'rematch', label: 'Đối chiếu lại', icon: 'refresh-ccw', variant: 'primary', when: (d) => ['Mới', 'Chênh lệch'].includes(d.status) },
+    { method: 'apply_decision', label: 'Xử lý chênh lệch', icon: 'edit', variant: 'secondary', when: (d) => d.status === 'Chênh lệch',
+      args: [{ key: 'decision', label: 'Cách xử lý', type: 'select', options: ['Yêu cầu NCC điều chỉnh', 'Ghi nhận có duyệt KTT'], required: true },
+             { key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
+  ],
   // === F29: bù tủ trực ===
   'SC Cabinet Replenishment': [
     { method: 'refresh_lines', label: 'Tính lại theo tồn tủ', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
@@ -16,7 +23,7 @@ export const ACTIONS = {
     { method: 'close_counting', label: 'Chốt đếm', icon: 'lock', variant: 'primary', when: (d) => d.docstatus === 0 && ['Đang đếm', 'Đếm lại'].includes(d.status) },
     { method: 'sign_minutes', label: 'Hội đồng ký biên bản', icon: 'edit', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Chờ ký biên bản' },
     { method: 'cancel_campaign', label: 'Hủy đợt', icon: 'x', variant: 'danger', when: (d) => d.docstatus === 0 && !['Hoàn tất', 'Đã hủy'].includes(d.status),
-      args: [{ name: 'reason', label: 'Lý do', type: 'text', required: true }] },
+      args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
   ],
   // === F25: nhiệt độ, độ ẩm ===
   'SC Monitoring Point': [
@@ -176,12 +183,12 @@ export const ACTIONS = {
     { method: 'record_supplier_ack', label: 'Ghi nhận NCC xác nhận đủ (thay NCC)', icon: 'check', variant: 'secondary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && (d.sc_supplier_ack || 'Chưa phản hồi') === 'Chưa phản hồi',
       args: [
-        { name: 'source', label: 'Nguồn', type: 'select', options: ['Điện thoại', 'Email', 'Khác'], default: 'Điện thoại', required: true },
-        { name: 'note', label: 'Ghi chú', type: 'textarea' },
+        { key: 'source', label: 'Nguồn', type: 'select', options: ['Điện thoại', 'Email', 'Khác'], default: 'Điện thoại', required: true },
+        { key: 'note', label: 'Ghi chú', type: 'textarea' },
       ] },
     { method: 'close_remaining', label: 'Đóng phần NCC không giao', icon: 'x', variant: 'danger',
       when: (d) => d.docstatus === 1 && ['Xác nhận một phần', 'Từ chối'].includes(d.sc_supplier_ack),
-      args: [{ name: 'reason', label: 'Lý do', type: 'text', required: true }] },
+      args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
   ],
 
   // === M2 Material Request — UC-07 ===

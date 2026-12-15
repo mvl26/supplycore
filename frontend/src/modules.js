@@ -988,3 +988,18 @@ DT['SC Cabinet Replenishment'] = {
 }
 Object.assign(STATUS_BADGE, { 'Chờ hiệu lực': 'sc-badge-info', 'Hết hiệu lực': 'sc-badge-neutral', 'Chờ cấp': 'sc-badge-warning',
   'Đang chuyển': 'sc-badge-info', 'Đã nhận': 'sc-badge-success' })
+DT['SC E-Invoice Inbox'] = {
+  module: 'm8', label: 'Hóa đơn điện tử đầu vào', icon: 'receipt',
+  listColumns: [
+    { key: 'name', label: 'Mã', mono: true }, { key: 'seller_name', label: 'Người bán' }, { key: 'invoice_series', label: 'Ký hiệu' },
+    { key: 'invoice_no', label: 'Số' }, { key: 'invoice_date', label: 'Ngày', type: 'date' }, { key: 'total', label: 'Tổng', type: 'currency' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'seller_name', 'invoice_series', 'invoice_no', 'invoice_date', 'total', 'status'],
+}
+DT['SC Supplier Item Alias'] = {
+  module: 'm8', label: 'Ánh xạ tên hàng NCC', icon: 'link',
+  listColumns: [{ key: 'supplier', label: 'NCC' }, { key: 'seller_item_name', label: 'Tên hàng NCC' }, { key: 'item', label: 'Vật tư' }, { key: 'hits', label: 'Số lần dùng' }],
+  listFields: ['name', 'supplier', 'seller_item_name', 'item', 'hits'],
+}
+Object.assign(STATUS_BADGE, { 'Đã khớp': 'sc-badge-info', 'Chênh lệch': 'sc-badge-warning', 'Đã tạo hóa đơn': 'sc-badge-success', 'Từ chối': 'sc-badge-critical' })

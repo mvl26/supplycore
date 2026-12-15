@@ -65,6 +65,10 @@
   "large_variance_threshold",
   "count_surplus_account",
   "count_shortage_account",
+  "einvoice_price_tolerance",
+  "einvoice_email_account",
+  "require_receipt_for_invoice",
+  "einvoice_service_groups",
   "tab_dispensing",
   "section_dispensing",
   "ward_cabinet_deduct_mode",
@@ -750,10 +754,34 @@
    "fieldtype": "Link",
    "label": "TK hàng thiếu chờ xử lý / bồi thường (F26)",
    "options": "SC GL Account"
+  },
+  {
+   "fieldname": "einvoice_price_tolerance",
+   "fieldtype": "Currency",
+   "label": "Sai số làm tròn đơn giá hóa đơn (đ/dòng, F33)",
+   "options": "VND",
+   "default": "1"
+  },
+  {
+   "fieldname": "einvoice_email_account",
+   "fieldtype": "Link",
+   "label": "Hộp thư nhận hóa đơn điện tử (F33)",
+   "options": "Email Account"
+  },
+  {
+   "fieldname": "require_receipt_for_invoice",
+   "fieldtype": "Check",
+   "label": "Bắt buộc có phiếu nhận trước khi submit hóa đơn mua (F33-BR02)",
+   "default": "0"
+  },
+  {
+   "fieldname": "einvoice_service_groups",
+   "fieldtype": "Small Text",
+   "label": "Nhóm hàng dịch vụ không cần phiếu nhận (mỗi dòng một nhóm)"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 15:06:55",
+ "modified": "2026-12-15 15:25:19",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

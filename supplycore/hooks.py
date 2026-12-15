@@ -138,6 +138,11 @@ doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = ["supplyco
                                                                      "supplycore.utils.stock_count.check_freeze"]  # F26
 doc_events.setdefault("SC GL Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_gl"
 
+# F33: hóa đơn mua — chặn submit khi hóa đơn điện tử còn chênh lệch; BR02 bắt buộc phiếu nhận (cấu hình)
+_ev = doc_events.setdefault("SC Purchase Invoice", {})
+_cur = _ev.get("before_submit")
+_ev["before_submit"] = ["supplycore.utils.einvoice.pi_before_submit"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
+
 # F29-BR01/AC02: chỉ cấp vào tủ trực vật tư có trong cơ số hiệu lực
 for _dt, _fn in (("SC Transfer Request", "guard_transfer"), ("SC Stock Entry", "guard_stock_entry")):
     _ev = doc_events.setdefault(_dt, {})
@@ -181,6 +186,7 @@ scheduler_events = {
         "supplycore.api.webhook.flush_outbound_queue",
         "supplycore.utils.approval.check_overdue_approvals",  # F03-E2: quá SLA duyệt
         "supplycore.utils.transfer_receipt.hourly_check",  # F28-E3: chuyển kho chưa xác nhận nhận
+        "supplycore.utils.einvoice.poll_mailbox",  # F33: hộp thư hóa đơn điện tử (nếu cấu hình)
         "supplycore.m2_planning.tasks.check_po_response",  # F19-E1/E4: NCC chưa phản hồi, email đơn lỗi
         "supplycore.utils.env_monitor.hourly_check",  # F25: nhắc giờ đo, báo bỏ đo
     ],
