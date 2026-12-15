@@ -39,3 +39,4 @@ supplycore.patches.v0_6.f24_disposal
 supplycore.patches.v0_6.f27_period_closing
 supplycore.patches.v0_6.f28_transfer_receipt
 supplycore.patches.v0_6.f09_item_request
+supplycore.patches.v0_6.f12_supplier_onboarding

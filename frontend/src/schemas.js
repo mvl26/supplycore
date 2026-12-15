@@ -131,6 +131,13 @@ export const FORM_SCHEMAS = {
           ], default: 'Nhà phân phối' },
         { name: 'default_item_group', label: 'Nhóm vật tư chính', type: 'Link', linkTo: 'SC Item Group' },
       ]},
+      { title: 'Phê duyệt NCC', fields: [
+        { name: 'sc_supplier_status', label: 'Trạng thái NCC', type: 'Data', readonly: true },
+        { name: 'sc_approved_on', label: 'Ngày duyệt', type: 'Date', readonly: true },
+        { name: 'sc_onboarding', label: 'Hồ sơ thẩm định', type: 'Link', linkTo: 'SC Supplier Onboarding', readonly: true },
+        { name: 'sc_review_due', label: 'Ngày đánh giá lại', type: 'Date' },
+        { name: 'sc_suspend_reason', label: 'Lý do tạm ngừng / ngừng', type: 'Small Text', readonly: true },
+      ]},
       { title: 'Liên hệ', fields: [
         { name: 'email_id', label: 'Email', type: 'Data', required: true },
         { name: 'mobile_no', label: 'Điện thoại', type: 'Data', required: true },
@@ -420,7 +427,7 @@ export const FORM_SCHEMAS = {
   'SC Purchase Order': {
     sections: [
       { title: 'Thông tin chung', fields: [
-        { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true,
+        { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true, filters: { sc_supplier_status: 'Đã duyệt' },
           readonlyWhenSet: 'framework_contract',
           hint: 'Khi đã chọn HĐ khung, NCC bị khoá theo hợp đồng — bấm "Đặt lại" để chọn NCC khác' },
         { name: 'transaction_date', label: 'Ngày PO', type: 'Date', required: true, default: 'today' },
@@ -494,6 +501,40 @@ export const FORM_SCHEMAS = {
         { name: 'expiry_date', label: 'HD', type: 'Date', width: '15%' },
       ],
     },
+  },
+
+  // F12 — Thẩm định NCC mới
+  'SC Supplier Onboarding': {
+    sections: [
+      { title: 'Thẩm định', fields: [
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'onboarding_date', label: 'Ngày lập', type: 'Date', required: true, default: 'today' },
+        { name: 'source', label: 'Nguồn', type: 'Select', options: ['Đề nghị mới', 'Trúng thầu', 'Đánh giá lại'] },
+        { name: 'doc_status', label: 'Hồ sơ giấy tờ (F11)', type: 'Data', readonly: true },
+        { name: 'doc_missing', label: 'Giấy tờ còn thiếu', type: 'Small Text', readonly: true },
+        { name: 'tax_status', label: 'Tình trạng mã số thuế', type: 'Select', options: ['', 'Đang hoạt động', 'Tạm ngừng', 'Ngừng hoạt động', 'Không tìm thấy'] },
+        { name: 'recommendation', label: 'Kiến nghị', type: 'Select', options: ['', 'Đề nghị duyệt', 'Không duyệt', 'Bổ sung hồ sơ'] },
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+      ]},
+      { title: 'Đánh giá', fields: [
+        { name: 'capability_note', label: 'Năng lực cung ứng', type: 'Small Text' },
+        { name: 'reference_customers', label: 'Khách hàng tham chiếu', type: 'Small Text' },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+    ],
+    tables: [
+      { field: 'checklist', label: 'Checklist thẩm định',
+        columns: [
+          { name: 'check_item', label: 'Nội dung', type: 'Data', required: true, width: '50%' },
+          { name: 'result', label: 'Kết quả', type: 'Select', options: ['Chưa kiểm', 'Đạt', 'Không đạt', 'Không áp dụng'], width: '18%' },
+          { name: 'note', label: 'Ghi chú', type: 'Data', width: '32%' },
+        ] },
+      { field: 'approved_groups', label: 'Nhóm hàng được phép cung cấp',
+        columns: [
+          { name: 'item_group', label: 'Nhóm hàng', type: 'Link', linkTo: 'SC Item Group', required: true, width: '50%' },
+          { name: 'remarks', label: 'Ghi chú', type: 'Data', width: '50%' },
+        ] },
+    ],
   },
 
   // F09 — Đề nghị mã vật tư (form đơn giản cho khoa)

@@ -182,10 +182,11 @@ export const DT = {
       { key: 'tax_id', label: 'MST', mono: true },
       { key: 'email_id', label: 'Email' },
       { key: 'mobile_no', label: 'Điện thoại' },
+      { key: 'sc_supplier_status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'sc_doc_status', label: 'Hồ sơ', type: 'badge' },
       { key: 'disabled', label: 'Vô hiệu', type: 'check' },
     ],
-    listFields: ['name', 'supplier_name', 'tax_id', 'email_id', 'mobile_no', 'sc_doc_status', 'sc_is_blocked', 'disabled'],
+    listFields: ['name', 'supplier_name', 'tax_id', 'email_id', 'mobile_no', 'sc_supplier_status', 'sc_doc_status', 'sc_is_blocked', 'disabled'],
   },
   'SC Warehouse': {
     module: 'm0', label: 'Kho', icon: 'warehouse',
@@ -813,3 +814,16 @@ DT['SC Item Request'] = {
 }
 Object.assign(STATUS_BADGE, { 'Chờ chuẩn hóa': 'sc-badge-info', 'Chờ hội đồng': 'sc-badge-warning', 'Yêu cầu bổ sung': 'sc-badge-warning',
   'Dùng mã hiện có': 'sc-badge-neutral' })
+DT['SC Supplier Onboarding'] = {
+  module: 'm1', label: 'Thẩm định NCC', icon: 'shield',
+  listColumns: [
+    { key: 'name', label: 'Số hồ sơ', mono: true },
+    { key: 'supplier_name', label: 'Nhà cung cấp' },
+    { key: 'source', label: 'Nguồn' },
+    { key: 'recommendation', label: 'Kiến nghị' },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+  ],
+  listFields: ['name', 'supplier_name', 'source', 'recommendation', 'status', 'docstatus'],
+}
+Object.assign(STATUS_BADGE, { 'Đề nghị': 'sc-badge-info', 'Đang thẩm định': 'sc-badge-warning', 'Tạm ngừng': 'sc-badge-warning',
+  'Ngừng': 'sc-badge-critical' })

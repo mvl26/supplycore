@@ -149,7 +149,7 @@ export function fieldLabel(key) {
 // Nhãn tiếng Việt cho DocType (dùng ở placeholder dropdown, tiêu đề…) — F03
 const DOCTYPE_LABEL = {
   'SC Supplier': 'Nhà cung cấp', 'Framework Contract': 'Hợp đồng khung',
-  'SC Item': 'Vật tư', 'SC Code Format Rule': 'Quy tắc định dạng mã', 'SC Storage Condition': 'Điều kiện bảo quản', 'SC Supplier Doc Type': 'Loại giấy tờ NCC', 'SC Supplier Quotation': 'Báo giá NCC', 'SC Quotation Comparison': 'So sánh báo giá', 'SC Batch Status Change': 'Phiếu đổi trạng thái lô', 'SC Receipt Doc Type': 'Loại chứng từ nhận hàng', 'SC Receiving Inspection Record': 'Biên bản kiểm nhập', 'SC Disposal Request': 'Đề nghị hủy', 'SC Period Closing': 'Khóa kỳ kho', 'SC Transfer Receipt': 'Xác nhận nhận chuyển kho', 'SC Item Request': 'Đề nghị mã vật tư', 'SC Item Group': 'Nhóm vật tư', 'SC UOM': 'Đơn vị tính',
+  'SC Item': 'Vật tư', 'SC Code Format Rule': 'Quy tắc định dạng mã', 'SC Storage Condition': 'Điều kiện bảo quản', 'SC Supplier Doc Type': 'Loại giấy tờ NCC', 'SC Supplier Quotation': 'Báo giá NCC', 'SC Quotation Comparison': 'So sánh báo giá', 'SC Batch Status Change': 'Phiếu đổi trạng thái lô', 'SC Receipt Doc Type': 'Loại chứng từ nhận hàng', 'SC Receiving Inspection Record': 'Biên bản kiểm nhập', 'SC Disposal Request': 'Đề nghị hủy', 'SC Period Closing': 'Khóa kỳ kho', 'SC Transfer Receipt': 'Xác nhận nhận chuyển kho', 'SC Item Request': 'Đề nghị mã vật tư', 'SC Supplier Onboarding': 'Thẩm định NCC', 'SC Item Group': 'Nhóm vật tư', 'SC UOM': 'Đơn vị tính',
   'SC Warehouse': 'Kho', 'SC Batch': 'Lô', 'SC Department': 'Khoa phòng',
   'SC Patient': 'Bệnh nhân', 'SC Material Request': 'Yêu cầu mua',
   'SC Purchase Order': 'Đơn mua hàng', 'SC Purchase Receipt': 'Phiếu nhập',

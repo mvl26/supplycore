@@ -43,12 +43,14 @@ doc_events = {
         "on_update_after_submit": "supplycore.utils.receipt_docs.on_update_after_submit",  # F20: bổ sung sau
         "validate": ["supplycore.utils.legal.block_lines",  # F06-BR01
                      "supplycore.utils.item_master.check_doc_storage",  # F08-BR04
-                     "supplycore.utils.supplier_docs.warn_pr"],  # F11-E1
+                     "supplycore.utils.supplier_docs.warn_pr",  # F11-E1
+                     "supplycore.utils.supplier_onboarding.warn_pr"],  # F12-AC02
         "before_submit": ["supplycore.utils.legal.block_lines_on_submit",
                           "supplycore.utils.receipt_docs.before_submit"],  # F20: thiếu chặn
     },
     "SC Supplier": {
-        "validate": "supplycore.utils.supplier_docs.validate_supplier",  # F11
+        "validate": ["supplycore.utils.supplier_onboarding.validate_supplier",  # F12
+                     "supplycore.utils.supplier_docs.validate_supplier"],  # F11
     },
     "SC Item": {
         "before_insert": "supplycore.utils.item_request.guard_item_insert",  # F09-AC03
@@ -84,7 +86,7 @@ _APPROVAL_EVENTS = {
     "before_submit": "supplycore.utils.approval.before_submit",  # F03-BR01
 }
 for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "SC Payment Entry",
-            "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request"):
+            "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding"):
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
@@ -94,6 +96,10 @@ for _dt in ("SC Purchase Order", "SC Material Request"):
     doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (
         ["supplycore.utils.item_request.block_discontinued"] if _dt == "SC Purchase Order" else []) + (
         _v if isinstance(_v, list) else [_v])
+# F12-BR01/BR02: chỉ giao dịch với NCC Đã duyệt, vật tư thuộc nhóm NCC được phép — chạy trước bộ máy duyệt
+for _dt in ("SC Purchase Order", "SC Supplier Quotation", "Framework Contract"):
+    _v = doc_events[_dt]["validate"]
+    doc_events[_dt]["validate"] = ["supplycore.utils.supplier_onboarding.check_doc"] + (_v if isinstance(_v, list) else [_v])
 doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
                                               doc_events["SC Payment Entry"]["validate"]]
 # F11-E1/E4: NCC thiếu / hết hạn giấy tờ bắt buộc → chặn (hoặc cảnh báo) submit PO; chạy trước bộ máy duyệt
@@ -148,6 +154,7 @@ scheduler_events = {
         "supplycore.utils.batch_status.daily_check",  # F23: lô hết hạn → Tạm khóa, quá hạn kiểm nhập
         "supplycore.utils.receipt_docs.daily_check",  # F20-E2: quá hạn bổ sung chứng từ → lô Tạm khóa
         "supplycore.utils.disposal.daily_check",  # F24: đề xuất danh sách lô cần hủy
+        "supplycore.utils.supplier_onboarding.daily_check",  # F12-AC03: đến hạn đánh giá lại NCC
         "supplycore.utils.item_request.daily_check",  # F09: ngừng mã hết tồn, phiếu khẩn chưa phê chuẩn
     ],
     "weekly": [

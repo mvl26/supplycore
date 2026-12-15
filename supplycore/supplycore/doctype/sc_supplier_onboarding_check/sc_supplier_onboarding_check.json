@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:09:51",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "check_item",
+  "result",
+  "note"
+ ],
+ "fields": [
+  {
+   "columns": 4,
+   "fieldname": "check_item",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nội dung thẩm định",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "default": "Chưa kiểm",
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Kết quả",
+   "options": "Chưa kiểm\nĐạt\nKhông đạt\nKhông áp dụng"
+  },
+  {
+   "columns": 4,
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Ghi chú"
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:09:51",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Supplier Onboarding Check",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -59,6 +59,17 @@ export const ACTIONS = {
   'SC Supplier': [
     { method: 'confirm_bank_account', label: 'Xác nhận tài khoản ngân hàng', icon: 'check', variant: 'primary',
       when: (d) => !!d.bank_account_no && !d.bank_verified },
+    // F12: hồ sơ thẩm định, tạm ngừng / mở lại / ngừng NCC (có lý do — BR03)
+    { apiMethod: 'supplycore.utils.supplier_onboarding.start_onboarding', apiNameArg: 'supplier', label: 'Lập hồ sơ thẩm định',
+      icon: 'shield', variant: 'primary', when: (d) => ['Đề nghị', 'Ngừng'].includes(d.sc_supplier_status) },
+    { apiMethod: 'supplycore.utils.supplier_onboarding.suspend', apiNameArg: 'supplier', label: 'Tạm ngừng NCC', icon: 'alert-triangle',
+      variant: 'secondary', when: (d) => d.sc_supplier_status === 'Đã duyệt',
+      args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
+    { apiMethod: 'supplycore.utils.supplier_onboarding.reopen', apiNameArg: 'supplier', label: 'Mở lại NCC', icon: 'check',
+      variant: 'secondary', when: (d) => d.sc_supplier_status === 'Tạm ngừng', args: [{ key: 'reason', label: 'Lý do', type: 'text' }] },
+    { apiMethod: 'supplycore.utils.supplier_onboarding.stop', apiNameArg: 'supplier', label: 'Ngừng NCC', icon: 'alert-triangle',
+      variant: 'secondary', when: (d) => ['Đã duyệt', 'Tạm ngừng'].includes(d.sc_supplier_status),
+      args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
   ],
   // === M1 Framework Contract — UC-01..04 ===
   'Framework Contract': [

@@ -1,0 +1,339 @@
+{
+ "actions": [],
+ "autoname": "format:SC-TDNCC-{YYYY}-{#####}",
+ "creation": "2026-12-15 14:09:51",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_main",
+  "supplier",
+  "supplier_name",
+  "tax_id",
+  "onboarding_date",
+  "source",
+  "column_break_1",
+  "doc_status",
+  "doc_missing",
+  "tax_status",
+  "recommendation",
+  "status",
+  "section_check",
+  "checklist",
+  "section_groups",
+  "approved_groups",
+  "section_note",
+  "capability_note",
+  "reference_customers",
+  "remarks",
+  "amended_from",
+  "section_approval",
+  "approval_status",
+  "current_step",
+  "column_break_approval",
+  "approval_rule",
+  "step_started_at",
+  "approval_steps",
+  "approval_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_main",
+   "fieldtype": "Section Break",
+   "label": "Thẩm định NCC"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Nhà cung cấp",
+   "options": "SC Supplier",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "supplier.supplier_name",
+   "fieldname": "supplier_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tên NCC",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "supplier.tax_id",
+   "fieldname": "tax_id",
+   "fieldtype": "Data",
+   "label": "Mã số thuế",
+   "read_only": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "onboarding_date",
+   "fieldtype": "Date",
+   "label": "Ngày lập",
+   "reqd": 1
+  },
+  {
+   "default": "Đề nghị mới",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Nguồn",
+   "options": "Đề nghị mới\nTrúng thầu\nĐánh giá lại"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "doc_status",
+   "fieldtype": "Data",
+   "label": "Hồ sơ giấy tờ (F11)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "doc_missing",
+   "fieldtype": "Small Text",
+   "label": "Giấy tờ còn thiếu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tax_status",
+   "fieldtype": "Select",
+   "label": "Tình trạng mã số thuế",
+   "options": "\nĐang hoạt động\nTạm ngừng\nNgừng hoạt động\nKhông tìm thấy"
+  },
+  {
+   "fieldname": "recommendation",
+   "fieldtype": "Select",
+   "label": "Kiến nghị",
+   "options": "\nĐề nghị duyệt\nKhông duyệt\nBổ sung hồ sơ"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Trạng thái",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối\nĐã hủy",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_check",
+   "fieldtype": "Section Break",
+   "label": "Checklist thẩm định"
+  },
+  {
+   "fieldname": "checklist",
+   "fieldtype": "Table",
+   "label": "Checklist",
+   "options": "SC Supplier Onboarding Check"
+  },
+  {
+   "fieldname": "section_groups",
+   "fieldtype": "Section Break",
+   "label": "Nhóm hàng được phép cung cấp"
+  },
+  {
+   "fieldname": "approved_groups",
+   "fieldtype": "Table",
+   "label": "Nhóm hàng",
+   "options": "SC Supplier Item Group"
+  },
+  {
+   "fieldname": "section_note",
+   "fieldtype": "Section Break",
+   "label": "Đánh giá"
+  },
+  {
+   "fieldname": "capability_note",
+   "fieldtype": "Text",
+   "label": "Năng lực cung ứng"
+  },
+  {
+   "fieldname": "reference_customers",
+   "fieldtype": "Small Text",
+   "label": "Khách hàng tham chiếu"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "SC Supplier Onboarding",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Nháp",
+   "fieldname": "approval_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trạng thái duyệt",
+   "no_copy": 1,
+   "options": "Nháp\nChờ duyệt\nĐã duyệt\nTừ chối",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "current_step",
+   "fieldtype": "Int",
+   "label": "Bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_rule",
+   "fieldtype": "Link",
+   "label": "Quy tắc duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Rule",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "step_started_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Bắt đầu chờ bậc hiện tại",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_steps",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Các bậc lúc trình",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử duyệt",
+   "no_copy": 1,
+   "options": "SC Approval Log",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2026-12-15 14:09:51",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Supplier Onboarding",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Executive",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Purchaser",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Officer",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Accountant",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "supplier_name",
+ "track_changes": 1
+}

@@ -34,6 +34,15 @@
   "bank_verified",
   "bank_verified_by",
   "bank_verified_on",
+  "section_sc_approval",
+  "sc_supplier_status",
+  "sc_approved_on",
+  "sc_approved_by",
+  "sc_onboarding",
+  "column_break_sc_approval",
+  "sc_review_due",
+  "sc_suspend_reason",
+  "sc_status_log",
   "section_compliance",
   "gpkd_no",
   "gpkd_attachment",
@@ -375,6 +384,63 @@
    "label": "Lúc xác nhận",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "section_sc_approval",
+   "fieldtype": "Section Break",
+   "label": "Phê duyệt NCC (F12)"
+  },
+  {
+   "fieldname": "sc_supplier_status",
+   "fieldtype": "Select",
+   "label": "Trạng thái NCC",
+   "options": "Đề nghị\nĐang thẩm định\nĐã duyệt\nTạm ngừng\nNgừng",
+   "default": "Đề nghị",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_approved_on",
+   "fieldtype": "Date",
+   "label": "Ngày duyệt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_approved_by",
+   "fieldtype": "Link",
+   "label": "Người duyệt",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_onboarding",
+   "fieldtype": "Link",
+   "label": "Hồ sơ thẩm định",
+   "options": "SC Supplier Onboarding",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sc_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sc_review_due",
+   "fieldtype": "Date",
+   "label": "Ngày đánh giá lại"
+  },
+  {
+   "fieldname": "sc_suspend_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do tạm ngừng / ngừng",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_status_log",
+   "fieldtype": "Table",
+   "label": "Lịch sử trạng thái",
+   "options": "SC Supplier Status Log",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -419,7 +485,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:14:57",
+ "modified": "2026-12-15 14:09:51",
  "module": "Supplycore",
  "name": "SC Supplier",
  "title_field": "supplier_name",

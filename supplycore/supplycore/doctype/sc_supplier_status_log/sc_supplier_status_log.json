@@ -1,0 +1,82 @@
+{
+ "actions": [],
+ "creation": "2026-12-15 14:09:51",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "changed_on",
+  "from_status",
+  "to_status",
+  "changed_by",
+  "reason",
+  "reference",
+  "reference_doctype"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "changed_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Thời điểm",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "from_status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Từ",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "to_status",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Sang",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "changed_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Người thực hiện",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Lý do",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference",
+   "fieldtype": "Dynamic Link",
+   "label": "Chứng từ",
+   "options": "reference_doctype",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Loại chứng từ",
+   "options": "DocType",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2026-12-15 14:09:51",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Supplier Status Log",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

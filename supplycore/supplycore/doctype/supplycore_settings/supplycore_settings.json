@@ -40,6 +40,7 @@
   "disposal_inventory_account",
   "transfer_confirm_hours",
   "require_item_approval",
+  "supplier_group_check",
   "column_break_receiving",
   "min_remaining_shelf_life_months",
   "tab_stock",
@@ -691,10 +692,17 @@
    "label": "Bắt buộc duyệt mã vật tư mới (F09)",
    "default": "0",
    "description": "Bật: chỉ System Manager / SupplyCore Item Master tạo SC Item trực tiếp; còn lại qua Phiếu đề nghị mã"
+  },
+  {
+   "fieldname": "supplier_group_check",
+   "fieldtype": "Select",
+   "label": "Vật tư ngoài nhóm NCC được phép (F12-BR02)",
+   "options": "Cảnh báo\nChặn\nTắt",
+   "default": "Cảnh báo"
   }
  ],
  "issingle": 1,
- "modified": "2026-12-15 14:05:12",
+ "modified": "2026-12-15 14:11:06",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",
