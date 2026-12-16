@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import FormField from './FormField.vue'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
@@ -18,6 +18,59 @@ const toast = useToastStore()
 
 const rows = computed(() => props.modelValue || [])
 
+// UX-U01: cột hiển thị vs cột trong phần "chi tiết dòng"
+//   col.detail: true            → không thành cột, nằm trong phần mở rộng của dòng
+//   col.showWhen: (parent) => b → ẩn cả cột theo trạng thái chứng từ (vd NCC hẹn chỉ khi đã gửi)
+//   col.fillFromParent: 'field' → ô trống tự lấy giá trị header (vd Kho = Kho nhận của đơn)
+//   schema.detailOpen: (row) => b → tự mở phần chi tiết của dòng (vd nguồn khác Hợp đồng)
+const shown = (c) => !c.showWhen || !!c.showWhen(props.parentDoc || {})
+const gridCols = computed(() => (props.schema.columns || []).filter(c => !c.detail && shown(c)))
+const detailCols = computed(() => (props.schema.columns || []).filter(c => c.detail && shown(c)))
+const openRows = ref(new Set())
+const isOpen = (idx, r) => openRows.value.has(idx) || !!props.schema.detailOpen?.(r)
+function toggleRow(idx) {
+  const s = new Set(openRows.value)
+  s.has(idx) ? s.delete(idx) : s.add(idx)
+  openRows.value = s
+}
+// Độ rộng tối thiểu theo kiểu ô: bảng rộng thì cuộn ngang, không bóp ô còn vài chục px
+const MIN_W = { Link: '11rem', Data: '8rem', Date: '9.5rem', Float: '5.5rem', Int: '5rem', Currency: '8rem', Select: '8rem', Check: '3.5rem' }
+// Cột compute chỉ đọc: hiện giá trị tính từ ô nguồn ngay cả khi dòng chưa lưu (UX-U09)
+function cellValue(r, c) {
+  if (c.compute && c.readonly === true) {
+    const vals = (c.compute.from || []).map(k => Number(r[k] || 0))
+    if (c.compute.op === 'mul') return vals.reduce((a, b) => a * b, 1)
+    if (c.compute.op === 'add') return vals.reduce((a, b) => a + b, 0)
+  }
+  return r[c.name]
+}
+const colStyle = (c) => ({ ...(c.width ? { width: c.width } : {}), minWidth: c.minWidth || MIN_W[c.type] || '7rem' })
+
+// Ô trống lấy giá trị header (cả dòng mới lẫn dòng lấy từ chứng từ nguồn)
+watch(() => [rows.value.length, ...(props.schema.columns || []).filter(c => c.fillFromParent).map(c => props.parentDoc?.[c.fillFromParent])], () => {
+  if (props.readonly) return
+  const cols = (props.schema.columns || []).filter(c => c.fillFromParent && props.parentDoc?.[c.fillFromParent])
+  if (!cols.length) return
+  let changed = false
+  const arr = rows.value.map(r => {
+    const patch = {}
+    for (const c of cols) if (r[c.name] == null || r[c.name] === '') { patch[c.name] = props.parentDoc[c.fillFromParent]; changed = true }
+    return Object.keys(patch).length ? { ...r, ...patch } : r
+  })
+  if (changed) emit('update:modelValue', arr)
+}, { immediate: true })
+
+// UX-U13: nhãn truy cập cho ô trong lưới = tên cột + số dòng
+const vCellLabel = {
+  mounted: (el, b) => labelInputs(el, b.value),
+  updated: (el, b) => labelInputs(el, b.value),
+}
+function labelInputs(el, label) {
+  el.querySelectorAll('input, select, textarea, button').forEach(i => {
+    if (!i.getAttribute('aria-label') || i.dataset.scAuto) { i.setAttribute('aria-label', label); i.dataset.scAuto = '1' }
+  })
+}
+
 // CR-02: chỉ bật Tải mẫu/Import/Export khi doctype được hỗ trợ
 const ioEnabled = computed(() => !props.readonly && VOUCHER_IO_DOCTYPES.includes(props.doctype))
 
@@ -26,7 +79,11 @@ const totals = computed(() => {
   const out = {}
   for (const col of props.schema.columns || []) {
     if (col.type !== 'Currency') continue
-    out[col.name] = rows.value.reduce((s, r) => s + Number(r[col.name] || 0), 0)
+    out[col.name] = rows.value.reduce((s, r) => {
+      // Cột compute tính lại từ ô nguồn — dòng vừa lấy từ hợp đồng chưa có Thành tiền vẫn ra tổng đúng (UX-U09)
+      if (col.compute?.op === 'mul') return s + col.compute.from.reduce((a, k) => a * Number(r[k] || 0), 1)
+      return s + Number(r[col.name] || 0)
+    }, 0)
   }
   return out
 })
@@ -298,9 +355,9 @@ function loadIntoGrid() {
         <thead>
           <tr class="bg-sc-bg text-sc-text-muted text-xs uppercase">
             <th class="px-2 py-1.5 text-left w-8">#</th>
-            <th v-for="c in schema.columns" :key="c.name"
-              :style="c.width ? { width: c.width } : {}"
-              class="px-2 py-1.5 text-left">
+            <th v-for="c in gridCols" :key="c.name"
+              :style="colStyle(c)"
+              class="px-2 py-1.5 text-left whitespace-nowrap">
               {{ c.label }}
               <span v-if="c.required" class="text-sc-danger">*</span>
             </th>
@@ -308,25 +365,46 @@ function loadIntoGrid() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(r, idx) in rows" :key="idx" class="border-b border-sc-border">
-            <td class="px-2 py-1 text-sc-text-muted text-xs align-top pt-3">{{ idx + 1 }}</td>
-            <td v-for="c in schema.columns" :key="c.name" class="px-2 py-1 align-top">
-              <FormField :model-value="r[c.name]"
+          <template v-for="(r, idx) in rows" :key="idx">
+          <tr :class="isOpen(idx, r) && detailCols.length ? '' : 'border-b border-sc-border'">
+            <td class="px-2 py-1 text-sc-text-muted text-xs align-top pt-3 whitespace-nowrap">
+              <button v-if="detailCols.length" type="button" class="mr-1 text-sc-royal hover:underline"
+                :aria-expanded="isOpen(idx, r)" :aria-label="`Chi tiết dòng ${idx + 1}`" @click="toggleRow(idx)">
+                {{ isOpen(idx, r) ? '▾' : '▸' }}</button>{{ idx + 1 }}
+            </td>
+            <td v-for="c in gridCols" :key="c.name" class="px-2 py-1 align-top" v-cell-label="`${c.label} dòng ${idx + 1}`">
+              <FormField :model-value="cellValue(r, c)"
                 :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                 @update:model-value="v => updateCell(idx, c.name, v)"
                 @selected="(linked) => handleLinkSelected(idx, c, linked)"
                 @create-new="(p) => emit('createNew', { ...(p || {}), field: c, childField: schema.field, rowIdx: idx })" />
             </td>
             <td v-if="!readonly" class="px-2 py-1 align-top">
-              <button @click="removeRow(idx)" type="button"
+              <button @click="removeRow(idx)" type="button" :aria-label="`Xóa dòng ${idx + 1}`"
                 class="text-sc-danger hover:bg-red-50 px-1.5 py-1 rounded text-sm"><Icon name="x" :size="14" /></button>
             </td>
           </tr>
+          <tr v-if="detailCols.length && isOpen(idx, r)" class="border-b border-sc-border bg-sc-bg/40">
+            <td></td>
+            <td :colspan="gridCols.length + (readonly ? 0 : 1)" class="px-2 pb-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div v-for="c in detailCols" :key="c.name" v-cell-label="`${c.label} dòng ${idx + 1}`">
+                  <div class="text-xs text-sc-text-muted mb-1">{{ c.label }}</div>
+                  <FormField :model-value="r[c.name]"
+                    :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
+                    @update:model-value="v => updateCell(idx, c.name, v)"
+                    @selected="(linked) => handleLinkSelected(idx, c, linked)"
+                    @create-new="(p) => emit('createNew', { ...(p || {}), field: c, childField: schema.field, rowIdx: idx })" />
+                </div>
+              </div>
+            </td>
+          </tr>
+          </template>
         </tbody>
         <tfoot v-if="grandTotal != null && rows.length">
           <tr class="bg-sc-bg font-semibold">
             <td class="px-2 py-2 text-sc-text-muted text-xs"></td>
-            <td v-for="c in schema.columns" :key="c.name" class="px-2 py-2 text-sm">
+            <td v-for="c in gridCols" :key="c.name" class="px-2 py-2 text-sm whitespace-nowrap">
               <span v-if="c.compute && c.type === 'Currency'" class="font-mono">
                 Tổng: {{ fmtCurrency(totals[c.name]) }}
               </span>

@@ -71,9 +71,11 @@ MAPPINGS: dict[tuple[str, str], dict] = {
                 "item_code": "item",
                 "uom": "uom",
                 "unit_price": "rate",
+                "name": "sc_fc_item",                    # V-01: dòng gắn dòng hợp đồng
+                "remaining_qty": "sc_remaining_before",  # U-09: hiện "Còn lại HĐ" cạnh ô SL
             },
-            "qty_logic": lambda r: flt(r.get("remaining_qty") or r.get("contract_qty")),
-            "qty_target": "qty",
+            # U-09: không điền sẵn SL = toàn bộ phần còn lại (dễ đặt hết hợp đồng mà không để ý) — người lập tự nhập
+            "row_constants_per_source": lambda src: {"sc_source_type": "Hợp đồng", "sc_framework_contract": src.name},
             "row_constants": {"fc_unit_price_field": "unit_price"},  # marker — populate fc_unit_price
         },
     },

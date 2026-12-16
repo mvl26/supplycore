@@ -77,9 +77,8 @@ async function applyFetch(srcName) {
   try {
     const data = await fetchUpstream.fetch(selectedSource.value, srcName, props.targetDoctype)
     const nItems = (data.items || []).length
-    const nHdr = Object.keys(data.header || {}).length
     emit('merge', data)
-    toast.success(`Đã lấy ${nItems} dòng + ${nHdr} trường từ ${doctypeLabel(data.source.doctype)} ${data.source.name}`)
+    toast.success(`Đã điền ${nItems} dòng hàng từ ${doctypeLabel(data.source.doctype).toLowerCase()} ${data.source.name}`)
     open.value = false
   } catch (e) {
     toast.error(`Lấy dữ liệu lỗi: ${e.message}`)
@@ -112,7 +111,7 @@ function formatVal(v, key) {
     <div v-else class="sc-card border-2 border-sc-royal/30 bg-sc-royal/5 overflow-hidden">
       <header class="px-4 py-2.5 border-b border-sc-border bg-white flex items-center justify-between gap-3">
         <div class="text-sm font-semibold text-sc-navy flex items-center gap-2">
-          <Icon name="download" :size="16" /> Lấy dữ liệu từ doc upstream
+          <Icon name="download" :size="16" /> Lấy từ chứng từ nguồn
         </div>
         <button @click="open = false" type="button" class="text-sc-text-muted hover:text-sc-text"><Icon name="x" :size="16" /></button>
       </header>

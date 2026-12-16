@@ -721,6 +721,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     </template>
 
     <!-- New / Edit mode → DocForm -->
+    <!-- UX-U12: modal đặt TRƯỚC khối soạn/xem — trước đây nằm giữa v-if/v-else nên khối xem luôn hiện dưới form
+         CR-03: modal Tạo nhanh bản ghi tham chiếu (NCC, Vật tư, Kho, BN, Khoa…) -->
+    <QuickCreateModal v-if="quickCreate"
+      :doctype="quickCreate.doctype" :prefill="quickCreate.prefill"
+      @created="onQuickCreated" @close="quickCreate = null" />
+
     <template v-if="isNew || editing">
       <!-- Fetch upstream — chỉ hiện ở form New để pull data từ doc cha -->
       <FetchUpstream v-if="isNew" :target-doctype="doctype" @merge="onUpstreamMerge" />
@@ -732,11 +738,6 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         <p class="text-sc-text-muted">Form schema chưa được định nghĩa cho {{ doctype }}.</p>
       </div>
     </template>
-
-    <!-- CR-03: modal Tạo nhanh bản ghi tham chiếu (NCC, Vật tư, Kho, BN, Khoa…) -->
-    <QuickCreateModal v-if="quickCreate"
-      :doctype="quickCreate.doctype" :prefill="quickCreate.prefill"
-      @created="onQuickCreated" @close="quickCreate = null" />
 
     <!-- View mode (chỉ khi đã submit hoặc cancel — không phải draft) -->
     <template v-else>

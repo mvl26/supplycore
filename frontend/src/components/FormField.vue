@@ -33,6 +33,8 @@ const isPastDateWarn = computed(() => {
 // === Scope resolver: filter dropdown theo item của row/doc ===
 // field.scope = { itemField: 'item' } → SC Batch: [['item','=',ctx.item]]; SC UOM: [['name','in',[uoms...]]]
 const extraFilters = ref([])
+// field.filters: { fieldname: value } — lọc cố định cho ô Link (vd chỉ kho dùng được, NCC đã duyệt)
+const staticFilters = computed(() => Object.entries(props.field.filters || {}).map(([k, v]) => [k, '=', v]))
 async function resolveScope() {
   const scope = props.field.scope
   if (!scope) { extraFilters.value = []; return }
@@ -212,7 +214,7 @@ function removeAttachAt(idx) {
     <LinkAutocomplete v-if="field.type === 'Link'"
       :model-value="modelValue" :link-to="field.linkTo" :required="field.required"
       :size="size" :allow-create="canQuickCreate(field)" :readonly="isReadonly()"
-      :extra-filters="extraFilters"
+      :extra-filters="[...staticFilters, ...extraFilters]"
       @update:model-value="update" @selected="(r) => emit('selected', r)"
       @create-new="(payload) => emit('createNew', { field, ...(payload || {}) })" />
 
