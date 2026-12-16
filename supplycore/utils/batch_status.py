@@ -195,17 +195,24 @@ def receiving_warehouse(pr, row):
     return ensure_pending_warehouse(wh)
 
 
-def ensure_pending_warehouse(wh):
-    """UX-B04: kho nhận không phải kho chính (vd Kho Khoa Dược loại Department) trước đây không có kho con
-    Chờ kiểm nhập → hàng vào thẳng kho dùng được. Nay tạo kho con khi nhận hàng lần đầu."""
-    own = frappe.db.get_value("SC Warehouse", {"sc_parent_store": wh, "sc_warehouse_role": PENDING, "disabled": 0})
+def ensure_temp_warehouse(wh, role):
+    """Kho con `role` của chính kho `wh`; kho không phải kho chính (vd kho khoa loại Department) được tạo
+    kho con khi cần lần đầu — không rơi về kho dùng chung (UX-B04, UX-V07)."""
+    store = main_store(wh) or wh
+    own = frappe.db.get_value("SC Warehouse", {"sc_parent_store": store, "sc_warehouse_role": role, "disabled": 0})
     if own:
         return own
-    doc = frappe.get_doc("SC Warehouse", wh)
+    doc = frappe.get_doc("SC Warehouse", store)
     if not doc.is_group:
         create_temp_children(doc, force=True)
         frappe.clear_cache(doctype="SC Warehouse")
-    return temp_warehouse(wh, PENDING) or wh
+    return temp_warehouse(store, role)
+
+
+def ensure_pending_warehouse(wh):
+    """UX-B04: kho nhận không phải kho chính (vd Kho Khoa Dược loại Department) trước đây không có kho con
+    Chờ kiểm nhập → hàng vào thẳng kho dùng được. Nay tạo kho con khi nhận hàng lần đầu."""
+    return ensure_temp_warehouse(wh, PENDING) or wh
 
 
 def after_pr_submit(doc, method=None):

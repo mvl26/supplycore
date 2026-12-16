@@ -1,6 +1,7 @@
 // Frappe REST API client — standalone SupplyCore
 
 import { isNative, getServerUrl, getToken, clearToken } from './platform'
+import { doctypeLabel } from './i18n'
 
 const getCsrf = () => {
   if (typeof window === 'undefined') return null
@@ -121,7 +122,10 @@ const ERROR_MAP = [
 
 export function friendlyError(rawMsg) {
   if (!rawMsg) return rawMsg
-  const txt = String(rawMsg)
+  let txt = String(rawMsg)
+  // UX-R07: câu liên kết của Frappe bằng tiếng Anh → tiếng Việt, giữ số chứng từ
+  txt = txt.replace(/Cannot (?:delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]+) is linked with ([A-Za-z ]+?) ([\w.\-/]+)\.?/g,
+    (_m, dt1, n1, dt2, n2) => `Không hủy được ${doctypeLabel(dt1)} ${n1} vì đã có ${doctypeLabel(dt2)} ${n2} liên kết — hủy chứng từ đó trước.`)
   for (const rule of ERROR_MAP) {
     if (rule.re.test(txt)) {
       // ValidationError không có msg cố định → giữ original (chỉ thêm prefix code nếu cần)

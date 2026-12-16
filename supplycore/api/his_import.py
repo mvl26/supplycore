@@ -127,7 +127,7 @@ def _match_line(line: dict, from_warehouse):
         if avail < qty:
             out["his_match_status"] = "Insufficient Stock"
             out["his_note"] = _("Tồn khả dụng {0} < SL phiếu {1} tại kho nguồn "
-                                "(loại trừ QC Pending/Rejected/blocked)").format(avail, qty)
+                                "(không tính lô chờ kiểm nhập, không đạt hoặc bị khóa)").format(avail, qty)
     return out
 
 

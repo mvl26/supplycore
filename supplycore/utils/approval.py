@@ -26,7 +26,9 @@ MANAGER, EXECUTIVE = "SupplyCore Manager", "SupplyCore Executive"
 ROLE_LABELS = {MANAGER: "Quản lý (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán",
                "SupplyCore Purchaser": "Mua sắm", "SupplyCore Council Member": "Hội đồng", "SupplyCore Storekeeper": "Thủ kho",
                "SupplyCore Ward Staff": "Điều dưỡng khoa", "QC Officer": "Kiểm nhập (QC)",
-               "Chemical Safety Officer": "An toàn hóa chất"}
+               "Chemical Safety Officer": "An toàn hóa chất", "SupplyCore Chemical Safety": "An toàn hóa chất",
+               "SupplyCore Chief Accountant": "Kế toán trưởng", "SupplyCore Tender Officer": "Tổ đấu thầu",
+               "SupplyCore Council Member": "Thành viên hội đồng"}
 
 
 def role_label(role):

@@ -49,7 +49,7 @@ class SCDispensingRequest(Document):
             if need > avail:
                 frappe.throw(_(
                     "Không đủ tồn khả dụng cho {0} tại kho {1}: "
-                    "duyệt {2}, còn {3} (loại trừ QC Pending/Rejected/Blocked). "
+                    "duyệt {2}, còn {3} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa). "
                     "Giảm SL DUYỆT hoặc tạo Stock Reconciliation."
                 ).format(item, self.from_warehouse, need, avail),
                     title="SC-E010 NEGATIVE_STOCK")

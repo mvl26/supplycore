@@ -134,10 +134,13 @@ async function link() {
     <div v-if="last" class="mt-3 text-sm">
       <div v-if="last.errors?.length" class="rounded-lg bg-red-50 text-red-800 px-3 py-2">
         <div v-for="e in last.errors" :key="e"><Icon name="x-circle" :size="14" /> {{ e }}</div>
-        <div v-if="last.unknown_gtin" class="mt-2 flex items-center gap-2">
+        <div v-if="last.unknown_gtin && last.can_link" class="mt-2 flex items-center gap-2">
           <span class="text-xs">Gắn GTIN {{ last.gtin }} cho vật tư:</span>
           <div class="w-72"><LinkAutocomplete v-model="linkItem" link-to="SC Item" size="sm" /></div>
           <button class="sc-btn-secondary text-xs" :disabled="!linkItem" @click="link">Gắn mã</button>
+        </div>
+        <div v-else-if="last.unknown_gtin" class="mt-2 text-xs">
+          Báo chuyên viên danh mục gắn mã {{ last.gtin }} cho vật tư, hoặc chọn vật tư trực tiếp ở bảng dòng hàng.
         </div>
       </div>
       <div v-else-if="last.item" class="rounded-lg px-3 py-2" :class="last.applied?.ok === false ? 'bg-amber-50 text-amber-900' : 'bg-green-50 text-green-900'">

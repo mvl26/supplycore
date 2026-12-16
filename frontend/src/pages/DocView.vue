@@ -547,6 +547,7 @@ async function doSubmit() {
   }
 }
 
+const NO_CANCEL = ['SC Transfer Receipt']
 async function doCancel() {
   let details = []
   try { details = await call('supplycore.api.frontend.cancel_impact', { doctype: doctype.value, name: name.value }) } catch (e) {}
@@ -607,8 +608,25 @@ const STATUS_KEYS = new Set([
   'bhyt_type', 'entry_type', 'alert_type', 'approval_stage',
 ])
 
-function displayField(value, key) {
-  if (value == null || value === '') return '—'
+// UX-R06: có kiểu trường từ schema thì định dạng theo kiểu — trước đây SL hỏng = 1 hiện "Có",
+// thời điểm hiện chuỗi thô "2026-12-16 10:18:48.659568", danh sách phiếu hiện nguyên chuỗi JSON
+const NUM_TYPES = new Set(['Float', 'Int', 'Currency', 'Percent'])
+function fieldTypeOf(key) {
+  const sc = schema.value
+  if (!sc) return null
+  for (const sec of sc.sections || []) for (const f of sec.fields || []) if (f.name === key) return f.type
+  for (const c of sc.items?.columns || []) if (c.name === key) return c.type
+  return null
+}
+function displayField(value, key, type = null) {
+  type = type || fieldTypeOf(key)
+  if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
+  if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(value) : fmtQty(value)
+  if (type === 'Check') return value ? 'Có' : 'Không'
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(value)) return fmtDateTime(value)
+  if (typeof value === 'string' && value.startsWith('[')) {
+    try { const a = JSON.parse(value); if (Array.isArray(a)) return a.join(', ') } catch (e) { /* giữ nguyên */ }
+  }
   if (typeof value === 'object') return JSON.stringify(value).slice(0, 100)
   if ((/_date$/.test(key) || /^\d{4}-\d{2}-\d{2}$/.test(value)) && value) return fmtDate(value)
   if (/_at$/.test(key) && value) return fmtDateTime(value)
@@ -624,6 +642,13 @@ function displayField(value, key) {
   if (typeof value === 'string' && /^[A-Z][A-Za-z -]+$/.test(value)) return statusLabel(value, key)  // U-04
   return value
 }
+// Bảng con ở chế độ xem: theo cột của schema nếu có (đúng nhãn, đúng kiểu, đủ cột), không thì 8 khóa đầu
+const CHILD_SKIP = ['doctype', 'parent', 'parentfield', 'parenttype', 'idx', 'owner', 'creation', 'modified', 'modified_by', 'docstatus', 'name']
+const childCols = (child) => schema.value?.items?.field === child.key ? (schema.value.items.columns || []) : null
+const childCol = (child, k) => (childCols(child) || []).find(c => c.name === k)
+const childKeys = (child) => childCols(child)?.map(c => c.name)
+  || Object.keys(child.value[0] || {}).filter(k => !CHILD_SKIP.includes(k)).slice(0, 8)
+const childLabel = (child, k) => childCol(child, k)?.label || fieldLabel(k)
 // Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
 const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx', 'uom_conversion_factor', 'conversion_factor', 'lead_time_days', 'min_shelf_life_days', 'bhyt_payment_rate',
   'version', 'expected_cases', 'receipt_count', 'fiscal_year', 'safety_stock_days', 'sc_safety_stock_days'])
@@ -682,7 +707,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <template v-if="saving">Đang gửi...</template>
             <template v-else><Icon name="upload" :size="14" /> Submit kích hoạt</template>
           </button>
-          <button v-if="doc.docstatus === 1 && isSubmittable(doctype)" @click="doCancel"
+          <!-- UX-V07: phiếu xác nhận nhận hàng không hủy (F28 — chênh lệch xử lý bằng điều chỉnh) → không hiện nút -->
+          <button v-if="doc.docstatus === 1 && isSubmittable(doctype) && !NO_CANCEL.includes(doctype)" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy
           </button>
@@ -750,6 +776,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       <!-- F22: quét GS1 điền dòng phiếu nhận / cấp phát -->
       <ScanBox v-if="['SC Purchase Receipt', 'SC Stock Entry', 'SC Patient Dispensing'].includes(doctype) && doc && !doc.is_return"
         :doctype="doctype" :doc="doc" />
+      <!-- UX-V05: phiếu dự trù nháp không có dòng vì khoa chưa phát sinh sử dụng trong kỳ tham chiếu — nói rõ, không phải lỗi -->
+      <div v-if="doctype === 'SC Department Forecast' && !isNew && !(doc.items || []).length"
+        class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">
+        Khoa chưa phát sinh sử dụng vật tư trong kỳ tham chiếu ({{ doc.period_type === 'Năm' ? '12 tháng' : '3 tháng' }} gần nhất)
+        nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
+      </div>
       <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
@@ -803,17 +835,17 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <thead>
               <tr>
                 <th class="w-8">#</th>
-                <th v-for="k in Object.keys(child.value[0] || {}).filter(k => !['doctype','parent','parentfield','parenttype','idx','owner','creation','modified','modified_by','docstatus','name'].includes(k)).slice(0, 8)" :key="k">
-                  {{ fieldLabel(k) }}
+                <th v-for="k in childKeys(child)" :key="k">
+                  {{ childLabel(child, k) }}
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(row, idx) in child.value" :key="idx">
                 <td class="text-sc-text-muted">{{ idx + 1 }}</td>
-                <td v-for="k in Object.keys(row).filter(k => !['doctype','parent','parentfield','parenttype','idx','owner','creation','modified','modified_by','docstatus','name'].includes(k)).slice(0, 8)" :key="k"
+                <td v-for="k in childKeys(child)" :key="k"
                   :class="typeof row[k] === 'number' ? 'font-mono text-right' : ''">
-                  {{ displayField(row[k], k) }}
+                  {{ displayField(row[k], k, childCol(child, k)?.type) }}
                 </td>
               </tr>
             </tbody>

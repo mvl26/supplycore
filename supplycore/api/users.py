@@ -262,7 +262,49 @@ ROLE_GUIDE: dict[str, dict] = {
         "modules": ["M2", "M6"],
         "danger_level": "low",
     },
-    "Chemical Safety Officer": {
+    "SupplyCore Chief Accountant": {
+        "vn_name": "Kế toán trưởng (KTT)",
+        "scope": "Toàn bộ chứng từ kế toán vật tư, công nợ, thanh toán (M8)",
+        "duties": [
+            "Duyệt bậc 1 đề nghị thanh toán trước Giám đốc (F03-BR03, F34)",
+            "Ký biên bản đối chiếu công nợ NCC (F35)",
+            "Mọi quyền của Kế toán: hóa đơn, phiếu chi, xuất bút toán",
+        ],
+        "limits": [
+            "Không nhập / xuất kho",
+            "Không tự duyệt chứng từ mình lập (F02)",
+        ],
+        "modules": ["M8", "M10"],
+        "danger_level": "medium",
+    },
+    "SupplyCore Tender Officer": {
+        "vn_name": "Tổ đấu thầu / phòng Kế hoạch (ĐT)",
+        "scope": "Kế hoạch lựa chọn nhà thầu, gói thầu, kết quả trúng thầu, hợp đồng khung (M1)",
+        "duties": [
+            "Lập kế hoạch lựa chọn nhà thầu, gói thầu (F14)",
+            "Nhập kết quả lựa chọn nhà thầu, lập hợp đồng khung và phụ lục (F15, F16)",
+        ],
+        "limits": [
+            "Không đặt hàng, không nhập kho",
+            "Kế hoạch và hợp đồng phải qua duyệt F03",
+        ],
+        "modules": ["M1"],
+        "danger_level": "low",
+    },
+    "SupplyCore Council Member": {
+        "vn_name": "Thành viên hội đồng (HĐ)",
+        "scope": "Biên bản kiểm nhập, kiểm kê, hủy của hội đồng mình tham gia",
+        "duties": [
+            "Xác nhận / bảo lưu ý kiến trên biên bản (F21, F24, F26)",
+        ],
+        "limits": [
+            "Vai trò cấp và thu TỰ ĐỘNG theo hội đồng đang hiệu lực (F05) — không gán tay",
+            "Chỉ thấy biên bản của hội đồng mình",
+        ],
+        "modules": ["M3", "M9"],
+        "danger_level": "low",
+    },
+    "SupplyCore Chemical Safety": {
         "vn_name": "An toàn hóa chất (ATHC)",
         "scope": "Danh mục hóa chất, SDS, GHS, ngưỡng tồn trữ, sự cố hóa chất (F37)",
         "duties": [
@@ -276,6 +318,19 @@ ROLE_GUIDE: dict[str, dict] = {
         ],
         "modules": ["M0", "M4"],
         "danger_level": "low",
+    },
+    "SupplyCore Integration": {
+        "vn_name": "Tài khoản kỹ thuật tích hợp (TH)",
+        "scope": "API cho HIS, cảm biến nhiệt độ (F31, F25)",
+        "duties": [
+            "Gửi tiêu hao theo lượt khám từ HIS, số đo nhiệt độ từ cảm biến",
+        ],
+        "limits": [
+            "Chỉ dùng API key/secret, không đăng nhập giao diện",
+            "Không gán cho người dùng thật",
+        ],
+        "modules": ["M7", "M4"],
+        "danger_level": "medium",
     },
 }
 

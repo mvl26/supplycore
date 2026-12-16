@@ -17,6 +17,11 @@ DEFAULT_ROLES = [
     "SupplyCore Executive",     # SC-EXECUTIVE
     "SupplyCore Purchaser",     # SC-PURCHASER
     "SupplyCore Chief Accountant",  # KTT — bảng 0.4 đặc tả; bậc 1 duyệt đề nghị thanh toán (V-03)
+    # Các vai trò mới khác của bảng 0.4 (UX-T06)
+    "SupplyCore Tender Officer",    # ĐT
+    "SupplyCore Council Member",    # HĐ — cấp/thu tự động theo hội đồng hiệu lực (F05)
+    "SupplyCore Chemical Safety",   # ATHC
+    "SupplyCore Integration",       # TH — tài khoản kỹ thuật HIS, cảm biến
 ]
 
 

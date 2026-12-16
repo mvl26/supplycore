@@ -100,6 +100,16 @@ class SCStockEntry(Document):
         self._notify_linked_transfer_request("submit")
         self._log_fefo_override_audit()
 
+    def before_cancel(self):
+        # UX-R07: báo bằng tiếng Việt TRƯỚC kiểm tra liên kết của Frappe (trước đây nối thêm câu tiếng Anh
+        # "Cannot delete or cancel because … is linked with …")
+        if self.get("transfer_request"):
+            rc = frappe.db.get_value("SC Transfer Request", self.transfer_request, "sc_transfer_receipt")
+            if rc and frappe.db.get_value("SC Transfer Receipt", rc, "docstatus") == 1:
+                frappe.throw(_("Không hủy được phiếu xuất chuyển {0}: kho nhận đã xác nhận nhận hàng ({1}). "
+                               "Chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.").format(self.name, rc),
+                             title=_("Không hủy được"))
+
     def on_cancel(self):
         self._reverse_stock_ledger()
         self._notify_linked_transfer_request("cancel")
@@ -366,7 +376,7 @@ class SCStockEntry(Document):
                 batch_label = f" lô {batch}" if batch else ""
                 frappe.throw(
                     _("Không đủ tồn khả dụng cho {0}{1} tại kho {2}: "
-                      "cần {3}, còn {4} (loại trừ QC Pending/Rejected/Blocked).")
+                      "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa).")
                     .format(item, batch_label, self.from_warehouse, need, avail),
                     title="SC-E010 NEGATIVE_STOCK",
                 )

@@ -42,6 +42,7 @@ class TestUxR04LotWarehouseStatus(FrappeTestCase):
         rc.submit()
         rows = {r.warehouse: r for r in stock_balance(batch=self.batch)}
         q = bs.temp_warehouse(self.dept, bs.QUARANTINE)
+        self.assertEqual(frappe.db.get_value("SC Warehouse", q, "sc_parent_store"), self.dept)  # V-07: Biệt trữ của kho nhận
         self.assertEqual(rows[q].sc_batch_status, bs.QUARANTINE)
         self.assertEqual(rows[self.dept].sc_batch_status, bs.AVAILABLE)  # trước đây cũng hiện "Biệt trữ"
         self.assertEqual(rows[self.dept].lot_status, bs.QUARANTINE)

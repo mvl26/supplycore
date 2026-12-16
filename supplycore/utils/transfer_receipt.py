@@ -113,7 +113,8 @@ def _move(item, batch, uom, src, dst, qty, reason, entry_type="Material Transfer
 def on_submit(doc):
     """(3)(4): thực nhận → kho nhận; hỏng → Biệt trữ của kho nhận (E2); thiếu ở lại Đang chuyển + alert (E1)."""
     reason = _("Xác nhận nhận {0} ({1})").format(doc.name, doc.transfer)
-    quarantine = bs.temp_warehouse(doc.to_warehouse, bs.QUARANTINE) or doc.to_warehouse
+    # F28-E2 / UX-V07: hàng hỏng vào Biệt trữ CỦA KHO NHẬN — trước đây kho khoa không có kho con nên rơi về Kho Cách ly QC dùng chung
+    quarantine = bs.ensure_temp_warehouse(doc.to_warehouse, bs.QUARANTINE) or doc.to_warehouse
     entries = []
     for r in doc.items:
         entries.append(_move(r.item, r.batch_no, r.uom, doc.in_transit_wh, doc.to_warehouse, r.qty_received, reason))

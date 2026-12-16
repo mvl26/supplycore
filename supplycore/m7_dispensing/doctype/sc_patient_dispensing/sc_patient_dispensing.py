@@ -49,7 +49,7 @@ class SCPatientDispensing(Document):
                 batch_label = f" lô {batch}" if batch else ""
                 frappe.throw(_(
                     "Không đủ tồn khả dụng cho {0}{1} tại kho {2}: "
-                    "cần {3}, còn {4} (loại trừ QC Pending/Rejected/Blocked)."
+                    "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa)."
                 ).format(item, batch_label, warehouse, need, avail),
                     title="SC-E010 NEGATIVE_STOCK")
 

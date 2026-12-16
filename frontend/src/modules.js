@@ -48,6 +48,8 @@ export const STATUS_BADGE = {
 // Status / option enum → Vietnamese label mapping. Backend stores English keys;
 // frontend displays Vietnamese. Used by DataTable badge column và DocView status.
 export const STATUS_LABEL = {
+  // UX-T05: trạng thái chứng từ nhận hàng — "Thiếu chặn" đọc như đang chặn dù công tắc chặn tắt
+  'Thiếu chặn': 'Thiếu chứng từ bắt buộc', 'Thiếu được phép bổ sung': 'Thiếu — được bổ sung sau', 'Đủ': 'Đủ chứng từ',
   // Docstatus / workflow
   Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã ghi sổ',
   Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã huỷ',

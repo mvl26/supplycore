@@ -15,7 +15,7 @@ class SCTransferReceipt(Document):
         on_submit(self)
 
     def on_cancel(self):
-        frappe.throw(_("Không hủy phiếu xác nhận nhận hàng; xử lý chênh lệch bằng điều chỉnh"))
+        frappe.throw(_("Không hủy phiếu xác nhận nhận hàng. Chênh lệch xử lý bằng phiếu điều chỉnh (có duyệt) hoặc phiếu chuyển trả."))
 
     @frappe.whitelist()
     def resolve_shortage(self, action=None):

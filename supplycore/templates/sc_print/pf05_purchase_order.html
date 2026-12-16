@@ -6,7 +6,9 @@
   <div><span class="k">Kính gửi:</span> <b>{{ doc.supplier_name or doc.supplier }}</b></div>
   {% if doc.framework_contract %}<div><span class="k">Căn cứ hợp đồng:</span> {{ frappe.db.get_value('Framework Contract', doc.framework_contract, 'contract_number') or doc.framework_contract }}</div>{% endif %}
   <div><span class="k">Thời hạn giao hàng:</span> {{ sc_fmt_date(doc.schedule_date) }}</div>
-  <div><span class="k">Địa điểm giao:</span> {{ doc.to_warehouse or '' }}{% if sc_print_header().address %} — {{ sc_print_header().address }}{% endif %}</div>
+  {# UX PF-05: đơn chưa chọn Kho nhận ở đầu đơn → lấy kho của các dòng #}
+  {% set whs = [doc.to_warehouse] if doc.to_warehouse else (doc.items | map(attribute='warehouse') | select | unique | list) %}
+  <div><span class="k">Địa điểm giao:</span> {{ whs | join(', ') }}{% if sc_print_header().address %}{% if whs %} — {% endif %}{{ sc_print_header().address }}{% endif %}</div>
   {% if doc.payment_terms %}<div><span class="k">Điều khoản thanh toán:</span> {{ doc.payment_terms }}</div>{% endif %}
 </div>
 <table class="lines">
@@ -14,7 +16,11 @@
   <tbody>
   {% for r in doc.items %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name }}<br><small>{{ r.item }}</small></td>
-    <td>{{ sc_item(r.item, 'manufacturer') or '' }}{% if sc_item(r.item, 'country_of_origin') %} / {{ sc_item(r.item, 'country_of_origin') }}{% endif %}</td>
+    {# UX PF-05: danh mục vật tư chưa khai hãng/nước → lấy theo dòng hợp đồng (hàng trúng thầu) #}
+    {% set fci = frappe.db.get_value('FC Item', r.sc_fc_item, ['brand', 'origin'], as_dict=True) if r.sc_fc_item else None %}
+    {% set hang = sc_item(r.item, 'manufacturer') or sc_item(r.item, 'brand_name') or (fci.brand if fci else '') %}
+    {% set nuoc = sc_item(r.item, 'country_of_origin') or (fci.origin if fci else '') %}
+    <td>{{ hang or '' }}{% if hang and nuoc %} / {% endif %}{{ nuoc or '' }}</td>
     <td class="c">{{ r.uom }}</td><td class="n">{{ sc_qty(r) }}</td><td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td>
     <td>{% if r.sc_framework_contract %}HĐ {{ frappe.db.get_value('Framework Contract', r.sc_framework_contract, 'contract_number') }}{% elif r.sc_supplier_quotation %}BG {{ r.sc_supplier_quotation }}{% elif r.sc_source_type == 'Khẩn cấp' %}Khẩn cấp{% endif %}</td></tr>
   {% endfor %}

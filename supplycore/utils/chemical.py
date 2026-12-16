@@ -15,7 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_years, cint, flt, getdate, nowdate
 
-ATHC = "Chemical Safety Officer"
+ATHC = "SupplyCore Chemical Safety"  # bảng 0.4 (UX-T06: trước đây "Chemical Safety Officer", lệch F24)
 LEVELS = ["Không", "Có điều kiện", "Kiểm soát đặc biệt", "Cấm"]
 SPECIAL, BANNED = "Kiểm soát đặc biệt", "Cấm"
 CAS_RE = re.compile(r"^(\d{2,7})-(\d{2})-(\d)$")

@@ -270,7 +270,7 @@ export const ACTIONS = {
     { route: (d) => `/inspection-pending?pr=${encodeURIComponent(d.name)}`, label: 'Lập biên bản kiểm nhập', icon: 'clipboard-check', variant: 'primary',
       when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && d.qc_status !== 'Accepted' && d.qc_status !== 'Rejected' },
     { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
-      when: (d) => d.docstatus === 1 && !d.is_return && !d.sc_doc_complete },
+      when: (d) => d.docstatus === 1 && !d.is_return && d.sc_doc_complete !== 'Đủ' },  // UX-T05: trước đây chỉ khi trống
     // UC-24 step 1: Tạo Hoá đơn mua từ PR
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.make_invoice_from_pr',
       apiNameArg: 'pr_name',

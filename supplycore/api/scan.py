@@ -109,6 +109,7 @@ def parse(code, context=None, reference_doctype=None, reference_name=None, wareh
         hit = _find_barcode(gtin_variants(res.gtin))
         if not hit:
             res.unknown_gtin = True  # E1
+            res.can_link = can_link_gtin()  # UX-T02: chỉ hiện ô gắn mã cho người có quyền
             res.errors.append(_("GTIN {0} chưa gắn vật tư nào").format(res.gtin))
     else:  # E5: mã nội bộ / mã vật tư / số lô
         c = code.strip()

@@ -3,6 +3,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { call } from '../api'
+import { statusLabel } from '../modules'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
@@ -78,7 +79,7 @@ async function make() {
             <td>{{ r.supplier_name || r.supplier }}</td>
             <td>{{ r.to_warehouse }}</td>
             <td class="text-right font-mono">{{ fmtNumber(r.total_qty) }}</td>
-            <td><span v-if="r.sc_doc_complete" :class="['sc-badge', r.sc_doc_complete === 'Đủ' ? 'sc-badge-success' : 'sc-badge-warning']">{{ r.sc_doc_complete }}</span></td>
+            <td><span v-if="r.sc_doc_complete" :class="['sc-badge', r.sc_doc_complete === 'Đủ' ? 'sc-badge-success' : 'sc-badge-warning']">{{ statusLabel(r.sc_doc_complete) }}</span></td>
           </tr>
         </tbody>
       </table>
