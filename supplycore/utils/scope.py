@@ -34,7 +34,11 @@ MULTI_SIDE_DOCTYPES = {
     "SC Material Request": {"warehouse": ["warehouse"], "department": ["department"]},
     "SC Department Forecast": {"warehouse": [], "department": ["department"]},  # F18-BR03
     "SC Cabinet Replenishment": {"warehouse": ["cabinet", "supplying_store"], "department": ["department"]},  # F29
+    # UX-P01: phiếu xác nhận nhận hàng — bên giao và bên nhận đều thấy
+    "SC Transfer Receipt": {"warehouse": ["from_warehouse", "to_warehouse"], "department": []},
 }
+# Trường kho/khoa của các chứng từ trên đặt ignore_user_permissions = 1 (kể cả kho Đang chuyển): User Permission
+# của Frappe AND từng trường, nên chỉ một trường ngoài phạm vi (vd sc_in_transit_wh) là chặn cả phiếu — UX-P01.
 
 
 # ---------------------------------------------------------------------------

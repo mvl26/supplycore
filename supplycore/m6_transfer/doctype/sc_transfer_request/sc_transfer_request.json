@@ -275,6 +275,7 @@
   },
   {
    "fieldname": "sc_in_transit_wh",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "label": "Kho Đang chuyển",
    "options": "SC Warehouse",
@@ -444,7 +445,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 15:00:00.000000",
+ "modified": "2026-12-16 17:00:00.000000",
  "module": "M6 Transfer",
  "name": "SC Transfer Request",
  "search_fields": "from_warehouse,to_warehouse,status",

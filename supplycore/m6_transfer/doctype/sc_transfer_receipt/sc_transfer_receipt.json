@@ -42,6 +42,7 @@
   },
   {
    "fieldname": "from_warehouse",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "label": "Kho xuất",
    "options": "SC Warehouse",
@@ -49,6 +50,7 @@
   },
   {
    "fieldname": "to_warehouse",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
@@ -58,6 +60,7 @@
   },
   {
    "fieldname": "in_transit_wh",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "label": "Kho Đang chuyển",
    "options": "SC Warehouse",
@@ -154,7 +157,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-16 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "M6 Transfer",
  "name": "SC Transfer Receipt",

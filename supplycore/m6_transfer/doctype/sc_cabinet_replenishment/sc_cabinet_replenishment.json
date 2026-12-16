@@ -24,6 +24,7 @@
  "fields": [
   {
    "fieldname": "cabinet",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
@@ -34,6 +35,7 @@
   {
    "fetch_from": "cabinet.department",
    "fieldname": "department",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "in_standard_filter": 1,
    "label": "Khoa",
@@ -44,6 +46,7 @@
    "fetch_from": "cabinet.sc_supplying_store",
    "fetch_if_empty": 1,
    "fieldname": "supplying_store",
+   "ignore_user_permissions": 1,
    "fieldtype": "Link",
    "label": "Kho cấp",
    "options": "SC Warehouse",
@@ -138,7 +141,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-15 15:14:11",
+ "modified": "2026-12-16 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "M6 Transfer",
  "name": "SC Cabinet Replenishment",

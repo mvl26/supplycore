@@ -242,7 +242,7 @@ website_redirects = [
 # F02: chứng từ nhiều phía — thấy nếu kho xuất HOẶC kho nhận / khoa thuộc phạm vi (BR04).
 # Các field kho/khoa của những doctype này đặt ignore_user_permissions để Frappe không AND chúng.
 _MULTI_SIDE = ("SC Cabinet Replenishment", "SC Stock Entry", "SC Transfer Request", "SC Dispensing Request", "SC Material Request",
-               "SC Department Forecast")
+               "SC Department Forecast", "SC Transfer Receipt")
 permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for dt in _MULTI_SIDE}
 permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"
 has_permission = {dt: "supplycore.utils.scope.multi_side_has_permission" for dt in _MULTI_SIDE}
