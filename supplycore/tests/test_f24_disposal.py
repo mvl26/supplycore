@@ -1,6 +1,8 @@
 """F24 — Hủy vật tư, hóa chất. bench --site <site> run-tests --module supplycore.tests.test_f24_disposal"""
 
 import frappe
+
+from supplycore.tests._pr_source import last_pr_source
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, flt, today
 
@@ -29,7 +31,7 @@ class TestF24Disposal(FrappeTestCase):
             frappe.db.set_single_value("SupplyCore Settings", k, v)
         frappe.cache.delete_value("supplycore:settings")
         self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
-        self.src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
+        self.src = last_pr_source()
         self.item = self.src.items[0].item
         frappe.db.set_value("SC Item", self.item, {"item_type": "Vật tư khác", "is_hazardous": 0})
         frappe.clear_document_cache("SC Item", self.item)

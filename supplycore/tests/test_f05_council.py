@@ -14,7 +14,7 @@ class TestF05Council(FrappeTestCase):
         frappe.set_user("Administrator")
         self.wh = frappe.get_all("SC Warehouse", filters={"is_group": 0}, pluck="name", limit=2)
         # Cô lập khỏi hội đồng demo đang hiệu lực (seed_councils) — rollback ở tearDown
-        frappe.db.sql("update `tabSC Council` set status = 'Hết hiệu lực' where docstatus = 1 and status = 'Hiệu lực'")
+        frappe.db.sql("update `tabSC Council` set status = 'Hết hiệu lực', valid_to = DATE_SUB(CURDATE(), INTERVAL 1 DAY) where docstatus = 1 and status = 'Hiệu lực'")
 
     def tearDown(self):
         frappe.set_user("Administrator")

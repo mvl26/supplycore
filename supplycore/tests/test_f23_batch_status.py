@@ -1,6 +1,8 @@
 """F23 — Trạng thái lô, kho tạm. bench --site <site> run-tests --module supplycore.tests.test_f23_batch_status"""
 
 import frappe
+
+from supplycore.tests._pr_source import last_pr_source
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, flt, today
 
@@ -24,7 +26,7 @@ class TestF23BatchStatus(FrappeTestCase):
         frappe.db.rollback()
 
     def _pr(self, qty=100):
-        src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
+        src = last_pr_source()
         pr = frappe.copy_doc(src)
         pr.posting_date, pr.to_warehouse, pr.qc_required, pr.docstatus = today(), self.store, 1, 0
         pr.items = pr.items[:1]

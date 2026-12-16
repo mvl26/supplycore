@@ -1,6 +1,8 @@
 """F20 — Chứng từ bắt buộc khi nhận hàng. bench --site <site> run-tests --module supplycore.tests.test_f20_receipt_docs"""
 
 import frappe
+
+from supplycore.tests._pr_source import last_pr_source
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, today
 
@@ -23,7 +25,7 @@ class TestF20ReceiptDocs(FrappeTestCase):
         frappe.db.set_single_value("SupplyCore Settings", "require_supplier_docs", 0)
         frappe.db.set_single_value("SupplyCore Settings", "receiving_mode", "Nhập kho Chờ kiểm nhập")
         frappe.cache.delete_value("supplycore:settings")
-        self.src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
+        self.src = last_pr_source()
         self.item = self.src.items[0].item
         frappe.db.set_value("SC Item", self.item, {"item_type": "Vật tư khác", "country_of_origin": None, "risk_class": None})
         frappe.clear_document_cache("SC Item", self.item)

@@ -1,6 +1,8 @@
 """F28 — Xác nhận nhận hàng khi chuyển kho. bench --site <site> run-tests --module supplycore.tests.test_f28_transfer_receipt"""
 
 import frappe
+
+from supplycore.tests._pr_source import last_pr_source
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
@@ -19,7 +21,7 @@ class TestF28TransferReceipt(FrappeTestCase):
         frappe.cache.delete_value("supplycore:settings")
         self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
         self.dept = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Department", "is_group": 0, "sc_is_ward_cabinet": 0})
-        src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
+        src = last_pr_source()
         pr = frappe.copy_doc(src)
         pr.posting_date, pr.to_warehouse, pr.qc_required, pr.docstatus = today(), self.store, 0, 0
         pr.items = pr.items[:1]

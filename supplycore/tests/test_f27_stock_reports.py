@@ -1,6 +1,8 @@
 """F27 — Thẻ kho, nhập xuất tồn, khóa kỳ. bench --site <site> run-tests --module supplycore.tests.test_f27_stock_reports"""
 
 import frappe
+
+from supplycore.tests._pr_source import last_pr_source
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
@@ -26,7 +28,7 @@ class TestF27StockReports(FrappeTestCase):
     def test_ac01_locked_period_blocks_receipt(self):
         c = self._close()
         self.assertEqual(frappe.db.get_value("SC Period Closing", c.name, "status"), pl.LOCKED)
-        src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
+        src = last_pr_source()
         pr = frappe.copy_doc(src)
         pr.docstatus, pr.posting_date = 0, "2026-11-30"
         pr.items = pr.items[:1]

@@ -1,6 +1,8 @@
 """F21 — Biên bản kiểm nhập theo hội đồng. bench --site <site> run-tests --module supplycore.tests.test_f21_inspection_record"""
 
 import frappe
+
+from supplycore.tests._pr_source import last_pr_source
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, today
 
@@ -22,6 +24,8 @@ class TestF21InspectionRecord(FrappeTestCase):
             frappe.db.set_single_value("SupplyCore Settings", k, v)
         frappe.cache.delete_value("supplycore:settings")
         self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
+        # Cô lập khỏi hội đồng demo / người thử tạo trên site (rollback ở tearDown)
+        frappe.db.sql("update `tabSC Council` set status = 'Hết hiệu lực', valid_to = DATE_SUB(CURDATE(), INTERVAL 1 DAY) where docstatus = 1 and status = 'Hiệu lực'")
         c = frappe.get_doc({"doctype": "SC Council", "council_type": "Kiểm nhập", "council_name": "HĐ kiểm nhập test",
                             "decision_no": "02/QĐ-BV", "decision_date": today(), "valid_from": add_days(today(), -30),
                             "decision_file": "/files/qd.pdf",
@@ -37,7 +41,7 @@ class TestF21InspectionRecord(FrappeTestCase):
         frappe.db.rollback()
 
     def _pr(self, qty=100, expiry_days=700):
-        src = frappe.get_last_doc("SC Purchase Receipt", filters={"docstatus": 1, "is_return": 0})
+        src = last_pr_source()
         pr = frappe.copy_doc(src)
         pr.posting_date, pr.to_warehouse, pr.qc_required, pr.docstatus = today(), self.store, 1, 0
         pr.items = pr.items[:1]
