@@ -483,6 +483,7 @@ def on_validate(doc, method=None):
         return
     if doc.docstatus != 0 or doc.get("approval_status") not in (PENDING, APPROVED):
         return
+    _guard_reviewer_edit(doc)
     before = doc.get_doc_before_save()
     if not before or _fingerprint(before) == _fingerprint(doc):
         return
@@ -498,6 +499,20 @@ def on_validate(doc, method=None):
              step=steps[0], persist=False)
         doc.flags.f03_renotify = True
     _sync_legacy(doc, persist=False)
+
+
+def _guard_reviewer_edit(doc):
+    """UX-P03: chứng từ đã trình — chỉ người lập sửa (sửa thì trình lại từ bậc 1). Người duyệt không sửa / xóa hộ.
+    Chỉ áp cho thao tác qua giao diện (có request); script, seed, test và hành động duyệt (in_approval) không bị chặn."""
+    if doc.flags.in_approval or not getattr(frappe.local, "request", None) or frappe.session.user == doc.owner:
+        return
+    frappe.throw(_("{0} {1} đã trình duyệt — chỉ người lập được sửa. Người duyệt dùng Duyệt hoặc Từ chối (kèm ý kiến).")
+                 .format(doc_label(doc.doctype), doc.name), frappe.PermissionError, title=_("Đang chờ duyệt"))
+
+
+def on_trash(doc, method=None):
+    if doc.docstatus == 0 and doc.get("approval_status") in (PENDING, APPROVED):
+        _guard_reviewer_edit(doc)
 
 
 def on_update(doc, method=None):

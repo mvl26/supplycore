@@ -29,6 +29,7 @@ import FrameworkContractDetail from '../components/FrameworkContractDetail.vue'
 import DetailViewGeneric from '../components/DetailViewGeneric.vue'
 import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
+import { useAuthStore } from '../stores/auth'
 import { askConfirm } from '../stores/confirm'
 import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today } from '../utils'
 import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel } from '../modules'
@@ -125,6 +126,7 @@ async function load() {
     // Trừ khi đã duyệt 3-tier (approval_stage=Approved) → khoá sửa
     editing.value = doc.value.docstatus === 0
       && !isApprovalLocked(doc.value)
+      && !lockedForReviewer(doc.value)
       && !!schema.value
     // Nếu vừa quay lại từ Tạo mới Link → patch field bằng record vừa tạo
     try {
@@ -347,10 +349,19 @@ const statusBadge = computed(() => {
     return doc.value.sent_to_supplier_at ? { text: 'Đã gửi NCC', cls: 'sc-badge-success' } : { text: 'Đã duyệt — chưa gửi NCC', cls: 'sc-badge-info' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: 'Đã huỷ', cls: 'sc-badge-critical' }
+  // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
+  if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
+  if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info' }
+  if (usesApproval.value && doc.value.approval_status === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
   return { text: 'Nháp', cls: 'sc-badge-neutral' }
 })
 
 // Tài liệu đã qua 3-tier (stage=Approved) thì khoá sửa — chỉ submit hoặc reject
+// UX-P03: chứng từ đang chờ duyệt — người khác (người duyệt) chỉ xem; người lập sửa thì trình lại từ bậc 1 (F03-E4)
+const auth = useAuthStore()
+function lockedForReviewer(d) {
+  return !!d && APPROVAL_DOCTYPES.includes(doctype.value) && d.approval_status === 'Chờ duyệt' && d.owner !== auth.user?.name
+}
 function isApprovalLocked(d) {
   if (!d) return false
   if (d.approval_stage === 'Approved' && (d.docstatus ?? 0) === 0) return true
@@ -694,7 +705,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
           </button>
-          <button v-if="doc.docstatus === 0" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc)" @click="doDeleteDraft" :disabled="saving"
             class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"
             title="Xóa bản nháp chưa duyệt">
             <Icon name="trash-2" :size="14" /> Xóa nháp

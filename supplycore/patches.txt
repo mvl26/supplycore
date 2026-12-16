@@ -69,3 +69,4 @@ supplycore.patches.v0_7.ux07_vn_formats
 supplycore.patches.v0_7.ux08_payment_request_ktt
 supplycore.patches.v0_7.ux09_transfer_request_approval
 supplycore.patches.v0_7.ux10_roles_table_04
+supplycore.patches.v0_7.ux11_pending_payment_requests_ktt

@@ -94,6 +94,9 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
             "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review", "SC Supplier Scorecard", "SC Consumption Norm",
             "SC Transfer Request"):  # UX-R02
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
+    # UX-P03: người duyệt không xóa chứng từ đang chờ duyệt — GỘP với on_trash sẵn có (vd F24-BR04 giữ hồ sơ hủy)
+    _cur = doc_events[_dt].get("on_trash")
+    doc_events[_dt]["on_trash"] = ["supplycore.utils.approval.on_trash"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
 
 # F06-BR01/BR02: vật tư bị thu hồi số lưu hành / GPNK hết hạn — chạy trước bộ máy duyệt; F09-E2: vật tư ngừng sử dụng
 for _dt in ("SC Purchase Order", "SC Material Request"):
@@ -122,7 +125,8 @@ doc_events["SC Purchase Order"]["validate"].insert(1, "supplycore.utils.po_sourc
 doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source.on_po_change",
                                         "on_cancel": ["supplycore.utils.po_source.on_po_change",
                                                       "supplycore.utils.po_dispatch.on_po_cancel"],  # F19: trả dòng đề nghị
-                                        "on_trash": "supplycore.utils.po_dispatch.on_po_trash"})
+                                        "on_trash": ["supplycore.utils.approval.on_trash",  # UX-P03
+                                                     "supplycore.utils.po_dispatch.on_po_trash"]})
 doc_events["SC Purchase Receipt"].update({"on_submit": ["supplycore.utils.po_source.on_pr_change",
                                                         "supplycore.utils.batch_status.after_pr_submit",  # F23
                                                         "supplycore.utils.receipt_docs.on_submit"],  # F20
