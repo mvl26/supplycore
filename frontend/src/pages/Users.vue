@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue'
 import { askConfirm } from '../stores/confirm'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -380,11 +381,11 @@ const tickedRoleInfo = computed(() =>
           <section class="grid grid-cols-2 gap-4 max-w-md">
             <div>
               <label class="sc-label" for="sc-vf">Hiệu lực từ</label>
-              <input id="sc-vf" v-model="scope.valid_from" type="date" class="sc-input" />
+              <DateInput v-model="scope.valid_from" input-class="sc-input" id="sc-vf" />
             </div>
             <div>
               <label class="sc-label" for="sc-vt">Hiệu lực đến</label>
-              <input id="sc-vt" v-model="scope.valid_to" type="date" class="sc-input" />
+              <DateInput v-model="scope.valid_to" input-class="sc-input" id="sc-vt" />
             </div>
             <p class="col-span-2 text-[12px] text-sc-text-muted -mt-2">Dùng cho người thay thế khi nghỉ phép; hết hạn thì phạm vi tự thu hồi.</p>
           </section>

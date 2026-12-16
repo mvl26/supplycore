@@ -84,6 +84,19 @@ def requested_open(pi_name, exclude=None):
                                 (pi_name, OPEN_EXCLUDE, exclude or ""))[0][0])
 
 
+def open_request_names(pi_name, exclude=None):
+    """UX-P04: tên các đề nghị đang mở có hóa đơn này — để ghi chú "Đã nằm trên SC-DNTT-…"."""
+    return frappe.db.sql_list("""SELECT DISTINCT r.name FROM `tabSC Payment Request Invoice` i
+        JOIN `tabSC Payment Request` r ON r.name = i.parent
+        WHERE i.purchase_invoice = %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s
+          AND i.amount_to_pay - i.paid_amount > 0 ORDER BY r.name""", (pi_name, OPEN_EXCLUDE, exclude or ""))
+
+
+def _money(v):
+    """Số tiền theo cách hiển thị ở các ô (không đuôi ,00) — UX-P05."""
+    return frappe.utils.fmt_money(flt(v), precision=0) + " ₫"
+
+
 def advance_available(fc, exclude=None):
     """Tạm ứng còn khấu trừ được của hợp đồng (đã tạm ứng − đã khấu trừ − đang đề nghị khấu trừ)."""
     paid, ded = frappe.db.get_value("Framework Contract", fc, ["sc_advance_paid", "sc_advance_deducted"]) or (0, 0)
@@ -155,15 +168,13 @@ def _validate_invoices(doc):
         if flt(r.amount_to_pay) <= 0:
             frappe.throw(_("Hóa đơn {0}: số đề nghị trả phải > 0").format(r.purchase_invoice))
         if doc.docstatus == 0 and flt(r.amount_to_pay) > flt(r.outstanding) + 0.5:  # BR01
-            frappe.throw(_("Hóa đơn {0}: đề nghị {1} > còn nợ {2}").format(
-                r.purchase_invoice, frappe.format(r.amount_to_pay, {"fieldtype": "Currency"}),
-                frappe.format(r.outstanding, {"fieldtype": "Currency"})), title=_("F34-BR01"))
+            frappe.throw(_("Dòng {0} – hóa đơn {1}: đề nghị {2} vượt số còn nợ {3}").format(
+                r.idx, r.invoice_no or r.purchase_invoice, _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR01"))
         other = requested_open(r.purchase_invoice, doc.name)
         if doc.docstatus == 0 and flt(r.amount_to_pay) + other > flt(r.outstanding) + 0.5:  # BR02, AC01
-            frappe.throw(_("Hóa đơn {0} đã có đề nghị đang mở {1}; thêm {2} vượt số còn nợ {3}").format(
-                r.purchase_invoice, frappe.format(other, {"fieldtype": "Currency"}),
-                frappe.format(r.amount_to_pay, {"fieldtype": "Currency"}), frappe.format(r.outstanding, {"fieldtype": "Currency"})),
-                title=_("F34-BR02"))
+            frappe.throw(_("Dòng {0} – hóa đơn {1}: đã có {2} trên đề nghị đang mở ({3}); thêm {4} sẽ vượt số còn nợ {5}").format(
+                r.idx, r.invoice_no or r.purchase_invoice, _money(other), ", ".join(open_request_names(r.purchase_invoice, doc.name)),
+                _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR02"))
         if flt(r.advance_deduct) < 0 or flt(r.advance_deduct) > flt(r.amount_to_pay):
             frappe.throw(_("Hóa đơn {0}: khấu trừ tạm ứng không hợp lệ").format(r.purchase_invoice))
     ded = sum(flt(r.advance_deduct) for r in doc.invoices)
@@ -356,6 +367,7 @@ def schedule(supplier=None, until=None):
     for r in rows:
         r.requested = requested_open(r.name)
         r.available = max(0, flt(r.outstanding_amount) - r.requested)
+        r.open_requests = open_request_names(r.name) if r.requested else []
         r.blockers = blockers(r.name)
         if r.has_bank and not cint(r.bank_verified):
             r.blockers.append(_("TK ngân hàng NCC chưa được KT xác nhận"))

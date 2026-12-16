@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getList, count, VOUCHER_IO_DOCTYPES as VIO_LIST } from '../api'
@@ -383,25 +384,23 @@ onMounted(() => {
             {{ p.label }} <span class="italic">(dải lọc giữa)</span>
           </label>
           <div class="flex items-center gap-1">
-            <input type="date"
-              :value="(columnFilters[pairKey(p)] && columnFilters[pairKey(p)].from) || ''"
-              @change="e => {
+            <DateInput :model-value="(columnFilters[pairKey(p)] && columnFilters[pairKey(p)].from) || ''"
+              @update:model-value="v => {
                 const k = pairKey(p);
                 const cur = typeof columnFilters[k] === 'object' ? columnFilters[k] : {};
-                columnFilters[k] = { from: e.target.value, to: cur.to || '' };
+                columnFilters[k] = { from: v, to: cur.to || '' };
                 onFilterInput();
               }"
-              class="sc-input py-1 text-xs flex-1" title="Từ ngày" />
+              input-class="sc-input py-1 text-xs flex-1" aria-label="Từ ngày" />
             <span class="text-sc-text-muted text-xs"><Icon name="arrow-right" :size="14" /></span>
-            <input type="date"
-              :value="(columnFilters[pairKey(p)] && columnFilters[pairKey(p)].to) || ''"
-              @change="e => {
+            <DateInput :model-value="(columnFilters[pairKey(p)] && columnFilters[pairKey(p)].to) || ''"
+              @update:model-value="v => {
                 const k = pairKey(p);
                 const cur = typeof columnFilters[k] === 'object' ? columnFilters[k] : {};
-                columnFilters[k] = { from: cur.from || '', to: e.target.value };
+                columnFilters[k] = { from: cur.from || '', to: v };
                 onFilterInput();
               }"
-              class="sc-input py-1 text-xs flex-1" title="Đến ngày" />
+              input-class="sc-input py-1 text-xs flex-1" aria-label="Đến ngày" />
           </div>
         </div>
 
@@ -411,23 +410,21 @@ onMounted(() => {
             <!-- Cột date/datetime đơn lẻ: 2 input chọn ngày (từ / đến) -->
             <template v-if="c.type === 'date' || c.type === 'datetime'">
               <div class="flex items-center gap-1">
-                <input type="date"
-                  :value="(columnFilters[c.key] && columnFilters[c.key].from) || ''"
-                  @change="e => {
+                <DateInput :model-value="(columnFilters[c.key] && columnFilters[c.key].from) || ''"
+              @update:model-value="v => {
                     const cur = typeof columnFilters[c.key] === 'object' ? columnFilters[c.key] : {};
-                    columnFilters[c.key] = { from: e.target.value, to: cur.to || '' };
+                    columnFilters[c.key] = { from: v, to: cur.to || '' };
                     onFilterInput();
                   }"
-                  class="sc-input py-1 text-xs flex-1" title="Từ ngày" />
+              input-class="sc-input py-1 text-xs flex-1" aria-label="Từ ngày" />
                 <span class="text-sc-text-muted text-xs"><Icon name="arrow-right" :size="14" /></span>
-                <input type="date"
-                  :value="(columnFilters[c.key] && columnFilters[c.key].to) || ''"
-                  @change="e => {
+                <DateInput :model-value="(columnFilters[c.key] && columnFilters[c.key].to) || ''"
+              @update:model-value="v => {
                     const cur = typeof columnFilters[c.key] === 'object' ? columnFilters[c.key] : {};
-                    columnFilters[c.key] = { from: cur.from || '', to: e.target.value };
+                    columnFilters[c.key] = { from: cur.from || '', to: v };
                     onFilterInput();
                   }"
-                  class="sc-input py-1 text-xs flex-1" title="Đến ngày" />
+              input-class="sc-input py-1 text-xs flex-1" aria-label="Đến ngày" />
               </div>
             </template>
             <!-- Cột check (boolean): dropdown 3 trạng thái -->

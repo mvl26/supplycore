@@ -609,9 +609,10 @@ export const FORM_SCHEMAS = {
         { name: 'bank_verified', label: 'Đã được kế toán xác nhận', type: 'Check', readonly: true },
       ]},
       { title: 'Số tiền', fields: [
-        { name: 'total', label: 'Tổng đề nghị', type: 'Currency', readonly: true },
-        { name: 'advance_deducted', label: 'Khấu trừ tạm ứng', type: 'Currency', readonly: true },
-        { name: 'net_total', label: 'Số tiền chi', type: 'Currency', readonly: true },
+        { name: 'total', label: 'Tổng đề nghị', type: 'Currency', readonly: true, sumOf: { table: 'invoices', field: 'amount_to_pay' } },
+        { name: 'advance_deducted', label: 'Khấu trừ tạm ứng', type: 'Currency', readonly: true, sumOf: { table: 'invoices', field: 'advance_deduct' } },
+        { name: 'net_total', label: 'Số tiền chi', type: 'Currency', readonly: true,
+          sumOf: { table: 'invoices', field: 'amount_to_pay', minus: 'advance_deduct' } },
         { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true },
         { name: 'payment_entry', label: 'Phiếu chi gần nhất', type: 'Link', linkTo: 'SC Payment Entry', readonly: true },
       ]},
@@ -1566,7 +1567,8 @@ export const FORM_SCHEMAS = {
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
         { name: 'total_amount', label: 'Tổng giá trị (giá vốn)', type: 'Currency', readonly: true },
       ]},
-      { title: 'Thực hiện hủy (sau khi duyệt)', fields: [
+      // UX-P09: chỉ hiện khi đề nghị đã được duyệt (hoặc đã có dữ liệu thực hiện)
+      { title: 'Thực hiện hủy (sau khi duyệt)', dependsOn: "eval:doc.approval_status==='Đã duyệt' || doc.docstatus===1 || !!doc.disposal_date", fields: [
         { name: 'council', label: 'Hội đồng hủy', type: 'Link', linkTo: 'SC Council' },
         { name: 'disposal_date', label: 'Ngày hủy', type: 'Date' },
         { name: 'disposal_location', label: 'Địa điểm hủy', type: 'Data' },

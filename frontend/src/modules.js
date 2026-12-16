@@ -133,6 +133,9 @@ const FIELD_STATUS_LABEL = {
   overall_status: { Pending: 'Chờ KCS' },  // SC Quality Inspection
   approval_stage: { Pending: 'Chờ phê duyệt' },
   return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },
+  // UX-P08: đối chiếu 3 bên (đơn mua – phiếu nhập – hóa đơn)
+  three_way_match_status: { Pending: 'Chờ đối chiếu', Match: 'Khớp', Mismatch: 'Lệch', 'Force Approved': 'Duyệt bỏ qua lệch',
+                            'Not Applicable': 'Không áp dụng' },
 }
 
 // U-04: giá trị chọn tiếng Anh còn lộ ra ở danh sách / trang xem
@@ -490,16 +493,16 @@ export const DT = {
     listColumns: [
       { key: 'name', label: 'Mã PI', mono: true },
       { key: 'invoice_date', label: 'Ngày HD', type: 'date' },
-      { key: 'supplier', label: 'NCC' },
-      { key: 'purchase_receipt', label: 'PR', mono: true },
+      { key: 'supplier_name', label: 'NCC' },  // UX-P08: tên NCC thay cho mã
+      { key: 'purchase_receipt', label: 'Phiếu nhập', mono: true },
       { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right' },
       { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right' },
-      { key: 'three_way_match_status', label: '3-way', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'three_way_match_status', label: 'Đối chiếu 3 bên', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'invoice_date', 'supplier', 'purchase_receipt', 'grand_total',
+    listFields: ['name', 'invoice_date', 'supplier', 'supplier_name', 'purchase_receipt', 'grand_total',
                   'outstanding_amount', 'three_way_match_status', 'payment_hold',
                   'status', 'docstatus', 'approval_status'],
   },

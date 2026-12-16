@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue'
 // F27 — Báo cáo kho: R-01 Thẻ kho, R-02 Nhập xuất tồn, R-03 Sử dụng theo khoa, R-04 Tồn theo hạn dùng. In PF-07 / PF-17, Excel.
 import { ref, reactive, computed, onMounted } from 'vue'
 import { call, getList } from '../api'
@@ -79,8 +80,8 @@ const totals = computed(() => {
         :class="tab === t[0] ? 'bg-sc-royal text-white border-sc-royal' : 'bg-white'" @click="switchTab(t[0])">{{ t[1] }}</button>
     </div>
     <div class="sc-card p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end text-sm">
-      <label v-if="tab !== 'expiry'">Từ ngày<input v-model="f.from_date" type="date" class="sc-input" /></label>
-      <label v-if="tab !== 'expiry'">Đến ngày<input v-model="f.to_date" type="date" class="sc-input" /></label>
+      <label v-if="tab !== 'expiry'">Từ ngày<DateInput v-model="f.from_date" input-class="sc-input" /></label>
+      <label v-if="tab !== 'expiry'">Đến ngày<DateInput v-model="f.to_date" input-class="sc-input" /></label>
       <label v-if="tab !== 'dept'">Kho<select v-model="f.warehouse" class="sc-input"><option value="">Tất cả</option>
         <option v-for="w in warehouses" :key="w.name" :value="w.name">{{ w.name }}</option></select></label>
       <label v-if="tab === 'card'" class="md:col-span-2">Vật tư<select v-model="f.item" class="sc-input"><option value="">— Chọn —</option>

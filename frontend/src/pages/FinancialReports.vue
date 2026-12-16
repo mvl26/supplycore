@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { call, getList } from '../api'
@@ -217,7 +218,7 @@ onMounted(loadSuggestions)
       </div>
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Tại ngày</label>
-        <input v-model="filters.as_of_date" type="date" class="sc-input" />
+        <DateInput v-model="filters.as_of_date" input-class="sc-input" />
       </div>
     </div>
     <div v-else-if="active === 'ap_aging'" class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -232,17 +233,17 @@ onMounted(loadSuggestions)
       </div>
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Tại ngày</label>
-        <input v-model="filters.as_of_date" type="date" class="sc-input" />
+        <DateInput v-model="filters.as_of_date" input-class="sc-input" />
       </div>
     </div>
     <div v-else-if="active === 'period'" class="grid grid-cols-1 md:grid-cols-4 gap-3">
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Từ ngày <span class="text-red-500">*</span></label>
-        <input v-model="filters.from_date" type="date" class="sc-input" />
+        <DateInput v-model="filters.from_date" input-class="sc-input" />
       </div>
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Đến ngày <span class="text-red-500">*</span></label>
-        <input v-model="filters.to_date" type="date" class="sc-input" />
+        <DateInput v-model="filters.to_date" input-class="sc-input" />
       </div>
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Nhóm vật tư</label>
@@ -259,11 +260,11 @@ onMounted(loadSuggestions)
     <div v-else-if="active === 'bhyt'" class="grid grid-cols-1 md:grid-cols-4 gap-3">
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Từ ngày <span class="text-red-500">*</span></label>
-        <input v-model="filters.from_date" type="date" class="sc-input" />
+        <DateInput v-model="filters.from_date" input-class="sc-input" />
       </div>
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Đến ngày <span class="text-red-500">*</span></label>
-        <input v-model="filters.to_date" type="date" class="sc-input" />
+        <DateInput v-model="filters.to_date" input-class="sc-input" />
       </div>
       <div>
         <label class="text-xs text-sc-text-muted block mb-1">Khoa phòng</label>

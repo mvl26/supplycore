@@ -101,8 +101,12 @@ def search_framework_contract(q=None, limit=20):
 @frappe.whitelist()
 def get_doc(doctype, name):
     """Get full doc + child tables."""
+    # UX-P06: một câu báo thống nhất, không lộ tên kỹ thuật (SPA ghép tên chứng từ tiếng Việt)
+    if not frappe.db.exists(doctype, name):
+        frappe.throw(_("Không tìm thấy chứng từ {0} (có thể đã bị xóa).").format(name), frappe.DoesNotExistError)
     if not frappe.has_permission(doctype, "read", doc=name):
-        frappe.throw(_("Không có quyền đọc {0} {1}").format(doctype, name), frappe.PermissionError)
+        frappe.throw(_("Chứng từ {0} nằm ngoài phạm vi kho/khoa được giao cho anh/chị. Liên hệ quản trị viên nếu cần xem.")
+                     .format(name), frappe.PermissionError)
     out = frappe.get_doc(doctype, name).as_dict()
     if doctype == "SC Receiving Inspection Record":  # UX-T01: SPA biết khi nào Chủ tịch được ký
         from supplycore.utils.inspection_record import min_members

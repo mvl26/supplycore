@@ -168,6 +168,26 @@ function applyDerives(next, name, value) {
   }
 }
 
+// UX-P05: trường đầu phiếu tính từ bảng con ngay trên máy (vd Tổng đề nghị = Σ Đề nghị trả); server vẫn tính lại khi lưu.
+//   field.sumOf = { table: 'invoices', field: 'amount_to_pay', minus?: 'advance_deduct' }
+watch(() => {
+  const s = schema.value, d = doc.value
+  if (!s || !d) return null
+  const out = {}
+  for (const sec of s.sections || []) for (const f of sec.fields || []) {
+    if (!f.sumOf) continue
+    const rows = d[f.sumOf.table] || []
+    if (!rows.length) continue  // vd đề nghị Tạm ứng không có dòng hóa đơn — giữ số server tính
+    out[f.name] = rows.reduce((a, r) => a + Number(r[f.sumOf.field] || 0) - (f.sumOf.minus ? Number(r[f.sumOf.minus] || 0) : 0), 0)
+  }
+  return JSON.stringify(out)
+}, (j) => {
+  if (!j) return
+  const vals = JSON.parse(j)
+  const changed = Object.entries(vals).filter(([k, v]) => Number(doc.value[k] || 0) !== v)
+  if (changed.length) emit('update:modelValue', { ...doc.value, ...Object.fromEntries(changed) })
+})
+
 function updateField(name, value) {
   const next = { ...doc.value, [name]: value }
   applyDerives(next, name, value)

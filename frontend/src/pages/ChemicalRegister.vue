@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue'
 // F37 — R-11 Sổ theo dõi hóa chất (nhập, xuất, tồn theo hóa chất, CAS, kho — cùng nguồn với R-02) và R-12 Tồn trữ so với ngưỡng.
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -47,8 +48,8 @@ onMounted(loadReg)
 
     <template v-if="tab === 'r11'">
       <div class="sc-card p-4 flex flex-wrap items-end gap-3">
-        <label class="text-xs">Từ ngày<input v-model="from" type="date" class="sc-input block mt-1" /></label>
-        <label class="text-xs">Đến ngày<input v-model="to" type="date" class="sc-input block mt-1" /></label>
+        <label class="text-xs">Từ ngày<DateInput v-model="from" input-class="sc-input block mt-1" /></label>
+        <label class="text-xs">Đến ngày<DateInput v-model="to" input-class="sc-input block mt-1" /></label>
         <label class="text-xs w-64">Kho<LinkAutocomplete v-model="wh" link-to="SC Warehouse" class="mt-1" /></label>
         <div class="flex-1"></div>
         <label class="text-sm flex items-center gap-1"><input v-model="view" type="radio" value="item" /> Theo hóa chất, kho</label>

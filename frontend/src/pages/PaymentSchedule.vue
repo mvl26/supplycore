@@ -86,14 +86,21 @@ onMounted(load)
           <th class="text-right">Còn nợ</th><th class="text-right">Đã đề nghị</th><th class="text-right pr-3">Còn đề nghị được</th><th>Ghi chú</th></tr></thead>
         <tbody>
           <tr v-for="r in g.rows" :key="r.name" class="border-t border-sc-border" :class="r.blockers.length ? 'opacity-70' : ''">
-            <td class="p-2"><input type="checkbox" v-model="picked[r.name]" :disabled="!!r.blockers.length || r.available <= 0" :aria-label="`Chọn ${r.name}`" /></td>
+            <td class="p-2"><input type="checkbox" v-model="picked[r.name]" :disabled="!!r.blockers.length || r.available <= 0" :aria-label="`Chọn ${r.name}`"
+              :title="r.blockers.length ? r.blockers.join('; ') : r.available <= 0 ? `Đã nằm trên ${(r.open_requests || []).join(', ')}` : ''" /></td>
             <td><a class="text-sc-royal hover:underline" @click="router.push(`/doc/SC Purchase Invoice/${r.name}`)">{{ r.supplier_invoice_no || r.name }}</a></td>
             <td>{{ fmtDate(r.invoice_date) }}</td>
             <td :class="bucketOf(r).cls">{{ fmtDate(r.due_date) }} <span class="text-[11px]">({{ r.days_left < 0 ? `quá ${-r.days_left} ngày` : `còn ${r.days_left} ngày` }})</span></td>
             <td class="text-right font-mono">{{ fmtNumber(Math.round(r.outstanding_amount)) }}</td>
             <td class="text-right font-mono text-sc-text-muted">{{ r.requested ? fmtNumber(Math.round(r.requested)) : '—' }}</td>
             <td class="text-right font-mono pr-3">{{ fmtNumber(Math.round(r.available)) }}</td>
-            <td class="text-xs text-red-700">{{ r.blockers.join('; ') }}</td>
+            <td class="text-xs">
+              <span v-if="r.blockers.length" class="text-red-700">{{ r.blockers.join('; ') }}</span>
+              <!-- UX-P04: vì sao ô chọn bị khóa -->
+              <span v-else-if="r.available <= 0 && r.open_requests?.length" class="text-sc-text-muted">Đã đề nghị đủ —
+                <a v-for="(n, i) in r.open_requests" :key="n" class="text-sc-royal hover:underline" @click="router.push(`/doc/SC Payment Request/${n}`)">{{ n }}{{ i < r.open_requests.length - 1 ? ', ' : '' }}</a></span>
+              <span v-else-if="r.open_requests?.length" class="text-sc-text-muted">Đang đề nghị một phần: {{ r.open_requests.join(', ') }}</span>
+            </td>
           </tr>
         </tbody>
       </table>

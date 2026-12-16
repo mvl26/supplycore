@@ -161,6 +161,16 @@ const DOCTYPE_LABEL = {
   'SC Council': 'Hội đồng', 'SC Approval Rule': 'Quy tắc duyệt', 'SC Approval Delegation': 'Ủy quyền duyệt',
 }
 
+// UX-P06: thay tên kỹ thuật "SC Xxx" trong câu báo của máy chủ bằng tên tiếng Việt (tên dài thay trước)
+let _dtKeys = null
+export function humanizeDoctypes(txt) {
+  if (!txt) return txt
+  _dtKeys = _dtKeys || Object.keys(DOCTYPE_LABEL).filter(k => /^SC /.test(k)).sort((a, b) => b.length - a.length)
+  let out = String(txt)
+  for (const k of _dtKeys) if (out.includes(k)) out = out.split(k).join(DOCTYPE_LABEL[k])
+  return out
+}
+
 export function doctypeLabel(dt) {
   if (!dt) return ''
   return DOCTYPE_LABEL[dt] || dt.replace(/^SC /, '')

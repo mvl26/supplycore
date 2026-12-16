@@ -1,4 +1,5 @@
 <script setup>
+import DateInput from '../components/DateInput.vue'
 // F07 — Xuất danh mục BHYT (04/DM, 06/DM): Kiểm tra → còn lỗi thì liệt kê, không cho xuất (BR03) → Xuất Excel.
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -44,7 +45,7 @@ function reset() { result.value = null }
       </label>
       <label class="text-sm">
         <span class="block text-sc-text-muted mb-1">Ngày hiệu lực</span>
-        <input v-model="onDate" type="date" class="sc-input" @change="reset" />
+        <DateInput v-model="onDate" input-class="sc-input" @update:model-value="reset" />
       </label>
       <button class="sc-btn-secondary text-sm" :disabled="busy" @click="check"><Icon name="check" :size="14" /> Kiểm tra</button>
       <button class="sc-btn-primary text-sm" :disabled="!canExport" @click="exportXlsx"

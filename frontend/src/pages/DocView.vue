@@ -52,6 +52,7 @@ const isNew = computed(() => name.value === 'new')
 
 const doc = ref(null)
 const loading = ref(false)
+const loadError = ref('')  // UX-P06: hiện ngay trong khung thay cho "Không tìm thấy SC …"
 const saving = ref(false)
 const editing = ref(false)
 // L16: theo dõi thay đổi chưa lưu — chỉ hiện "Gửi duyệt" khi đã Lưu (sạch).
@@ -100,6 +101,7 @@ async function load() {
     return
   }
   loading.value = true
+  loadError.value = ''
   try {
     doc.value = await getDoc(doctype.value, name.value)
     // QC nháp (docstatus 0) chưa có dòng tiêu chí → seed sẵn 5 dòng mẫu trống để KCS điền.
@@ -140,7 +142,7 @@ async function load() {
     } catch (e) {}
     await markClean()
   } catch (e) {
-    toast.error(`Không tải được: ${e.message}`)
+    loadError.value = e.message || ''
     doc.value = null
   } finally {
     loading.value = false
@@ -671,7 +673,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
   </div>
   <div v-else-if="loading" class="sc-card p-10 text-center text-sc-text-muted">Đang tải...</div>
   <div v-else-if="!doc" class="sc-card p-10 text-center text-sc-text-muted">
-    Không tìm thấy {{ doctype }} {{ name }}
+    <div class="font-medium text-sc-text mb-1">{{ cfg.label }} {{ name }}</div>
+    {{ loadError || 'Không tìm thấy chứng từ này.' }}
   </div>
   <div v-else>
     <PageHeader

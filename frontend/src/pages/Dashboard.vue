@@ -45,6 +45,9 @@ const pdfData = ref(null)
 // Persona drives default widget set + quick actions. Manual roleView override
 // (the dropdown) still wins if set — used for ad-hoc comparison views.
 const persona = computed(() => access.activePersona)
+// UX-P07: persona "admin" gồm cả Giám đốc — chỉ ghi "Quản trị Hệ thống" khi thật sự có vai trò quản trị
+const myRoleLabel = computed(() => (persona.value?.id === 'admin' && !(auth.user.roles || []).includes('System Manager'))
+  ? roleLabel(auth.primaryRole) : (persona.value?.name || roleLabel(persona.value?.role)))
 const quickActions = computed(() => PERSONA_QUICK_ACTIONS[persona.value?.id] || [])
 
 // Legacy Frappe-role → widget map kept for the manual override dropdown.
@@ -71,7 +74,8 @@ const HERO_KPIS = ['stock_value', 'expiring_soon', 'pending_pos', 'contract_expi
 const heroKpis = computed(() => HERO_KPIS.filter(showKpi))
 const greeting = computed(() => {
   const h = new Date().getHours()
-  const name = (auth.user.full_name || auth.user.name || '').trim().split(/\s+/).pop()
+  // UX-P07: dùng họ tên đầy đủ (bỏ phần trong ngoặc) — lấy chữ cuối làm "(UX)", "trưởng" với tài khoản chức danh
+  const name = (auth.user.full_name || auth.user.name || '').replace(/\([^)]*\)/g, '').trim()
   return `${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}${name ? ', ' + name : ''}`
 })
 const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -231,7 +235,7 @@ function exportTrend() {
       <div class="sc-hero-filters flex flex-wrap items-center gap-2">
       <select v-model="roleView" @change="load(1)"
         class="sc-input max-w-[220px] text-sm" title="Lọc widget theo vai trò">
-        <option value="">Theo vai trò của tôi ({{ persona.name || roleLabel(persona.role) }})</option>
+        <option value="">Theo vai trò của tôi ({{ myRoleLabel }})</option>
         <option value="SupplyCore Executive">Xem đầy đủ (Giám đốc)</option>
         <option value="SupplyCore Manager">Vai trò Quản lý</option>
         <option value="SupplyCore Accountant">Vai trò Kế toán</option>

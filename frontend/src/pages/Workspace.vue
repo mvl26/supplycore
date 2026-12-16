@@ -59,7 +59,8 @@ watch(() => [route.params.ws, access.loaded], load, { immediate: true })
 
 const recentCols = computed(() => {
   const all = (DT[recentDt.value]?.listColumns || []).filter(c => c.key !== 'name')
-  const status = all.find(c => c.type === 'badge')
+  // UX-P08: ưu tiên cột Trạng thái (không lấy cột badge đầu tiên, vd "3-way")
+  const status = all.find(c => c.key === 'status') || all.find(c => c.type === 'badge')
   const cols = all.filter(c => c !== status).slice(0, status ? 3 : 4)
   return status ? [...cols, status] : cols
 })
@@ -146,7 +147,7 @@ const openDoc = (name) => router.push(`/doc/${encodeURIComponent(recentDt.value)
             <tr v-for="r in recent" :key="r.name" class="cursor-pointer" @click="openDoc(r.name)">
               <td class="font-mono text-[12.5px]">{{ r.name }}</td>
               <td v-for="c in recentCols" :key="c.key" :class="{ 'text-right tabular-nums': c.align === 'right', 'font-mono text-[12.5px]': c.mono }">
-                <span v-if="c.type === 'badge'" :class="pillClass(r[c.key])">{{ statusLabel(r[c.key]) }}</span>
+                <span v-if="c.type === 'badge'" :class="pillClass(r[c.key])">{{ statusLabel(r[c.key], c.key) }}</span>
                 <template v-else>{{ fmt(r[c.key], c) }}</template>
               </td>
               <td class="text-sc-text-muted text-[12.5px] whitespace-nowrap">{{ fmtDateTime(r.modified) }}</td>
