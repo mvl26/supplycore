@@ -9,8 +9,11 @@ from frappe.utils import flt, today
 class SCDispensingRequest(Document):
 
     def validate(self):
-        if self.purpose == "Patient-Specific" and not self.patient:
-            frappe.throw(_("Mục đích Patient-Specific phải gắn bệnh nhân"))
+        # F31-BR01 / UX-B02: chỉ lưu mã lượt khám, không lưu thông tin nhận dạng người bệnh
+        if self.encounter_id:
+            self.encounter_id = self.encounter_id.strip()
+        if self.purpose == "Patient-Specific" and not (self.encounter_id or self.patient):
+            frappe.throw(_("Cấp theo người bệnh phải nhập Mã lượt khám (HIS)"))
         for r in self.items:
             if not r.approved_qty:
                 r.approved_qty = r.requested_qty
@@ -216,7 +219,7 @@ class SCDispensingRequest(Document):
             "request_date": str(self.request_date) if self.request_date else "",
             "department": self.department,
             "from_warehouse": self.from_warehouse,
-            "patient": self.patient,
+            "encounter_id": self.encounter_id,
             "requested_by": self.requested_by,
             "purpose": self.purpose,
             "items": [{
@@ -257,15 +260,16 @@ class SCDispensingRequest(Document):
     @frappe.whitelist()
     def make_patient_dispensing(self):
         """Tạo SC Patient Dispensing draft (chỉ khi purpose=Patient-Specific)."""
-        if self.purpose != "Patient-Specific" or not self.patient:
-            frappe.throw(_("Chỉ áp dụng cho DR Patient-Specific gắn bệnh nhân"))
+        if self.purpose != "Patient-Specific" or not (self.encounter_id or self.patient):
+            frappe.throw(_("Chỉ áp dụng cho phiếu cấp theo người bệnh có mã lượt khám"))
         if self.patient_dispensing:
             frappe.throw(_("DR đã có Patient Dispensing: {0}").format(self.patient_dispensing))
         if not self.stock_entry:
             frappe.throw(_("Tạo Stock Entry trước"))
 
         pd = frappe.new_doc("SC Patient Dispensing")
-        pd.patient = self.patient
+        pd.encounter_id = self.encounter_id
+        pd.patient = self.patient if not self.encounter_id else None
         pd.dispensing_date = today()
         pd.dispensing_request = self.name
         pd.stock_entry = self.stock_entry

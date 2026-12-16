@@ -9,6 +9,7 @@
   "warehouse",
   "department",
   "patient",
+  "encounter_id",
   "column_break_1",
   "voucher_type",
   "voucher_no",
@@ -58,8 +59,18 @@
    "fieldname": "patient",
    "fieldtype": "Link",
    "options": "SC Patient",
-   "label": "Bệnh nhân",
-   "depends_on": "eval:doc.location_type=='Patient'"
+   "label": "Bệnh nhân (dữ liệu cũ)",
+   "depends_on": "eval:doc.location_type=='Patient'",
+   "hidden": 1,
+   "reqd": 0,
+   "read_only": 1
+  },
+  {
+   "fieldname": "encounter_id",
+   "fieldtype": "Data",
+   "label": "Mã lượt khám",
+   "in_list_view": 1,
+   "read_only": 1
   },
   {
    "fieldname": "column_break_1",

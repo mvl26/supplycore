@@ -14,6 +14,7 @@
   "column_break_1",
   "department",
   "patient",
+  "encounter_id",
   "requested_by",
   "section_warehouse",
   "from_warehouse",
@@ -78,9 +79,19 @@
    "fieldname": "patient",
    "fieldtype": "Link",
    "options": "SC Patient",
-   "label": "Bệnh nhân",
+   "label": "Bệnh nhân (dữ liệu cũ)",
    "depends_on": "eval:doc.purpose=='Patient-Specific'",
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "hidden": 1,
+   "reqd": 0,
+   "read_only": 1
+  },
+  {
+   "fieldname": "encounter_id",
+   "fieldtype": "Data",
+   "label": "Mã lượt khám (HIS)",
+   "depends_on": "eval:doc.purpose=='Patient-Specific'",
+   "description": "Chỉ lưu mã lượt khám; không lưu họ tên, ngày sinh, số thẻ BHYT (F31-BR01)"
   },
   {
    "fieldname": "requested_by",

@@ -9,6 +9,11 @@ from frappe.utils import flt
 class SCPatientDispensing(Document):
 
     def validate(self):
+        # F31-BR01 / UX-B02: định danh bằng mã lượt khám; trường patient chỉ còn cho dữ liệu cũ
+        if self.encounter_id:
+            self.encounter_id = self.encounter_id.strip()
+        if not (self.encounter_id or self.patient):
+            frappe.throw(_("Nhập Mã lượt khám (HIS)"))
         self._enforce_no_blocked_batch()
         self._enforce_no_negative_stock()
         self._calculate_bhyt()
@@ -71,7 +76,7 @@ class SCPatientDispensing(Document):
                 voucher_no=self.name, voucher_detail_no=r.name,
                 batch=r.batch,
                 posting_date=self.dispensing_date,
-                remarks=f"Cấp phát BN {self.patient}",
+                remarks=f"Cấp phát lượt khám {self.encounter_id or self.name}",
             )
 
     def _reverse_stock_ledger(self):
@@ -199,6 +204,8 @@ class SCPDItem(Document):
 
 @frappe.whitelist()
 def lookup_patient_by_bhyt(card_no: str) -> dict:
+    # F31-BR01: SupplyCore không tra người bệnh theo số thẻ BHYT nữa — tra trên HIS
+    frappe.throw(_("SupplyCore không lưu thông tin người bệnh; tra cứu theo số thẻ BHYT trên HIS."))
     """UC-22 step 2: search SC Patient by bhyt_card_no LIKE."""
     if not card_no:
         return {"patients": []}

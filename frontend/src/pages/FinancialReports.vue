@@ -463,7 +463,7 @@ onMounted(loadSuggestions)
             <tr>
               <th>Nhóm BHYT</th><th>Khoa</th>
               <th class="text-right">Số PD</th>
-              <th class="text-right">Số BN</th>
+              <th class="text-right">Số lượt khám</th>
               <th class="text-right">Tổng SL</th>
               <th class="text-right">Tổng CP</th>
               <th class="text-right">BHYT trả</th>

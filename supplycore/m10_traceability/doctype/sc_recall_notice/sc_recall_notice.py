@@ -116,7 +116,7 @@ class SCRecallNotice(Document):
 
         # 2. Đã cấp phát cho BN qua SC Patient Dispensing
         patient_dispensings = frappe.db.sql("""
-            SELECT pd.name AS pd_name, pd.patient, pd.dispensing_date,
+            SELECT pd.name AS pd_name, pd.encounter_id, pd.dispensing_date,
                    pd.ward, pdi.qty
             FROM `tabSC PD Item` pdi
             JOIN `tabSC Patient Dispensing` pd ON pd.name = pdi.parent
@@ -125,7 +125,7 @@ class SCRecallNotice(Document):
         for pd in patient_dispensings:
             self.append("affected_items", {
                 "location_type": "Patient",
-                "patient": pd.patient,
+                "encounter_id": pd.encounter_id,
                 "department": pd.ward,
                 "voucher_type": "SC Patient Dispensing",
                 "voucher_no": pd.pd_name,
@@ -327,7 +327,7 @@ class SCRecallNotice(Document):
         start_date = start_date or frappe.utils.add_days(frappe.utils.today(), -90)
         end_date = end_date or frappe.utils.today()
         rows = frappe.db.sql("""
-            SELECT pd.name AS pd, pd.dispensing_date, pd.patient, pd.ward,
+            SELECT pd.name AS pd, pd.dispensing_date, pd.encounter_id, pd.ward,
                    pdi.batch, pdi.item, pdi.qty,
                    CASE WHEN pdi.batch IS NOT NULL THEN 1 ELSE 0 END AS has_batch_link
             FROM `tabSC PD Item` pdi
