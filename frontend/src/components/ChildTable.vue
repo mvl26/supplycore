@@ -328,7 +328,8 @@ function loadIntoGrid() {
 <template>
   <div>
     <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
-      <h4 class="font-medium text-sc-navy text-sm">{{ schema.label }} ({{ rows.length }})</h4>
+      <div><h4 class="font-medium text-sc-navy text-sm">{{ schema.label }} ({{ rows.length }})</h4>
+        <p v-if="schema.hint && !readonly" class="text-xs text-sc-text-muted">{{ schema.hint }}</p></div>
       <div v-if="!readonly" class="flex items-center gap-2 flex-wrap">
         <button v-for="(act, i) in (schema.bulkActions || [])" :key="i"
           @click="applyBulk(act)" type="button"

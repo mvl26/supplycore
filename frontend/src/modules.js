@@ -1,3 +1,4 @@
+import { doctypeLabel, roleLabel } from './i18n'
 // 11 modules + DocType registry với column/field schema riêng
 
 export const MODULES = [
@@ -136,6 +137,23 @@ const FIELD_STATUS_LABEL = {
   approval_stage: { Pending: 'Chờ phê duyệt' },
   return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },
   // UX-P08: đối chiếu 3 bên (đơn mua – phiếu nhập – hóa đơn)
+  // UX-V8-03: loại cảnh báo hiện tiếng Việt thay mã kỹ thuật
+  alert_type: {
+    low_stock: 'Dưới tồn an toàn', expiring_batch: 'Lô sắp hết hạn', contract_expiring: 'HĐ sắp hết hạn', contract_expiry: 'HĐ sắp hết hạn',
+    fc_remaining_low: 'HĐ khung sắp hết số lượng', overdue_payment: 'Quá hạn thanh toán', qc_pending: 'Chờ kiểm nhập',
+    recall_outstanding: 'Thu hồi chưa xử lý', env_missed_reading: 'Bỏ đo nhiệt độ', env_out_of_range: 'Nhiệt độ/độ ẩm vượt ngưỡng',
+    po_emergency_unsourced: 'Mua khẩn cấp chưa có nguồn', transfer_unconfirmed: 'Chuyển kho chưa xác nhận nhận',
+    receipt_doc_missing: 'Thiếu chứng từ nhận hàng', transfer_discrepancy: 'Chuyển kho lệch số lượng',
+    supplier_review_due: 'Đến hạn đánh giá NCC', norm_exceeded: 'Vượt định mức tiêu hao', invoice_due: 'Hóa đơn đến hạn trả',
+    import_license_expiring: 'Giấy phép nhập khẩu sắp hết hạn', his_mapping_error: 'Lỗi ánh xạ HIS',
+    bhyt_code_expiring: 'Mã BHYT sắp hết hiệu lực', supplier_suspend_proposed: 'Đề xuất tạm ngừng NCC',
+    supplier_recon_diff: 'Lệch đối chiếu công nợ', po_supplier_ack: 'NCC phản hồi đơn hàng', po_no_response: 'NCC chưa phản hồi đơn hàng',
+    po_send_failed: 'Gửi đơn cho NCC thất bại', pending_inspection: 'Quá hạn kiểm nhập', item_request_unratified: 'Mã vật tư chưa phê chuẩn',
+    inspection_rejected: 'Kiểm nhập không đạt', disposal_suggestion: 'Đề xuất hủy', dept_budget: 'Vượt ngân sách khoa',
+    ven_no_contract: 'Thuốc/VT thiết yếu chưa có HĐ', registration_revoked: 'Số đăng ký bị thu hồi', forecast_overdue: 'Dự trù quá hạn',
+    chem_threshold: 'Vượt ngưỡng tồn hóa chất', chem_incident: 'Sự cố hóa chất', cabinet_over_par: 'Tủ trực vượt cơ số',
+    approval_overdue: 'Quá hạn duyệt',
+  },
   three_way_match_status: { Pending: 'Chờ đối chiếu', Match: 'Khớp', Mismatch: 'Lệch', 'Force Approved': 'Duyệt bỏ qua lệch',
                             'Not Applicable': 'Không áp dụng' },
 }
@@ -144,8 +162,11 @@ const FIELD_STATUS_LABEL = {
 Object.assign(STATUS_LABEL, { Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân', Replenishment: 'Bổ sung',
   'Return to Main': 'Trả về kho chính' })
 
+const DOCTYPE_KEYS = new Set(['document_type', 'reference_doctype', 'ref_doctype', 'voucher_type'])
 export function statusLabel(value, fieldKey) {
   if (value == null || value === '') return ''
+  if (DOCTYPE_KEYS.has(fieldKey)) return doctypeLabel(value)   // UX-V8-03
+  if (fieldKey === 'role' || fieldKey === 'approver_role') return roleLabel(value)
   if (fieldKey && FIELD_STATUS_LABEL[fieldKey]?.[value]) {
     return FIELD_STATUS_LABEL[fieldKey][value]
   }
@@ -595,7 +616,7 @@ export const DT = {
     listColumns: [
       { key: 'alert_date', label: 'Thời điểm', type: 'datetime' },
       { key: 'severity', label: 'Mức', type: 'badge', badgeMap: STATUS_BADGE },
-      { key: 'alert_type', label: 'Loại' },
+      { key: 'alert_type', label: 'Loại', translate: true },
       { key: 'title', label: 'Tiêu đề' },
       { key: 'resolved', label: 'Xử lý', type: 'check' },
       { key: 'escalated', label: 'Đẩy lên', type: 'check' },
@@ -608,7 +629,7 @@ export const DT = {
     listColumns: [
       { key: 'name', label: 'AR', mono: true },
       { key: 'title', label: 'Tiêu đề' },
-      { key: 'alert_type', label: 'Loại' },
+      { key: 'alert_type', label: 'Loại', translate: true },
       { key: 'severity', label: 'Mức', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'frequency', label: 'Tần suất' },
       { key: 'enabled', label: 'Bật', type: 'check' },
@@ -638,7 +659,7 @@ DT['SC Approval Rule'] = {
   module: 'm11', label: 'Quy tắc duyệt', icon: 'approve',
   listColumns: [
     { key: 'name', label: 'Quy tắc' },
-    { key: 'document_type', label: 'Chứng từ' },
+    { key: 'document_type', label: 'Chứng từ', translate: true },
     { key: 'priority', label: 'Ưu tiên', align: 'right' },
     { key: 'enabled', label: 'Hiệu lực', type: 'check' },
   ],
@@ -795,7 +816,7 @@ DT['SC Disposal Request'] = {
   ],
   listFields: ['name', 'request_date', 'warehouse', 'reason_type', 'total_amount', 'status', 'docstatus', 'approval_status'],
 }
-Object.assign(STATUS_BADGE, { 'Chờ thẩm định': 'sc-badge-warning', 'Chờ phê duyệt': 'sc-badge-warning', 'Đã hủy': 'sc-badge-neutral',
+Object.assign(STATUS_BADGE, { 'Chờ trả NCC': 'sc-badge-warning', 'Đã trả NCC': 'sc-badge-success', 'Chờ thẩm định': 'sc-badge-warning', 'Chờ phê duyệt': 'sc-badge-warning', 'Đã hủy': 'sc-badge-neutral',
   'Hủy chứng từ': 'sc-badge-neutral' })
 DT['SC Period Closing'] = {
   module: 'm4', label: 'Khóa kỳ kho', icon: 'shield',

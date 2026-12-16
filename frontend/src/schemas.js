@@ -733,9 +733,10 @@ export const FORM_SCHEMAS = {
       { title: 'Phiếu bù tủ trực', fields: [
         { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true },
         { name: 'supplying_store', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
-        { name: 'posting_date', label: 'Ngày', type: 'Date', required: true },
+        { name: 'posting_date', label: 'Ngày', type: 'Date', required: true, default: 'today' },
         { name: 'mode', label: 'Hình thức', type: 'Select', options: ['Tự động', 'Tay'], required: true, default: 'Tay' },
-        { name: 'swap_near_expiry', label: 'Đổi lô sắp hết hạn (≤ 60 ngày) cùng lần bù', type: 'Check', default: 1 },
+        // UX-V8-04: không tick sẵn — đổi lô sinh thêm phiếu trả kho, người lập chủ động chọn
+        { name: 'swap_near_expiry', label: 'Đổi lô sắp hết hạn (≤ 60 ngày) cùng lần bù', type: 'Check', default: 0 },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
         { name: 'par_level', label: 'Cơ số áp dụng', type: 'Link', linkTo: 'SC Cabinet Par Level', readonly: true },
         { name: 'linked_transfer', label: 'Phiếu chuyển kho', type: 'Link', linkTo: 'SC Transfer Request', readonly: true },
@@ -745,8 +746,10 @@ export const FORM_SCHEMAS = {
     ],
     tables: [
       { field: 'items', label: 'Vật tư cần bù (SL bù = cơ số − tồn tủ)',
+        hint: 'Để trống bảng rồi Lưu: hệ thống tự điền theo cơ số. Lập tay: thêm dòng, chọn vật tư có trong cơ số của tủ.',
         columns: [
-          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', readonly: true, width: '22%' },
+          // UX-V8-02: lập tay phải chọn được vật tư (trước đây ô chỉ đọc nên không gõ được)
+          { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true, width: '22%' },
           { name: 'par_qty', label: 'Cơ số', type: 'Float', readonly: true, width: '8%' },
           { name: 'current_qty', label: 'Tồn tủ', type: 'Float', readonly: true, width: '8%' },
           { name: 'consumed_qty_since_last', label: 'Đã dùng', type: 'Float', readonly: true, width: '8%' },

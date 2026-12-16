@@ -147,6 +147,8 @@ def fill_lines(doc):
         cur = stock.get(item, 0)
         nq = sum(q for _b, q, _e in near.get(item, []))
         qty, _room = cap(p, cur, nq)
+        if flt(qty) <= 0 and not nq:  # UX-V8-04: vật tư đủ cơ số, không đổi lô → không đưa vào phiếu
+            continue
         note = []
         if nq:
             note.append(_("Đổi lô: {0}").format(", ".join(f"{b} ({q:g}, HSD {frappe.format(e, {'fieldtype': 'Date'})})"

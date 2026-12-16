@@ -72,7 +72,10 @@ function allowedByScope(a, d) {
 const visible = computed(() => {
   const list = ACTIONS[props.doctype] || []
   const d = props.doc || {}
-  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && allowedByScope(a, d))
+  // UX-W04: action.roles — chỉ hiện cho người có một trong các vai trò (Administrator luôn thấy)
+  const roles = auth.user?.roles || []
+  const roleOk = (a) => !a.roles || auth.user?.name === 'Administrator' || a.roles.some(r => roles.includes(r))
+  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d))
 })
 
 function openAction(a) {

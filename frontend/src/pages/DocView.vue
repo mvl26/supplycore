@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { setPageTitle } from '../router'
 import { getDoc, submitDoc, cancelDoc, updateDoc, createDoc, deleteDoc, call } from '../api'
 import { DT, MODULES } from '../modules'
 import { FORM_SCHEMAS, QUICK_CREATE } from '../schemas'
@@ -345,6 +346,8 @@ async function onStockFill(picked) {
 
 // UX-S02: phiếu trả NCC không gọi là "Phiếu nhập"
 const docLabel = computed(() => (doctype.value === 'SC Purchase Receipt' && doc.value?.is_return) ? 'Phiếu trả NCC' : cfg.value?.label)
+// UX-S02: tiêu đề tab theo loại thực của chứng từ (phiếu trả NCC thay vì "Phiếu nhập")
+watch(() => [doc.value?.name, docLabel.value], ([n, l]) => { if (n && l && name.value !== 'new') setPageTitle(`${n} — ${l}`) })
 
 const statusBadge = computed(() => {
   if (!doc.value) return null
@@ -368,7 +371,9 @@ const statusBadge = computed(() => {
 // UX-P03: chứng từ đang chờ duyệt — người khác (người duyệt) chỉ xem; người lập sửa thì trình lại từ bậc 1 (F03-E4)
 const auth = useAuthStore()
 function lockedForReviewer(d) {
-  return !!d && APPROVAL_DOCTYPES.includes(doctype.value) && d.approval_status === 'Chờ duyệt' && d.owner !== auth.user?.name
+  // UX-W04: đã duyệt chờ ghi sổ cũng khóa với người không phải người lập (server chặn sửa/xóa như khi chờ duyệt)
+  return !!d && APPROVAL_DOCTYPES.includes(doctype.value) && ['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)
+    && d.owner !== auth.user?.name
 }
 function isApprovalLocked(d) {
   if (!d) return false

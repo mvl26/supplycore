@@ -160,6 +160,34 @@ function rankExact(rows, q) {
 }
 const hasExact = computed(() => results.value.some(r => isExact(r, search.value)))
 
+// UX-V8-01: chọn bằng bàn phím — mũi tên lên/xuống, Enter chọn, Esc đóng
+const active = ref(-1)
+watch(results, () => { active.value = results.value.length ? 0 : -1 })
+function scrollActive() {
+  nextTick(() => document.querySelector('[data-sc-link-active="1"]')?.scrollIntoView({ block: 'nearest' }))
+}
+function onKeydown(e) {
+  if (props.readonly) return
+  const n = results.value.length
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    if (!open.value) { open.value = true; positionDropdown(); if (!n) doSearch(search.value && typing.value ? search.value : '') }
+    if (!n) return
+    active.value = e.key === 'ArrowDown' ? (active.value + 1) % n : (active.value - 1 + n) % n
+    scrollActive()
+  } else if (e.key === 'Enter') {
+    if (!open.value) return
+    e.preventDefault()   // không submit form
+    if (loading.value) return
+    const r = results.value[active.value]
+    if (r) pick(r)
+  } else if (e.key === 'Escape') {
+    if (open.value) { e.preventDefault(); e.stopPropagation(); open.value = false }
+  } else if (e.key === 'Tab' && open.value && typing.value && search.value && results.value[active.value] && !loading.value) {
+    pick(results.value[active.value])   // gõ rồi Tab sang ô sau: lấy dòng đang chọn thay vì bỏ trống
+  }
+}
+
 let _t = null
 function onInput(e) {
   const v = e.target.value
@@ -228,7 +256,8 @@ const hasName = (r) => {
   <div class="relative">
     <input ref="inputEl" :value="search" :placeholder="placeholder || `— Chọn ${doctypeLabel(linkTo)} —`"
       :readonly="readonly" :required="required"
-      @input="onInput" @focus="onFocus" @blur="onBlur"
+      @input="onInput" @focus="onFocus" @blur="onBlur" @keydown="onKeydown"
+      role="combobox" :aria-expanded="open" aria-autocomplete="list"
       class="sc-input pr-8"
       :class="size === 'sm' ? 'py-1.5 text-sm' : ''" />
     <span class="absolute right-2 top-1/2 -translate-y-1/2 text-sc-text-muted text-xs pointer-events-none">▾</span>
@@ -248,9 +277,11 @@ const hasName = (r) => {
             + Tạo {{ newLabel(linkTo) }} mới "{{ search }}"
           </button>
         </template>
-        <button v-else v-for="r in results" :key="r.name" type="button"
-          @mousedown.prevent="pick(r)"
-          class="w-full text-left px-3 py-2 text-sm hover:bg-sc-bg border-b border-sc-border last:border-0">
+        <button v-else v-for="(r, i) in results" :key="r.name" type="button" tabindex="-1"
+          @mousedown.prevent="pick(r)" @mousemove="active = i" :data-sc-link-active="i === active ? '1' : undefined"
+          :aria-selected="i === active" role="option"
+          class="w-full text-left px-3 py-2 text-sm hover:bg-sc-bg border-b border-sc-border last:border-0"
+          :class="i === active ? 'bg-sc-bg' : ''">
           <div class="font-medium text-sc-text">{{ primaryText(r) }}</div>
           <div v-if="hasName(r)" class="text-xs text-sc-text-muted font-mono">{{ r.name }}</div>
           <div v-if="subLabel(r)" class="text-xs text-sc-text-muted truncate">{{ subLabel(r) }}</div>

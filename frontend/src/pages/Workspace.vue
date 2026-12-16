@@ -72,7 +72,7 @@ const pillClass = (s) => {
   if (/info/.test(b)) return 'sc-pill b'
   return 'sc-pill'
 }
-const fmt = (v, c = {}) => fmtCell(v, c) || '—'
+const fmt = (v, c = {}) => (c.translate && v ? statusLabel(v, c.key) : fmtCell(v, c)) || '—'
 const canCreate = (dt) => !DT[dt]?.readonly && access.canDoctype(dt, 'create')  // V-04
 const openList = (dt) => router.push(`/list/${encodeURIComponent(dt)}`)
 const openNew = (dt) => router.push(`/doc/${encodeURIComponent(dt)}/new`)
