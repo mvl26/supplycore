@@ -258,9 +258,11 @@ def check_can_approve(doc, user=None):
     step = current_step(doc)
     if not step:
         return False, None, _("Không xác định được bậc duyệt hiện tại")
+    # Administrator duyệt được mọi bậc (xử lý sự cố), nhưng KHÔNG được miễn BR01/BR02 (UX-B01)
     if user == "Administrator":
-        return True, None, None
-    ok, behalf = _acting_for(user, step.role)
+        ok, behalf = True, None
+    else:
+        ok, behalf = _acting_for(user, step.role)
     if not ok:
         return False, None, _("Bậc {0} cần vai trò {1}").format(step.step_no, role_label(step.role))
     # F02-BR01 / F03-BR02: không tự duyệt chứng từ mình lập
@@ -270,6 +272,8 @@ def check_can_approve(doc, user=None):
     approvals = [r for r in _cycle_logs(doc) if r.action == LOG_APPROVE]
     if approvals and approvals[-1].user == user:
         return False, None, _("Anh/chị vừa duyệt bậc trước — bậc này cần người khác")
+    if user == "Administrator":
+        return True, None, None
     # Phạm vi dữ liệu (F02)
     if not frappe.has_permission(doc.doctype, "read", doc=doc, user=user):
         return False, None, _("Chứng từ nằm ngoài phạm vi kho/khoa của anh/chị")

@@ -117,6 +117,20 @@ class TestF03Approval(FrappeTestCase):
         with self.assertRaises(frappe.PermissionError):
             self._as(MANAGER, eng.approve, self._reload(po))
 
+    def test_ux_b01_administrator_cannot_approve_own(self):
+        # Báo cáo UX B-01: Administrator lập rồi tự duyệt — BA không miễn Administrator
+        po = self._po(self.threshold * 0.8, owner="Administrator")
+        eng.start(po)
+        ok, _b, reason = eng.check_can_approve(self._reload(po), "Administrator")
+        self.assertFalse(ok)
+        self.assertIn("tự duyệt", reason)
+        with self.assertRaises(frappe.PermissionError):
+            eng.approve(self._reload(po))
+        # Administrator vẫn duyệt được chứng từ người khác lập (xử lý sự cố)
+        po2 = self._po(self.threshold * 0.8)
+        eng.start(po2)
+        self.assertTrue(eng.check_can_approve(self._reload(po2), "Administrator")[0])
+
     # -- BR01: submit --
     def test_br01_submit_blocked_until_approved(self):
         po = self._po(self.threshold * 1.2)

@@ -44,7 +44,7 @@ class TestF04Print(FrappeTestCase):
 
     def test_all_formats_render(self):
         for dt, pf in FORMATS:
-            name = frappe.get_all(dt, pluck="name", limit=1, order_by="modified desc")
+            name = frappe.get_all(dt, filters={"docstatus": ["<", 2]}, pluck="name", limit=1, order_by="modified desc")
             if not name:
                 continue
             html = frappe.get_print(dt, name[0], pf, no_letterhead=1)
@@ -58,7 +58,7 @@ class TestF04Print(FrappeTestCase):
         s.change_reason = "test in ấn"
         s.save()
         frappe.clear_document_cache("SupplyCore Settings", "SupplyCore Settings")
-        name = frappe.get_all("SC Purchase Receipt", pluck="name", limit=1)
+        name = frappe.get_all("SC Purchase Receipt", filters={"docstatus": ["<", 2]}, pluck="name", limit=1)
         if not name:
             self.skipTest("Không có phiếu nhập")
         html = frappe.get_print("SC Purchase Receipt", name[0], "PF-01 Phiếu nhập kho", no_letterhead=1)
@@ -68,7 +68,7 @@ class TestF04Print(FrappeTestCase):
     def test_br05_log_print_comment(self):
         from supplycore.api.print import log_print
 
-        name = frappe.get_all("SC Purchase Order", pluck="name", limit=1)[0]
+        name = frappe.get_all("SC Purchase Order", filters={"docstatus": ["<", 2]}, pluck="name", limit=1)[0]
         log_print("SC Purchase Order", name, "PF-05 Đơn đặt hàng")
         c = frappe.get_all("Comment", filters={"reference_name": name, "comment_type": "Info",
                                                "content": ["like", "Đã in bởi%"]}, pluck="content")

@@ -229,11 +229,10 @@ def self_approval_allowed(doctype: str) -> bool:
 def assert_not_self_approval(doc, user=None):
     """Từ chối khi người duyệt là người lập chứng từ (F02-BR01).
 
-    Ngoại lệ: tài khoản Administrator (tài khoản hệ thống, không phải người dùng nghiệp vụ)
-    và doctype được QT cho phép trong Cấu hình hệ thống.
+    Ngoại lệ duy nhất: doctype được QT cho phép trong Cấu hình hệ thống (BA không miễn Administrator).
     """
     user = user or frappe.session.user
-    if user == "Administrator" or user != doc.owner:
+    if user != doc.owner:
         return
     if self_approval_allowed(doc.doctype):
         return
