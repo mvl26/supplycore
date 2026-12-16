@@ -87,7 +87,7 @@ export const FORM_SCHEMAS = {
       { title: 'Hóa chất (GHS, SDS)', dependsOn: "eval:(doc.item_type || '').startsWith('Hóa chất')", fields: [
         { name: 'sc_ghs_classes', label: 'Phân loại nguy hại GHS', type: 'MultiLink', linkTo: 'SC GHS Class', childField: 'ghs_class' },
         { name: 'sc_signal_word', label: 'Từ cảnh báo', type: 'Select', options: ['', 'Nguy hiểm', 'Cảnh báo', 'Không'] },
-        { name: 'sc_sds_file', label: 'Phiếu an toàn hóa chất (SDS)', type: 'Attach', hint: 'Bắt buộc để nhập kho (F37-BR01)' },
+        { name: 'sc_sds_file', label: 'Phiếu an toàn hóa chất (SDS)', type: 'Attach', hint: 'Bắt buộc trước khi nhập kho' },
         { name: 'sc_sds_version_date', label: 'Ngày phiên bản SDS', type: 'Date' },
         { name: 'sc_control_list', label: 'Danh mục kiểm soát', type: 'Select', options: ['Không', 'Có điều kiện', 'Kiểm soát đặc biệt', 'Cấm'],
           hint: 'Tự cập nhật khi số CAS thuộc danh mục quy định' },
@@ -1126,7 +1126,7 @@ export const FORM_SCHEMAS = {
         { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true },
         { name: 'purchase_order', label: 'PO tham chiếu', type: 'Link', linkTo: 'SC Purchase Order' },
         // UX-V10-06: lời nhắc "nhập Lý do không có PO" phải có ô để nhập
-        { name: 'no_po_reason', label: 'Lý do không có PO', type: 'Small Text', dependsOn: 'eval:!doc.purchase_order && !doc.is_return',
+        { name: 'no_po_reason', label: 'Lý do không có đơn mua', type: 'Small Text', dependsOn: 'eval:!doc.purchase_order && !doc.is_return',
           hint: 'Mua khẩn cấp, mẫu thử… — bắt buộc khi ghi nhập kho không có đơn mua' },
         { name: 'return_against', label: 'Trả theo phiếu nhập', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, dependOn: 'is_return' },
         { name: 'posting_date', label: 'Ngày nhập', returnLabel: 'Ngày trả', type: 'Date', required: true, default: 'today' },

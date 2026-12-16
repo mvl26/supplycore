@@ -210,7 +210,7 @@ def test_no_po_requires_reason():
     except frappe.ValidationError as e:
         msg = str(e)
         frappe.db.rollback()
-        if "SC-E-NO-PO-REASON" in msg:
+        if "không có đơn mua" in msg:
             return {"pass": True, "msg": f"OK: {msg[:120]}"}
         return {"pass": False, "msg": f"Wrong error: {msg[:120]}"}
 

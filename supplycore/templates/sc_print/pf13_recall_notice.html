@@ -2,11 +2,17 @@
 {{ styles() }}
 <div class="sc-print">
 {{ header(doc, "Phiếu thu hồi vật tư") }}
+{# UX-V16-03: nhãn tiếng Việt, tên NCC, chừa dòng ghi tay khi chưa có văn bản căn cứ #}
+{% set VI = {"Class I (Critical)": "Loại I – nghiêm trọng", "Class II (High)": "Loại II – cao", "Class III (Low)": "Loại III – thấp",
+  "Voluntary": "Tự nguyện", "Mandatory": "Bắt buộc", "Precautionary": "Phòng ngừa",
+  "Notified": "Đã thông báo", "Pending": "Chờ xử lý", "Recovered": "Đã thu hồi", "Partially Recovered": "Thu hồi một phần",
+  "Destroyed": "Đã hủy", "Returned": "Đã trả NCC", "Consumed": "Đã sử dụng", "Closed": "Đã đóng", "Open": "Đang mở", "In Progress": "Đang xử lý", "Used (No Recovery)": "Đã sử dụng (không thu hồi)",
+  "Return to Supplier": "Trả nhà cung cấp", "Destroy": "Hủy", "Quarantine": "Biệt trữ"} %}
 <div class="meta">
-  <div><span class="k">Văn bản căn cứ:</span> {{ doc.regulatory_reference or '' }}</div>
+  <div><span class="k">Văn bản căn cứ:</span> {{ doc.regulatory_reference or '…………………………………………………………' }}</div>
   <div><span class="k">Vật tư:</span> {{ doc.item }} – {{ sc_item(doc.item, 'item_name') }}</div>
-  <div><span class="k">Lô:</span> {{ doc.batch_no or '' }} &nbsp; <span class="k">Nhà cung cấp:</span> {{ doc.supplier or '' }}</div>
-  <div><span class="k">Mức độ / loại:</span> {{ doc.severity or '' }} / {{ doc.recall_type or '' }}</div>
+  <div><span class="k">Lô:</span> {{ doc.batch_no or '' }} &nbsp; <span class="k">Nhà cung cấp:</span> {{ (frappe.db.get_value("SC Supplier", doc.supplier, "supplier_name") or doc.supplier) if doc.supplier else '' }}</div>
+  <div><span class="k">Mức độ / loại:</span> {{ VI.get(doc.severity, doc.severity or '') }} / {{ VI.get(doc.recall_type, doc.recall_type or '') }}</div>
   <div><span class="k">Lý do:</span> {{ doc.recall_reason or '' }}</div>
 </div>
 <table class="lines">
@@ -15,7 +21,7 @@
   {% for r in doc.affected_items %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.warehouse or r.department or '' }}</td><td>{{ r.voucher_no or '' }}</td>
     <td class="n">{{ sc_fmt_qty(r.qty_dispensed) }}</td><td class="n">{{ sc_fmt_qty(r.recovered_qty) }}</td>
-    <td class="n">{{ sc_fmt_qty(r.destroyed_qty) }}</td><td class="n">{{ sc_fmt_qty(r.outstanding_qty) }}</td><td>{{ r.status or '' }}</td></tr>
+    <td class="n">{{ sc_fmt_qty(r.destroyed_qty) }}</td><td class="n">{{ sc_fmt_qty(r.outstanding_qty) }}</td><td>{{ VI.get(r.status, r.status or '') }}</td></tr>
   {% endfor %}
   <tr class="total"><td colspan="3" class="n">Tổng</td><td class="n">{{ sc_fmt_qty(doc.total_affected_qty) }}</td><td class="n">{{ sc_fmt_qty(doc.recovered_qty) }}</td><td class="n">{{ sc_fmt_qty(doc.destroyed_qty) }}</td><td class="n">{{ sc_fmt_qty(doc.outstanding_qty) }}</td><td></td></tr>
   </tbody>

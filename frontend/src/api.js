@@ -94,6 +94,10 @@ const ERROR_MAP = [
   { re: /['"]?\w+['"]?\s+object has no attribute ['"](lft|rgt|old_parent|parent_group|parent_warehouse)['"]/i,
     code: 'SC-E101',
     msg: 'Lỗi cấu trúc dữ liệu phân cấp. Vui lòng liên hệ quản trị viên để chạy lại migration.' },
+  // UX-V16-04: xóa ngay sau khi trang tự lưu / tải lại — bản ghi đang bị khóa ghi trong chốc lát
+  { re: /can not be deleted right now as it's being modified by another user|QueryDeadlockError|Document Locked/i,
+    code: 'SC-E103',
+    msg: 'Bản ghi đang được lưu dở — chờ vài giây rồi thử lại.' },
   { re: /TimestampMismatchError|has been modified after you have opened it/i,
     code: 'SC-E102',
     msg: 'Bản ghi đã được người khác cập nhật. Vui lòng tải lại trang và thử lại.' },

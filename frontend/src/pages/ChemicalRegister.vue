@@ -7,7 +7,7 @@ import { call } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import LinkAutocomplete from '../components/LinkAutocomplete.vue'
-import { fmtNumber } from '../utils'
+import { fmtNumber, fmtPct } from '../utils'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -76,12 +76,14 @@ onMounted(loadReg)
         </table>
         <table v-else class="w-full text-sm">
           <thead><tr class="text-left text-xs text-sc-text-muted bg-slate-50"><th class="p-2">Số CAS</th><th>Vật tư</th>
-            <th class="text-right">Đầu kỳ</th><th class="text-right">Nhập</th><th class="text-right">Xuất</th><th class="text-right pr-3">Cuối kỳ</th></tr></thead>
+            <th class="text-right">Đầu kỳ</th><th class="text-right">Nhập</th><th class="text-right">Xuất</th><th class="text-right pr-3">Cuối kỳ</th>
+            <th class="text-right pr-3" title="Chuyển giữa các kho trong bệnh viện — không tính vào nhập / xuất toàn viện">Chuyển nội bộ (nhận / chuyển đi)</th></tr></thead>
           <tbody>
             <tr v-for="c in reg.by_cas" :key="c.cas_no" class="border-t border-sc-border">
               <td class="p-2 font-mono">{{ c.cas_no }}</td><td class="text-xs">{{ c.items.join(', ') }}</td>
               <td class="text-right font-mono">{{ n(c.opening_qty) }}</td><td class="text-right font-mono">{{ n(c.in_qty) }}</td>
               <td class="text-right font-mono">{{ n(c.out_qty) }}</td><td class="text-right font-mono pr-3 font-semibold">{{ n(c.closing_qty) }}</td>
+              <td class="text-right font-mono pr-3 text-sc-text-muted">{{ n(c.transfer_in_qty) }} / {{ n(c.transfer_out_qty) }}</td>
             </tr>
           </tbody>
         </table>
@@ -98,7 +100,7 @@ onMounted(loadReg)
             <tr v-for="r in thr.per_cas" :key="r.cas_no" class="border-t border-sc-border" :class="r.exceeded ? 'bg-red-50' : ''">
               <td class="p-2 font-mono">{{ r.cas_no }}</td><td>{{ r.chemical_name }}</td><td class="text-xs">{{ r.legal_reference }}</td>
               <td class="text-right font-mono">{{ n(r.total_kg) }}</td><td class="text-right font-mono">{{ n(r.threshold_kg) }}</td>
-              <td class="text-right font-mono" :class="r.exceeded ? 'text-red-700 font-semibold' : ''">{{ r.pct }}%</td>
+              <td class="text-right font-mono" :class="r.exceeded ? 'text-red-700 font-semibold' : ''">{{ fmtPct(r.pct) }}</td>
               <td class="text-xs pl-4 pr-3"><span v-if="r.exceeded" class="text-red-700">Phải có kế hoạch ứng phó. </span>
                 <span v-if="r.missing_conversion.length" class="text-amber-700">Thiếu quy đổi kg: {{ r.missing_conversion.join(', ') }}</span></td>
             </tr>
@@ -115,7 +117,7 @@ onMounted(loadReg)
             <tr v-for="(r, i) in thr.per_warehouse" :key="i" class="border-t border-sc-border" :class="r.exceeded ? 'bg-red-50' : ''">
               <td class="p-2">{{ r.item_name }}</td><td class="text-xs">{{ r.warehouse }}</td>
               <td class="text-right font-mono">{{ n(r.qty) }}</td><td class="text-right font-mono">{{ n(r.max_qty) }}</td>
-              <td class="text-right font-mono pr-3" :class="r.exceeded ? 'text-red-700 font-semibold' : ''">{{ r.pct }}%</td>
+              <td class="text-right font-mono pr-3" :class="r.exceeded ? 'text-red-700 font-semibold' : ''">{{ fmtPct(r.pct) }}</td>
             </tr>
             <tr v-if="!thr.per_warehouse.length"><td colspan="5" class="p-6 text-center text-sc-text-muted">Chưa khai báo tồn trữ tối đa</td></tr>
           </tbody>

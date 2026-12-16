@@ -295,3 +295,19 @@ def sc_entry_type(v):
 def sc_open_invoices(supplier, upto):
     from supplycore.utils.supplier_recon import open_invoices
     return open_invoices(supplier, upto)
+
+
+def sc_forecast_matrix(doc):
+    """UX-V16-03 (PF-22): ma trận vật tư × khoa từ các phiếu dự trù trong bảng tổng hợp.
+    Trả {"depts": [(forecast, tên khoa)], "qty": {item: {forecast: SL duyệt (hoặc dự trù nếu chưa duyệt)}}}."""
+    depts, qty = [], {}
+    for f in (doc.get("forecasts") or []):
+        if not f.forecast:
+            continue
+        depts.append((f.forecast, frappe.db.get_value("SC Department", f.department, "department_name") or f.department))
+        for r in frappe.get_all("SC Department Forecast Item", filters={"parent": f.forecast, "parenttype": "SC Department Forecast"},
+                                fields=["item", "requested_qty", "approved_qty"]):
+            q = r.approved_qty if r.approved_qty not in (None, 0) else r.requested_qty
+            qty.setdefault(r.item, {})[f.forecast] = qty.get(r.item, {}).get(f.forecast, 0) + (q or 0)
+    used = {f for per in qty.values() for f, q in per.items() if q}
+    return {"depts": [d for d in depts if d[0] in used], "qty": qty}  # chỉ in khoa có dự trù

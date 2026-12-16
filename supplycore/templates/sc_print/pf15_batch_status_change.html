@@ -1,0 +1,22 @@
+{#- PF-15 Phiếu đề nghị biệt trữ / giải phóng lô (UX-V16-03) -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+<div class="sc-print">
+{% set release = doc.to_status == "Khả dụng" %}
+{{ header(doc, "Phiếu đề nghị giải phóng lô" if release else ("Phiếu đề nghị biệt trữ lô" if doc.to_status == "Biệt trữ" else "Phiếu đề nghị chuyển lô sang " ~ (doc.to_status or "trạng thái mới")), "PF-15") }}
+<div class="meta">
+  <div><span class="k">Vật tư:</span> {{ doc.item }} – {{ sc_item(doc.item, 'item_name') }}</div>
+  <div><span class="k">Số lô:</span> {{ doc.batch }} &nbsp; <span class="k">Hạn dùng:</span> {{ sc_fmt_date(frappe.db.get_value('SC Batch', doc.batch, 'expiry_date')) }}</div>
+  <div><span class="k">Kho:</span> {{ doc.warehouse or '' }}{% if doc.target_warehouse %} &nbsp; <span class="k">Chuyển tới:</span> {{ doc.target_warehouse }}{% endif %}</div>
+</div>
+<table class="lines">
+  <thead><tr><th>Trạng thái hiện tại</th><th>Trạng thái đề nghị</th><th>Số lượng</th><th>Phiếu kho kèm theo</th></tr></thead>
+  <tbody><tr><td class="c">{{ doc.from_status or '' }}</td><td class="c"><b>{{ doc.to_status or '' }}</b></td>
+    <td class="n">{{ sc_fmt_qty(doc.qty) if doc.qty else 'Toàn bộ lô' }}</td><td>{{ doc.stock_entry or '' }}</td></tr></tbody>
+</table>
+<div class="meta"><span class="k">Lý do:</span> {{ doc.reason or '' }}</div>
+{% set appr = (doc.approval_log or []) | selectattr('action', 'equalto', 'Duyệt') | list %}
+{% if appr %}<div class="meta"><span class="k">Đã duyệt:</span>
+  {% for a in appr %}{{ frappe.db.get_value('User', a.user, 'full_name') or a.user }} ({{ sc_fmt_date(a.at) }}){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+{{ signatures(["Trưởng khoa Dược", "Kiểm soát chất lượng", "Người đề nghị"], doc.creation) }}
+</div>

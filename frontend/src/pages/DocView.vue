@@ -623,7 +623,7 @@ async function doDeleteDraft() {
   saving.value = true
   try {
     await deleteDoc(doctype.value, name.value)
-    toast.success('Đã xóa bản nháp')
+    toast.success(sub ? 'Đã xóa bản nháp' : 'Đã xóa')
     backToList()
   } catch (e) {
     toast.error(e.message)

@@ -83,6 +83,13 @@ def item_validate(doc, method=None):
     if lists:
         doc.sc_control_list = max(lists, key=LEVELS.index)
     doc.sc_control_refs = "\n".join(f"{r.cas_no} {r.chemical_name}: {r.list_type} — {r.legal_reference}" for r in regs) or None
+    # UX-V16-04: mã hóa chất lập thẳng trên giao diện (không qua đề nghị mã F09) phải khai CAS + GHS ngay;
+    # SDS vẫn có thể bổ sung sau nhưng bị chặn khi nhập kho (BR01)
+    if doc.is_new() and getattr(frappe.local, "request", None) and not doc.flags.from_item_request:
+        miss = [n for n, ok in ((_("số CAS"), seen), (_("phân loại GHS"), doc.get("sc_ghs_classes"))) if not ok]
+        if miss:
+            frappe.throw(_("Hóa chất phải khai {0} khi lập mã (SDS bổ sung trước khi nhập kho)").format(", ".join(miss)),
+                         title=_("Thiếu thông tin hóa chất"))
     if doc.sc_signal_word == "Nguy hiểm" and not doc.get("sc_ghs_classes"):
         frappe.throw(_("Từ cảnh báo 'Nguy hiểm' cần khai báo phân loại GHS"), title=_("F37"))
 
@@ -327,14 +334,22 @@ def register(from_date, to_date, warehouse=None, cas_no=None):
             continue
         out.append({"item": r.item, "item_name": r.item_name, "uom": r.uom, "warehouse": r.warehouse, "cas": ", ".join(cs),
                     "ghs": ", ".join(ghs.get(r.item, [])), "control_list": items[r.item].sc_control_list,
-                    "opening_qty": flt(r.opening_qty), "in_qty": flt(r.in_qty), "out_qty": flt(r.out_qty), "closing_qty": flt(r.closing_qty)})
+                    "opening_qty": flt(r.opening_qty), "in_qty": flt(r.in_qty), "out_qty": flt(r.out_qty), "closing_qty": flt(r.closing_qty),
+                    "transfer_in_qty": flt(r.get("in_transfer_qty")), "transfer_out_qty": flt(r.get("out_transfer_qty"))})
+    # UX-V16-02: sổ toàn viện theo CAS chỉ tính nhập / xuất ra khỏi bệnh viện; chuyển giữa các kho tách riêng
+    # (lọc một kho thì chuyển kho là nhập / xuất thật của kho đó nên giữ nguyên)
     by_cas = {}
     for r in out:
         for c in (r["cas"].split(", ") if r["cas"] else ["(chưa khai CAS)"]):
-            b = by_cas.setdefault(c, {"cas_no": c, "items": set(), "opening_qty": 0, "in_qty": 0, "out_qty": 0, "closing_qty": 0})
+            b = by_cas.setdefault(c, {"cas_no": c, "items": set(), "opening_qty": 0, "in_qty": 0, "out_qty": 0, "closing_qty": 0,
+                                      "transfer_in_qty": 0, "transfer_out_qty": 0})
             b["items"].add(r["item"])
-            for k in ("opening_qty", "in_qty", "out_qty", "closing_qty"):
+            for k in ("opening_qty", "in_qty", "out_qty", "closing_qty", "transfer_in_qty", "transfer_out_qty"):
                 b[k] += r[k]
+    if not warehouse:
+        for b in by_cas.values():
+            b["in_qty"] -= b["transfer_in_qty"]
+            b["out_qty"] -= b["transfer_out_qty"]
     cas_rows = [dict(v, items=sorted(v["items"])) for v in sorted(by_cas.values(), key=lambda x: x["cas_no"])]
     return {"rows": out, "by_cas": cas_rows}
 

@@ -114,7 +114,7 @@ async function doSearch(q) {
     const or_filters = q
       ? (nf ? [['name', 'like', `%${q}%`], [nf, 'like', `%${q}%`]] : [['name', 'like', `%${q}%`]])
       : []
-    const fields = props.linkTo === 'SC Item' ? ['name', 'item_name', 'registration_status']
+    const fields = props.linkTo === 'SC Item' ? ['name', 'item_name', 'registration_status', 'sc_control_list']
                   : props.linkTo === 'SC Supplier' ? ['name', 'supplier_name']
                   : props.linkTo === 'SC Patient' ? ['name']
                   : props.linkTo === 'User' ? ['name', 'full_name']
@@ -278,7 +278,9 @@ const hasName = (r) => {
           :class="i === active ? 'bg-sc-bg' : ''">
           <div class="font-medium text-sc-text">{{ primaryText(r) }}
             <!-- UX-V12-05: vật tư có số lưu hành bị thu hồi / đình chỉ — báo ngay trong danh sách chọn -->
-            <span v-if="r.registration_status && r.registration_status !== 'Còn hiệu lực'" class="sc-badge sc-badge-critical ml-1 text-[10px]">{{ r.registration_status }}</span></div>
+            <span v-if="r.registration_status && r.registration_status !== 'Còn hiệu lực'" class="sc-badge sc-badge-critical ml-1 text-[10px]">{{ r.registration_status }}</span>
+            <span v-if="r.sc_control_list === 'Cấm'" class="sc-badge sc-badge-critical ml-1 text-[10px]" title="Hóa chất thuộc danh mục cấm — không đặt mua">Hóa chất cấm</span>
+            <span v-else-if="r.sc_control_list === 'Kiểm soát đặc biệt'" class="sc-badge sc-badge-warning ml-1 text-[10px]">Kiểm soát đặc biệt</span></div>
           <div v-if="hasName(r)" class="text-xs text-sc-text-muted font-mono">{{ r.name }}</div>
           <div v-if="subLabel(r)" class="text-xs text-sc-text-muted truncate">{{ subLabel(r) }}</div>
         </button>

@@ -1,21 +1,23 @@
 {#- PF-22 Bảng tổng hợp dự trù -#}
 {% from "templates/sc_print/_layout.html" import styles, header, signatures %}
-{{ styles() }}
+{{ styles(landscape=True) }}
+{% set mx = sc_forecast_matrix(doc) %}
 <div class="sc-print">
 {{ header(doc, "Bảng tổng hợp dự trù vật tư", "PF-22", doc.title) }}
 <div class="meta"><span class="k">Số khoa:</span> {{ doc.forecasts|length }} &nbsp;
   {% if doc.budget_limit %}<span class="k">Hạn mức kinh phí:</span> {{ sc_fmt_money(doc.budget_limit) }} đ{% endif %}</div>
 <table class="lines">
-  <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>Σ dự trù</th><th>Σ duyệt</th><th>Tồn kho chính</th><th>Dự trữ an toàn</th>
+  <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th>{% for f, dn in mx.depts %}<th>{{ dn }}</th>{% endfor %}<th>Σ dự trù</th><th>Σ duyệt</th><th>Tồn kho chính</th><th>Dự trữ an toàn</th>
     <th>Đề xuất mua</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
   <tbody>
   {% for r in doc.lines %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
+    {% for f, dn in mx.depts %}<td class="n">{{ sc_fmt_qty((mx.qty.get(r.item) or {}).get(f)) if (mx.qty.get(r.item) or {}).get(f) else '' }}</td>{% endfor %}
     <td class="n">{{ sc_fmt_qty(r.requested_total) }}</td><td class="n">{{ sc_fmt_qty(r.approved_total) }}</td>
     <td class="n">{{ sc_fmt_qty(r.main_stock) }}</td><td class="n">{{ sc_fmt_qty(r.safety_stock) }}</td>
     <td class="n"><b>{{ sc_fmt_qty(r.proposed_qty) }}</b></td><td class="n">{{ sc_fmt_money(r.est_rate) }}</td><td class="n">{{ sc_fmt_money(r.est_amount) }}</td></tr>
   {% endfor %}
-  <tr><td colspan="10"><b>Tổng cộng</b></td><td class="n"><b>{{ sc_fmt_money(doc.total_amount) }}</b></td></tr>
+  <tr><td colspan="{{ 10 + mx.depts|length }}"><b>Tổng cộng</b></td><td class="n"><b>{{ sc_fmt_money(doc.total_amount) }}</b></td></tr>
   </tbody>
 </table>
 {{ signatures(["Người lập", "Trưởng phòng Vật tư", "Kế toán trưởng", "Giám đốc"]) }}

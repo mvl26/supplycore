@@ -55,9 +55,9 @@ function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) <
     <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
       <h3 class="font-semibold flex items-center gap-2"><Icon name="file-text" :size="16" /> Chứng từ nhận hàng</h3>
       <span v-if="!missing.length" class="sc-badge sc-badge-success">Đủ</span>
-      <span v-else-if="blocking.length && enforced" class="sc-badge sc-badge-critical">Thiếu {{ blocking.length }} chứng từ — chặn nhập kho</span>
+      <span v-else-if="blocking.length && enforced" class="sc-badge sc-badge-critical">Thiếu {{ missing.length }} chứng từ{{ missing.length !== blocking.length ? `, ${blocking.length} bắt buộc` : '' }} — chặn nhập kho</span>
       <span v-else-if="blocking.length" class="sc-badge sc-badge-warning"
-        title="Công tắc chặn nhập kho đang tắt trong Cấu hình hệ thống">Thiếu {{ blocking.length }} chứng từ bắt buộc (chưa chặn)</span>
+        title="Công tắc chặn nhập kho đang tắt trong Cấu hình hệ thống">Thiếu {{ missing.length }} chứng từ{{ missing.length !== blocking.length ? `, trong đó ${blocking.length} bắt buộc` : ' bắt buộc' }} (chưa chặn)</span>
       <span v-else class="sc-badge sc-badge-warning">Thiếu {{ missing.length }}, được bổ sung sau</span>
     </div>
     <div v-for="r in rows" :key="r.name" class="border-t border-sc-border py-2 flex flex-wrap items-center gap-2 text-sm">

@@ -138,11 +138,15 @@ def before_submit(pr, method=None):
         msg = _("Thiếu chứng từ bắt buộc: {0}").format(missing_text(pr, True))
         if _enforce():
             frappe.throw(msg, title=_("Chưa đủ chứng từ nhận hàng (F20)"))
-        frappe.msgprint(msg + _(" — cấu hình đang không chặn"), indicator="orange", alert=True)
+        # UX-V16-04: chỉ nhắc sau khi ghi nhập thành công — tránh hiện cùng lúc với một lỗi chặn khác (vd hóa chất thiếu SDS)
+        pr.flags.sc_docs_warning = msg
 
 
 def on_submit(pr, method=None):
     """Đổi số lô NCC sang mã lô hệ thống (lô sinh lúc submit); E1: alert hạn bổ sung."""
+    if pr.flags.get("sc_docs_warning"):
+        frappe.msgprint(pr.flags.sc_docs_warning + _(" — đã ghi nhập vì công tắc chặn đang tắt; bổ sung chứng từ sau"),
+                        indicator="orange", alert=True)
     if pr.get("is_return"):
         return
     pr.reload()

@@ -47,11 +47,11 @@ class SCPurchaseReceipt(Document):
             return
         if self.is_return:
             return
-        if not self.purchase_order:
+        # UX-V16-04: chỉ nhắc khi chưa nhập lý do; lời nhắc tiếng Việt, không viết tắt
+        if not self.purchase_order and not (self.no_po_reason or "").strip():
             frappe.msgprint(
-                _("⚠ PR chưa có PO tham chiếu. Mua sắm có PO là chuẩn kiểm "
-                  "soát nội bộ 3 chiều (PO ↔ GR ↔ Invoice). Nếu mua khẩn cấp "
-                  "/ không có PO, vui lòng nhập 'Lý do không có PO' trước khi submit."),
+                _("Phiếu nhập chưa gắn đơn mua hàng. Hàng nhập nên có đơn mua để đối chiếu đơn mua – phiếu nhập – hóa đơn. "
+                  "Nếu mua khẩn cấp hoặc không có đơn mua, nhập \"Lý do không có đơn mua\" trước khi ghi nhập kho."),
                 indicator="orange", alert=True,
             )
 
@@ -64,7 +64,7 @@ class SCPurchaseReceipt(Document):
         if not self.purchase_order and not self.is_return:
             if not (self.no_po_reason and str(self.no_po_reason).strip()):
                 frappe.throw(_(
-                    "SC-E-NO-PO-REASON: PR không có PO — vui lòng nhập 'Lý do không có PO'"
+                    "Phiếu nhập không có đơn mua — nhập \"Lý do không có đơn mua\" trước khi ghi nhập kho"
                 ))
         if self.is_return:
             if not (self.return_reason and str(self.return_reason).strip()):
