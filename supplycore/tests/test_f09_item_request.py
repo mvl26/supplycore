@@ -126,5 +126,6 @@ class TestF09ItemRequest(FrappeTestCase):
         d = self._req("Kim luồn F09 test")
         frappe.set_user("Administrator")
         html = ir.print_list(names=[d.name])
-        self.assertIn("PF-18", html)
+        self.assertIn("Danh sách đề nghị bổ sung danh mục", html)  # UX-V14-09: không in mã nội bộ PF-18
+        self.assertNotIn("Mẫu số: PF-", html)
         self.assertIn("Kim luồn F09 test", html)
