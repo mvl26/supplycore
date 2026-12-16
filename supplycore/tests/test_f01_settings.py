@@ -145,7 +145,11 @@ class TestF01Settings(FrappeTestCase):
     def test_settings_editor_api_requires_manager(self):
         from supplycore.api.settings import get_for_edit
 
-        ward = frappe.db.get_value("Has Role", {"role": "SupplyCore Ward Staff", "parenttype": "User"}, "parent")
+        # Chỉ chọn tài khoản khoa KHÔNG kiêm vai trò quản lý (người thử trên site demo có thể gán thêm vai trò)
+        admin_roles = {"SupplyCore Manager", "SupplyCore Executive", "System Manager"}
+        ward = next((u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Ward Staff", "parenttype": "User"},
+                                               pluck="parent", order_by="parent")
+                     if not admin_roles & set(frappe.get_roles(u))), None)
         if not ward:
             self.skipTest("Không có user Ward Staff")
         frappe.set_user(ward)
