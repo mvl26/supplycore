@@ -199,9 +199,13 @@ h1, h2, h3, h4 { letter-spacing: -0.012em; }
   .sc-field-invalid textarea,
   .sc-field-invalid input[type="text"],
   .sc-field-invalid input[type="number"],
-  .sc-field-invalid input[type="date"] {
+  .sc-field-invalid input[type="date"],
+  .sc-field-invalid input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     @apply border-sc-danger ring-1 ring-sc-danger/30 bg-red-50/30;
   }
+  /* UX-U02: nháy nhẹ chỗ lỗi đầu tiên sau khi cuộn tới */
+  .sc-flash { animation: sc-flash 1.6s ease-out; border-radius: 0.5rem; }
+  @keyframes sc-flash { 0%, 40% { box-shadow: 0 0 0 4px rgb(220 38 38 / 0.35); } 100% { box-shadow: 0 0 0 0 rgb(220 38 38 / 0); } }
   .sc-field-invalid label > span.text-sc-danger {
     @apply font-bold;
   }

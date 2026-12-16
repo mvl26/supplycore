@@ -463,12 +463,13 @@ function validateRequired() {
 
 async function save() {
   // UX-005: gọi DocForm.validate() để highlight border đỏ + scroll
-  if (docFormRef.value?.validate && !docFormRef.value.validate()) return
-  const missing = validateRequired()
-  if (missing) {
-    toast.error(`Thiếu trường bắt buộc: ${missing.join(', ')}`)
-    return
+  if (docFormRef.value?.validate) {
+    if (!docFormRef.value.validate()) return
+  } else {
+    const missing = validateRequired()
+    if (missing) { toast.error(`Còn ${missing.length} ô bắt buộc chưa điền:`, missing); return }
   }
+  toast.clearErrors()
   saving.value = true
   try {
     if (isNew.value) {
@@ -497,6 +498,7 @@ async function save() {
     }
   } catch (e) {
     toast.error(e.message)
+    docFormRef.value?.markServerError?.(e.message)
   } finally {
     saving.value = false
   }

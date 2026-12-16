@@ -12,6 +12,7 @@ const props = defineProps({
   readonly: Boolean,
   parentDoc: { type: Object, default: () => ({}) },  // doc cha — để kế thừa giá trị header
   doctype: { type: String, default: '' },            // doctype cha — để Import/Export lưới (CR-02)
+  invalidCells: { type: Object, default: () => new Set() }, // UX-U02: "idx:cột" còn thiếu ("idx:*" = cả dòng)
 })
 const emit = defineEmits(['update:modelValue', 'createNew'])
 const toast = useToastStore()
@@ -27,7 +28,11 @@ const shown = (c) => !c.showWhen || !!c.showWhen(props.parentDoc || {})
 const gridCols = computed(() => (props.schema.columns || []).filter(c => !c.detail && shown(c)))
 const detailCols = computed(() => (props.schema.columns || []).filter(c => c.detail && shown(c)))
 const openRows = ref(new Set())
-const isOpen = (idx, r) => openRows.value.has(idx) || !!props.schema.detailOpen?.(r)
+const isBad = (idx, name) => props.invalidCells.has(`${idx}:${name}`) &&
+  (props.schema.columns || []).some(c => c.name === name) && !!(rows.value[idx] && (rows.value[idx][name] == null || rows.value[idx][name] === ''))
+const rowBad = (idx) => props.invalidCells.has(`${idx}:*`)
+const isOpen = (idx, r) => openRows.value.has(idx) || !!props.schema.detailOpen?.(r) ||
+  detailCols.value.some(c => isBad(idx, c.name))
 function toggleRow(idx) {
   const s = new Set(openRows.value)
   s.has(idx) ? s.delete(idx) : s.add(idx)
@@ -366,13 +371,14 @@ function loadIntoGrid() {
         </thead>
         <tbody>
           <template v-for="(r, idx) in rows" :key="idx">
-          <tr :class="isOpen(idx, r) && detailCols.length ? '' : 'border-b border-sc-border'">
+          <tr :data-row="idx" :class="[isOpen(idx, r) && detailCols.length ? '' : 'border-b border-sc-border', rowBad(idx) ? 'bg-red-50' : '']">
             <td class="px-2 py-1 text-sc-text-muted text-xs align-top pt-3 whitespace-nowrap">
               <button v-if="detailCols.length" type="button" class="mr-1 text-sc-royal hover:underline"
                 :aria-expanded="isOpen(idx, r)" :aria-label="`Chi tiết dòng ${idx + 1}`" @click="toggleRow(idx)">
                 {{ isOpen(idx, r) ? '▾' : '▸' }}</button>{{ idx + 1 }}
             </td>
-            <td v-for="c in gridCols" :key="c.name" class="px-2 py-1 align-top" v-cell-label="`${c.label} dòng ${idx + 1}`">
+            <td v-for="c in gridCols" :key="c.name" :data-cell="`${idx}:${c.name}`"
+              :class="['px-2 py-1 align-top', isBad(idx, c.name) ? 'sc-field-invalid' : '']" v-cell-label="`${c.label} dòng ${idx + 1}`">
               <FormField :model-value="cellValue(r, c)"
                 :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                 @update:model-value="v => updateCell(idx, c.name, v)"
@@ -388,7 +394,8 @@ function loadIntoGrid() {
             <td></td>
             <td :colspan="gridCols.length + (readonly ? 0 : 1)" class="px-2 pb-3">
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div v-for="c in detailCols" :key="c.name" v-cell-label="`${c.label} dòng ${idx + 1}`">
+                <div v-for="c in detailCols" :key="c.name" :data-cell="`${idx}:${c.name}`"
+                  :class="isBad(idx, c.name) ? 'sc-field-invalid' : ''" v-cell-label="`${c.label} dòng ${idx + 1}`">
                   <div class="text-xs text-sc-text-muted mb-1">{{ c.label }}</div>
                   <FormField :model-value="r[c.name]"
                     :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"

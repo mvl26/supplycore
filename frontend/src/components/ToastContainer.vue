@@ -14,14 +14,19 @@ const STYLE = {
 
 <template>
   <Teleport to="body">
-    <div class="fixed top-[72px] right-4 z-[60] space-y-2.5 max-w-sm w-[calc(100vw-2rem)] sm:w-auto">
+    <div class="fixed bottom-4 right-4 z-[60] space-y-2.5 max-w-md w-[calc(100vw-2rem)] sm:w-auto">
       <TransitionGroup name="sc-toast">
         <div v-for="t in toast.toasts" :key="t.id"
           class="flex items-start gap-3 rounded-xl px-3.5 py-3 text-[13px] font-medium
                  shadow-sc-lg ring-1 ring-inset"
           :class="STYLE[t.variant] || STYLE.info">
           <Icon :name="ICON[t.variant] || ICON.info" :size="18" class="mt-px flex-shrink-0" />
-          <div class="flex-1 leading-snug">{{ t.msg }}</div>
+          <div class="flex-1 leading-snug" :role="t.variant === 'error' ? 'alert' : 'status'">
+            <div class="whitespace-pre-line">{{ t.msg }}</div>
+            <ul v-if="t.items?.length" class="mt-1.5 space-y-0.5 list-disc pl-4 font-normal max-h-60 overflow-y-auto">
+              <li v-for="(it, i) in t.items" :key="i">{{ it }}</li>
+            </ul>
+          </div>
           <button @click="toast.dismiss(t.id)"
             class="opacity-50 hover:opacity-100 transition-opacity flex-shrink-0 -mr-0.5"
             aria-label="Đóng">
@@ -36,7 +41,7 @@ const STYLE = {
 <style scoped>
 .sc-toast-enter-active { transition: all .3s cubic-bezier(0.22, 1, 0.36, 1); }
 .sc-toast-leave-active { transition: all .2s ease; position: absolute; }
-.sc-toast-enter-from { opacity: 0; transform: translateX(28px) scale(0.95); }
+.sc-toast-enter-from { opacity: 0; transform: translateY(16px) scale(0.97); }
 .sc-toast-leave-to { opacity: 0; transform: translateX(28px); }
 .sc-toast-move { transition: transform .25s ease; }
 </style>

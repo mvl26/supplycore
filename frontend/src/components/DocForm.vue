@@ -30,6 +30,7 @@ const invalidFields = ref(new Set())
 
 function isFieldInvalid(field) {
   if (!touched.value) return false
+  if (invalidFields.value.has(field.name) && !field.required) return true
   if (!field.required) return false
   const v = doc.value[field.name]
   return v == null || v === '' || (Array.isArray(v) && v.length === 0)
@@ -37,33 +38,87 @@ function isFieldInvalid(field) {
 
 // UX-005: validate() — gọi từ ngoài (DocView.save) để check field bắt buộc
 // + highlight + auto-scroll. Trả về true nếu OK, false nếu còn thiếu.
+const invalidCells = ref(new Set())   // "idx:cột" của lưới dòng hàng
+const empty = (v) => v == null || v === '' || (Array.isArray(v) && v.length === 0)
+
+// UX-U02: kiểm tra một lần, liệt kê MỌI chỗ thiếu (trường header + từng ô của lưới), tô đỏ và cuộn tới chỗ đầu tiên
 function validate() {
   touched.value = true
   invalidFields.value = new Set()
+  invalidCells.value = new Set()
+  const problems = []
+  let first = null
   if (schema.value) {
     for (const sec of schema.value.sections || []) {
+      if (!isVisible(sec)) continue
       for (const f of sec.fields) {
-        const v = doc.value[f.name]
-        if (f.required && (v == null || v === '')) {
+        if (!f.required || !isVisible(f) || fieldReadonly(f)) continue
+        if (empty(doc.value[f.name])) {
           invalidFields.value.add(f.name)
+          problems.push(f.label || f.name)
+          first = first || `[data-field="${f.name}"]`
         }
       }
     }
+    const it = schema.value.items
+    if (it) {
+      const rows = doc.value[it.field] || []
+      if (!rows.length && it.requiredRows) problems.push(`${it.label}: cần ít nhất 1 dòng`)
+      rows.forEach((r, i) => {
+        for (const c of it.columns || []) {
+          if (!c.required || (c.showWhen && !c.showWhen(doc.value))) continue
+          if (empty(r[c.name])) {
+            invalidCells.value.add(`${i}:${c.name}`)
+            problems.push(`Dòng ${i + 1}: ${c.label}`)
+            first = first || `[data-cell="${i}:${c.name}"]`
+          }
+        }
+      })
+    }
   }
-  if (invalidFields.value.size > 0) {
-    const first = invalidFields.value.values().next().value
-    toast.error(`Vui lòng điền các trường bắt buộc (${invalidFields.value.size} trường thiếu)`)
-    nextTick(() => {
-      const el = document.querySelector(`[data-field="${first}"]`)
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-        const input = el.querySelector('input, select, textarea')
-        if (input) input.focus()
-      }
-    })
+  if (problems.length) {
+    toast.error(`Còn ${problems.length} ô bắt buộc chưa điền:`, problems)
+    focusFirst(first)
     return false
   }
   return true
+}
+
+function focusFirst(sel) {
+  if (!sel) return
+  nextTick(() => {
+    const el = document.querySelector(sel)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.add('sc-flash')
+    setTimeout(() => el.classList.remove('sc-flash'), 1800)
+    const input = el.querySelector('input, select, textarea')
+    if (input) input.focus({ preventScroll: true })
+  })
+}
+
+// Lỗi từ server: "Dòng 3: …" → tô dòng 3; nhắc tên trường → tô trường đó
+function markServerError(msg) {
+  const txt = String(msg || '')
+  const m = txt.match(/[Dd]òng\s*#?\s*(\d+)/)
+  const it = schema.value?.items
+  if (m && it) {
+    const idx = Number(m[1]) - 1
+    const col = (it.columns || []).find(c => c.label && !c.detail && txt.toLowerCase().includes(c.label.toLowerCase()))
+    invalidCells.value = new Set([`${idx}:${col ? col.name : '*'}`])
+    focusFirst(col ? `[data-cell="${idx}:${col.name}"]` : `[data-row="${idx}"]`)
+    return
+  }
+  for (const sec of schema.value?.sections || []) {
+    for (const f of sec.fields) {
+      if (f.label && isVisible(f) && txt.toLowerCase().includes(f.label.toLowerCase())) {
+        touched.value = true
+        invalidFields.value = new Set([f.name])
+        focusFirst(`[data-field="${f.name}"]`)
+        return
+      }
+    }
+  }
 }
 
 function validateAndSubmit() {
@@ -71,7 +126,7 @@ function validateAndSubmit() {
   emit('submit')
 }
 
-defineExpose({ validate })
+defineExpose({ validate, markServerError })
 
 // Apply defaults nếu doc.name không có (new)
 watch(schema, (s) => {
@@ -181,6 +236,7 @@ function fieldReadonly(field) {
     <div v-if="schema.items" class="sc-card p-5 mb-4">
       <ChildTable :model-value="doc[schema.items.field] || []"
         :schema="schema.items" :readonly="readonly" :parent-doc="doc" :doctype="doctype"
+        :invalid-cells="invalidCells"
         @update:model-value="v => updateField(schema.items.field, v)"
         @create-new="(p) => emit('createNew', p)" />
     </div>
