@@ -65,9 +65,10 @@ def temp_warehouse(store, role):
     return shared[0][0] if shared else None
 
 
-def create_temp_children(doc, method=None):
-    """F23-AC04: kho chính mới → 4 kho con. Kho con ngang cấp kho chính (không đổi kho chính thành nhóm)."""
-    if doc.is_group or doc.get("sc_warehouse_role", NORMAL) != NORMAL or doc.warehouse_type not in STORE_TYPES:
+def create_temp_children(doc, method=None, force=False):
+    """F23-AC04: kho chính mới → 4 kho con. Kho con ngang cấp kho chính (không đổi kho chính thành nhóm).
+    force=True: kho loại khác (vd kho khoa nhận hàng thẳng từ NCC — UX-B04) cũng được tạo kho con."""
+    if doc.is_group or doc.get("sc_warehouse_role", NORMAL) != NORMAL or (doc.warehouse_type not in STORE_TYPES and not force):
         return
     for role in TEMP_ROLES:
         if frappe.db.exists("SC Warehouse", {"sc_parent_store": doc.name, "sc_warehouse_role": role}):
@@ -191,6 +192,19 @@ def receiving_warehouse(pr, row):
     wh = row.get("warehouse") or pr.to_warehouse
     if pr.get("is_return") or not cint(pr.get("qc_required")) or not _pending_mode() or not is_usable(wh):
         return wh
+    return ensure_pending_warehouse(wh)
+
+
+def ensure_pending_warehouse(wh):
+    """UX-B04: kho nhận không phải kho chính (vd Kho Khoa Dược loại Department) trước đây không có kho con
+    Chờ kiểm nhập → hàng vào thẳng kho dùng được. Nay tạo kho con khi nhận hàng lần đầu."""
+    own = frappe.db.get_value("SC Warehouse", {"sc_parent_store": wh, "sc_warehouse_role": PENDING, "disabled": 0})
+    if own:
+        return own
+    doc = frappe.get_doc("SC Warehouse", wh)
+    if not doc.is_group:
+        create_temp_children(doc, force=True)
+        frappe.clear_cache(doctype="SC Warehouse")
     return temp_warehouse(wh, PENDING) or wh
 
 
