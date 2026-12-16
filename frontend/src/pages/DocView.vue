@@ -83,6 +83,10 @@ async function load() {
         doc.value = { ...doc.value, ...pending.prefill }
       }
     } catch (e) {}
+    // Prefill từ query (?council_type=Kiểm nhập) — chỉ trường thường, không ghi đè trường hệ thống
+    for (const [k, v] of Object.entries(route.query || {})) {
+      if (/^[a-z][a-z0-9_]*$/.test(k) && !['name', 'owner', 'docstatus', 'doctype'].includes(k) && typeof v === 'string') doc.value[k] = v
+    }
     return
   }
   loading.value = true

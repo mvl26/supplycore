@@ -13,10 +13,14 @@ class TestF05Council(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
         self.wh = frappe.get_all("SC Warehouse", filters={"is_group": 0}, pluck="name", limit=2)
+        # Cô lập khỏi hội đồng demo đang hiệu lực (seed_councils) — rollback ở tearDown
+        frappe.db.sql("update `tabSC Council` set status = 'Hết hiệu lực' where docstatus = 1 and status = 'Hiệu lực'")
 
     def tearDown(self):
         frappe.set_user("Administrator")
         frappe.db.rollback()
+        for u in (TK, MS, DD, GD):  # vai trò cache trong Redis không theo rollback
+            frappe.clear_cache(user=u)
 
     def _council(self, ctype="Kiểm nhập", chair=MS, year_end=0, warehouses=None, valid_from=None, submit=True,
                  members=None):

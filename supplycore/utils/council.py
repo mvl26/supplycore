@@ -72,6 +72,8 @@ def sync_member_roles(users=None):
         if u in ("Administrator", "Guest") or not frappe.db.exists("User", u):
             continue
         user = frappe.get_doc("User", u)
+        # Gán vai trò là việc hệ thống: người duyệt hội đồng (GĐ) không có quyền sửa User (UX-B03)
+        user.flags.ignore_permissions = True
         if u in active and u not in holders:
             user.add_roles(COUNCIL_ROLE)
         elif u not in active and u in holders:

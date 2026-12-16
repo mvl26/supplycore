@@ -23,12 +23,18 @@ async function load() {
 onMounted(load)
 const supplierOf = computed(() => rows.value.find(r => r.name === picked.value[0])?.supplier)
 function canPick(r) { return !picked.value.length || r.supplier === supplierOf.value }
+const missingCouncil = ref('')
 async function make() {
+  missingCouncil.value = ''
   making.value = true
   try {
     const name = await call('supplycore.utils.inspection_record.make_from_receipts', { receipts: JSON.stringify(picked.value) })
     router.push(`/doc/SC Receiving Inspection Record/${name}`)
-  } catch (e) { toast.error(e.message) } finally { making.value = false }
+  } catch (e) {
+    // UX-B03: thiếu hội đồng → báo lỗi lại trên trang kèm lối tạo hội đồng, không chỉ thẻ nổi tự tắt
+    if (/hội đồng/i.test(e.message || '')) missingCouncil.value = e.message
+    else toast.error(e.message)
+  } finally { making.value = false }
 }
 </script>
 
@@ -42,6 +48,16 @@ async function make() {
           <Icon name="file-text" :size="14" /> Lập biên bản ({{ picked.length }})</button>
       </template>
     </PageHeader>
+    <div v-if="missingCouncil" role="alert" class="sc-card p-4 mb-4 border-l-4 border-amber-500 bg-amber-50 flex flex-wrap items-center gap-3">
+      <Icon name="alert-triangle" :size="18" class="text-amber-700" />
+      <div class="flex-1 text-sm text-amber-900">
+        <b>{{ missingCouncil }}.</b> Biên bản kiểm nhập lấy thành phần từ quyết định thành lập hội đồng (F05).
+        Tạo hội đồng kiểm nhập, trình Giám đốc duyệt, rồi bấm Lập biên bản lại.
+      </div>
+      <button class="sc-btn-primary text-sm" @click="router.push({ path: '/doc/SC Council/new', query: { council_type: 'Kiểm nhập' } })">
+        <Icon name="plus" :size="14" /> Tạo hội đồng kiểm nhập</button>
+      <button class="sc-btn-secondary text-sm" @click="missingCouncil = ''">Đóng</button>
+    </div>
     <div class="sc-card overflow-x-auto">
       <table class="sc-table w-full">
         <thead><tr><th></th><th>Phiếu nhận</th><th>Ngày nhận</th><th>Số ngày chờ</th><th>NCC</th><th>Kho</th><th class="text-right">SL</th><th>Chứng từ</th></tr></thead>
