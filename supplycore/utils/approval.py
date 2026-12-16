@@ -77,6 +77,8 @@ REGISTRY = {
     "SC Tender Plan": {"label": "Kế hoạch lựa chọn nhà thầu", "amount": "total_value", "auto_submit": True,
                        "party": "funding_source"},  # F14
     "SC Supplier Onboarding": {"label": "Thẩm định NCC", "auto_submit": True, "party": "supplier"},  # F12
+    "SC Transfer Request": {"label": "Yêu cầu chuyển kho", "items": ("items", "item"), "warehouse": "from_warehouse",
+                            "auto_submit": True, "party": "to_warehouse"},  # UX-R02: trước đây tự duyệt khi submit
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }
@@ -515,6 +517,9 @@ def before_submit(doc, method=None):
     if status == APPROVED:
         return
     user = frappe.session.user
+    # Administrator submit thẳng chỉ khi nhập liệu hệ thống (script, seed, test — không có request HTTP).
+    # Qua giao diện, Administrator theo quy trình như mọi người (UX-R02: tự lập rồi tự duyệt chuyển kho).
+    admin_bypass = user == "Administrator" and not getattr(frappe.local, "request", None)
     if status in (DRAFT, REJECTED):
         rule, steps = _plan(doc, rule=find_rule(doc))
         if not steps:
@@ -523,7 +528,7 @@ def before_submit(doc, method=None):
             _log(doc, LOG_SUBMIT, _("Không có quy tắc duyệt áp dụng — tự duyệt"), step={}, persist=False)
             _sync_legacy(doc, persist=False)
             return
-        if user == "Administrator":
+        if admin_bypass:
             doc.update({"approval_rule": rule.name, "approval_steps": json.dumps(steps, ensure_ascii=False)})
         elif len(steps) == 1:
             doc.update({"approval_status": PENDING, "current_step": steps[0]["step_no"], "approval_rule": rule.name,
@@ -536,7 +541,7 @@ def before_submit(doc, method=None):
         else:
             ok = False
         status = doc.approval_status
-    if user == "Administrator":
+    if admin_bypass:
         _log(doc, LOG_APPROVE, _("Administrator submit — bỏ qua quy trình duyệt"), step=current_step(doc) or {},
              persist=False)
         doc.update({"approval_status": APPROVED, "step_started_at": None})

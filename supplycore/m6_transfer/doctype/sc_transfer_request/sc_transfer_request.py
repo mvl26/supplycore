@@ -23,6 +23,9 @@ class SCTransferRequest(Document):
             self._compute_total()
             self.status = "Draft"
             return
+        # HIS ghi nhận việc đã xuất bên HIS; phiếu bù tủ trực sinh từ cơ số đã duyệt (F29) → không duyệt lại
+        if self.import_source == "HIS Import" or self.flags.from_cabinet:
+            self.flags.ignore_approval = True
         self._validate_warehouses()
         self._validate_dates()
         self._fill_available_qty()
@@ -38,16 +41,12 @@ class SCTransferRequest(Document):
         # UC-18B: phiếu nhập từ HIS là GHI NHẬN việc đã xuất kho thực tế bên HIS
         # (nguồn sự thật), không phải yêu cầu cần Manager phê duyệt → bỏ qua check.
         # F29: phiếu bù tủ trực sinh từ cơ số đã duyệt (F03) → không duyệt lại từng lần bù
-        if self.requires_manager_approval and self.import_source != "HIS Import" and not self.flags.from_cabinet:
-            user_roles = set(frappe.get_roles(frappe.session.user))
-            if not (user_roles & {"SupplyCore Manager", "System Manager"}):
-                frappe.throw(_(
-                    "SC-E-TRANSFER-MANAGER-REQUIRED: TR cross-tier yêu cầu role "
-                    "SupplyCore Manager để submit"
-                ))
+        # UX-R02: duyệt qua bộ máy F03 (quy tắc "Yêu cầu chuyển kho"); người lập không tự duyệt (F02-BR01).
+        # Người duyệt lấy từ lịch sử duyệt, không phải người bấm ghi sổ.
+        approver = next((r.user for r in reversed(self.get("approval_log") or []) if r.action == "Duyệt"), None)
         self.db_set("status", "Approved")
-        self.db_set("approved_by", frappe.session.user
-                    if frappe.session.user not in (None, "", "Guest") else "Administrator")
+        self.db_set("approved_by", approver or (frappe.session.user
+                    if frappe.session.user not in (None, "", "Guest") else "Administrator"))
         self.db_set("approved_at", now())
 
     def on_cancel(self):
@@ -89,25 +88,27 @@ class SCTransferRequest(Document):
             frappe.throw(_("Ngày cần phải sau hoặc bằng ngày yêu cầu"))
 
     def _fill_available_qty(self):
-        """Snapshot tồn kho item ở source warehouse vào available_at_source."""
+        """Tồn KHẢ DỤNG ở kho nguồn (theo lô nếu dòng chọn lô) — cùng nguồn với kiểm tra khi xuất kho.
+
+        UX-R01: kiểm tra ngay khi lưu; trước đây chỉ biết thiếu tồn sau khi yêu cầu đã duyệt và bấm xuất.
+        """
+        from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+
+        short = []
         for row in self.items:
             if not row.item or not self.from_warehouse:
                 continue
-            available = flt(frappe.db.sql("""
-                SELECT COALESCE(SUM(qty_change), 0)
-                FROM `tabSC Stock Ledger Entry`
-                WHERE item = %s AND warehouse = %s AND is_cancelled = 0
-            """, (row.item, self.from_warehouse))[0][0])
+            available = SCStockLedgerEntry.get_available_qty(row.item, self.from_warehouse, row.get("batch") or None)
             row.available_at_source = available
-            # Auto-set approved_qty = requested nếu chưa nhập
             if not row.approved_qty:
                 row.approved_qty = row.requested_qty
-            # Validate qty không vượt available (chỉ khi submit)
-            if self.docstatus == 1 and flt(row.approved_qty) > available:
-                frappe.throw(_(
-                    "SC-E-TRANSFER-INSUFFICIENT: Item {0}: SL duyệt {1} > "
-                    "tồn kho nguồn {2}. Tối đa có thể chuyển: {2}"
-                ).format(row.item, row.approved_qty, available))
+            need = flt(row.approved_qty) if self.docstatus == 1 else flt(row.requested_qty)
+            if need > available:
+                lot = _(" lô {0}").format(row.batch) if row.get("batch") else ""
+                short.append(_("Dòng {0}: {1}{2} cần {3}, kho nguồn còn {4} khả dụng").format(
+                    row.idx, row.item, lot, frappe.format(need, "Float"), frappe.format(available, "Float")))
+        if short:
+            frappe.throw("<br>".join(short), title=_("Không đủ tồn ở kho nguồn"))
 
     def _compute_total(self):
         self.total_qty = sum(flt(r.requested_qty) for r in self.items)

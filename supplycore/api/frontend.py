@@ -405,17 +405,22 @@ def warehouse_stock_for_item(warehouse, item=None):
     if item:
         conds.append("sle.item = %(item)s")
         params["item"] = item
+    # UX-R01: tồn tính theo lô-kho, KHÔNG theo kệ — phiếu xuất ghi sổ không kèm kệ nên gộp theo kệ làm
+    # lô đã xuất hết vẫn hiện số nhập ban đầu. Kệ chỉ để tham khảo (kệ đã từng nhập lô). Cùng nguồn với
+    # SCStockLedgerEntry.get_available_qty — lô chờ QC / bị khóa hiện nhưng không chọn được.
     return frappe.db.sql(f"""
-        SELECT sle.item, i.item_name, i.uom, sle.batch, sle.bin_location,
+        SELECT sle.item, i.item_name, i.uom, sle.batch,
+               GROUP_CONCAT(DISTINCT CASE WHEN sle.qty_change > 0 THEN sle.bin_location END) AS bin_location,
                COALESCE(SUM(sle.qty_change), 0) AS qty,
                MIN(sle.posting_date) AS received_date,
-               b.expiry_date, b.qc_status, b.blocked,
+               b.expiry_date, b.qc_status,
+               CASE WHEN IFNULL(b.blocked, 0) = 1 OR b.qc_status IN ('Pending', 'Rejected') THEN 1 ELSE 0 END AS blocked,
                i.safety_stock
         FROM `tabSC Stock Ledger Entry` sle
         LEFT JOIN `tabSC Item` i ON i.name = sle.item
         LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         WHERE {' AND '.join(conds)}
-        GROUP BY sle.item, sle.batch, sle.bin_location
+        GROUP BY sle.item, sle.batch
         HAVING qty > 0
         ORDER BY b.expiry_date ASC, sle.batch
     """, params, as_dict=True)
