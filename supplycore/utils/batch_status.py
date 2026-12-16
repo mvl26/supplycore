@@ -54,6 +54,36 @@ def main_store(warehouse):
     return frappe.get_cached_value("SC Warehouse", warehouse, "sc_parent_store")
 
 
+# Trạng thái theo vị trí của kho tạm (lô "Khả dụng" nằm trong kho Biệt trữ thực chất đang biệt trữ — UX-W01)
+ROLE_STATUS = {PENDING: PENDING, QUARANTINE: QUARANTINE, TO_DESTROY: TO_DESTROY}
+
+
+def status_at(batch, warehouse):
+    """Trạng thái của phần lô nằm ở `warehouse`: trạng thái lô hoặc trạng thái theo kho tạm, lấy cái xấu hơn."""
+    s = frappe.db.get_value("SC Batch", batch, "sc_batch_status") or computed_status(batch)
+    loc = ROLE_STATUS.get(wh_role(warehouse))
+    return loc if loc and RANK.get(loc, 0) > RANK.get(s, 0) else s
+
+
+def resolve_store(warehouse, chosen=None):
+    """Kho chính của `warehouse`; kho tạm dùng chung (vd Kho Cách ly QC) không thuộc kho chính nào → dùng kho chọn tay.
+    None nếu không xác định được."""
+    store = main_store(warehouse)
+    if store:
+        return store
+    if chosen:
+        if wh_role(chosen) != NORMAL:
+            frappe.throw(_("Kho chính đích {0} phải là kho dùng được (Bình thường)").format(chosen))
+        return chosen
+    return None
+
+
+def shared_store_msg(warehouse):
+    return _("{0} là kho {1} dùng chung, không thuộc kho chính nào nên hệ thống không biết đưa hàng về đâu. "
+             "Chọn \"Kho chính đích\" (kho dùng được sẽ nhận hàng hoặc có kho con Chờ hủy/Biệt trữ tương ứng) rồi lưu lại.").format(
+        warehouse, wh_role(warehouse))
+
+
 def temp_warehouse(store, role):
     """Kho con vai trò `role` của kho chính; kho dùng chung (không thuộc kho chính nào) nếu không có."""
     store = main_store(store)
@@ -258,7 +288,8 @@ def on_qi_update(doc, method=None):
 # Phiếu đổi trạng thái lô
 # ---------------------------------------------------------------------------
 def validate_change(doc):
-    doc.from_status = frappe.db.get_value("SC Batch", doc.batch, "sc_batch_status") or computed_status(doc.batch)
+    doc.from_status = status_at(doc.batch, doc.warehouse) if doc.warehouse else \
+        (frappe.db.get_value("SC Batch", doc.batch, "sc_batch_status") or computed_status(doc.batch))
     key = (doc.from_status, doc.to_status)
     if doc.to_status in (RECALLED, DESTROYED):
         frappe.throw(_("{0} chỉ đặt từ lệnh thu hồi / biên bản hủy").format(doc.to_status))
@@ -269,13 +300,17 @@ def validate_change(doc):
         frappe.throw(_("Lô {0} không có tồn tại {1}").format(doc.batch, doc.warehouse))
     if flt(doc.qty) > have + 1e-9:
         frappe.throw(_("Số lượng vượt tồn của lô tại kho ({0:g})").format(have))
+    if not flt(doc.qty) and have > 0:  # UX-W03: để trống = chuyển cả lô tại kho; ghi rõ số lượng thay vì hiện 0
+        doc.qty = have
     target_role = TRANSITIONS[key][1]
     doc.target_warehouse = None
     if target_role:
-        store = main_store(doc.warehouse)
+        store = resolve_store(doc.warehouse, doc.get("target_store"))
+        if not store:
+            frappe.throw(shared_store_msg(doc.warehouse), title=_("Cần chọn kho chính đích"))
         doc.target_warehouse = store if target_role == NORMAL else temp_warehouse(store, target_role)
         if not doc.target_warehouse:
-            frappe.throw(_("Chưa có kho {0} cho {1}").format(target_role, store))
+            frappe.throw(_("Kho {0} chưa có kho con {1} — tạo kho con trong Danh mục kho rồi thử lại").format(store, target_role))
 
 
 def check_change_approver(doc):

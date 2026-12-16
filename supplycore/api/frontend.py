@@ -8,6 +8,8 @@ theo kho/khoa + điều kiện phạm vi chứng từ nhiều phía); SQL thô t
 supplycore.utils.scope.warehouse_condition.
 """
 
+import json
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -1007,6 +1009,12 @@ def _field_schema(df):
         out["options"] = [{"value": o, "label": _(o) if o else "—"} for o in (df.options or "").split("\n")]
     elif t == "Link":
         out["linkTo"] = df.options
+        try:  # link_filters của Frappe (chỉ phép "=") → filters cố định của ô Link
+            lf = {f[1]: f[3] for f in json.loads(df.link_filters or "[]") if len(f) >= 4 and f[2] == "="}
+        except Exception:
+            lf = {}
+        if lf:
+            out["filters"] = lf
     elif t == "Table MultiSelect":
         child = frappe.get_meta(df.options)
         link = next((c for c in child.fields if c.fieldtype == "Link"), None)

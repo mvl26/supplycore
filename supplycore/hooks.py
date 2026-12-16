@@ -92,7 +92,8 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
             "SC Material Request", "SC Council", "SC Supplier Quotation", "SC Disposal Request", "SC Supplier Onboarding",
             "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign",
             "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review", "SC Supplier Scorecard", "SC Consumption Norm",
-            "SC Transfer Request"):  # UX-R02
+            "SC Transfer Request",  # UX-R02
+            "SC Batch Status Change"):  # UX-W03
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
     # UX-P03: người duyệt không xóa chứng từ đang chờ duyệt — GỘP với on_trash sẵn có (vd F24-BR04 giữ hồ sơ hủy)
     _cur = doc_events[_dt].get("on_trash")
@@ -129,8 +130,10 @@ doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source
                                                      "supplycore.utils.po_dispatch.on_po_trash"]})
 doc_events["SC Purchase Receipt"].update({"on_submit": ["supplycore.utils.po_source.on_pr_change",
                                                         "supplycore.utils.batch_status.after_pr_submit",  # F23
-                                                        "supplycore.utils.receipt_docs.on_submit"],  # F20
-                                          "on_cancel": "supplycore.utils.po_source.on_pr_change"})
+                                                        "supplycore.utils.receipt_docs.on_submit",  # F20
+                                                        "supplycore.utils.disposal.on_return_receipt_change"],  # UX-W02
+                                          "on_cancel": ["supplycore.utils.po_source.on_pr_change",
+                                                        "supplycore.utils.disposal.on_return_receipt_change"]})
 doc_events.setdefault("Framework Contract", {}).setdefault("validate", [])
 if isinstance(doc_events["Framework Contract"]["validate"], str):
     doc_events["Framework Contract"]["validate"] = [doc_events["Framework Contract"]["validate"]]

@@ -15,6 +15,9 @@ from supplycore.utils import approval
 
 CHEM_ROLE = "SupplyCore Chemical Safety"
 ONSITE, VENDOR, RETURN = "Tiêu hủy tại chỗ", "Thuê đơn vị xử lý", "Trả NCC"
+# UX-W02: dòng trả NCC chỉ xong khi phiếu trả NCC ghi sổ (hàng rời kho Chờ hủy)
+WAIT_RETURN, RETURNED, DONE = "Chờ trả NCC", "Đã trả NCC", "Đã hủy"
+POSTED_STATUSES = (WAIT_RETURN, RETURNED, DONE)
 
 
 def _valuation(item, warehouse, batch=None):
@@ -38,7 +41,7 @@ def compute_status(doc):
     if doc.docstatus == 2:
         return "Hủy chứng từ"
     if doc.docstatus == 1:
-        return "Đã hủy"
+        return doc.get("status") if doc.get("status") in POSTED_STATUSES else "Đã hủy"
     st = doc.get("approval_status") or approval.DRAFT
     if st == approval.PENDING:
         steps = approval._steps(doc)
@@ -117,7 +120,7 @@ def before_submit(doc):
         frappe.throw(_("Hủy hóa chất cần cán bộ an toàn hóa chất xác nhận"), title=_("F24-E3"))
     from supplycore.utils.period_lock import check as check_period  # BR03 (F27)
     check_period(doc.disposal_date or nowdate(), doc.warehouse)
-    doc.status = "Đã hủy"
+    doc.status = WAIT_RETURN if any(r.return_to_supplier for r in doc.items) else DONE
 
 
 def confirm_chemical_safety(doc):
@@ -153,7 +156,25 @@ def on_submit(doc):
                 bs.set_status(b, bs.DESTROYED, reason)
     if ret:
         _make_return(doc, ret)
-    doc.db_set("status", "Đã hủy")
+    doc.db_set("status", posted_status(doc))
+
+
+def posted_status(doc):
+    if not any(r.return_to_supplier for r in doc.items):
+        return DONE
+    rr = doc.get("return_receipt") or frappe.db.get_value("SC Disposal Request", doc.name, "return_receipt")
+    if not rr or frappe.db.get_value("SC Purchase Receipt", rr, "docstatus") != 1:
+        return WAIT_RETURN
+    return RETURNED if all(r.return_to_supplier for r in doc.items) else DONE
+
+
+def on_return_receipt_change(pr, method=None):
+    """Phiếu trả NCC ghi sổ / hủy → cập nhật trạng thái đề nghị hủy liên kết (UX-W02)."""
+    if not pr.get("is_return"):
+        return
+    for name in frappe.get_all("SC Disposal Request", filters={"return_receipt": pr.name, "docstatus": 1}, pluck="name"):
+        d = frappe.get_doc("SC Disposal Request", name)
+        d.db_set("status", posted_status(d), update_modified=False)
 
 
 def _account(field, default):
@@ -183,6 +204,27 @@ def _make_return(doc, rows):
     if not supplier:
         frappe.msgprint(_("Không xác định được NCC của lô — lập phiếu trả NCC thủ công"), indicator="orange", alert=True)
         return
+    # UX-W02: biên bản kiểm nhập có thể đã sinh nháp phiếu trả cho cùng lô (xuất từ kho Biệt trữ) → dùng lại, trỏ sang kho Chờ hủy
+    batches = [r.batch_no for r in rows if r.batch_no]
+    old = frappe.db.sql("""SELECT DISTINCT p.name FROM `tabSC Purchase Receipt` p JOIN `tabSC Purchase Receipt Item` i ON i.parent = p.name
+        WHERE p.is_return = 1 AND p.docstatus = 0 AND p.supplier = %(s)s AND i.batch_no IN %(b)s
+        ORDER BY p.creation""", {"s": supplier, "b": batches}, pluck=True) if batches else []
+    if old:
+        ret = frappe.get_doc("SC Purchase Receipt", old[0])
+        keep = [i for i in ret.items if i.batch_no not in batches]
+        ret.set("items", keep)
+        for r in rows:
+            ret.append("items", {"item": r.item, "qty": r.qty, "uom": r.uom or frappe.db.get_value("SC Item", r.item, "uom"),
+                                 "rate": r.valuation_rate, "warehouse": doc.warehouse, "batch_no": r.batch_no,
+                                 "expiry_date": r.expiry_date})
+        ret.to_warehouse = doc.warehouse
+        ret.remarks = "\n".join(x for x in [ret.remarks, _("Trả NCC đổi hàng theo đề nghị hủy {0}").format(doc.name)] if x)
+        ret.flags.ignore_permissions = True
+        ret.save()
+        doc.db_set("return_receipt", ret.name)
+        frappe.msgprint(_("Dùng lại nháp phiếu trả NCC {0} (đổi kho xuất sang {1})").format(ret.name, doc.warehouse),
+                        indicator="blue", alert=True)
+        return
     ret = frappe.get_doc({"doctype": "SC Purchase Receipt", "is_return": 1, "supplier": supplier, "posting_date": nowdate(),
                           "to_warehouse": doc.warehouse, "qc_required": 0, "return_reason": doc.reason_type,
                           "remarks": _("Trả NCC đổi hàng theo đề nghị hủy {0}").format(doc.name),
@@ -204,7 +246,8 @@ def on_cancel(doc):
     from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
     SCGLEntry.cancel_voucher("SC Disposal Request", doc.name)
     if doc.return_receipt and frappe.db.get_value("SC Purchase Receipt", doc.return_receipt, "docstatus") == 0:
-        frappe.delete_doc("SC Purchase Receipt", doc.return_receipt, ignore_permissions=True, force=1)
+        if not frappe.db.get_value("SC Purchase Receipt", doc.return_receipt, "inspection_record"):  # nháp dùng chung với BBKN thì giữ
+            frappe.delete_doc("SC Purchase Receipt", doc.return_receipt, ignore_permissions=True, force=1)
     for b in {r.batch_no for r in doc.items if r.batch_no}:
         if frappe.db.get_value("SC Batch", b, "sc_batch_status") == bs.DESTROYED:
             bs.set_status(b, bs.TO_DESTROY, _("Hủy chứng từ {0}").format(doc.name))
@@ -230,7 +273,7 @@ def suggestions(warehouse=None):
         cond = " AND (sle.warehouse = %(w)s OR w.sc_parent_store = %(w)s)"
         params["w"] = warehouse
     rows = frappe.db.sql(f"""SELECT sle.item, i.item_name, sle.batch batch_no, b.expiry_date, b.sc_batch_status, sle.warehouse,
-            IFNULL(w.sc_parent_store, sle.warehouse) store, i.uom, SUM(sle.qty_change) qty,
+            IF(w.sc_warehouse_role = 'Bình thường', sle.warehouse, w.sc_parent_store) store, i.uom, SUM(sle.qty_change) qty,
             DATEDIFF(CURDATE(), b.expiry_date) days_expired
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Batch` b ON b.name = sle.batch
         JOIN `tabSC Item` i ON i.name = sle.item JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
@@ -248,19 +291,28 @@ def suggestions(warehouse=None):
 
 
 @frappe.whitelist()
-def make_request(rows, reason_type=None):
+def make_request(rows, reason_type=None, store=None):
     """(2) TK chọn lô → chuyển sang kho Chờ hủy (F23) → đề nghị hủy nháp."""
     import json
     rows = json.loads(rows) if isinstance(rows, str) else rows
     if not rows:
         frappe.throw(_("Chọn ít nhất một lô"))
-    stores = {bs.main_store(r["warehouse"]) for r in rows}
+    stores = {bs.main_store(r["warehouse"]) for r in rows} - {None}
     if len(stores) > 1:
         frappe.throw(_("Mỗi đề nghị hủy chỉ cho một kho chính"))
-    store = stores.pop()
+    # UX-W01: lô ở kho tạm dùng chung (không thuộc kho chính nào) → người dùng chọn kho chính nhận hàng chờ hủy
+    if stores:
+        if store and store not in stores:
+            frappe.throw(_("Các lô đã chọn thuộc kho {0}").format(next(iter(stores))))
+        store = stores.pop()
+    else:
+        shared = next(r["warehouse"] for r in rows)
+        store = bs.resolve_store(shared, store)
+        if not store:
+            frappe.throw(bs.shared_store_msg(shared).replace(_("rồi lưu lại"), _("rồi bấm lại")), title=_("Cần chọn kho chính"))
     target = bs.temp_warehouse(store, bs.TO_DESTROY)
     if not target:
-        frappe.throw(_("Kho {0} chưa có kho Chờ hủy").format(store))
+        frappe.throw(_("Kho {0} chưa có kho con Chờ hủy — tạo kho con trong Danh mục kho rồi thử lại").format(store))
     items, recall = [], None
     for r in rows:
         qty = flt(r.get("qty")) or _stock(r["item"], r["warehouse"], r.get("batch_no"))

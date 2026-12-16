@@ -81,6 +81,8 @@ REGISTRY = {
     "SC Supplier Onboarding": {"label": "Thẩm định NCC", "auto_submit": True, "party": "supplier"},  # F12
     "SC Transfer Request": {"label": "Yêu cầu chuyển kho", "items": ("items", "item"), "warehouse": "from_warehouse",
                             "auto_submit": True, "party": "to_warehouse"},  # UX-R02: trước đây tự duyệt khi submit
+    "SC Batch Status Change": {"label": "Phiếu đổi trạng thái lô", "items": None, "warehouse": "warehouse",
+                               "auto_submit": True, "party": "batch"},  # UX-W03 (F23 bảng "Ai duyệt")
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }

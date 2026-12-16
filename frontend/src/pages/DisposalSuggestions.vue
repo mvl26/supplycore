@@ -3,7 +3,7 @@
 // Tab báo cáo "Giá trị hủy theo kỳ, kho, lý do".
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { call } from '../api'
+import { call, getList } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
@@ -25,7 +25,14 @@ async function load() {
     else report.value = await call('supplycore.utils.disposal.value_report')
   } catch (e) { toast.error(e.message) } finally { loading.value = false }
 }
-onMounted(load)
+// UX-W01: lô ở kho tạm dùng chung (không thuộc kho chính nào, vd Kho Cách ly QC) → chọn kho chính nhận hàng chờ hủy
+const stores = ref([])
+const chosenStore = ref('')
+onMounted(async () => {
+  load()
+  try { stores.value = await getList('SC Warehouse', { fields: ['name'], filters: [['sc_is_usable', '=', 1], ['is_group', '=', 0]], limit: 200 }) } catch (e) { /* tùy chọn */ }
+})
+const needStore = computed(() => picked.value.length > 0 && rows.value.filter(r => picked.value.includes(key(r))).every(r => !r.store))
 const key = (r) => `${r.batch_no}|${r.warehouse}`
 const storeOf = computed(() => rows.value.find(r => key(r) === picked.value[0])?.store)
 const total = computed(() => rows.value.filter(r => picked.value.includes(key(r))).reduce((s, r) => s + (r.amount || 0), 0))
@@ -34,7 +41,8 @@ async function make() {
   try {
     const sel = rows.value.filter(r => picked.value.includes(key(r)))
       .map(r => ({ item: r.item, batch_no: r.batch_no, warehouse: r.warehouse, qty: r.qty }))
-    const name = await call('supplycore.utils.disposal.make_request', { rows: JSON.stringify(sel) })
+    if (needStore.value && !chosenStore.value) { toast.error('Lô đang ở kho dùng chung — chọn "Kho chính đích" trước'); return }
+    const name = await call('supplycore.utils.disposal.make_request', { rows: JSON.stringify(sel), store: needStore.value ? chosenStore.value : undefined })
     router.push(`/doc/SC Disposal Request/${name}`)
   } catch (e) { toast.error(e.message) } finally { making.value = false }
 }
@@ -55,6 +63,13 @@ function switchTab(t) { tab.value = t; load() }
       <button v-for="t in [['suggest', 'Đề xuất hủy'], ['report', 'Giá trị hủy theo kỳ']]" :key="t[0]" role="tab"
         :aria-selected="tab === t[0]" class="px-3 py-1.5 rounded-full text-sm border"
         :class="tab === t[0] ? 'bg-sc-royal text-white border-sc-royal' : 'bg-white'" @click="switchTab(t[0])">{{ t[1] }}</button>
+    </div>
+    <div v-if="tab === 'suggest' && needStore" class="sc-card p-4 mb-4 border-l-4 border-amber-500 text-sm flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-[260px]">Lô đã chọn đang ở kho tạm dùng chung, không thuộc kho chính nào. Chọn kho chính sẽ nhận hàng
+        vào kho con Chờ hủy của nó.</div>
+      <label>Kho chính đích
+        <select v-model="chosenStore" class="sc-input block min-w-[220px]"><option value="">— chọn —</option>
+          <option v-for="w in stores" :key="w.name" :value="w.name">{{ w.name }}</option></select></label>
     </div>
     <div v-if="tab === 'suggest'" class="sc-card overflow-x-auto">
       <table class="sc-table w-full">
