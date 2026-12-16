@@ -55,8 +55,9 @@ const open = (r) => router.push(`/doc/${encodeURIComponent(r.doctype)}/${encodeU
 
     <div class="flex flex-wrap gap-2 items-center mb-4">
       <button class="sc-chip" :class="{ on: !fDoctype }" @click="fDoctype = ''">Tất cả <b>{{ rows.length }}</b></button>
-      <button v-for="d in doctypes" :key="d.doctype" class="sc-chip" :class="{ on: fDoctype === d.doctype }"
-        :disabled="!countBy[d.doctype]" @click="fDoctype = d.doctype">
+      <!-- U-12: chỉ hiện loại chứng từ đang có việc chờ duyệt -->
+      <button v-for="d in doctypes.filter(x => countBy[x.doctype] || fDoctype === x.doctype)" :key="d.doctype" class="sc-chip" :class="{ on: fDoctype === d.doctype }"
+        @click="fDoctype = d.doctype">
         {{ d.label }} <b v-if="countBy[d.doctype]">{{ countBy[d.doctype] }}</b>
       </button>
       <select v-if="warehouses.length" v-model="fWarehouse" class="sc-input w-auto text-sm" aria-label="Kho">

@@ -1,4 +1,5 @@
 <script setup>
+import { statusLabel } from '../modules'
 import { computed } from 'vue'
 import Icon from './Icon.vue'
 import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime } from '../utils'
@@ -46,7 +47,11 @@ const metaChips = computed(() => {
   const items = cfg.value?.meta || []
   return items.map(m => ({ icon: m.icon, text: call(m.text, props.doc) })).filter(m => m.text)
 })
-const status = computed(() => call(cfg.value?.status, props.doc) || null)
+// U-04: nhãn trạng thái luôn tiếng Việt (cấu hình có thể trả giá trị thô như 'Sent to Supplier')
+const status = computed(() => {
+  const st = call(cfg.value?.status, props.doc)
+  return st ? { ...st, label: statusLabel(st.label, 'status') || st.label } : null
+})
 const tiles = computed(() => (cfg.value?.tiles || []).map(t => ({
   icon: t.icon,
   label: t.label,

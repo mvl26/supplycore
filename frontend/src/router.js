@@ -29,6 +29,11 @@ import { isNative, getServerUrl, getToken } from './platform'
 
 const router = createRouter({
   history: createWebHistory(isNative() ? '/' : '/supplycore/'),
+  // U-08: "#chung-tu" → cuộn tới khối chứng từ (đợi trang tải xong)
+  scrollBehavior(to, from, saved) {
+    if (to.hash) return new Promise(res => setTimeout(() => res({ el: to.hash, top: 80, behavior: 'smooth' }), 600))
+    return saved || undefined
+  },
   routes: [
     { path: '/login',  name: 'login', component: Login, meta: { public: true, layout: 'blank', title: 'Đăng nhập' } },
     { path: '/',       name: 'home', component: Dashboard, meta: { title: 'Tổng quan' } },

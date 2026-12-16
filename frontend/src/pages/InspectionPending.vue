@@ -1,7 +1,7 @@
 <script setup>
 // F21 — Phiếu nhận chờ kiểm nhập: chọn các phiếu cùng NCC → Lập biên bản kiểm nhập (hội đồng gợi ý theo kho, F05).
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { call } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
@@ -9,6 +9,7 @@ import Icon from '../components/Icon.vue'
 import { fmtDate, fmtNumber } from '../utils'
 
 const router = useRouter()
+const route = useRoute()
 const toast = useToastStore()
 const rows = ref([])
 const picked = ref([])
@@ -17,7 +18,12 @@ const making = ref(false)
 
 async function load() {
   loading.value = true
-  try { rows.value = await call('supplycore.utils.inspection_record.pending_receipts') }
+  try {
+    rows.value = await call('supplycore.utils.inspection_record.pending_receipts')
+    // U-08: đi từ phiếu nhập (?pr=…) → chọn sẵn phiếu đó
+    const pr = route.query.pr
+    if (pr && rows.value.some(r => r.name === pr) && !picked.value.includes(pr)) picked.value = [pr]
+  }
   catch (e) { toast.error(e.message) } finally { loading.value = false }
 }
 onMounted(load)

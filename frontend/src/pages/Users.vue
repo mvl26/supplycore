@@ -1,4 +1,5 @@
 <script setup>
+import { askConfirm } from '../stores/confirm'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { users as usersApi } from '../api'
@@ -153,7 +154,7 @@ async function submitForm() {
 }
 
 async function toggleEnabled(u) {
-  if (!confirm(`${u.enabled ? 'Vô hiệu hoá' : 'Kích hoạt'} ${u.name}?`)) return
+  if (!(await askConfirm({ title: `${u.enabled ? 'Vô hiệu hóa' : 'Kích hoạt'} ${u.name}?`, danger: !!u.enabled, confirmText: u.enabled ? 'Vô hiệu hóa' : 'Kích hoạt' }))) return
   try {
     await usersApi.setEnabled(u.name, !u.enabled)
     toast.success('Đã cập nhật trạng thái')
@@ -162,7 +163,7 @@ async function toggleEnabled(u) {
 }
 
 async function doReset(u) {
-  if (!confirm(`Gửi email reset password cho ${u.name}?`)) return
+  if (!(await askConfirm({ title: `Gửi email đặt lại mật khẩu cho ${u.name}?`, confirmText: 'Gửi email' }))) return
   try {
     await usersApi.resetPassword(u.name)
     toast.success('Đã gửi email reset password')

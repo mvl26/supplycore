@@ -222,9 +222,9 @@ export const ACTIONS = {
 
   // === M2 Purchase Order — UC-08 (workflow đơn giản hoá) ===
   'SC Purchase Order': [
-    { method: 'make_purchase_receipt', label: 'Tạo Phiếu nhập (PR)', icon: 'package', variant: 'primary',
-      when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled',
-      navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'purchase_receipt' } },
+    // U-11: mở form phiếu nhập chưa lưu (bấm nhầm không để lại phiếu nháp)
+    { route: (d) => `/doc/SC Purchase Receipt/new?from_po=${encodeURIComponent(d.name)}`, label: 'Tạo phiếu nhập', icon: 'package', variant: 'primary',
+      when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled' },
     // F19: gửi lại (token mới — link cũ vô hiệu), MH nhập phản hồi thay NCC, đóng phần NCC không giao
     { method: 'resend_to_supplier', label: 'Gửi lại đơn cho NCC', icon: 'send', variant: 'secondary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) },
@@ -257,6 +257,11 @@ export const ACTIONS = {
   // Sau khi QC hoàn tất (qc_status='Accepted' hoặc không cần QC) → 2 hành
   // động chính: tạo Hoá đơn mua + Xếp hàng lên kệ.
   'SC Purchase Receipt': [
+    // U-08: bước tiếp theo sau khi ghi nhập kho
+    { route: (d) => `/inspection-pending?pr=${encodeURIComponent(d.name)}`, label: 'Lập biên bản kiểm nhập', icon: 'clipboard-check', variant: 'primary',
+      when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && d.qc_status !== 'Accepted' && d.qc_status !== 'Rejected' },
+    { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && !d.is_return && !d.sc_doc_complete },
     // UC-24 step 1: Tạo Hoá đơn mua từ PR
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.make_invoice_from_pr',
       apiNameArg: 'pr_name',

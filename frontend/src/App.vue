@@ -3,6 +3,7 @@ import { onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppShell from './components/AppShell.vue'
 import ToastContainer from './components/ToastContainer.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import { useAuthStore } from './stores/auth'
 import { isNative } from './platform'
 
@@ -39,5 +40,6 @@ onMounted(async () => {
       </AppShell>
     </template>
     <ToastContainer />
+    <ConfirmDialog />
   </div>
 </template>

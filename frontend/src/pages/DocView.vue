@@ -29,6 +29,7 @@ import FrameworkContractDetail from '../components/FrameworkContractDetail.vue'
 import DetailViewGeneric from '../components/DetailViewGeneric.vue'
 import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
+import { askConfirm } from '../stores/confirm'
 import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today } from '../utils'
 import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
@@ -85,7 +86,15 @@ async function load() {
     } catch (e) {}
     // Prefill từ query (?council_type=Kiểm nhập) — chỉ trường thường, không ghi đè trường hệ thống
     for (const [k, v] of Object.entries(route.query || {})) {
-      if (/^[a-z][a-z0-9_]*$/.test(k) && !['name', 'owner', 'docstatus', 'doctype'].includes(k) && typeof v === 'string') doc.value[k] = v
+      if (/^[a-z][a-z0-9_]*$/.test(k) && !['name', 'owner', 'docstatus', 'doctype', 'from_po'].includes(k) && typeof v === 'string') doc.value[k] = v
+    }
+    // U-11: phiếu nhập từ đơn mua — điền form, chưa lưu
+    if (doctype.value === 'SC Purchase Receipt' && route.query.from_po) {
+      try {
+        const d = await call('supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order.pr_draft_from_po', { po_name: route.query.from_po })
+        doc.value = { ...doc.value, ...d, doctype: doctype.value, docstatus: 0 }
+        toast.success(`Đã điền ${(d.items || []).length} dòng từ đơn ${route.query.from_po} — kiểm tra rồi bấm Lưu`)
+      } catch (e) { toast.error(e.message) }
     }
     return
   }
@@ -139,14 +148,14 @@ async function load() {
 // Đặt lại form (chỉ ở chế độ tạo mới): xoá hết dữ liệu user nhập, đưa phiếu về
 // trạng thái mới tinh (áp lại default như today). Dùng để chọn lại HĐ khung/NCC
 // khi PO đã bị khoá theo framework_contract.
-function resetForm() {
+async function resetForm() {
   if (!isNew.value) return
   const filled = Object.keys(doc.value || {}).filter(
     k => !['doctype', 'docstatus'].includes(k)
       && doc.value[k] != null && doc.value[k] !== ''
       && !(Array.isArray(doc.value[k]) && doc.value[k].length === 0)
   )
-  if (filled.length && !confirm('Đặt lại phiếu? Mọi thông tin đã nhập sẽ bị xoá về trắng.')) return
+  if (filled.length && !(await askConfirm({ title: 'Đặt lại phiếu?', message: 'Mọi thông tin đã nhập sẽ bị xóa về trắng.', confirmText: 'Đặt lại', danger: true }))) return
   const fresh = { doctype: doctype.value, docstatus: 0 }
   if (schema.value?.items) fresh[schema.value.items.field] = []
   for (const sec of (schema.value?.sections || [])) {
@@ -516,7 +525,8 @@ const POST_SUBMIT_NAV = {
 
 async function doSubmit() {
   if (!doc.value?.name) return
-  if (!confirm(`${submitLabel(doctype.value)} ${doc.value.name}? Sau bước này chứng từ có hiệu lực và không sửa được; muốn đổi phải Hủy chứng từ.`)) return
+  if (!(await askConfirm({ title: `${submitLabel(doctype.value)} ${doc.value.name}?`,
+    message: 'Sau bước này chứng từ có hiệu lực và không sửa được; muốn đổi phải Hủy chứng từ.', confirmText: submitLabel(doctype.value) }))) return
   saving.value = true
   try {
     await submitDoc(doctype.value, name.value)
@@ -536,10 +546,14 @@ async function doSubmit() {
 }
 
 async function doCancel() {
-  if (!confirm('Hủy bản ghi này?')) return
+  let details = []
+  try { details = await call('supplycore.api.frontend.cancel_impact', { doctype: doctype.value, name: name.value }) } catch (e) {}
+  const ok = await askConfirm({ title: `Hủy ${cfg.value?.label || ''} ${name.value}?`, details, danger: true,
+    confirmText: 'Hủy chứng từ', cancelText: 'Không hủy', reasonLabel: 'Lý do hủy', reasonPlaceholder: 'Ví dụ: nhập sai số lượng, NCC không giao…' })
+  if (!ok) return
   saving.value = true
   try {
-    await cancelDoc(doctype.value, name.value)
+    await cancelDoc(doctype.value, name.value, ok.reason)
     toast.success('Đã hủy')
     await load()
   } catch (e) {
@@ -550,7 +564,7 @@ async function doCancel() {
 }
 
 async function doDeleteDraft() {
-  if (!confirm('Xóa bản nháp này? Thao tác không thể hoàn tác.')) return
+  if (!(await askConfirm({ title: `Xóa bản nháp ${name.value}?`, message: 'Thao tác không thể hoàn tác.', confirmText: 'Xóa nháp', danger: true }))) return
   saving.value = true
   try {
     await deleteDoc(doctype.value, name.value)
@@ -605,6 +619,7 @@ function displayField(value, key) {
   if (value === 1) return 'Có'
   if (value === 0) return ''
   if (typeof value === 'number') return fmtQty(value)  // U-05: 96 chứ không 96.0
+  if (typeof value === 'string' && /^[A-Z][A-Za-z -]+$/.test(value)) return statusLabel(value, key)  // U-04
   return value
 }
 // Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
@@ -646,13 +661,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
-          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !dirty && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
-            :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm"
-            title="Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.">
+          <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
+          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
+            :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
           </button>
-          <span v-else-if="doc.docstatus === 0 && isSubmittable(doctype) && dirty"
-            class="text-xs text-sc-text-muted self-center italic">Lưu trước rồi mới {{ submitLabel(doctype).toLowerCase() }}</span>
           <button v-if="doc.docstatus === 0" @click="doDeleteDraft" :disabled="saving"
             class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"
             title="Xóa bản nháp chưa duyệt">
@@ -686,7 +700,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       :title="barcodeInfo.title" :subtitle="barcodeInfo.subtitle" />
 
     <!-- M10 Recall Notice: panel theo dõi thu hồi với inline edit per row -->
-    <ReceiptDocsPanel v-if="doctype === 'SC Purchase Receipt' && !isNew && doc?.name && !doc.is_return && doc.docstatus < 2"
+    <ReceiptDocsPanel id="chung-tu" v-if="doctype === 'SC Purchase Receipt' && !isNew && doc?.name && !doc.is_return && doc.docstatus < 2"
       :name="doc.name" @changed="load" />
     <RecallRecoveryPanel v-if="doctype === 'SC Recall Notice' && !isNew && doc?.name"
       :doctype="doctype" :doc="doc" @after="load" />

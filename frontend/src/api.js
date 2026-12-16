@@ -285,8 +285,8 @@ export async function submitDoc(doctype, name) {
 }
 
 
-export async function cancelDoc(doctype, name) {
-  return call('supplycore.api.frontend.cancel_doc', { doctype, name })
+export async function cancelDoc(doctype, name, reason) {
+  return call('supplycore.api.frontend.cancel_doc', { doctype, name, reason })
 }
 
 // Run a doctype instance method (whitelisted via @frappe.whitelist on doc class)

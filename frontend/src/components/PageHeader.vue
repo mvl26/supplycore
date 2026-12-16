@@ -9,6 +9,9 @@ const props = defineProps({
   code:     String,
 })
 // U-04: không hiện mã kỹ thuật (SC PURCHASE ORDER, SCR-13, UC-26, M10…) — chỉ nhãn tiếng Việt
+// U-07: tiêu đề xuống dòng theo từ nhưng không cắt ngang số chứng từ (SC-PR-2026-01363)
+const titleParts = computed(() => String(props.title || '').split(/(\b[A-Z]{2,}(?:-[A-Z0-9]+)+\b)/).filter(Boolean)
+  .map(t => ({ t, code: /^[A-Z]{2,}(?:-[A-Z0-9]+)+$/.test(t) })))
 const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code)) ? props.code : '')
 </script>
 
@@ -26,7 +29,8 @@ const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code))
           <span class="font-mono text-[10.5px] font-bold tracking-wide uppercase
             text-sc-royal bg-sc-royal-50 rounded px-1.5 py-0.5">{{ shownCode }}</span>
         </div>
-        <h1 class="text-lg sm:text-xl md:text-2xl font-bold text-sc-navy leading-tight truncate" :title="title">{{ title }}</h1>
+        <h1 class="text-lg sm:text-xl md:text-2xl font-bold text-sc-navy leading-tight break-words" :title="title"><template
+          v-for="(p, i) in titleParts" :key="i"><span v-if="p.code" class="whitespace-nowrap">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></h1>
         <p v-if="subtitle" class="text-[13px] text-sc-text-muted mt-1">{{ subtitle }}</p>
       </div>
     </div>

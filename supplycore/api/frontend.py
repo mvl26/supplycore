@@ -137,14 +137,51 @@ def submit_doc(doctype, name):
 
 
 @frappe.whitelist()
-def cancel_doc(doctype, name):
-    """Cancel doc — tương tự submit_doc."""
+def cancel_doc(doctype, name, reason=None):
+    """Hủy chứng từ đã ghi sổ. UX-U10: bắt buộc lý do, ghi vào dòng thời gian của chứng từ."""
     if not frappe.has_permission(doctype, "cancel", doc=name):
-        frappe.throw(_("Không có quyền cancel {0} {1}").format(doctype, name),
+        frappe.throw(_("Không có quyền hủy {0} {1}").format(doctype, name),
                       frappe.PermissionError)
+    reason = (reason or "").strip()
+    if len(reason) < 5:
+        frappe.throw(_("Nhập lý do hủy (ít nhất 5 ký tự)"))
     doc = frappe.get_doc(doctype, name)
     doc.cancel()
+    doc.add_comment("Comment", _("Lý do hủy: {0}").format(reason))
     return doc.as_dict()
+
+
+@frappe.whitelist()
+def cancel_impact(doctype, name):
+    """UX-U10: hậu quả khi hủy — để hộp xác nhận nêu rõ trước khi người dùng bấm."""
+    frappe.has_permission(doctype, "read", doc=name, throw=True)
+    from frappe.utils import flt
+    doc = frappe.get_doc(doctype, name)
+    out = []
+    fmt = lambda v: f"{flt(v):,.3f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
+    if doctype == "SC Purchase Order":
+        by_fc = {}
+        for r in doc.items:
+            if r.get("sc_framework_contract"):
+                by_fc[r.sc_framework_contract] = by_fc.get(r.sc_framework_contract, 0) + flt(r.qty) - flt(r.get("received_qty"))
+        for fc, q in by_fc.items():
+            if q > 0:
+                out.append(_("Trả {0} đơn vị về hợp đồng {1}").format(fmt(q), fc))
+        if doc.get("sent_to_supplier_at"):
+            out.append(_("Đơn đã gửi NCC — cần báo NCC hủy giao"))
+        prs = frappe.get_all("SC Purchase Receipt Item", filters={"purchase_order": name, "docstatus": 1}, pluck="parent", distinct=True) \
+            if frappe.get_meta("SC Purchase Receipt Item").has_field("purchase_order") else []
+        if prs:
+            out.append(_("Đã có phiếu nhập {0} — phải hủy phiếu nhập trước").format(", ".join(prs[:3])))
+    if doctype in ("SC Purchase Receipt", "SC Stock Entry", "SC Patient Dispensing", "SC Stock Reconciliation"):
+        rows = frappe.db.sql("""SELECT warehouse, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
+            WHERE voucher_type = %s AND voucher_no = %s AND is_cancelled = 0 GROUP BY warehouse""", (doctype, name), as_dict=True)
+        for r in rows:
+            out.append(_("Đảo sổ kho {0}: {1}{2} đơn vị").format(r.warehouse, "−" if flt(r.q) > 0 else "+", fmt(abs(flt(r.q)))))
+    if frappe.db.exists("SC GL Entry", {"voucher_type": doctype, "voucher_no": name}) if frappe.db.table_exists("SC GL Entry") else False:
+        out.append(_("Đảo bút toán kế toán của chứng từ"))
+    out.append(_("Chứng từ chuyển sang Đã hủy, không sửa lại được — muốn làm lại phải tạo bản sửa đổi"))
+    return out
 
 
 @frappe.whitelist()

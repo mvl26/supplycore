@@ -133,6 +133,10 @@ const FIELD_STATUS_LABEL = {
   return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },
 }
 
+// U-04: giá trị chọn tiếng Anh còn lộ ra ở danh sách / trang xem
+Object.assign(STATUS_LABEL, { Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân', Replenishment: 'Bổ sung',
+  'Return to Main': 'Trả về kho chính' })
+
 export function statusLabel(value, fieldKey) {
   if (value == null || value === '') return ''
   if (fieldKey && FIELD_STATUS_LABEL[fieldKey]?.[value]) {

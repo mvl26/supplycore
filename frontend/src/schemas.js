@@ -1017,7 +1017,7 @@ export const FORM_SCHEMAS = {
           hint: 'Báo giá, HĐ scan, phê duyệt…' },
       ]},
       // F19: gửi đơn và phản hồi của NCC (qua link xác nhận hoặc MH nhập thay)
-      { title: 'Gửi đơn và phản hồi NCC', dependsOn: 'eval:doc.docstatus === 1', fields: [
+      { title: 'Gửi đơn và phản hồi NCC', dependsOn: 'eval:doc.docstatus === 1 && !!(doc.sent_to_supplier_at || doc.sc_sent_to)', fields: [
         { name: 'sc_sent_to', label: 'Đã gửi tới', type: 'Data', readonly: true },
         { name: 'sent_to_supplier_at', label: 'Gửi lúc', type: 'Datetime', readonly: true },
         { name: 'sc_supplier_ack', label: 'Phản hồi NCC', type: 'Data', readonly: true },
@@ -1082,7 +1082,7 @@ export const FORM_SCHEMAS = {
         { name: 'to_warehouse', label: 'Kho đích', type: 'Link', linkTo: 'SC Warehouse', required: true },
         { name: 'is_return', label: 'Phiếu trả NCC', type: 'Check' },
         { name: 'return_reason', label: 'Lý do trả', type: 'Small Text', dependOn: 'is_return' },
-        { name: 'qc_required', label: 'Yêu cầu QC', type: 'Check', default: 1 },
+        { name: 'qc_required', label: 'Cần KCS', type: 'Check', default: 1 },
       ]},
       { title: 'Tài liệu đính kèm', fields: [
         { name: 'attachments', label: 'Tệp đính kèm (1 hoặc nhiều)', type: 'AttachMultiple',

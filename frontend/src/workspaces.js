@@ -95,10 +95,14 @@ export const WORKSPACES = [
     id: 'kho', create: 'SC Stock Entry', title: 'Kho', icon: 'warehouse', legacy: ['m4', 'm5', 'm9', 'm10'],
     desc: 'Tồn theo lô và hạn dùng, sổ kho, kiểm kê, thu hồi, truy xuất.',
     items: [
-      { dt: 'SC Batch' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Disposal Request' }, { dt: 'SC Stock Ledger Entry' }, { dt: 'SC Stock Entry' },
-      { dt: 'SC Stock Count Campaign' }, { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' }, { dt: 'SC Period Closing' },
-      { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' }, { dt: 'SC Scan Log' }, { dt: 'SC Monitoring Point' }, { dt: 'SC Environment Reading' }, { dt: 'SC Environment Incident' },
-      { dt: 'SC Chemical Incident' }, { dt: 'SC Chemical Regulation List' }, { dt: 'SC GHS Class' },
+      // U-12: việc hằng ngày trước; ref: true = danh mục, cấu hình, sổ tra cứu (nhóm riêng bên dưới)
+      { dt: 'SC Stock Entry' }, { dt: 'SC Batch Status Change' }, { dt: 'SC Disposal Request' },
+      { dt: 'SC Stock Count Campaign' }, { dt: 'SC Inventory Count Sheet' }, { dt: 'SC Stock Reconciliation' },
+      { dt: 'SC Recall Notice' }, { dt: 'SC Investigation Report' }, { dt: 'SC Environment Reading' }, { dt: 'SC Environment Incident' },
+      { dt: 'SC Chemical Incident' },
+      { dt: 'SC Batch', ref: true }, { dt: 'SC Stock Ledger Entry', ref: true }, { dt: 'SC Scan Log', ref: true },
+      { dt: 'SC Period Closing', ref: true }, { dt: 'SC Monitoring Point', ref: true },
+      { dt: 'SC Chemical Regulation List', ref: true }, { dt: 'SC GHS Class', ref: true },
     ],
     tools: [{ to: '/env-monitoring', label: 'Nhiệt độ, độ ẩm kho', icon: 'thermometer', needDt: 'SC Monitoring Point' },
       { to: '/chemical-register', label: 'Sổ theo dõi hóa chất (R-11, R-12)', icon: 'flask-conical', needDt: 'SC Chemical Incident' },

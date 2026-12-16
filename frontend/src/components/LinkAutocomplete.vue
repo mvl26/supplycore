@@ -125,11 +125,13 @@ async function doSearch(q) {
                   : props.linkTo === 'User' ? ['name', 'full_name']
                   : props.linkTo === 'SC Batch' ? ['name', 'item', 'expiry_date']
                   : props.linkTo === 'Framework Contract' ? ['name', 'contract_number', 'supplier_name']
-                  : props.linkTo === 'SC Warehouse' ? ['name', 'warehouse_name']
+                  : props.linkTo === 'SC Warehouse' ? ['name', 'warehouse_name', 'sc_is_usable', 'sc_parent_store']
                   : props.linkTo === 'SC Department' ? ['name', 'department_name']
                   : ['name']
-    const order = props.linkTo === 'SC Batch' ? 'expiry_date asc' : 'modified desc'
-    const args = { fields, order_by: order, limit: 20 }
+    // U-06: kho dùng được trước, kho tạm sau; xếp theo tên để kho tạm đứng cạnh kho cha
+    const order = props.linkTo === 'SC Batch' ? 'expiry_date asc'
+      : props.linkTo === 'SC Warehouse' ? 'sc_is_usable desc, name asc' : 'modified desc'
+    const args = { fields, order_by: order, limit: props.linkTo === 'SC Warehouse' ? 60 : 20 }
     // extraFilters luôn AND; search dùng or_filters
     const extra = (props.extraFilters || []).filter(f => Array.isArray(f) && f.length >= 3)
     if (extra.length) args.filters = extra

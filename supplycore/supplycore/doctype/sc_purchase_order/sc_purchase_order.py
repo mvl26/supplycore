@@ -298,7 +298,7 @@ class SCPurchaseOrder(Document):
     def make_purchase_receipt(self):
         """Tạo Draft PR pre-fill từ PO items + warehouse + rate.
         Trả {message: <pr_name>, url} để ActionPanel auto-navigate."""
-        pr_name = make_pr_from_po(self.name)
+        pr_name = make_pr_from_po(self.name)  # giữ cho API/tự động hoá; giao diện dùng pr_draft_from_po (UX-U11)
         return {
             "message": pr_name,
             "purchase_receipt": pr_name,
@@ -311,7 +311,26 @@ class SCPurchaseOrder(Document):
 # ----------------------------------------------------------------------
 @frappe.whitelist()
 def make_pr_from_po(po_name: str) -> str:
+    pr = build_pr_from_po(po_name)
+    pr.flags.ignore_permissions = True
+    pr.insert()
+    return pr.name
+
+
+@frappe.whitelist()
+def pr_draft_from_po(po_name: str) -> dict:
+    """UX-U11: dữ liệu phiếu nhập chưa lưu — form mở ra, chỉ sinh số khi người dùng bấm Lưu."""
+    frappe.has_permission("SC Purchase Receipt", "create", throw=True)
+    pr = build_pr_from_po(po_name)
+    keep = lambda k, v: not k.startswith("__") and v not in (None, "", 0, 0.0) and not isinstance(v, list)
+    d = {k: v for k, v in pr.as_dict(no_default_fields=True).items() if keep(k, v) and k != "name"}
+    d["items"] = [{k: v for k, v in r.as_dict(no_default_fields=True).items() if keep(k, v)} for r in pr.items]
+    return d
+
+
+def build_pr_from_po(po_name: str):
     po = frappe.get_doc("SC Purchase Order", po_name)
+    po.check_permission("read")
     if po.docstatus != 1:
         frappe.throw(_("PO chưa submit"), title="SC-E-PO")
     if po.status == "Received":
@@ -347,6 +366,4 @@ def make_pr_from_po(po_name: str) -> str:
             "po_qty": flt(poi.qty),
             "po_item_ref": poi.name,
         })
-    pr.flags.ignore_permissions = True
-    pr.insert()
-    return pr.name
+    return pr

@@ -1,4 +1,6 @@
 <script setup>
+import { roleLabel } from '../i18n'
+import { groupWarehouses } from '../utils'
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { call, getList } from '../api'
@@ -100,10 +102,10 @@ async function load(force = 0) {
 
 async function loadOptions() {
   const [whs, depts] = await Promise.all([
-    getList('SC Warehouse', { fields: ['name'], filters: { is_group: 0, disabled: 0 }, limit: 200 }).catch(() => []),
+    getList('SC Warehouse', { fields: ['name', 'sc_is_usable', 'sc_parent_store', 'sc_warehouse_role'], filters: { is_group: 0, disabled: 0 }, limit: 300 }).catch(() => []),
     getList('SC Department', { fields: ['name'], filters: { disabled: 0 }, limit: 100 }).catch(() => []),
   ])
-  whOptions.value = whs
+  whOptions.value = groupWarehouses(whs)
   deptOptions.value = depts
   // Default behaviour: follow active persona — leave roleView empty.
 }
@@ -219,8 +221,9 @@ function exportTrend() {
 <template>
   <section class="sc-hero mb-5">
     <div class="flex flex-wrap items-start gap-3">
-      <div class="min-w-0 flex-1">
-        <h1>{{ greeting }}</h1>
+      <!-- U-07: lời chào chiếm cả hàng, bộ lọc xuống dưới (trừ màn hình rất rộng) — không bị bóp từng chữ một dòng -->
+      <div class="min-w-[16rem] basis-full 2xl:basis-auto flex-1">
+        <h1 class="truncate">{{ greeting }}</h1>
         <p class="mt-1 first-letter:uppercase">{{ today }} · {{ persona?.id !== 'admin' ? persona.name : 'Điều hành chung' }}
           <template v-if="lastRefresh"> · cập nhật {{ lastRefresh }}{{ dashboard?.cached ? ' (cache 5 phút)' : '' }}</template>
         </p>
@@ -228,17 +231,17 @@ function exportTrend() {
       <div class="sc-hero-filters flex flex-wrap items-center gap-2">
       <select v-model="roleView" @change="load(1)"
         class="sc-input max-w-[220px] text-sm" title="Lọc widget theo vai trò">
-        <option value="">Theo chân dung ({{ persona.role }})</option>
-        <option value="SupplyCore Executive">View đầy đủ (Executive)</option>
+        <option value="">Theo vai trò của tôi ({{ roleLabel(persona.role) }})</option>
+        <option value="SupplyCore Executive">Xem đầy đủ (Giám đốc)</option>
         <option value="SupplyCore Manager">Vai trò Quản lý</option>
         <option value="SupplyCore Accountant">Vai trò Kế toán</option>
         <option value="SupplyCore Storekeeper">Vai trò Thủ kho</option>
-        <option value="Pharmacy Officer">Vai trò Dược viên</option>
+        <option value="Pharmacy Officer">Vai trò Dược sĩ</option>
       </select>
       <select v-model="warehouse" @change="load(1)"
         class="sc-input max-w-[160px] text-sm" title="Lọc theo kho">
         <option value="">— Tất cả kho —</option>
-        <option v-for="w in whOptions" :key="w.name" :value="w.name">{{ w.name }}</option>
+        <option v-for="w in whOptions" :key="w.name" :value="w.name">{{ w.label || w.name }}</option>
       </select>
       <select v-model="department" @change="load(1)"
         class="sc-input max-w-[160px] text-sm" title="Lọc theo khoa phòng">

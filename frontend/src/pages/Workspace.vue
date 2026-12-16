@@ -19,6 +19,11 @@ const visible = (it) => canSee(access, it)
 const lists = computed(() => (ws.value?.items || []).filter(visible).map(it => ({
   ...it, label: it.label || DT[it.dt]?.label || it.dt, icon: DT[it.dt]?.icon || 'file-text',
 })))
+const listGroups = computed(() => {
+  const daily = lists.value.filter(l => !l.ref), ref = lists.value.filter(l => l.ref)
+  if (!ref.length) return daily.length ? [{ title: 'Chứng từ & danh mục', items: daily }] : []
+  return [{ title: 'Việc hằng ngày', items: daily }, { title: 'Danh mục, cấu hình, sổ tra cứu', items: ref }].filter(g => g.items.length)
+})
 const primary = computed(() => {
   const dt = ws.value?.create === undefined ? lists.value[0]?.dt : ws.value.create
   if (!dt || !access.canDoctype(dt, 'create')) return null
@@ -100,11 +105,11 @@ const openDoc = (name) => router.push(`/doc/${encodeURIComponent(recentDt.value)
       </ol>
     </section>
 
-    <!-- Danh sách chứng từ -->
-    <section v-if="lists.length">
-      <h2 class="sc-h2">Chứng từ &amp; danh mục</h2>
+    <!-- Danh sách chứng từ — U-12: tách việc hằng ngày và danh mục, cấu hình, sổ tra cứu -->
+    <section v-for="g in listGroups" :key="g.title">
+      <h2 class="sc-h2">{{ g.title }}</h2>
       <div class="sc-ws-grid">
-        <div v-for="l in lists" :key="l.dt + l.label" class="sc-ws-tile" role="link" tabindex="0"
+        <div v-for="l in g.items" :key="l.dt + l.label" class="sc-ws-tile" role="link" tabindex="0"
           @click="openList(l.dt)" @keydown.enter="openList(l.dt)">
           <span class="sc-ws-ico"><Icon :name="l.icon" :size="18" /></span>
           <div class="min-w-0 flex-1">

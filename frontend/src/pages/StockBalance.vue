@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { useToastStore } from '../stores/toast'
-import { fmtNumber, fmtVNDShort, fmtVND, fmtDate } from '../utils'
+import { fmtNumber, fmtVNDShort, fmtVND, fmtDate, groupWarehouses } from '../utils'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -45,8 +45,8 @@ onMounted(async () => {
     { fields: ['name', 'item_name'], filters: { is_stock_item: 1, disabled: 0 }, limit: 200 })
     .catch(() => [])
   whSuggestions.value = await getList('SC Warehouse',
-    { fields: ['name'], filters: { is_group: 0, disabled: 0 }, limit: 100 })
-    .catch(() => [])
+    { fields: ['name', 'sc_is_usable', 'sc_parent_store', 'sc_warehouse_role'], filters: { is_group: 0, disabled: 0 }, limit: 300 })
+    .then(groupWarehouses).catch(() => [])
   load()
 })
 
@@ -140,7 +140,7 @@ const qcLabel = (s) => ({
         <label class="text-xs text-sc-text-muted block mb-1">Kho</label>
         <select v-model="filters.warehouse" @change="load" class="sc-input">
           <option value="">— Tất cả kho —</option>
-          <option v-for="w in whSuggestions" :key="w.name" :value="w.name">{{ w.name }}</option>
+          <option v-for="w in whSuggestions" :key="w.name" :value="w.name">{{ w.label || w.name }}</option>
         </select>
       </div>
       <div>

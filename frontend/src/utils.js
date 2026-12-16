@@ -67,3 +67,19 @@ export function fmtCell(v, c = {}) {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtDate(v)
   return v
 }
+
+// U-06: danh sách kho cho bộ lọc — kho dùng được theo tên, kho tạm thụt lề ngay dưới kho cha,
+// kho tạm dùng chung (không có kho cha) xếp cuối
+export function groupWarehouses(list) {
+  const usable = list.filter(w => w.sc_is_usable !== 0).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+  const temps = list.filter(w => w.sc_is_usable === 0)
+  const out = []
+  for (const w of usable) {
+    out.push({ ...w, label: w.name })
+    for (const t of temps.filter(t => t.sc_parent_store === w.name).sort((a, b) => a.name.localeCompare(b.name, 'vi')))
+      out.push({ ...t, label: '\u00A0\u00A0\u00A0↳ ' + (t.sc_warehouse_role || t.name) })
+  }
+  for (const t of temps.filter(t => !usable.some(u => u.name === t.sc_parent_store)))
+    out.push({ ...t, label: t.name + (t.sc_warehouse_role ? ` (${t.sc_warehouse_role})` : '') })
+  return out
+}

@@ -174,12 +174,13 @@ export const DETAIL_CONFIGS = {
         { label: 'Tên vật tư', accessor: 'item_name', max: true },
         { label: 'ĐVT', accessor: 'uom', align: 'center', anchor: 'muted' },
         { label: 'SL', accessor: 'qty', align: 'right', fmt: 'number' },
-        { label: 'Lô', accessor: 'batch_no', mono: true },
+        { label: 'Lô nội bộ', accessor: 'batch_no', mono: true },
+        { label: 'Số lô NCC', accessor: 'supplier_batch_no', mono: true },  // U-11
         { label: 'Hạn dùng', accessor: 'expiry_date', fmt: 'date', align: 'center' },
         { label: 'Đơn giá', accessor: 'rate', align: 'right', fmt: 'money' },
         { label: 'Thành tiền', accessor: 'amount', align: 'right', fmt: 'money', anchor: 'navy' },
       ],
-      totals: [null, null, null, 'qty', null, null, null, 'amount'],
+      totals: [null, null, null, 'qty', null, null, null, null, 'amount'],
     },
   },
 

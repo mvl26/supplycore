@@ -85,7 +85,8 @@ function onHeaderClick(c) {
             :class="rowClickable ? 'cursor-pointer' : ''"
             @click="rowClickable && emit('rowClick', r)">
             <td v-for="c in columns" :key="c.key"
-              :class="[c.align === 'right' ? 'text-right' : '', c.mono ? 'font-mono text-xs' : '']">
+:class="[c.align === 'right' ? 'text-right' : '', c.mono ? 'font-mono text-xs' : '',
+                (c.mono || c.key === 'name' || ['date', 'datetime', 'int', 'float', 'currency', 'badge'].includes(c.type)) ? 'whitespace-nowrap' : 'min-w-[10rem]']">
               <template v-if="c.type === 'badge'">
                 <span v-html="fmt(r[c.key], c).__html"></span>
               </template>
