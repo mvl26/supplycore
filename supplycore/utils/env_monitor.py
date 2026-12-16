@@ -303,9 +303,12 @@ def hourly_check(at=None):
     missed_h = cint(settings.get("env_missed_after_hours") or 2)
     n = 0
     for p in frappe.get_all("SC Monitoring Point", filters={"is_active": 1, "reading_times": ["is", "set"]},
-                            fields=["name", "point_name", "reading_times", "responsible_user", "sensor_id", "warehouse"]):
-        for h, m in slots(p):
-            slot = datetime.combine(at.date(), datetime.min.time()).replace(hour=h, minute=m)
+                            fields=["name", "point_name", "reading_times", "responsible_user", "sensor_id", "warehouse", "creation"]):
+        # UX-Q04: xét cả giờ đo hôm qua — job lỡ chạy (máy chủ tắt, scheduler dừng) vẫn bắt được lần bỏ đo
+        for day, (h, m) in [(d, hm) for d in (at.date() - timedelta(days=1), at.date()) for hm in slots(p)]:
+            slot = datetime.combine(day, datetime.min.time()).replace(hour=h, minute=m)
+            if p.creation and day < get_datetime(p.creation).date():
+                continue  # điểm đo chưa lập vào ngày đó
             win_from = slot - timedelta(hours=1)
             if slot <= at < slot + timedelta(hours=1) and p.responsible_user and not _has_reading(p.name, win_from, at):
                 key = f"supplycore:env_remind:{p.name}:{slot:%Y%m%d%H%M}"

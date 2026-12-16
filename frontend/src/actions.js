@@ -129,7 +129,9 @@ export const ACTIONS = {
     { label: 'Xuất Excel phần lô', icon: 'download', variant: 'secondary',
       download: (d) => `/api/method/supplycore.utils.tender.export_lots?plan=${encodeURIComponent(d.name)}` },
     { method: 'add_package', label: 'Thêm gói thầu', icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 0,
-      args: [{ key: 'package_name', label: 'Tên gói', type: 'text', required: true }] },
+      args: [{ key: 'package_name', label: 'Tên gói', type: 'text', required: true }],
+      // UX-Q01: tạo gói nháp rồi mở ngay để nhập phần lô
+      navigateOnSuccess: { type: 'doc', dt: 'SC Tender Package', from: 'result' } },
     { method: 'set_decision', label: 'Nhập quyết định phê duyệt', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 1,
       args: [{ key: 'decision_no', label: 'Số quyết định', type: 'text', required: true },
              { key: 'decision_date', label: 'Ngày quyết định', type: 'date', required: true }] },

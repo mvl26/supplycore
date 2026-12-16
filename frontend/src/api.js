@@ -126,8 +126,9 @@ export function friendlyError(rawMsg) {
   // UX-P06: câu báo phạm vi đã đủ ý — giữ nguyên, không thay bằng câu "không có quyền" chung chung
   if (/ngoài phạm vi|Không tìm thấy chứng từ/.test(txt)) return humanizeDoctypes(txt)
   // UX-R07: câu liên kết của Frappe bằng tiếng Anh → tiếng Việt, giữ số chứng từ
-  txt = txt.replace(/Cannot (?:delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]+) is linked with ([A-Za-z ]+?) ([\w.\-/]+)\.?/g,
-    (_m, dt1, n1, dt2, n2) => `Không hủy được ${doctypeLabel(dt1)} ${n1} vì đã có ${doctypeLabel(dt2)} ${n2} liên kết — hủy chứng từ đó trước.`)
+  // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
+  txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
+    (_m, del, dt1, n1, dt2, n2) => `Không ${del ? 'xóa / hủy' : 'hủy'} được ${doctypeLabel(dt1)} ${n1} vì ${doctypeLabel(dt2)} ${n2} đang liên kết — xử lý chứng từ đó trước.`)
   for (const rule of ERROR_MAP) {
     if (rule.re.test(txt)) {
       // ValidationError không có msg cố định → giữ original (chỉ thêm prefix code nếu cần)

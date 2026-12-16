@@ -264,7 +264,7 @@ function fieldReadonly(field) {
     <!-- Bảng con thứ 2 trở đi (schema tự sinh) -->
     <div v-for="t in (schema.tables || []).filter(x => !x.dependsOn || evalDepends(x.dependsOn, doc))" :key="t.field" class="sc-card p-5 mb-4">
       <ChildTable :model-value="doc[t.field] || []"
-        :schema="t" :readonly="readonly" :parent-doc="doc" :doctype="doctype"
+        :schema="t" :readonly="readonly || !!t.readonly" :parent-doc="doc" :doctype="doctype"
         @update:model-value="v => updateField(t.field, v)"
         @create-new="(p) => emit('createNew', p)" />
     </div>

@@ -17,6 +17,8 @@ class SCTenderPackage(Document):
     def on_trash(self):
         if self.status != "Dự kiến":
             frappe.throw(_("Chỉ xóa gói ở trạng thái Dự kiến"))
+        from supplycore.utils.tender import package_on_trash
+        package_on_trash(self)
 
     def after_delete(self):
         from supplycore.utils.tender import sync_plan

@@ -18,6 +18,15 @@ class SCTenderPlan(Document):
         from supplycore.utils.tender import on_submit_plan
         on_submit_plan(self)
 
+    def before_approval_start(self):
+        # UX-Q02 (F14-AC03): kiểm căn cứ giá ngay lúc Trình duyệt (bộ máy duyệt ghi trạng thái không qua validate)
+        from supplycore.utils.tender import _check_ready
+        _check_ready(self)
+
+    def on_trash(self):
+        from supplycore.utils.tender import plan_on_trash
+        plan_on_trash(self)
+
     def before_cancel(self):
         from supplycore.utils.tender import before_cancel_plan
         before_cancel_plan(self)

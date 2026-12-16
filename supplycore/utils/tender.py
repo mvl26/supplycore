@@ -74,6 +74,22 @@ def _check_ready(doc):
         frappe.throw(_("Phần lô thiếu căn cứ giá / giá dự toán: {0}").format("; ".join(missing[:20])), title=_("F14-BR02"))
 
 
+def plan_on_trash(doc):
+    """UX-Q03: xóa kế hoạch nháp / bị từ chối kéo theo các gói còn Dự kiến (hai chứng từ trỏ nhau nên không xóa riêng được)."""
+    pk = frappe.get_all("SC Tender Package", filters={"tender_plan": doc.name}, fields=["name", "status", "docstatus"])
+    busy = [p.name for p in pk if p.status != "Dự kiến" or p.docstatus != 0]
+    if busy:
+        frappe.throw(_("Kế hoạch có gói đã triển khai, không xóa được: {0}").format(", ".join(busy)))
+    frappe.db.delete("SC Tender Plan Package", {"parent": doc.name})
+    for p in pk:
+        frappe.delete_doc("SC Tender Package", p.name, ignore_permissions=True, delete_permanently=False)
+
+
+def package_on_trash(doc):
+    """UX-Q03: bỏ dòng tóm tắt của gói trên kế hoạch trước khi xóa (dòng đó chỉ là bản sao, sync_plan dựng lại)."""
+    frappe.db.delete("SC Tender Plan Package", {"package": doc.name})
+
+
 def before_submit_plan(doc):
     _check_ready(doc)
 
@@ -108,6 +124,7 @@ def add_package(plan, package_name, selection_method="Đấu thầu rộng rãi"
     pkg = frappe.get_doc({"doctype": "SC Tender Package", "tender_plan": plan.name, "package_code": f"G{n:02d}",
                           "package_name": package_name, "selection_method": selection_method, "lots": []})
     pkg.flags.allow_empty = True
+    pkg.flags.ignore_mandatory = True  # UX-Q01: gói nháp chưa có phần lô — người lập mở gói để nhập phần lô
     pkg.insert()
     return pkg.name
 
