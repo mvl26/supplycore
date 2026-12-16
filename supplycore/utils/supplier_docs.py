@@ -76,6 +76,10 @@ def validate_supplier(doc, method=None):
         if r.expiry_date and r.issue_date and getdate(r.expiry_date) <= getdate(r.issue_date):
             frappe.throw(_("Dòng {0}: ngày hết hạn phải sau ngày cấp").format(r.idx))
         old = old_rows.get(r.name)
+        # UX-V10-08: giấy tờ thêm mới hoặc sửa nội dung phải kèm tệp (dòng chuyển từ hồ sơ cũ chưa có tệp vẫn giữ nguyên)
+        changed = not old or any((old.get(f) or None) != (r.get(f) or None) for f in ("doc_type", "doc_no", "issue_date", "expiry_date"))
+        if changed and not r.attachment and not doc.flags.ignore_mandatory:
+            frappe.throw(_("Dòng {0}: {1} phải đính kèm tệp (bản chụp giấy tờ)").format(r.idx, r.doc_type or ""), title=_("Thiếu tệp giấy tờ"))
         if not old:
             r.uploaded_by = r.uploaded_by or me
             r.verify_status = PENDING
@@ -192,6 +196,30 @@ def supplier_problem(supplier):
     return blocked, missing
 
 
+def _sname(supplier):
+    return frappe.get_cached_value("SC Supplier", supplier, "supplier_name") or supplier
+
+
+def po_doc_warning(doc):
+    """UX-V10-01: (chặn?, câu cảnh báo) — dùng khi lưu, trình duyệt và trong khung Phê duyệt."""
+    if not doc.get("supplier"):
+        return False, None
+    blocked, missing = supplier_problem(doc.supplier)
+    if not blocked:
+        return False, None
+    hard = cint(settings.get("require_supplier_docs"))
+    msg = _("NCC {0} thiếu hoặc hết hạn giấy tờ bắt buộc: {1}").format(_sname(doc.supplier), ", ".join(missing))
+    msg += _(" — đơn sẽ không phát hành được cho tới khi NCC bổ sung giấy tờ") if hard else _(" — vẫn phát hành được (cấu hình chỉ cảnh báo)")
+    return bool(hard), msg
+
+
+def check_po_before_approval(doc):
+    """UX-V10-01: cấu hình chặn → không cho trình duyệt đơn của NCC thiếu giấy tờ (trước đây chỉ chặn khi phát hành, sau khi đã duyệt)."""
+    hard, msg = po_doc_warning(doc)
+    if hard:
+        frappe.throw(msg, title=_("Hồ sơ NCC chưa đủ (F11)"))
+
+
 def check_po(doc, method=None):
     """E1/E4 + AC01: submit PO cho NCC thiếu/hết hạn giấy tờ bắt buộc."""
     if not doc.get("supplier"):
@@ -199,7 +227,7 @@ def check_po(doc, method=None):
     blocked, missing = supplier_problem(doc.supplier)
     if not blocked:
         return
-    msg = _("NCC {0} thiếu hoặc hết hạn giấy tờ bắt buộc: {1}").format(doc.supplier, ", ".join(missing))
+    msg = _("NCC {0} thiếu hoặc hết hạn giấy tờ bắt buộc: {1}").format(_sname(doc.supplier), ", ".join(missing))
     if cint(settings.get("require_supplier_docs")):
         frappe.throw(msg, title=_("Hồ sơ NCC chưa đủ (F11)"))
     frappe.msgprint(msg, indicator="orange", alert=True)
@@ -209,7 +237,7 @@ def warn_on_draft_po(doc, method=None):
     if doc.docstatus == 0 and doc.get("supplier") and not doc.flags.in_submit:
         blocked, missing = supplier_problem(doc.supplier)
         if blocked:
-            frappe.msgprint(_("NCC {0} thiếu hoặc hết hạn: {1}").format(doc.supplier, ", ".join(missing)),
+            frappe.msgprint(_("NCC {0} thiếu hoặc hết hạn: {1}").format(_sname(doc.supplier), ", ".join(missing)),
                             indicator="orange", alert=True)
 
 
@@ -218,7 +246,7 @@ def warn_pr(doc, method=None):
     if doc.docstatus == 0 and doc.get("supplier"):
         blocked, missing = supplier_problem(doc.supplier)
         if blocked:
-            frappe.msgprint(_("Lưu ý: NCC {0} đang thiếu hoặc hết hạn giấy tờ: {1}").format(doc.supplier, ", ".join(missing)),
+            frappe.msgprint(_("Lưu ý: NCC {0} đang thiếu hoặc hết hạn giấy tờ: {1}").format(_sname(doc.supplier), ", ".join(missing)),
                             indicator="orange", alert=True)
 
 

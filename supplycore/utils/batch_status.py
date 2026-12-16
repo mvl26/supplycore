@@ -193,7 +193,7 @@ def transfer(batch, from_wh, to_wh, qty=None, reason=None, posting_date=None):
     item = frappe.db.get_value("SC Batch", batch, "item")
     uom = frappe.db.get_value("SC Item", item, "uom")
     se = frappe.get_doc({"doctype": "SC Stock Entry", "entry_type": "Material Transfer", "posting_date": posting_date or nowdate(),
-                         "from_warehouse": from_wh, "to_warehouse": to_wh, "purpose": _("Đổi trạng thái lô"),
+                         "from_warehouse": from_wh, "to_warehouse": to_wh, "purpose": (reason or _("Đổi trạng thái lô"))[:140],  # UX-V10: diễn giải thẻ kho theo nghiệp vụ thật
                          "remarks": (reason or "")[:500],
                          "items": [{"item": item, "uom": uom, "qty": qty, "batch": batch}]})
     se.flags.sc_status_change = True

@@ -113,6 +113,7 @@ for _dt in ("SC Purchase Order", "SC Supplier Quotation", "Framework Contract"):
 # F06-BR04: vật tư mua sắm tập trung — PO chỉ theo hợp đồng tập trung (F15), cấm báo giá
 doc_events["SC Purchase Order"]["validate"].insert(0, "supplycore.utils.legal.check_central_po")
 doc_events["SC Purchase Order"]["validate"].append("supplycore.utils.chemical.block_banned")  # F37-E3
+doc_events["SC Purchase Order"]["validate"].append("supplycore.utils.supplier_docs.warn_on_draft_po")  # UX-V10-01: báo ngay khi lưu
 doc_events["SC Supplier Quotation"]["validate"].insert(0, "supplycore.utils.legal.block_central_quotation")
 doc_events["SC Payment Entry"]["validate"] = ["supplycore.utils.supplier_docs.check_payment",  # F11-BR03
                                               doc_events["SC Payment Entry"]["validate"]]

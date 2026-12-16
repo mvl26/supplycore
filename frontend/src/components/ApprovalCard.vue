@@ -67,6 +67,10 @@ async function run(fn, okMsg) {
 }
 const submitForApproval = () => run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
 function confirmDialog() {
+  if (dialog.value === 'return') {
+    if (!comment.value.trim()) { toast.error('Nhập lý do trả về'); return }
+    return run(() => api.returnToOwner(props.doctype, props.name, comment.value), 'Đã trả về người lập')
+  }
   if (dialog.value === 'reject') {
     if (info.value.require_comment_on_reject && !comment.value.trim()) { toast.error('Nhập lý do từ chối'); return }
     return run(() => api.reject(props.doctype, props.name, comment.value), 'Đã từ chối')
@@ -89,6 +93,10 @@ const lastLogs = computed(() => {
         <button v-if="info.can_submit_for_approval" class="sc-btn-primary text-sm" :disabled="busy" @click="submitForApproval">
           <Icon name="send" :size="14" /> {{ info.status === 'Từ chối' ? 'Trình lại' : 'Trình duyệt' }}
         </button>
+        <!-- UX-V10-01: đã duyệt nhưng chưa ghi sổ được → trả về người lập sửa hoặc xóa -->
+        <button v-if="info.can_return" class="sc-btn-secondary text-sm danger" :disabled="busy" @click="dialog = 'return'">
+          <Icon name="rotate-cw" :size="14" /> Trả về người lập
+        </button>
         <template v-if="info.can_approve">
           <button class="sc-btn-primary text-sm" :disabled="busy" @click="dialog = 'approve'">
             <Icon name="check" :size="14" /> Duyệt
@@ -100,6 +108,7 @@ const lastLogs = computed(() => {
       </div>
     </header>
 
+    <div v-for="w in info.warnings || []" :key="w" class="warn"><Icon name="alert-triangle" :size="14" /> {{ w }}</div>
     <p v-if="info.status === 'Chờ duyệt' && !info.can_approve && info.reason" class="why">
       <Icon name="info" :size="14" /> {{ info.reason }}
     </p>
@@ -136,16 +145,17 @@ const lastLogs = computed(() => {
       </ul>
     </div>
 
-    <Modal :open="!!dialog" :title="dialog === 'reject' ? 'Từ chối chứng từ' : 'Duyệt chứng từ'" @close="dialog = null">
+    <Modal :open="!!dialog" :title="dialog === 'return' ? 'Trả về người lập' : dialog === 'reject' ? 'Từ chối chứng từ' : 'Duyệt chứng từ'" @close="dialog = null">
+      <p v-if="dialog === 'return'" class="muted mb-2">Chứng từ về trạng thái Từ chối: người lập sửa rồi trình lại, hoặc xóa nháp.</p>
       <label class="sc-label" for="appr-cmt">
-        {{ dialog === 'reject' ? 'Lý do từ chối' : 'Ý kiến (không bắt buộc)' }}
-        <span v-if="dialog === 'reject' && info.require_comment_on_reject" class="text-sc-danger">*</span>
+        {{ dialog === 'return' ? 'Lý do trả về' : dialog === 'reject' ? 'Lý do từ chối' : 'Ý kiến (không bắt buộc)' }}
+        <span v-if="dialog === 'return' || (dialog === 'reject' && info.require_comment_on_reject)" class="text-sc-danger">*</span>
       </label>
       <textarea id="appr-cmt" v-model="comment" rows="3" class="sc-input w-full" />
       <template #footer>
         <button class="sc-btn-secondary text-sm" @click="dialog = null">Huỷ</button>
-        <button class="text-sm" :class="dialog === 'reject' ? 'bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium' : 'sc-btn-primary'" :disabled="busy" @click="confirmDialog">
-          {{ busy ? 'Đang xử lý…' : (dialog === 'reject' ? 'Từ chối' : 'Duyệt') }}
+        <button class="text-sm" :class="dialog !== 'approve' ? 'bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium' : 'sc-btn-primary'" :disabled="busy" @click="confirmDialog">
+          {{ busy ? 'Đang xử lý…' : (dialog === 'return' ? 'Trả về' : dialog === 'reject' ? 'Từ chối' : 'Duyệt') }}
         </button>
       </template>
     </Modal>
@@ -160,6 +170,8 @@ h3 { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 
 .danger { color: rgb(var(--c-danger)); }
 .muted { color: rgb(var(--c-text-muted)); font-size: 13px; }
 .small { font-size: 12px; margin-top: 6px; }
+.warn { display: flex; gap: 6px; align-items: flex-start; margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 8px;
+  background: rgb(var(--c-warning) / .1); color: rgb(var(--c-text)); border: 1px solid rgb(var(--c-warning) / .4); }
 .why { display: flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 13px; color: rgb(var(--c-text-muted)); }
 .steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 14px 0 0; }
 .steps li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid rgb(var(--c-border)); border-radius: 10px; min-width: 180px; }

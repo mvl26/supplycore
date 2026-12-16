@@ -126,9 +126,19 @@ def validate_closing(doc):
         doc.status = "Mở"
 
 
+def _log_line(doc, action, ts):
+    from frappe.utils import format_datetime
+    name = frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
+    line = f"{format_datetime(ts, 'dd/MM/yyyy HH:mm')} · {action} · {name}"
+    old = frappe.db.get_value(doc.doctype, doc.name, "lock_log") or ""
+    return (old + "\n" + line).strip()
+
+
 def lock(doc):
     _ensure_role()
-    doc.db_set({"status": LOCKED, "closed_by": frappe.session.user, "closed_on": now()})
+    ts = now()
+    doc.db_set({"status": LOCKED, "closed_by": frappe.session.user, "closed_on": ts,
+                "lock_log": _log_line(doc, _("Khóa"), ts)})
     clear_cache()
     doc.add_comment("Info", _("Khóa kỳ {0} – {1}").format(doc.from_date, doc.to_date))
     return LOCKED
@@ -141,7 +151,10 @@ def reopen(doc, reason=None):
         frappe.throw(_("Nhập lý do mở lại kỳ"))
     if doc.docstatus != 1 or doc.status != LOCKED:
         frappe.throw(_("Kỳ chưa khóa"))
-    doc.db_set({"status": "Mở lại", "reopen_reason": reason.strip()})
+    ts = now()
+    # UX-V10-03 (F27-E1): ghi ai mở lại, lúc nào; mỗi lần khóa / mở lại thêm một dòng nhật ký
+    doc.db_set({"status": "Mở lại", "reopen_reason": reason.strip(), "reopened_by": frappe.session.user, "reopened_on": ts,
+                "lock_log": _log_line(doc, _("Mở lại — {0}").format(reason.strip()), ts)})
     clear_cache()
     doc.add_comment("Info", _("Mở lại kỳ: {0}").format(reason.strip()))
     return "Mở lại"

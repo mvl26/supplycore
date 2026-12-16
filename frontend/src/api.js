@@ -97,6 +97,7 @@ const ERROR_MAP = [
   { re: /TimestampMismatchError|has been modified after you have opened it/i,
     code: 'SC-E102',
     msg: 'Bản ghi đã được người khác cập nhật. Vui lòng tải lại trang và thử lại.' },
+  { re: /Data missing in table:\s*(Items|Chi tiết)/i, code: 'SC-E120', msg: 'Chưa có dòng hàng nào — thêm ít nhất một dòng vào bảng chi tiết.' },
   { re: /MandatoryError|Value missing for/i,
     code: 'SC-E103',
     msg: 'Thiếu trường bắt buộc. Vui lòng kiểm tra các ô có dấu * trên form.' },
@@ -147,10 +148,15 @@ function parseFrappeError(body) {
   if (body._server_messages) {
     try {
       const arr = JSON.parse(body._server_messages)
-      const msgs = arr.map(m => {
-        const o = typeof m === 'string' ? JSON.parse(m) : m
-        return (o && o.message != null) ? o.message : String(m)
-      })
+      const objs = arr.map(m => { try { return typeof m === 'string' ? JSON.parse(m) : m } catch (e) { return { message: String(m) } } })
+      // UX-V10-06: tách lời nhắc (msgprint không chặn) khỏi lỗi chặn — lời nhắc hiện riêng dạng cảnh báo
+      const blocking = objs.filter(o => o && o.raise_exception)
+      const notes = objs.filter(o => o && !o.raise_exception && o.message)
+      if (blocking.length && notes.length && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sc:server-messages', { detail: notes }))
+      }
+      const use = blocking.length ? blocking : objs
+      const msgs = use.map(o => (o && o.message != null) ? o.message : String(o))
       const txt = msgs.join('\n').replace(/<[^>]+>/g, '').trim()
       if (txt) return friendlyError(txt)
     } catch (e) { /* fall through */ }
@@ -454,6 +460,7 @@ export const approval = {
   submit: (doctype, name) => call('supplycore.api.approval.submit_for_approval', { doctype, name }),
   approve: (doctype, name, comment) => call('supplycore.api.approval.approve', { doctype, name, comment }),
   reject: (doctype, name, comment) => call('supplycore.api.approval.reject', { doctype, name, comment }),
+  returnToOwner: (doctype, name, comment) => call('supplycore.api.approval.return_to_owner', { doctype, name, comment }),
   myPending: (params = {}) => call('supplycore.api.approval.my_pending', params),
   myPendingCount: () => call('supplycore.api.approval.my_pending_count'),
 }

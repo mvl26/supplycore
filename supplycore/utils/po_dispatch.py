@@ -230,6 +230,12 @@ def _sync_mr_status(mr):
 def on_po_cancel(doc, method=None):
     for mr in {l.material_request for l in doc.get("sc_mr_links") or []}:
         _sync_mr_status(mr)
+    # UX-V10-07: đơn đã hủy → cảnh báo gửi đơn / NCC chưa phản hồi / trễ giao của đơn không còn ý nghĩa
+    for a in frappe.get_all("SC Alert", filters={"reference_doctype": "SC Purchase Order", "reference_name": doc.name, "resolved": 0},
+                            pluck="name"):
+        frappe.db.set_value("SC Alert", a, {"resolved": 1, "resolution_action": "Acknowledged", "resolved_by": frappe.session.user,
+                                            "resolved_at": now(), "remarks": _("Tự đóng: đơn {0} đã hủy").format(doc.name)},
+                            update_modified=False)
 
 
 def on_po_trash(doc, method=None):

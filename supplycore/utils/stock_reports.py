@@ -42,6 +42,16 @@ def _check():
 # ---------------------------------------------------------------------------
 # R-01 Thẻ kho
 # ---------------------------------------------------------------------------
+def _describe(r):
+    """Diễn giải thẻ kho: chứng từ cũ ghi "Transfer Request …" / "Đổi trạng thái lô" chung chung → dùng lời tiếng Việt / ghi chú cụ thể."""
+    p = r.purpose or ""
+    if p.startswith("Transfer Request "):
+        return _("Chuyển kho theo yêu cầu {0}").format(p[len("Transfer Request "):])
+    if p == "Đổi trạng thái lô" and r.remarks:
+        return r.remarks
+    return p or r.remarks or ""
+
+
 @frappe.whitelist()
 def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, merge_temp=0):
     _check()
@@ -69,7 +79,7 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
         bal_v += flt(r.stock_value_difference)
         out.append({"date": r.posting_date, "voucher_type": r.voucher_type, "voucher_no": r.voucher_no,
                     "type": VOUCHER_LABEL.get(r.voucher_type, r.voucher_type), "warehouse": r.warehouse, "batch": r.batch,
-                    "description": r.purpose or r.remarks or "", "in_qty": flt(r.qty_change) if r.qty_change > 0 else 0,
+                    "description": _describe(r), "in_qty": flt(r.qty_change) if r.qty_change > 0 else 0,
                     "out_qty": -flt(r.qty_change) if r.qty_change < 0 else 0, "balance_qty": bal_q,
                     "rate": flt(r.valuation_rate), "value": flt(r.stock_value_difference), "balance_value": bal_v})
     return {"item": item, "item_name": frappe.db.get_value("SC Item", item, "item_name"),
@@ -116,6 +126,18 @@ def stock_movement(from_date, to_date, warehouse=None, item_group=None, by_batch
         r.in_value = sum(flt(r[f"{c}_value"]) for c in CATS if c.startswith("in_"))
         r.out_qty = sum(flt(r[f"{c}_qty"]) for c in CATS if c.startswith("out_"))
         r.out_value = sum(flt(r[f"{c}_value"]) for c in CATS if c.startswith("out_"))
+        # UX-V10-05: hết hàng mà còn giá trị (xuất âm / ghi lùi ngày tính theo đơn giá khác đơn giá nhập) → tách thành
+        # "chênh lệch định giá" để tồn cuối = 0 ₫, vẫn giữ đầu + nhập − xuất + chênh lệch = cuối
+        # Đầu kỳ cũng vậy, để tồn cuối kỳ trước = tồn đầu kỳ sau (AC02)
+        gap = 0.0
+        if abs(flt(r.opening_qty)) < 1e-9 and abs(flt(r.opening_value)) > 0.5:
+            gap -= flt(r.opening_value)
+            r.opening_value = 0
+        r.closing_value = flt(r.closing_value) + gap
+        if abs(flt(r.closing_qty)) < 1e-9 and abs(flt(r.closing_value)) > 0.5:
+            gap -= flt(r.closing_value)
+            r.closing_value = 0
+        r.value_gap = gap
         if any(abs(flt(r[k])) > 1e-9 for k in ("opening_qty", "in_qty", "out_qty", "closing_qty")):
             out.append(r)
     return out

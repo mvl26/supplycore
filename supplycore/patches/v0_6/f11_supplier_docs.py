@@ -36,7 +36,8 @@ def execute():
                 continue
             frappe.get_doc({"doctype": "SC Supplier Document", "parent": s.name, "parenttype": "SC Supplier",
                             "parentfield": "supplier_documents", "idx": idx, "doc_type": dtype, "doc_no": s.get(no_f),
-                            "issue_date": s.creation.date(), "expiry_date": s.get(exp_f) if exp_f else None,
+                            # UX-V10-08: hồ sơ cũ không có ngày cấp — để trống (trước đây lấy ngày tạo NCC → hết hạn trước ngày cấp)
+                            "issue_date": None, "expiry_date": s.get(exp_f) if exp_f else None,
                             "attachment": s.get(att_f) if att_f else None, "verify_status": "Chờ xác minh",
                             "uploaded_by": "Administrator"}).db_insert()
             idx += 1

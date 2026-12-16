@@ -154,6 +154,15 @@ function addYears(ymd, n) {
   return dt.toISOString().slice(0, 10)
 }
 
+function lastPeriod(type) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth()
+  const ymd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+  if (type === 'Tháng') return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))]
+  if (type === 'Quý') { const q = Math.floor(m / 3); return [ymd(new Date(y, (q - 1) * 3, 1)), ymd(new Date(y, q * 3, 0))] }
+  if (type === 'Năm') return [ymd(new Date(y - 1, 0, 1)), ymd(new Date(y - 1, 11, 31))]
+  return [null, null]
+}
+
 // Schema-driven derive: field nguồn khai báo `derive: [{target, op}]`
 // op: 'copy' | 'plus1year'. Áp khi field nguồn đổi (vẫn cho user sửa target sau đó).
 function applyDerives(next, name, value) {
@@ -163,6 +172,10 @@ function applyDerives(next, name, value) {
       for (const d of f.derive) {
         if (d.op === 'copy') next[d.target] = value
         else if (d.op === 'plus1year') next[d.target] = addYears(value, 1)
+        else if (d.op === 'periodStart' || d.op === 'periodEnd') {  // UX-V10-04: kỳ vừa kết thúc theo Tháng/Quý/Năm
+          const [a, b] = lastPeriod(value)
+          if (a) next[d.target] = d.op === 'periodStart' ? a : b
+        }
       }
     }
   }

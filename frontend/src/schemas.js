@@ -728,6 +728,30 @@ export const FORM_SCHEMAS = {
         ] },
     ],
   },
+  // F27 — Khóa kỳ kho (UX-V10-04: chọn loại kỳ tự điền kỳ vừa kết thúc; ô hệ thống chỉ hiện sau khi khóa)
+  'SC Period Closing': {
+    sections: [
+      { title: 'Kỳ khóa', fields: [
+        { name: 'period_type', label: 'Loại kỳ', type: 'Select', options: ['Tháng', 'Quý', 'Năm'], required: true,
+          derive: [{ target: 'from_date', op: 'periodStart' }, { target: 'to_date', op: 'periodEnd' }],
+          hint: 'Chọn loại kỳ: tự điền kỳ vừa kết thúc, sửa được' },
+        { name: 'from_date', label: 'Từ ngày', type: 'Date', required: true },
+        { name: 'to_date', label: 'Đến ngày', type: 'Date', required: true },
+        { name: 'warehouses', label: 'Kho', type: 'MultiLink', linkTo: 'SC Warehouse', childField: 'warehouse',
+          emptyText: 'Tất cả kho', hint: 'Để trống = khóa tất cả kho' },
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+      ]},
+      { title: 'Khóa / mở lại', dependsOn: 'closed_by', fields: [
+        { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
+        { name: 'closed_by', label: 'Người khóa', type: 'Link', linkTo: 'User', readonly: true },
+        { name: 'closed_on', label: 'Lúc khóa', type: 'Datetime', readonly: true },
+        { name: 'reopened_by', label: 'Người mở lại', type: 'Link', linkTo: 'User', readonly: true },
+        { name: 'reopened_on', label: 'Lúc mở lại', type: 'Datetime', readonly: true },
+        { name: 'reopen_reason', label: 'Lý do mở lại', type: 'Small Text', readonly: true },
+        { name: 'lock_log', label: 'Nhật ký khóa / mở lại', type: 'Small Text', readonly: true, wide: true },
+      ]},
+    ],
+  },
   'SC Cabinet Replenishment': {
     sections: [
       { title: 'Phiếu bù tủ trực', fields: [
@@ -1083,6 +1107,9 @@ export const FORM_SCHEMAS = {
       { title: 'Thông tin nhập kho', returnTitle: 'Thông tin trả hàng', fields: [
         { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true },
         { name: 'purchase_order', label: 'PO tham chiếu', type: 'Link', linkTo: 'SC Purchase Order' },
+        // UX-V10-06: lời nhắc "nhập Lý do không có PO" phải có ô để nhập
+        { name: 'no_po_reason', label: 'Lý do không có PO', type: 'Small Text', dependsOn: 'eval:!doc.purchase_order && !doc.is_return',
+          hint: 'Mua khẩn cấp, mẫu thử… — bắt buộc khi ghi nhập kho không có đơn mua' },
         { name: 'return_against', label: 'Trả theo phiếu nhập', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, dependOn: 'is_return' },
         { name: 'posting_date', label: 'Ngày nhập', returnLabel: 'Ngày trả', type: 'Date', required: true, default: 'today' },
         { name: 'to_warehouse', label: 'Kho đích', returnLabel: 'Kho xuất trả', type: 'Link', linkTo: 'SC Warehouse', required: true },

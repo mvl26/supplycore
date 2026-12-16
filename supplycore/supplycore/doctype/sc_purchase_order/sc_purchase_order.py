@@ -20,6 +20,16 @@ class SCPurchaseOrder(Document):
                 self.approval_stage = "Draft"
             self.status = "Draft"
 
+    # UX-V10-01: giấy tờ NCC kiểm ngay khi trình duyệt và hiện trong khung Phê duyệt cho người duyệt
+    def before_approval_start(self):
+        from supplycore.utils.supplier_docs import check_po_before_approval
+        check_po_before_approval(self)
+
+    def approval_warnings(self):
+        from supplycore.utils.supplier_docs import po_doc_warning
+        _hard, msg = po_doc_warning(self)
+        return [msg] if msg else []
+
     def before_submit(self):
         self._validate_rates_before_submit()
         # F03-BR01: điều kiện "đã duyệt" kiểm ở supplycore.utils.approval.before_submit (doc_events)

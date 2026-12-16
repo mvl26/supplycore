@@ -1143,7 +1143,8 @@ Object.assign(STATUS_BADGE, { 'Đã xuất': 'sc-badge-success', 'Đã hủy': '
 // U-03: mặc định "Ghi sổ" — bấm là chứng từ có hiệu lực ngay, không phải gửi đi duyệt
 export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho', 'SC ABC Analysis': 'Chốt kỳ phân tích',
   'SC Purchase Receipt': 'Ghi nhập kho', 'SC Stock Entry': 'Ghi sổ kho', 'SC Patient Dispensing': 'Ghi cấp phát',
-  'SC Purchase Order': 'Phát hành đơn', 'SC Material Request': 'Chốt yêu cầu' }
+  'SC Purchase Order': 'Phát hành đơn', 'SC Material Request': 'Chốt yêu cầu', 'Framework Contract': 'Kích hoạt hợp đồng',
+  'SC Period Closing': 'Khóa kỳ' }
 export const submitLabel = (dt) => SUBMIT_LABELS[dt] || 'Ghi sổ'
 
 // F37 — Hóa chất

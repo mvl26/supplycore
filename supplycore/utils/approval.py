@@ -448,6 +448,39 @@ def reject(doc, comment=None):
     return REJECTED
 
 
+def approval_warnings(doc):
+    """UX-V10-01: cảnh báo nghiệp vụ cho người lập / người duyệt thấy TRƯỚC khi duyệt (controller.approval_warnings)."""
+    fn = getattr(doc, "approval_warnings", None)
+    if not callable(fn) or doc.docstatus != 0:
+        return []
+    try:
+        return [w for w in (fn() or []) if w]
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "approval_warnings")
+        return []
+
+
+def _approved_by(doc, user):
+    return any(r.user == user and r.action == LOG_APPROVE for r in doc.get("approval_log") or [])
+
+
+def return_to_owner(doc, comment):
+    """UX-V10-01: chứng từ Đã duyệt nhưng chưa ghi sổ được (vd NCC thiếu giấy tờ) → trả về người lập (Từ chối kèm lý do),
+    người lập sửa rồi trình lại, hoặc xóa nháp."""
+    s = summary(doc)
+    if not s["can_return"]:
+        frappe.throw(_("Chỉ người lập hoặc người đã duyệt được trả về chứng từ đã duyệt chưa ghi sổ"), frappe.PermissionError)
+    if not (comment or "").strip():
+        frappe.throw(_("Nhập lý do trả về"), title=_("Thiếu lý do"))
+    _log(doc, LOG_RESET, _("Trả về sau duyệt: {0}").format(comment.strip()), step=current_step(doc) or {})
+    _set(doc, {"approval_status": REJECTED, "step_started_at": None})
+    _sync_legacy(doc, reject_reason=comment.strip())
+    _call_hook(doc, "on_approval_rejected", comment)
+    if frappe.session.user != doc.owner:
+        _notify_owner(doc, REJECTED, comment)
+    return REJECTED
+
+
 def _finish(doc):
     """Đã duyệt: hook controller + tự submit nếu cấu hình."""
     c = cfg(doc.doctype)
@@ -684,7 +717,12 @@ def summary(doc, user=None) -> dict:
         except Exception:
             steps = []
     step = current_step(doc)
+    # UX-V10-01: chứng từ đã duyệt mà chưa ghi sổ được → người lập / người duyệt trả về để sửa hoặc hủy
+    can_return = (status == APPROVED and doc.docstatus == 0 and not c.get("post_submit")
+                  and (user == doc.owner or user == "Administrator" or _approved_by(doc, user)
+                       or "System Manager" in frappe.get_roles(user)))
     return {
+        "warnings": approval_warnings(doc), "can_return": bool(can_return),
         "enabled": True, "label": c.get("label"), "status": status, "current_step": cint(doc.get("current_step")),
         "rule": doc.get("approval_rule"), "steps": steps, "post_submit": bool(c.get("post_submit")),
         "auto_submit": bool(c.get("auto_submit")), "step_started_at": doc.get("step_started_at"),

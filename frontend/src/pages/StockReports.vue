@@ -127,7 +127,9 @@ const totals = computed(() => {
             <td class="text-right">{{ fmtNumber(r.in_transfer_qty) }}</td><td class="text-right">{{ fmtNumber(r.in_other_qty) }}</td>
             <td class="text-right">{{ fmtNumber(r.out_issue_qty) }}</td><td class="text-right">{{ fmtNumber(r.out_transfer_qty) }}</td>
             <td class="text-right">{{ fmtNumber(r.out_disposal_qty) }}</td><td class="text-right">{{ fmtNumber(r.out_other_qty) }}</td>
-            <td class="text-right font-semibold">{{ fmtNumber(r.closing_qty) }}</td><td class="text-right">{{ fmtVND(r.closing_value) }}</td></tr>
+            <td class="text-right font-semibold">{{ fmtNumber(r.closing_qty) }}</td><td class="text-right">{{ fmtVND(r.closing_value) }}
+              <div v-if="r.value_gap" class="text-xs text-amber-700" title="Hết hàng nhưng phần xuất được tính theo đơn giá khác đơn giá nhập (xuất âm hoặc chứng từ ghi lùi ngày)">
+                chênh lệch định giá {{ fmtVND(r.value_gap) }}</div></td></tr>
           <tr v-if="totals" class="font-semibold"><td :colspan="f.by_batch ? 3 : 2">Tổng giá trị: đầu {{ fmtVND(totals.ov) }} · nhập {{ fmtVND(totals.iv) }} · xuất {{ fmtVND(totals.xv) }}</td>
             <td colspan="9"></td><td class="text-right">{{ fmtVND(totals.cv) }}</td></tr>
         </tbody>

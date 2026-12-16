@@ -152,7 +152,7 @@ class SCTransferRequest(Document):
         from supplycore.utils.transfer_receipt import se_target
         se.to_warehouse = se_target(self)  # F28: hai bước → kho Đang chuyển
         se.transfer_request = self.name
-        se.purpose = f"Transfer Request {self.name}"
+        se.purpose = _("Chuyển kho theo yêu cầu {0}").format(self.name)
 
         for row in valid_items:
             qty_left = flt(row.approved_qty)

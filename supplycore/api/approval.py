@@ -47,6 +47,15 @@ def reject(doctype, name, comment=None):
     return eng.summary(frappe.get_doc(doctype, name))
 
 
+@frappe.whitelist(methods=["POST"])
+def return_to_owner(doctype, name, comment=None):
+    """UX-V10-01: trả về người lập chứng từ đã duyệt nhưng chưa ghi sổ được."""
+    doc = _doc(doctype, name)
+    doc.flags.in_approval = True
+    eng.return_to_owner(doc, comment)
+    return eng.summary(frappe.get_doc(doctype, name))
+
+
 def _pending_rows(user, doctype=None):
     roles = set(frappe.get_roles(user))
     delegated = {}

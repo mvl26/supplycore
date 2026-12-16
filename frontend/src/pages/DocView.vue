@@ -345,6 +345,20 @@ async function onStockFill(picked) {
 }
 
 // UX-S02: phiếu trả NCC không gọi là "Phiếu nhập"
+// UX-V10-04: MultiLink để trống có nghĩa riêng (vd khóa kỳ: để trống = tất cả kho)
+function submitConfirmText() {
+  const d = doc.value || {}
+  if (doctype.value === 'SC Period Closing') {  // UX-V10-04: nói rõ khóa gì
+    const whs = (d.warehouses || []).map(r => r.warehouse).filter(Boolean)
+    return `Khóa kỳ ${fmtDate(d.from_date)} – ${fmtDate(d.to_date)} cho ${whs.length ? whs.length + ' kho (' + whs.join(', ') + ')' : 'TẤT CẢ kho'}. `
+      + 'Mọi chứng từ kho và bút toán có ngày trong kỳ sẽ bị chặn ghi, sửa, hủy cho tới khi Kế toán trưởng mở lại kỳ (có lý do).'
+  }
+  return 'Sau bước này chứng từ có hiệu lực và không sửa được; muốn đổi phải Hủy chứng từ.'
+}
+function emptyTextOf(key) {
+  for (const sec of schema.value?.sections || []) for (const f of sec.fields || []) if (f.name === key && f.emptyText) return f.emptyText
+  return ''
+}
 const docLabel = computed(() => (doctype.value === 'SC Purchase Receipt' && doc.value?.is_return) ? 'Phiếu trả NCC' : cfg.value?.label)
 // UX-S02: tiêu đề tab theo loại thực của chứng từ (phiếu trả NCC thay vì "Phiếu nhập")
 watch(() => [doc.value?.name, docLabel.value], ([n, l]) => { if (n && l && name.value !== 'new') setPageTitle(`${n} — ${l}`) })
@@ -359,7 +373,7 @@ const statusBadge = computed(() => {
   if (ds === 2) return { text: 'Đã huỷ', cls: 'sc-badge-critical' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
-  if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info' }
+  if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase()}`, cls: 'sc-badge-info' }
   if (usesApproval.value && doc.value.approval_status === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
   // Chứng từ duyệt theo trạng thái riêng (vd dự trù khoa "Đã gửi phòng VT") — hiện trạng thái thay cho "Nháp"
   if (!usesApproval.value && doc.value.status && !['Nháp', 'Draft'].includes(doc.value.status))
@@ -552,7 +566,7 @@ const POST_SUBMIT_NAV = {
 async function doSubmit() {
   if (!doc.value?.name) return
   if (!(await askConfirm({ title: `${submitLabel(doctype.value)} ${doc.value.name}?`,
-    message: 'Sau bước này chứng từ có hiệu lực và không sửa được; muốn đổi phải Hủy chứng từ.', confirmText: submitLabel(doctype.value) }))) return
+    message: submitConfirmText(), confirmText: submitLabel(doctype.value) }))) return
   saving.value = true
   try {
     await submitDoc(doctype.value, name.value)
@@ -736,7 +750,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="approvalLocked" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             <template v-if="saving">Đang gửi...</template>
-            <template v-else><Icon name="upload" :size="14" /> Submit kích hoạt</template>
+            <template v-else><Icon name="upload" :size="14" /> {{ usesApproval ? submitLabel(doctype) : 'Submit kích hoạt' }}</template>
           </button>
           <!-- UX-V07: phiếu xác nhận nhận hàng không hủy (F28 — chênh lệch xử lý bằng điều chỉnh) → không hiện nút -->
           <button v-if="doc.docstatus === 1 && isSubmittable(doctype) && !NO_CANCEL.includes(doctype)" @click="doCancel"
@@ -780,7 +794,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     <RouteGuidePanel v-if="!isNew && doc?.name" :doctype="doctype" :doc="doc" />
 
     <!-- Banner: HĐ đã duyệt 3-tier → khoá sửa -->
-    <div v-if="approvalLocked"
+    <!-- UX-V10-02: chỉ cho HĐ theo luồng 3 bậc cũ; chứng từ dùng bộ máy duyệt F03 đã có khối Phê duyệt -->
+    <div v-if="approvalLocked && !usesApproval"
       class="sc-card border-l-4 border-sc-success bg-green-50 px-4 py-3 mb-4 text-sm">
       <div class="font-semibold text-sc-navy"><Icon name="lock" :size="16" /> Hợp đồng đã được duyệt — đã khoá sửa</div>
       <div class="text-sc-text-muted mt-1">
@@ -859,8 +874,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       </div>
 
       <div v-for="child in fieldGroups.items" :key="child.key" class="sc-card p-5 mb-4">
-        <h3 class="font-semibold text-sc-navy mb-3">{{ fieldLabel(child.key) }} ({{ child.value.length }})</h3>
-        <div v-if="child.value.length === 0" class="text-sm text-sc-text-muted">Chưa có dòng nào</div>
+        <h3 class="font-semibold text-sc-navy mb-3">{{ fieldLabel(child.key) }}<template v-if="child.value.length || !emptyTextOf(child.key)"> ({{ child.value.length }})</template></h3>
+        <div v-if="child.value.length === 0" class="text-sm text-sc-text-muted">{{ emptyTextOf(child.key) || 'Chưa có dòng nào' }}</div>
         <div v-else class="overflow-x-auto">
           <table class="sc-table">
             <thead>

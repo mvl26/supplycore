@@ -57,6 +57,10 @@ export const DETAIL_CONFIGS = {
           'Closed': { label: 'Đóng', cls: 'sc-badge-neutral', icon: 'check' },
         })
       }
+      // UX-V10-02: một tên cho bước sau duyệt — "Phát hành đơn"
+      if (d.approval_status === 'Đã duyệt') return { label: 'Đã duyệt — chờ phát hành đơn', cls: 'sc-badge-info', icon: 'check' }
+      if (d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
+      if (d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
       return approvalStatus(d)
     },
     tiles: [
@@ -91,11 +95,9 @@ export const DETAIL_CONFIGS = {
         { label: 'Lệch giá', value: (d) => d.has_price_variance ? 'Có — kiểm tra dòng có cảnh báo' : '—' },
       ]},
     ],
+    // UX-V10-02: các bậc duyệt thật nằm ở khối Phê duyệt (F03); ở đây chỉ còn các mốc sau duyệt
     approval: (d) => [
-      { title: 'Quản lý duyệt', by: d.manager_approved_by, at: d.manager_approved_at,
-        done: !!d.manager_approved_at },
-      { title: 'Lãnh đạo duyệt', by: d.executive_approved_by, at: d.executive_approved_at,
-        done: !!d.executive_approved_at },
+      { title: 'Phát hành đơn', by: null, at: null, done: d.docstatus === 1 },
       { title: 'Gửi NCC', by: null, at: d.sent_to_supplier_at, done: !!d.sent_to_supplier_at },
       { title: 'NCC xác nhận', by: null, at: null, done: !!d.supplier_confirmation_received },
     ],

@@ -233,7 +233,7 @@ function removeAttachAt(idx) {
           <button v-if="!isReadonly()" type="button" :aria-label="`Bỏ ${r[field.childField]}`"
             @click="update((modelValue || []).filter((_, j) => j !== i))">×</button>
         </span>
-        <span v-if="!(modelValue || []).length" class="text-xs text-sc-text-muted py-1">Chưa chọn</span>
+        <span v-if="!(modelValue || []).length" class="text-xs text-sc-text-muted py-1">{{ field.emptyText || 'Chưa chọn' }}</span>
       </div>
       <LinkAutocomplete v-if="!isReadonly()" :model-value="''" :link-to="field.linkTo" :size="size"
         @update:model-value="v => v && !(modelValue || []).some(r => r[field.childField] === v)
