@@ -368,7 +368,7 @@ function loadIntoGrid() {
             <th v-for="c in gridCols" :key="c.name"
               :style="colStyle(c)"
               class="px-2 py-1.5 text-left whitespace-nowrap">
-              {{ c.label }}
+              {{ parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label }}
               <span v-if="c.required" class="text-sc-danger">*</span>
             </th>
             <th v-if="!readonly" class="w-10"></th>
@@ -401,7 +401,7 @@ function loadIntoGrid() {
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div v-for="c in detailCols" :key="c.name" :data-cell="`${idx}:${c.name}`"
                   :class="isBad(idx, c.name) ? 'sc-field-invalid' : ''" v-cell-label="`${c.label} dòng ${idx + 1}`">
-                  <div class="text-xs text-sc-text-muted mb-1">{{ c.label }}</div>
+                  <div class="text-xs text-sc-text-muted mb-1">{{ parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label }}</div>
                   <FormField :model-value="r[c.name]"
                     :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                     @update:model-value="v => updateCell(idx, c.name, v)"

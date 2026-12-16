@@ -172,6 +172,13 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 0 && d.has_chemical && !d.chem_safety_confirmed_by },
   ],
   // === F21: biên bản kiểm nhập — gửi hội đồng, thành viên xác nhận (Chủ tịch xác nhận cuối = ký), duyệt có điều kiện ===
+  'SC Council': [
+    // UX-S01 (F05-BR05): thay thành viên bằng quyết định thay thế chép từ hội đồng này
+    { method: 'make_replacement', label: 'Lập quyết định thay thế', icon: 'rotate-cw', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && d.status !== 'Thay thế' && d.status !== 'Hết hiệu lực',
+      note: 'Tạo hội đồng mới (nháp) chép loại, phạm vi kho và thành viên của hội đồng này. Sửa thành viên, nhập số, ngày và tệp quyết định mới rồi trình duyệt; duyệt xong hội đồng này tự chuyển "Thay thế".',
+      navigateOnSuccess: { type: 'doc', dt: 'SC Council', from: 'result' } },
+  ],
   'SC Receiving Inspection Record': [
     { method: 'send_for_confirmation', label: 'Gửi hội đồng xác nhận', icon: 'check', variant: 'primary',
       when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
@@ -187,10 +194,22 @@ export const ACTIONS = {
       when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng'
         && (d.members || []).some(m => m.member === me && !m.confirmed && m.role_in_council === 'Chủ tịch')
         && (d.members || []).filter(m => m.confirmed).length + 1 >= (d.min_members_required || 3),
+      // UX-S04: ký = ghi sổ — báo trước hệ quả
+      note: (d) => {
+        const acc = (d.items || []).reduce((a, i) => a + Number(i.qty_accepted || 0), 0)
+        const rej = (d.items || []).reduce((a, i) => a + Number(i.qty_rejected || 0), 0)
+        const n = (x) => Number(x).toLocaleString('vi-VN')
+        return `Ký xong biên bản được ghi sổ ngay, không sửa được nữa:\n• ${n(acc)} đơn vị đạt chuyển vào kho khả dụng`
+          + (rej ? `\n• ${n(rej)} đơn vị không đạt chuyển vào kho biệt trữ và sinh nháp phiếu trả NCC` : '')
+      },
       args: [
         { key: 'dissent', label: 'Ý kiến', type: 'select', options: ['Đồng ý', 'Bảo lưu ý kiến'], default: 'Đồng ý' },
         { key: 'opinion', label: 'Nội dung ý kiến (bắt buộc khi bảo lưu)', type: 'textarea' },
       ] },
+    // UX-S01: hội đồng của biên bản đã bị thay thế → chuyển sang hội đồng mới (giữ xác nhận của người còn trong hội đồng)
+    { method: 'switch_to_current_council', label: 'Chuyển sang hội đồng mới', icon: 'rotate-cw', variant: 'primary',
+      when: (d) => d.docstatus === 0 && !!d.council_replaced_by,
+      note: (d) => `Hội đồng ${d.council} đã được thay bằng ${d.council_replaced_by}. Biên bản sẽ chuyển sang hội đồng mới và nạp lại danh sách thành viên; ai vẫn còn trong hội đồng mới giữ nguyên xác nhận.` },
     { method: 'approve_conditional', label: 'Duyệt chấp nhận có điều kiện', icon: 'shield', variant: 'secondary',
       when: (d) => d.docstatus === 0 && (d.items || []).some(i => i.result === 'Đạt có điều kiện' && !i.conditional_approved_by) },
   ],

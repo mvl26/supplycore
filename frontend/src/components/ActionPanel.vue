@@ -88,10 +88,10 @@ function openAction(a) {
     if (r) router.push(r)
     return
   }
-  if (a.args && a.args.length) {
+  if ((a.args && a.args.length) || a.note) {  // UX-S01/S04: hành động có lời báo trước → mở hộp xác nhận
     selected.value = a
     args.value = {}
-    a.args.forEach(f => { args.value[f.key] = f.default ?? '' })
+    ;(a.args || []).forEach(f => { args.value[f.key] = f.default ?? '' })
   } else {
     runAction(a, {})
   }
@@ -198,6 +198,8 @@ const btnClass = {
   <Modal :open="!!selected" :title="selected ? selected.label : ''" size="md"
     @close="selected = null">
     <div class="space-y-3">
+      <div v-if="selected?.note" class="text-sm text-sc-text bg-amber-50 border border-amber-200 rounded-md p-3 whitespace-pre-line">{{
+        typeof selected.note === 'function' ? selected.note(doc || {}) : selected.note }}</div>
       <FieldInput v-for="f in selected?.args || []" :key="f.key"
         v-model="args[f.key]"
         :label="f.label" :type="f.type || 'text'"

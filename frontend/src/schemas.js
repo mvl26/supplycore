@@ -1076,11 +1076,13 @@ export const FORM_SCHEMAS = {
   // ============================================================
   'SC Purchase Receipt': {
     sections: [
-      { title: 'Thông tin nhập kho', fields: [
+      // UX-S02: phiếu trả NCC (is_return) dùng nhãn theo nghĩa trả hàng
+      { title: 'Thông tin nhập kho', returnTitle: 'Thông tin trả hàng', fields: [
         { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true },
         { name: 'purchase_order', label: 'PO tham chiếu', type: 'Link', linkTo: 'SC Purchase Order' },
-        { name: 'posting_date', label: 'Ngày nhập', type: 'Date', required: true, default: 'today' },
-        { name: 'to_warehouse', label: 'Kho đích', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'return_against', label: 'Trả theo phiếu nhập', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, dependOn: 'is_return' },
+        { name: 'posting_date', label: 'Ngày nhập', returnLabel: 'Ngày trả', type: 'Date', required: true, default: 'today' },
+        { name: 'to_warehouse', label: 'Kho đích', returnLabel: 'Kho xuất trả', type: 'Link', linkTo: 'SC Warehouse', required: true },
         { name: 'is_return', label: 'Phiếu trả NCC', type: 'Check' },
         { name: 'return_reason', label: 'Lý do trả', type: 'Small Text', dependOn: 'is_return' },
         { name: 'qc_required', label: 'Cần KCS', type: 'Check', default: 1 },
@@ -1097,9 +1099,9 @@ export const FORM_SCHEMAS = {
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '10%',
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
-        { name: 'qty', label: 'SL nhận', type: 'Float', required: true, width: '12%' },
+        { name: 'qty', label: 'SL nhận', returnLabel: 'SL trả', type: 'Float', required: true, width: '12%' },
         { name: 'rate', label: 'Đơn giá', type: 'Currency', width: '15%' },
-        { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', width: '15%', filters: { sc_is_usable: 1, is_group: 0 } },
+        { name: 'warehouse', label: 'Kho', returnLabel: 'Kho xuất', type: 'Link', linkTo: 'SC Warehouse', width: '15%', filters: { sc_is_usable: 1, is_group: 0 } },
         { name: 'supplier_batch_no', label: 'Số lô NCC', type: 'Data', width: '13%' },
         { name: 'expiry_date', label: 'Hạn dùng', type: 'Date', width: '15%' },
       ],

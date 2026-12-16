@@ -52,6 +52,10 @@ class SCCouncil(Document):
                 frappe.msgprint(_("Hội đồng kiểm nhập thiếu chức danh theo TT 22/2011 Điều 15: {0}").format(
                     ", ".join(missing)), indicator="orange", alert=True)
 
+    @frappe.whitelist()
+    def make_replacement(self):
+        return cu.make_replacement(self.name)
+
     def on_submit(self):
         self.db_set("status", cu.compute_status(self))
         self._replace_previous()

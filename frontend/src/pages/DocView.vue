@@ -343,6 +343,9 @@ async function onStockFill(picked) {
   else toast.warning('Các dòng đã chọn đã có trong bảng chi tiết')
 }
 
+// UX-S02: phiếu trả NCC không gọi là "Phiếu nhập"
+const docLabel = computed(() => (doctype.value === 'SC Purchase Receipt' && doc.value?.is_return) ? 'Phiếu trả NCC' : cfg.value?.label)
+
 const statusBadge = computed(() => {
   if (!doc.value) return null
   const ds = doc.value.docstatus
@@ -610,7 +613,9 @@ const fieldGroups = computed(() => {
     'idx', 'parent', 'parentfield', 'parenttype', '_user_tags', '_comments', '_assign', '_liked_by', 'name',
     // F03: thông tin duyệt hiển thị ở thẻ Phê duyệt; token link NCC không hiển thị
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
-    'sc_ack_token', 'sc_ack_token_expires'])
+    'sc_ack_token', 'sc_ack_token_expires',
+    // UX-S03: trường kỹ thuật / chỉ cho giao diện
+    'naming_series', 'min_members_required', 'council_replaced_by'])
   for (const [k, v] of Object.entries(doc.value)) {
     if (skip.has(k)) continue
     if (Array.isArray(v)) items.push({ key: k, value: v })
@@ -653,6 +658,7 @@ function displayField(value, key, type = null) {
     return fmtNumber(value)
   }
   if (key === 'fiscal_year') return String(value)
+  if (key === 'supplier' && doc.value?.supplier_name && doc.value.supplier_name !== value) return `${doc.value.supplier_name} (${value})`  // UX-S03
   if (NUMERIC_KEYS.has(key)) return fmtQty(value)
   if (value === 1) return 'Có'
   if (value === 0) return ''
@@ -662,7 +668,8 @@ function displayField(value, key, type = null) {
 }
 // Bảng con ở chế độ xem: theo cột của schema nếu có (đúng nhãn, đúng kiểu, đủ cột), không thì 8 khóa đầu
 const CHILD_SKIP = ['doctype', 'parent', 'parentfield', 'parenttype', 'idx', 'owner', 'creation', 'modified', 'modified_by', 'docstatus', 'name']
-const childCols = (child) => schema.value?.items?.field === child.key ? (schema.value.items.columns || []) : null
+const childCols = (child) => schema.value?.items?.field === child.key ? (schema.value.items.columns || [])
+  : ((schema.value?.tables || []).find(t => t.field === child.key)?.columns || null)  // UX-S03: bảng con khác cũng theo schema
 const childCol = (child, k) => (childCols(child) || []).find(c => c.name === k)
 const childKeys = (child) => childCols(child)?.map(c => c.name)
   || Object.keys(child.value[0] || {}).filter(k => !CHILD_SKIP.includes(k)).slice(0, 8)
@@ -678,12 +685,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
   </div>
   <div v-else-if="loading" class="sc-card p-10 text-center text-sc-text-muted">Đang tải...</div>
   <div v-else-if="!doc" class="sc-card p-10 text-center text-sc-text-muted">
-    <div class="font-medium text-sc-text mb-1">{{ cfg.label }} {{ name }}</div>
+    <div class="font-medium text-sc-text mb-1">{{ docLabel }} {{ name }}</div>
     {{ loadError || 'Không tìm thấy chứng từ này.' }}
   </div>
   <div v-else>
     <PageHeader
-      :title="isNew ? `Tạo ${cfg.label}` : `${cfg.label} ${doc.name || ''}`"
+      :title="isNew ? `Tạo ${docLabel}` : `${docLabel} ${doc.name || ''}`"
       :icon="cfg.icon" :code="MODULES.find(m => m.id === cfg.module)?.name || ''"
       :subtitle="isNew ? 'Bản ghi mới — điền form và lưu' :
         `Cập nhật: ${doc.modified ? fmtDateTime(doc.modified) : ''}`">
@@ -711,7 +718,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
-            <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
+            <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
           <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
             class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"

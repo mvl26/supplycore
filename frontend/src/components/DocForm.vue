@@ -231,7 +231,7 @@ function fieldReadonly(field) {
   <form v-else @submit.prevent="validateAndSubmit">
     <div v-for="(section, si) in schema.sections" :key="si" v-show="isVisible(section)"
       class="sc-card p-5 mb-4">
-      <h3 class="font-semibold text-sc-navy mb-4">{{ section.title }}</h3>
+      <h3 class="font-semibold text-sc-navy mb-4">{{ doc.is_return && section.returnTitle ? section.returnTitle : section.title }}</h3>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <template v-for="f in section.fields" :key="f.name">
           <div v-if="isVisible(f)"
@@ -241,7 +241,7 @@ function fieldReadonly(field) {
               isFieldInvalid(f) ? 'sc-field-invalid' : '',
             ]">
             <FormField :model-value="doc[f.name]"
-              :field="f" :context="doc" :readonly="fieldReadonly(f)"
+              :field="doc.is_return && f.returnLabel ? { ...f, label: f.returnLabel } : f" :context="doc" :readonly="fieldReadonly(f)"
               @update:model-value="v => updateField(f.name, v)"
               @selected="linked => handleLinkSelected(f, linked)"
               @create-new="(payload) => emit('createNew', payload?.field ? payload : { field: f, ...(payload || {}) })" />

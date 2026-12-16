@@ -99,3 +99,37 @@ def compute_status(c):
     if getdate(c.valid_from) > d:
         return "Nháp"
     return ACTIVE
+
+
+def current_of(council):
+    """Hội đồng đang hiệu lực thay cho council (đi theo chuỗi replaced_by). None nếu council chưa bị thay."""
+    seen, name = set(), council
+    while name and name not in seen:
+        seen.add(name)
+        st, nxt = frappe.db.get_value("SC Council", name, ["status", "replaced_by"]) or (None, None)
+        if st != "Thay thế" or not nxt:
+            break
+        name = nxt
+    return name if name != council else None
+
+
+@frappe.whitelist()
+def make_replacement(council):
+    """UX-S01 (F05-BR05): lập quyết định thay thế từ hội đồng đã ghi sổ — chép loại, phạm vi kho, thành viên;
+    người lập sửa thành viên, nhập số / ngày / tệp quyết định mới rồi trình duyệt. Duyệt xong hội đồng cũ tự Thay thế."""
+    old = frappe.get_doc("SC Council", council)
+    old.check_permission("read")
+    frappe.has_permission("SC Council", "create", throw=True)
+    if old.docstatus != 1:
+        frappe.throw(_("Chỉ lập quyết định thay thế từ hội đồng đã ghi sổ"))
+    new = frappe.copy_doc(old)
+    new.docstatus = 0
+    new.update({"approval_status": "Nháp", "current_step": 0, "approval_rule": None, "approval_steps": None,
+                "step_started_at": None, "approval_log": []})
+    new.update({"decision_no": None, "decision_date": None, "decision_file": None, "valid_from": frappe.utils.today(),
+                "status": "Nháp", "replaced_by": None, "amended_from": None,
+                "council_name": _("{0} (thay thế)").format(old.council_name) if old.council_name else None})
+    new.flags.ignore_mandatory = True  # số / ngày / tệp quyết định nhập sau
+    new.insert()
+    new.add_comment("Comment", _("Lập từ hội đồng {0} để thay thế").format(old.name))
+    return new.name

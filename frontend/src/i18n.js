@@ -3,6 +3,15 @@ import { reactive } from 'vue'
 // Dùng cho phần xem chi tiết DocView khi không có schema label sẵn.
 
 const FIELD_LABEL = {
+  substitute_for: 'Thay cho',
+  confirmed_on: 'Xác nhận lúc',
+  confirmed: 'Đã xác nhận',
+  dissent: 'Bảo lưu ý kiến',
+  opinion: 'Ý kiến',
+  role_in_council: 'Vai trò trong hội đồng',
+  member: 'Thành viên',
+  return_receipt: 'Phiếu trả NCC',
+  conclusion: 'Kết luận',
   // UX-R06: phiếu xác nhận nhận hàng
   received_on: 'Lúc nhận', received_by: 'Người nhận', stock_entries: 'Phiếu kho phát sinh', in_transit_wh: 'Kho đang chuyển', shortage_resolved_by: 'Người xử lý phần thiếu', stock_entry: 'Phiếu xuất chuyển',
   // Generic

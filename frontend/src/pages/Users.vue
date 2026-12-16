@@ -125,7 +125,7 @@ function openEdit(u) {
     full_name: u.full_name,
     password: '',
     send_welcome: 0,
-    roles: [...u.sc_roles],
+    roles: [...(u.sc_roles || [])],
   }
 }
 function closeModal() { editing.value = null }
@@ -142,8 +142,15 @@ async function submitForm() {
       await usersApi.updateRoles(editing.value.name, form.value.roles)
       toast.success(`Đã cập nhật quyền cho ${editing.value.name}`)
     } else {
-      await usersApi.create(form.value)
-      toast.success(`Đã tạo user ${form.value.email}`)
+      const row = await usersApi.create(form.value)
+      // UX-S (vòng 6): tạo xong chuyển ngay sang thẻ Phạm vi — tài khoản mới không ở trạng thái "Chưa gán" mà không ai biết
+      toast.success(`Đã tạo ${form.value.email} — chọn phạm vi kho / khoa rồi bấm Lưu phạm vi`)
+      loadAll()
+      if (row?.name) {
+        openEdit(row)
+        switchTab('scope')
+        return
+      }
     }
     closeModal()
     loadAll()

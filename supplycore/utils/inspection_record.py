@@ -123,12 +123,44 @@ def validate(doc):
     from supplycore.utils.council import assert_council_valid
     wh = bs.main_store(frappe.db.get_value("SC Purchase Receipt", doc.receipts[0].purchase_receipt, "to_warehouse")) if doc.receipts else None
     assert_council_valid(doc.council, "Kiểm nhập", wh, doc.inspection_date)
+    before = None if doc.is_new() else doc.get_doc_before_save()
+    if doc.docstatus == 0 and before and before.council != doc.council:
+        load_council_members(doc)  # UX-S01: đổi hội đồng → nạp lại thành viên
     _validate_members(doc)
     sync_items(doc)
     _validate_items(doc)
     doc.conclusion = conclusion(doc)
     if doc.docstatus == 0 and doc.status not in (DRAFT, WAITING):
         doc.status = DRAFT
+
+
+def load_council_members(doc):
+    """UX-S01: thành viên tham dự theo hội đồng hiện tại; ai vẫn còn trong hội đồng mới giữ nguyên xác nhận / ý kiến."""
+    old = {m.member: m for m in doc.members}
+    rows = []
+    for cm in frappe.get_doc("SC Council", doc.council).members:
+        o = old.get(cm.user)
+        row = {"member": cm.user, "full_name": cm.full_name, "position": cm.position, "role_in_council": cm.council_role}
+        if o and o.confirmed:
+            row.update({"confirmed": 1, "confirmed_on": o.confirmed_on, "dissent": o.dissent, "opinion": o.opinion})
+        rows.append(row)
+    doc.set("members", rows)
+
+
+@frappe.whitelist()
+def switch_to_current_council(name):
+    """UX-S01: biên bản nháp đang trỏ hội đồng đã bị thay thế → chuyển sang hội đồng mới, nạp lại thành viên."""
+    from supplycore.utils.council import current_of
+    doc = frappe.get_doc("SC Receiving Inspection Record", name)
+    doc.check_permission("write")
+    if doc.docstatus != 0:
+        frappe.throw(_("Biên bản đã ký hoặc đã hủy"))
+    new = current_of(doc.council)
+    if not new:
+        frappe.throw(_("Hội đồng {0} chưa bị thay thế").format(doc.council))
+    doc.council = new
+    doc.save()
+    return new
 
 
 def _validate_members(doc):
@@ -345,10 +377,13 @@ def _make_return(doc, rejected):
                           "return_reason": "; ".join(sorted({i.reject_reason for i, _q in rejected if i.reject_reason})),
                           "remarks": _("Không đạt theo biên bản kiểm nhập {0}").format(doc.name)})
     for i, q in rejected:
-        src = frappe.db.get_value("SC Purchase Receipt Item", i.receipt_item, ["rate", "conversion_factor"], as_dict=True) or {}
+        src = frappe.db.get_value("SC Purchase Receipt Item", i.receipt_item,
+                                  ["rate", "conversion_factor", "supplier_batch_no"], as_dict=True) or {}
         rate = flt(src.get("rate")) / (flt(src.get("conversion_factor")) or 1)
         ret.append("items", {"item": i.item, "qty": flt(i.qty_rejected), "uom": i.uom, "rate": rate, "warehouse": q,
-                             "batch_no": i.batch_no, "expiry_date": i.expiry_date})
+                             "batch_no": i.batch_no, "expiry_date": i.expiry_date,  # UX-S02: giữ số lô NCC
+                             "supplier_batch_no": src.get("supplier_batch_no")
+                             or frappe.db.get_value("SC Batch", i.batch_no, "supplier_batch_no")})
     ret.flags.ignore_permissions = True
     ret.insert()
     doc.db_set("return_receipt", ret.name)

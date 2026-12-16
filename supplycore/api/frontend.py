@@ -111,6 +111,9 @@ def get_doc(doctype, name):
     if doctype == "SC Receiving Inspection Record":  # UX-T01: SPA biết khi nào Chủ tịch được ký
         from supplycore.utils.inspection_record import min_members
         out["min_members_required"] = min_members()
+        if out.get("docstatus") == 0 and out.get("council"):  # UX-S01: hội đồng đã bị thay thế
+            from supplycore.utils.council import current_of
+            out["council_replaced_by"] = current_of(out["council"])
     return out
 
 

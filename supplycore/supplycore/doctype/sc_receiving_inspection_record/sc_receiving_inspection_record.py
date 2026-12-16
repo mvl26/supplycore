@@ -33,6 +33,11 @@ class SCReceivingInspectionRecord(Document):
         return confirm(self.name, opinion, dissent)
 
     @frappe.whitelist()
+    def switch_to_current_council(self):
+        from supplycore.utils.inspection_record import switch_to_current_council
+        return switch_to_current_council(self.name)
+
+    @frappe.whitelist()
     def approve_conditional(self, row=None):
         from supplycore.utils.inspection_record import approve_conditional, COND
         rows = [row] if row else [i.name for i in self.items if i.result == COND and not i.conditional_approved_by]
