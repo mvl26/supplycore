@@ -20,7 +20,8 @@ class TestF27StockReports(FrappeTestCase):
         frappe.db.rollback()
         pl.clear_cache()
 
-    def _close(self, f="2026-11-01", t="2026-11-30"):
+    # Kỳ thử ở năm cũ: không trùng kỳ người dùng khóa trên site thử (vd tester khóa/mở lại tháng 11/2026)
+    def _close(self, f="2019-11-01", t="2019-11-30"):
         c = frappe.get_doc({"doctype": "SC Period Closing", "period_type": "Tháng", "from_date": f, "to_date": t}).insert()
         c.submit()
         return c
@@ -30,7 +31,7 @@ class TestF27StockReports(FrappeTestCase):
         self.assertEqual(frappe.db.get_value("SC Period Closing", c.name, "status"), pl.LOCKED)
         src = last_pr_source()
         pr = frappe.copy_doc(src)
-        pr.docstatus, pr.posting_date = 0, "2026-11-30"
+        pr.docstatus, pr.posting_date = 0, "2019-11-30"
         pr.items = pr.items[:1]
         pr.items[0].batch_no = None
         with self.assertRaises(frappe.ValidationError) as cm:
@@ -38,12 +39,12 @@ class TestF27StockReports(FrappeTestCase):
         self.assertIn("khóa", str(cm.exception))
         with self.assertRaises(frappe.ValidationError):  # BR04: sổ cái
             from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
-            SCGLEntry.post("642", debit=1, voucher_type="Manual", voucher_no="X", posting_date="2026-11-20")
+            SCGLEntry.post("642", debit=1, voucher_type="Manual", voucher_no="X", posting_date="2019-11-20")
         # E1: mở lại có lý do
         with self.assertRaises(frappe.ValidationError):
             c.reopen("")
         c.reopen("Sai đơn giá phiếu nhập")
-        self.assertIsNone(pl.locked_by("2026-11-30"))
+        self.assertIsNone(pl.locked_by("2019-11-30"))
 
     def test_ac02_closing_equals_next_opening(self):
         nov = {(r.item, r.warehouse): r for r in sr.stock_movement("2026-11-01", "2026-11-30")}
