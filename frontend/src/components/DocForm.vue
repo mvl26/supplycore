@@ -42,10 +42,13 @@ const invalidCells = ref(new Set())   // "idx:cột" của lưới dòng hàng
 const empty = (v) => v == null || v === '' || (Array.isArray(v) && v.length === 0)
 
 // UX-U02: kiểm tra một lần, liệt kê MỌI chỗ thiếu (trường header + từng ô của lưới), tô đỏ và cuộn tới chỗ đầu tiên
+const tableInvalid = ref({})
+const NO_CELLS = new Set()
 function validate() {
   touched.value = true
   invalidFields.value = new Set()
   invalidCells.value = new Set()
+  tableInvalid.value = {}
   const problems = []
   let first = null
   if (schema.value) {
@@ -74,6 +77,22 @@ function validate() {
           }
         }
       })
+    }
+    // UX-V11-07: bảng phụ (vd Giấy tờ NCC) cũng kiểm ô bắt buộc — nêu đúng ô, tô đỏ, cuộn tới bảng
+    for (const t of (schema.value.tables || [])) {
+      if (t.readonly || (t.dependsOn && !evalDepends(t.dependsOn, doc.value))) continue
+      const bad = new Set()
+      ;(doc.value[t.field] || []).forEach((r, i) => {
+        for (const c of t.columns || []) {
+          if (!c.required || c.readonly) continue
+          if (empty(r[c.name])) {
+            bad.add(`${i}:${c.name}`)
+            problems.push(`${t.label} dòng ${i + 1}: ${c.label}`)
+            first = first || `[data-table="${t.field}"]`
+          }
+        }
+      })
+      if (bad.size) tableInvalid.value[t.field] = bad
     }
   }
   if (problems.length) {
@@ -275,9 +294,10 @@ function fieldReadonly(field) {
     </div>
 
     <!-- Bảng con thứ 2 trở đi (schema tự sinh) -->
-    <div v-for="t in (schema.tables || []).filter(x => !x.dependsOn || evalDepends(x.dependsOn, doc))" :key="t.field" class="sc-card p-5 mb-4">
+    <div v-for="t in (schema.tables || []).filter(x => !x.dependsOn || evalDepends(x.dependsOn, doc))" :key="t.field" :data-table="t.field" class="sc-card p-5 mb-4">
       <ChildTable :model-value="doc[t.field] || []"
         :schema="t" :readonly="readonly || !!t.readonly" :parent-doc="doc" :doctype="doctype"
+        :invalid-cells="tableInvalid[t.field] || NO_CELLS"
         @update:model-value="v => updateField(t.field, v)"
         @create-new="(p) => emit('createNew', p)" />
     </div>

@@ -213,7 +213,7 @@ export const DT = {
     listFields: ['name', 'uom_name', 'must_be_whole_number'],
   },
   'SC Supplier': {
-    module: 'm0', label: 'Nhà cung cấp', icon: 'building-2',
+    module: 'm0', moduleLabel: 'Nhà cung cấp', label: 'Nhà cung cấp', icon: 'building-2',
     listColumns: [
       { key: 'name', label: 'Mã NCC', mono: true },
       { key: 'supplier_name', label: 'Tên NCC' },
@@ -857,7 +857,7 @@ DT['SC Item Request'] = {
 Object.assign(STATUS_BADGE, { 'Chờ chuẩn hóa': 'sc-badge-info', 'Chờ hội đồng': 'sc-badge-warning', 'Yêu cầu bổ sung': 'sc-badge-warning',
   'Dùng mã hiện có': 'sc-badge-neutral' })
 DT['SC Supplier Onboarding'] = {
-  module: 'm1', label: 'Thẩm định NCC', icon: 'shield',
+  module: 'm1', moduleLabel: 'Nhà cung cấp', label: 'Thẩm định NCC', icon: 'shield',  // UX-V11-06: nhãn đầu form không ghi "Hợp đồng"
   listColumns: [
     { key: 'name', label: 'Số hồ sơ', mono: true },
     { key: 'supplier_name', label: 'Nhà cung cấp' },
@@ -1067,7 +1067,7 @@ DT['SC VEN Review'] = {
 }
 Object.assign(STATUS_BADGE, { 'Đã áp dụng': 'sc-badge-success' })
 DT['SC Supplier Scorecard'] = {
-  module: 'm0', label: 'Phiếu đánh giá NCC', icon: 'star',
+  module: 'm0', moduleLabel: 'Nhà cung cấp', label: 'Phiếu đánh giá NCC', icon: 'star',
   listColumns: [
     { key: 'name', label: 'Mã', mono: true }, { key: 'supplier_name', label: 'NCC' }, { key: 'period_to', label: 'Đến ngày', type: 'date' },
     { key: 'total_score', label: 'Điểm', align: 'right' },

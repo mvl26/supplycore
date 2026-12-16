@@ -866,6 +866,19 @@ def get_doc_versions(doctype, name, limit=50):
         frappe.throw(_("Không có quyền đọc {0}").format(doctype), frappe.PermissionError)
 
     import json as _json
+    meta = frappe.get_meta(doctype)
+
+    def _lbl(f):  # UX-V11-07: tên trường tiếng Việt thay cho fieldname
+        df = meta.get_field(f)
+        return _(df.label) if df and df.label else f
+
+    def _clbl(ctable, f):
+        df = meta.get_field(ctable)
+        if not (df and df.options):
+            return f
+        cdf = frappe.get_meta(df.options).get_field(f)
+        return _(cdf.label) if cdf and cdf.label else f
+
     rows = frappe.db.get_all(
         "Version",
         filters={"ref_doctype": doctype, "docname": name},
@@ -886,7 +899,7 @@ def get_doc_versions(doctype, name, limit=50):
                 if fld in ("modified", "modified_by", "_user_tags", "_comments",
                            "_assign", "_liked_by"):
                     continue
-                changed.append({"field": fld, "old": old, "new": new})
+                changed.append({"field": _lbl(fld), "old": old, "new": new})
             # row_changed = [[childtable, idx, name, [[field, old, new], ...]], ...]
             for entry in (d.get("row_changed") or []):
                 if not entry or len(entry) < 4:
@@ -899,18 +912,18 @@ def get_doc_versions(doctype, name, limit=50):
                     if f in ("modified", "modified_by"):
                         continue
                     changed.append({
-                        "field": f"{ctable}[{idx}].{f}",
+                        "field": f"{_lbl(ctable)} dòng {idx}: {_clbl(ctable, f)}",
                         "old": o, "new": n,
                     })
             for added in (d.get("added") or []):
                 if not added or len(added) < 2:
                     continue
-                changed.append({"field": f"+ {added[0]}",
+                changed.append({"field": f"+ {_lbl(added[0])}",
                                 "old": None, "new": "(dòng mới)"})
             for removed in (d.get("removed") or []):
                 if not removed or len(removed) < 2:
                     continue
-                changed.append({"field": f"- {removed[0]}",
+                changed.append({"field": f"- {_lbl(removed[0])}",
                                 "old": "(đã xoá)", "new": None})
         except Exception:
             continue
@@ -922,6 +935,16 @@ def get_doc_versions(doctype, name, limit=50):
             "creation": str(r.creation),
             "changed": changed,
         })
+    # UX-V11-03: thao tác bấm từ "Hành động" (xác minh, tạm ngừng, mở lại, khóa kỳ…) ghi bằng Comment Info — gộp vào lịch sử
+    for c in frappe.get_all("Comment", filters={"reference_doctype": doctype, "reference_name": name,
+                                                 "comment_type": ["in", ["Info", "Workflow"]]},
+                            fields=["name", "owner", "creation", "content"], order_by="creation desc",
+                            limit=int(limit) if limit else 50):
+        txt = frappe.utils.strip_html(c.content or "").strip()
+        if txt:
+            out.append({"name": c.name, "owner": c.owner, "creation": str(c.creation),
+                        "changed": [{"field": _("Thao tác"), "old": None, "new": txt}]})
+    out.sort(key=lambda r: r["creation"], reverse=True)
     return out
 
 

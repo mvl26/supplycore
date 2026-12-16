@@ -97,6 +97,7 @@ const ERROR_MAP = [
   { re: /TimestampMismatchError|has been modified after you have opened it/i,
     code: 'SC-E102',
     msg: 'Bản ghi đã được người khác cập nhật. Vui lòng tải lại trang và thử lại.' },
+  { re: /PdfReadError|startxref not found|EOF marker not found|Stream has ended unexpectedly/i, code: 'SC-E121', msg: 'Tệp PDF bị hỏng hoặc không đọc được — xuất lại tệp PDF (hoặc chụp lại) rồi tải lên.' },
   { re: /Data missing in table:\s*(Items|Chi tiết)/i, code: 'SC-E120', msg: 'Chưa có dòng hàng nào — thêm ít nhất một dòng vào bảng chi tiết.' },
   { re: /MandatoryError|Value missing for/i,
     code: 'SC-E103',

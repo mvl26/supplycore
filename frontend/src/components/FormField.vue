@@ -4,7 +4,7 @@ import LinkAutocomplete from './LinkAutocomplete.vue'
 import Icon from './Icon.vue'
 import DateInput from './DateInput.vue'
 import NumberInput from './NumberInput.vue'
-import { call } from '../api'
+import { call, friendlyError } from '../api'
 import { QUICK_CREATE } from '../schemas'
 import { statusLabel } from '../modules'
 import { useAccessStore } from '../stores/access'
@@ -146,7 +146,8 @@ async function uploadOne(file) {
     body: fd,
   })
   const d = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(d.exception || `HTTP ${r.status}`)
+  // UX-V11-07: không hiện nguyên văn lỗi Python (vd pypdf.errors.PdfReadError) — dịch sang lời dễ hiểu
+  if (!r.ok) throw new Error(friendlyError(String(d.exception || '').replace(/^[\w.]+(Error|Exception):\s*/, '') || `HTTP ${r.status}`))
   const url = d.message?.file_url
   if (!url) throw new Error('Không nhận được file_url')
   return { url, name: d.message?.file_name || file.name }

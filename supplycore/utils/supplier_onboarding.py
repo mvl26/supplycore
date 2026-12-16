@@ -49,6 +49,7 @@ def set_status(supplier, to, reason=None, reference=None, force=False):
     elif to == APPROVED:
         vals["sc_suspend_reason"] = None
     sup.db_set(vals)  # không chạy lại validate hồ sơ (F11) — chỉ đổi trạng thái
+    sup.add_comment("Info", _("Trạng thái NCC: {0} → {1}{2}").format(frm, to, f". Lý do: {reason}" if reason else ""))  # UX-V11-03
     return to
 
 
@@ -79,7 +80,9 @@ def suspend(supplier, reason=None):
 
 @frappe.whitelist()
 def reopen(supplier, reason=None):
-    return change_status(supplier, APPROVED, reason or _("Mở lại"))
+    if not (reason or "").strip():  # UX-V11-03: BR03 — mọi lần chuyển trạng thái phải có lý do
+        frappe.throw(_("Nhập lý do mở lại NCC"))
+    return change_status(supplier, APPROVED, reason)
 
 
 @frappe.whitelist()
@@ -103,8 +106,9 @@ def validate_supplier(doc, method=None):
     if doc.is_new():
         if doc.flags.sc_status_change:
             return
-        if frappe.session.user == "Administrator":
-            # tài khoản hệ thống (dữ liệu mẫu, nhập liệu ban đầu) — như F03, coi là đã duyệt, có log
+        if frappe.session.user == "Administrator" and not getattr(frappe.local, "request", None):
+            # nhập liệu hệ thống (script, seed, test — không có request HTTP) coi là đã duyệt, có log.
+            # UX-V11-01: qua giao diện, Administrator theo quy trình như mọi người (NCC mới = Đề nghị, phải thẩm định)
             doc.sc_supplier_status = APPROVED
             doc.sc_approved_on = doc.sc_approved_on or nowdate()
             doc.sc_review_due = doc.sc_review_due or add_months(nowdate(), 12)
@@ -173,7 +177,8 @@ def before_submit(doc):
         frappe.throw(_("Kiến nghị phải là \"Đề nghị duyệt\" mới duyệt được NCC"))
     bad = [c.check_item for c in doc.checklist if (c.result or "Chưa kiểm") in ("Không đạt", "Chưa kiểm")]
     if bad:
-        frappe.throw(_("Checklist chưa đạt: {0}").format("; ".join(bad)))
+        frappe.throw(_("Checklist còn {0} mục chưa kiểm / không đạt: {1}").format(len(bad), "; ".join(bad)),
+                     title=_("Chưa thẩm định xong"))
     if not doc.approved_groups:
         frappe.throw(_("Chọn nhóm hàng NCC được phép cung cấp"))
 

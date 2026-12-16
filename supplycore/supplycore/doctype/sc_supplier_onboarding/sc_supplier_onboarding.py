@@ -10,6 +10,16 @@ class SCSupplierOnboarding(Document):
         from supplycore.utils.supplier_onboarding import validate
         validate(self)
 
+    def before_approval_start(self):
+        """UX-V11-06: không trình duyệt hồ sơ chưa kiểm — cùng điều kiện khi duyệt xong (before_submit)."""
+        from supplycore.utils.supplier_onboarding import before_submit
+        before_submit(self)
+
+    def approval_warnings(self):
+        if self.doc_status and self.doc_status != "Đủ":
+            return [_("Hồ sơ giấy tờ NCC: {0}{1}").format(self.doc_status, f" — thiếu {self.doc_missing}" if self.doc_missing else "")]
+        return []
+
     def before_submit(self):
         from supplycore.utils.supplier_onboarding import before_submit
         before_submit(self)

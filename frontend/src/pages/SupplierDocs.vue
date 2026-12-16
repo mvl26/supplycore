@@ -20,7 +20,7 @@ const reason = ref('')
 
 async function load() {
   loading.value = true
-  try { rows.value = await call('supplycore.utils.supplier_docs.expiring_report', { days: days.value }) }
+  try { rows.value = await call('supplycore.utils.supplier_docs.expiring_report', { days: days.value, include_all: 1 }) }
   catch (e) { toast.error(e.message) } finally { loading.value = false }
 }
 onMounted(load)
@@ -74,11 +74,12 @@ function dueClass(r) {
             <td>{{ fmtDate(r.issue_date) }}</td>
             <td :class="dueClass(r)">{{ r.expiry_date ? fmtDate(r.expiry_date) : 'Không thời hạn' }}
               <div v-if="r.days_left !== null" class="text-xs">{{ r.days_left < 0 ? `quá ${-r.days_left} ngày` : `còn ${r.days_left} ngày` }}</div></td>
-            <td><span class="sc-badge" :class="r.verify_status === 'Đã xác minh' ? 'sc-badge-success' : 'sc-badge-warning'">{{ r.verify_status }}</span></td>
+            <td><span class="sc-badge" :class="r.verify_status === 'Đã xác minh' ? 'sc-badge-success' : r.verify_status === 'Từ chối' ? 'sc-badge-critical' : 'sc-badge-warning'">{{ r.verify_status }}</span></td>
             <td class="text-right whitespace-nowrap">
               <a v-if="r.attachment" :href="r.attachment" target="_blank" rel="noopener" class="sc-btn-secondary text-xs mr-1"><Icon name="file-text" :size="13" /> Tệp</a>
               <template v-if="r.verify_status === 'Chờ xác minh' && r.can_verify">
-                <button class="sc-btn-primary text-xs mr-1" @click="verify(r, 'Đã xác minh')"><Icon name="check" :size="13" /> Xác minh</button>
+                <button v-if="r.attachment" class="sc-btn-primary text-xs mr-1" @click="verify(r, 'Đã xác minh')"><Icon name="check" :size="13" /> Xác minh</button>
+                <span v-else class="text-xs text-sc-text-muted mr-2" title="Không xác minh được khi chưa có bản chụp giấy tờ">Chưa có tệp</span>
                 <button class="sc-btn-danger text-xs" @click="rejecting = r">Từ chối</button>
               </template>
             </td>

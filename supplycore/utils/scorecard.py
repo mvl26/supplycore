@@ -42,7 +42,7 @@ def _excluded(doc):
 def _po_lines(doc):
     """Dòng PO đến hạn giao trong kỳ (hẹn của NCC, hoặc ngày cần hàng)."""
     pos, _prs = _excluded(doc)
-    rows = frappe.db.sql("""SELECT poi.name, poi.parent, poi.qty, IFNULL(poi.sc_closed_qty, 0) closed,
+    rows = frappe.db.sql("""SELECT poi.name, poi.parent, poi.item, poi.qty, IFNULL(poi.sc_closed_qty, 0) closed,
             COALESCE(poi.sc_promised_date, po.sc_promised_date, poi.schedule_date, po.schedule_date) due
         FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
         WHERE po.supplier = %s AND po.docstatus = 1 AND po.status != 'Cancelled'
@@ -52,8 +52,11 @@ def _po_lines(doc):
     for r in rows:
         rec = frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) q, MAX(pr.posting_date) last FROM `tabSC Purchase Receipt Item` pri
             JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
-            WHERE pri.po_item_ref = %s AND pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0 AND pr.posting_date <= %s""",
-                            (r.name, doc.period_to), as_dict=True)[0]
+            WHERE (pri.po_item_ref = %s
+                   -- UX-V11-05: phiếu nhận cũ không gắn dòng PO → khớp theo PO + vật tư (trước đây bị bỏ sót, giao đủ bị thấp)
+                   OR (IFNULL(pri.po_item_ref, '') = '' AND pr.purchase_order = %s AND pri.item = %s))
+              AND pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0 AND pr.posting_date <= %s""",
+                            (r.name, r.parent, r.item, doc.period_to), as_dict=True)[0]
         r.received, r.last = flt(rec.q), rec.last
     return rows
 
@@ -88,7 +91,7 @@ def metric(doc, key, cache):
             WHERE i.purchase_receipt IN %s""", (tuple(prs),))[0][0])
         if rec <= 0:
             return None, _("Không có số lượng nhận")
-        return max(0.0, 100.0 * (1 - rej / rec)), _("không đạt {0:g} / nhận {1:g}").format(rej, rec)
+        return max(0.0, 100.0 * (1 - rej / rec)), _("không đạt {0:g} / nhận {1:g} ({2} phiếu nhận trong kỳ)").format(rej, rec, len(prs))
     if key == "docs_complete":
         # Đủ ngay khi nhận: không có chứng từ nào phải bổ sung sau (đặt hạn bổ sung) hoặc còn thiếu
         late = set(frappe.db.sql_list("""SELECT DISTINCT parent FROM `tabSC Receipt Doc Checklist` WHERE parent IN %s

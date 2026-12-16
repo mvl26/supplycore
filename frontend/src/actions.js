@@ -225,7 +225,7 @@ export const ACTIONS = {
       variant: 'secondary', when: (d) => d.sc_supplier_status === 'Đã duyệt',
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
     { apiMethod: 'supplycore.utils.supplier_onboarding.reopen', apiNameArg: 'supplier', label: 'Mở lại NCC', icon: 'check',
-      variant: 'secondary', when: (d) => d.sc_supplier_status === 'Tạm ngừng', args: [{ key: 'reason', label: 'Lý do', type: 'text' }] },
+      variant: 'secondary', when: (d) => d.sc_supplier_status === 'Tạm ngừng', args: [{ key: 'reason', label: 'Lý do mở lại', type: 'text', required: true }] },
     { apiMethod: 'supplycore.utils.supplier_onboarding.stop', apiNameArg: 'supplier', label: 'Ngừng NCC', icon: 'alert-triangle',
       variant: 'secondary', when: (d) => ['Đã duyệt', 'Tạm ngừng'].includes(d.sc_supplier_status),
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },

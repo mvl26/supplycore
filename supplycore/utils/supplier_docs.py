@@ -144,8 +144,11 @@ def verify_document(supplier, row, status, reason=None):
     r = next((x for x in doc.supplier_documents if x.name == row), None)
     if not r:
         frappe.throw(_("Không tìm thấy giấy tờ"))
-    if r.uploaded_by == frappe.session.user and frappe.session.user != "Administrator":
+    # UX-V11-02: kể cả Administrator — người tải lên không tự xác minh (BA không có ngoại lệ)
+    if r.uploaded_by == frappe.session.user:
         frappe.throw(_("Người tải giấy tờ lên không được tự xác minh (F11-BR02)"), frappe.PermissionError)
+    if status == VERIFIED and not r.attachment:  # UX-V11-07: không có bản chụp thì không xác minh được
+        frappe.throw(_("Giấy tờ chưa có tệp đính kèm — yêu cầu NCC bổ sung bản chụp trước khi xác minh"))
     if status == REJECTED and not (reason or "").strip():
         frappe.throw(_("Nhập lý do từ chối"))
     frappe.db.set_value("SC Supplier Document", r.name, {
@@ -277,10 +280,11 @@ def daily_check():
                                                       "sc_doc_missing": ", ".join(missing)}, update_modified=False)
         for r in sup.supplier_documents:
             t = types.get(r.doc_type)
-            if r.replaced or r.verify_status == REJECTED or not r.expiry_date or not t or not t.has_expiry:
+            # UX-V11-04: loại giấy không bắt buộc có hạn (vd Công bố đủ điều kiện) mà dòng có ghi ngày hết hạn vẫn phải cảnh báo
+            if r.replaced or r.verify_status == REJECTED or not r.expiry_date:
                 continue
             left = (getdate(r.expiry_date) - today).days
-            if left > cint(t.warn_days or default_days):
+            if left > cint((t.warn_days if t else 0) or default_days):
                 continue
             title = _("{0} {1} của {2} {3}").format(r.doc_type, r.doc_no, sup.supplier_name,
                                                     _("đã hết hạn") if left < 0 else _("còn {0} ngày").format(left))
@@ -299,7 +303,7 @@ def daily_check():
 
 
 @frappe.whitelist()
-def expiring_report(days=60, doc_type=None, include_pending=1):
+def expiring_report(days=60, doc_type=None, include_pending=1, include_all=0):
     """Báo cáo "Hồ sơ NCC sắp hết hạn" + hàng chờ xác minh."""
     if not frappe.has_permission("SC Supplier", "read"):
         frappe.throw(_("Không có quyền"), frappe.PermissionError)
@@ -319,9 +323,11 @@ def expiring_report(days=60, doc_type=None, include_pending=1):
     for r in rows:
         left = (getdate(r.expiry_date) - today).days if r.expiry_date else None
         pending = r.verify_status == PENDING
-        if not ((left is not None and left <= cint(days) and r.verify_status != REJECTED) or (cint(include_pending) and pending)):
+        if not (cint(include_all) or (left is not None and left <= cint(days) and r.verify_status != REJECTED)
+                or (cint(include_pending) and pending)):  # UX-V11-07: "Tất cả" là tất cả giấy tờ còn hiệu lực
             continue
         s = sup.get(r.parent) or {}
         out.append({**r, "supplier_name": s.get("supplier_name"), "sc_doc_status": s.get("sc_doc_status"),
-                    "days_left": left, "can_verify": admin or (is_approver and r.uploaded_by != frappe.session.user)})
+                    # UX-V11-02/07: người tải lên (kể cả quản trị) không tự xác minh; chưa có tệp thì không xác minh
+                    "days_left": left, "can_verify": (admin or is_approver) and r.uploaded_by != frappe.session.user})
     return out

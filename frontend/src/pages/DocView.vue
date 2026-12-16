@@ -378,6 +378,12 @@ const statusBadge = computed(() => {
   // Chứng từ duyệt theo trạng thái riêng (vd dự trù khoa "Đã gửi phòng VT") — hiện trạng thái thay cho "Nháp"
   if (!usesApproval.value && doc.value.status && !['Nháp', 'Draft'].includes(doc.value.status))
     return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-info' }
+  // UX-V11-07: danh mục (NCC, vật tư…) không có "nháp" — NCC hiện trạng thái phê duyệt
+  if (!isSubmittable(doctype.value) && !usesApproval.value) {
+    const st = doc.value.sc_supplier_status
+    if (!st) return null
+    return { text: st, cls: st === 'Đã duyệt' ? 'sc-badge-success' : ['Tạm ngừng', 'Ngừng'].includes(st) ? 'sc-badge-critical' : 'sc-badge-warning' }
+  }
   return { text: 'Nháp', cls: 'sc-badge-neutral' }
 })
 
@@ -607,7 +613,8 @@ async function doCancel() {
 }
 
 async function doDeleteDraft() {
-  if (!(await askConfirm({ title: `Xóa bản nháp ${name.value}?`, message: 'Thao tác không thể hoàn tác.', confirmText: 'Xóa nháp', danger: true }))) return
+  const sub = isSubmittable(doctype.value)
+  if (!(await askConfirm({ title: sub ? `Xóa bản nháp ${name.value}?` : `Xóa ${name.value}?`, message: 'Thao tác không thể hoàn tác.', confirmText: sub ? 'Xóa nháp' : 'Xóa', danger: true }))) return
   saving.value = true
   try {
     await deleteDoc(doctype.value, name.value)
@@ -710,7 +717,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
   <div v-else>
     <PageHeader
       :title="isNew ? `Tạo ${docLabel}` : `${docLabel} ${doc.name || ''}`"
-      :icon="cfg.icon" :code="MODULES.find(m => m.id === cfg.module)?.name || ''"
+      :icon="cfg.icon" :code="cfg.moduleLabel || MODULES.find(m => m.id === cfg.module)?.name || ''"
       :subtitle="isNew ? 'Bản ghi mới — điền form và lưu' :
         `Cập nhật: ${doc.modified ? fmtDateTime(doc.modified) : ''}`">
       <template #actions>
@@ -741,8 +748,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
             class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"
-            title="Xóa bản nháp chưa duyệt">
-            <Icon name="trash-2" :size="14" /> Xóa nháp
+            :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
+            <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
           </button>
         </template>
         <template v-else>
