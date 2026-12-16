@@ -13,7 +13,7 @@ class TestF30ConsumptionNorm(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
         self.dept = frappe.db.get_value("SC Department", {"disabled": 0})
-        self.item = frappe.db.get_value("SC Item", {"disabled": 0}, ["name", "item_group", "uom"], as_dict=True)
+        self.item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]}, ["name", "item_group", "uom"], as_dict=True)
         self.svc = frappe.get_doc({"doctype": "SC Medical Service", "service_code": "_T-PT-001", "service_name": "_T Đặt catheter",
                                    "department": self.dept}).insert().name
 

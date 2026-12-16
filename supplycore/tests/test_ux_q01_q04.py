@@ -16,7 +16,7 @@ class TestUxQ01Q04(FrappeTestCase):
             self.skipTest("bệnh viện không áp dụng Luật Đấu thầu")
         self.plan = frappe.get_doc({"doctype": "SC Tender Plan", "plan_name": "UX Q test", "fiscal_year": "2027",
                                     "total_value": 100_000_000}).insert()
-        self.item = frappe.db.get_value("SC Item", {"disabled": 0}, "name")
+        self.item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]}, "name")
 
     def tearDown(self):
         frappe.set_user("Administrator")

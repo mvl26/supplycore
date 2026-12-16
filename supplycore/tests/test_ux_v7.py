@@ -65,7 +65,7 @@ class TestUxV7DisposalMessage(FrappeTestCase):
                                "items": [{"item": item, "batch_no": batch, "qty": 1}]})
 
     def test_messages_say_what_to_do(self):
-        item = frappe.db.get_value("SC Item", {"disabled": 0})
+        item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]})
         normal = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
         with self.assertRaises(frappe.ValidationError) as cm:
             dp.validate(self._doc(normal, item))

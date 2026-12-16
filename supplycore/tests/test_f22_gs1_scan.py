@@ -14,7 +14,7 @@ GTIN = "08936012345678"
 class TestF22GS1(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.item = frappe.get_doc("SC Item", frappe.db.get_value("SC Item", {"disabled": 0, "has_batch_no": 1}))
+        self.item = frappe.get_doc("SC Item", frappe.db.get_value("SC Item", {"disabled": 0, "has_batch_no": 1, "name": ["not like", "TEST-UX%"]}))
         for t in ("SC Item Barcode", "SC Item UOM Conversion"):
             frappe.db.sql(f"DELETE FROM `tab{t}` WHERE barcode IN %s", (tuple(gtin_variants(GTIN)) + ("VT-NOIBO-01",),))
 

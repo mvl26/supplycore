@@ -13,7 +13,7 @@ class TestUxQ06(FrappeTestCase):
 
     def test_new_row_gets_reference_on_save(self):
         dept = frappe.db.get_value("SC Department", {"disabled": 0})
-        item = frappe.db.get_value("SC Item", {"disabled": 0})
+        item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]})
         fake = frappe._dict({item: frappe._dict(consumed_qty=6)})
         with patch.object(df, "_usage", return_value=fake), patch.object(df, "_dept_stock", return_value={item: 143}):
             d = frappe.get_doc({"doctype": "SC Department Forecast", "department": dept, "period_type": "Bổ sung",

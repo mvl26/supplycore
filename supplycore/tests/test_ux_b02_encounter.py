@@ -18,7 +18,7 @@ class TestUXB02(FrappeTestCase):
 
     def test_patient_specific_requires_encounter(self):
         dept = frappe.get_all("SC Department", pluck="name", limit=1)[0]
-        item = frappe.get_all("SC Item", filters={"disabled": 0}, fields=["name", "uom"], limit=1)[0]
+        item = frappe.get_all("SC Item", filters={"disabled": 0, "name": ["not like", "TEST-UX%"]}, fields=["name", "uom"], limit=1)[0]
         doc = frappe.get_doc({"doctype": "SC Dispensing Request", "department": dept, "purpose": "Patient-Specific",
                               "items": [{"item": item.name, "uom": item.uom, "requested_qty": 1}]})
         with self.assertRaises(frappe.ValidationError):

@@ -14,7 +14,7 @@ class TestF35SupplierRecon(FrappeTestCase):
         frappe.db.set_value("SC Supplier", self.sup, {"bank_account_no": "0123456789", "bank_name": "Vietcombank", "bank_verified": 1,
                                                       "email_id": "ncc-test@example.com"})
         frappe.db.delete("SC Supplier Reconciliation", {"supplier": self.sup})
-        self.item = frappe.db.get_value("SC Item", {"disabled": 0}, ["name", "uom"], as_dict=True)
+        self.item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]}, ["name", "uom"], as_dict=True)
 
     def tearDown(self):
         frappe.set_user("Administrator")

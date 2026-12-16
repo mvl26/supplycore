@@ -15,7 +15,7 @@ class TestF34PaymentRequest(FrappeTestCase):
         frappe.db.set_value("SC Supplier", self.sup, {"bank_account_no": "0123456789", "bank_name": "Vietcombank",
                                                       "bank_account_holder": "CONG TY TNHH THU NGHIEM", "bank_verified": 1,
                                                       "disabled": 0, "blacklist_flag": 0})
-        self.item = frappe.db.get_value("SC Item", {"disabled": 0}, ["name", "uom"], as_dict=True)
+        self.item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]}, ["name", "uom"], as_dict=True)
 
     def tearDown(self):
         frappe.set_user("Administrator")

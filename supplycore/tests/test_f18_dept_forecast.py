@@ -35,7 +35,7 @@ class TestF18DeptForecast(FrappeTestCase):
         self.assertTrue(checked > 0 or not ref)
 
     def _forecast(self, used=100, req=140, just=None, period_type="Năm"):
-        item = frappe.db.get_value("SC Item", {"disabled": 0})
+        item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]})
         d = frappe.get_doc({"doctype": "SC Department Forecast", "department": frappe.db.get_value("SC Department", {"disabled": 0}),
                             "period_type": period_type, "fiscal_year": self.year, "consolidation": self.cons.name,
                             "items": [{"item": item, "used_last_period": used, "requested_qty": req, "justification": just}]}).insert()
