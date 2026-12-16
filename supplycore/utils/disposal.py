@@ -61,7 +61,8 @@ def sync_status(doc, persist=False):
 # ---------------------------------------------------------------------------
 def validate(doc):
     if bs.wh_role(doc.warehouse) != bs.TO_DESTROY:
-        frappe.throw(_("Kho phải là kho Chờ hủy (F23); dùng \"Lập đề nghị hủy\" để chuyển lô sang kho Chờ hủy"))
+        frappe.throw(_("Kho {0} không phải kho Chờ hủy — chỉ hủy được hàng đang nằm trong kho Chờ hủy.").format(doc.warehouse)
+                     + "<br>" + _("Cách xử lý: mở Kho → \"Hủy vật tư: đề xuất, giá trị hủy\", tab Đề xuất hủy, chọn lô rồi bấm \"Lập đề nghị hủy\" (hệ thống tự chuyển lô sang kho Chờ hủy); hoặc lập Phiếu đổi trạng thái lô để chuyển lô sang Chờ hủy trước."))
     if doc.method == VENDOR and not doc.disposal_vendor and doc.docstatus == 0 and doc.get("approval_status") == approval.APPROVED:
         frappe.throw(_("Chọn đơn vị xử lý chất thải"))
     if doc.reason_type == "Thu hồi" and doc.recall_notice:  # E2
@@ -75,8 +76,11 @@ def validate(doc):
         used[key] = used.get(key, 0) + flt(r.qty)
         have = _stock(r.item, doc.warehouse, r.batch_no or None)
         if used[key] > have + 1e-9:  # BR01
-            frappe.throw(_("Dòng {0}: {1} lô {2} chỉ còn {3:g} ở {4}").format(r.idx, r.item, r.batch_no or "—", have, doc.warehouse),
-                         title=_("Vượt tồn kho Chờ hủy (F24-BR01)"))
+            msg = _("Dòng {0}: {1} lô {2} chỉ còn {3:g} ở {4}").format(r.idx, r.item, r.batch_no or "—", have, doc.warehouse)
+            if have <= 1e-9:  # UX-V7-04: lô chưa nằm trong kho Chờ hủy → chỉ cách làm tiếp
+                msg = _("Dòng {0}: lô {1} của {2} chưa nằm trong kho Chờ hủy {3}.").format(r.idx, r.batch_no or "—", r.item, doc.warehouse) \
+                    + "<br>" + _("Cách xử lý: mở Kho → \"Hủy vật tư: đề xuất, giá trị hủy\", tab Đề xuất hủy, chọn lô rồi bấm \"Lập đề nghị hủy\" (hệ thống tự chuyển lô sang kho Chờ hủy); hoặc lập Phiếu đổi trạng thái lô để chuyển lô sang Chờ hủy trước.")
+            frappe.throw(msg, title=_("Vượt tồn kho Chờ hủy (F24-BR01)"))
         r.valuation_rate = _valuation(r.item, doc.warehouse, r.batch_no)
         r.amount = flt(r.qty) * flt(r.valuation_rate)
         r.is_chemical = 1 if _is_chem(r.item) else 0
