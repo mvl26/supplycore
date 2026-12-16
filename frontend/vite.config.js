@@ -147,9 +147,14 @@ export default defineConfig({
             assetFileNames: (info) => info.name === 'main.css' || info.name?.endsWith('.css')
               ? 'index.css'
               : 'assets/[name]-[hash][extname]',
-            manualChunks: {
-              'vue-vendor': ['vue', 'vue-router', 'pinia'],
-              'chart': ['chart.js', 'vue-chartjs'],
+            // UX-V7-03: shell nạp entry là index.js?v=<build> nhưng chunk import "../index.js" (không query) → trình duyệt coi
+            // là module khác, chạy main.js LẦN HAI khi mở trang lazy đầu tiên → router thứ hai ghi đè URL về trang cũ
+            // ("bấm lần đầu không chuyển trang"). Đưa mọi mã dùng chung (trừ main.js) vào chunk có hash để không chunk
+            // nào phải import entry.
+            manualChunks(id) {
+              if (/node_modules\/(vue|@vue|vue-router|pinia)\//.test(id)) return 'vue-vendor'
+              if (/node_modules\/(chart\.js|vue-chartjs|@kurkle)\//.test(id)) return 'chart'
+              if (id.includes('/frontend/src/') && !/\/src\/main\.js$/.test(id) && !/\/src\/(pages|mobile\/screens)\//.test(id)) return 'app-core'
             },
           },
         },
