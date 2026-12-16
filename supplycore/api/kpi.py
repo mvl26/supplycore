@@ -214,24 +214,13 @@ def get_executive_dashboard(period: str = "this_month",
               )
         """)[0][0])
 
-    # ---- 6. Low stock items ----
-    wh_join = ""
+    wh_join = ""  # dùng lại cho PO quá hạn (mục 8)
     if effective_whs is not None:
         wh_join = (" AND sle.warehouse IN (" + ", ".join(frappe.db.escape(w) for w in effective_whs) + ")"
                    if effective_whs else " AND 1=0")
-    low_stock = flt(frappe.db.sql(f"""
-        SELECT COUNT(*) FROM (
-            SELECT i.name, COALESCE(SUM(sle.qty_change), 0) AS qty,
-                   i.safety_stock
-            FROM `tabSC Item` i
-            LEFT JOIN `tabSC Stock Ledger Entry` sle
-                ON sle.item = i.name AND sle.is_cancelled = 0{wh_join}
-            WHERE i.disabled = 0 AND i.is_stock_item = 1
-              AND i.safety_stock > 0
-            GROUP BY i.name
-            HAVING qty < i.safety_stock
-        ) t
-    """)[0][0])
+    # ---- 6. Low stock items ---- (UX-B06: cùng định nghĩa với cảnh báo — tồn khả dụng)
+    from supplycore.utils.stock_levels import count_below_safety
+    low_stock = 0 if effective_whs is not None and not effective_whs else count_below_safety(effective_whs)
 
     # ---- 7. UC-32: Contract expiring trong 30d ----
     contract_expiring_30d = flt(frappe.db.sql("""

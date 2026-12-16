@@ -183,7 +183,8 @@ class TestF03Approval(FrappeTestCase):
         flt_ = {"alert_type": "approval_overdue", "reference_name": po.name, "resolved": 0}
         n = frappe.db.count("SC Alert", flt_)
         self.assertGreater(n, 0)
-        self.assertIn(MANAGER, frappe.get_all("SC Alert", filters=flt_, pluck="assigned_to"))
+        # UX-B05: một cảnh báo, người nhận ghi trong sc_recipients
+        self.assertIn(MANAGER, ",".join(frappe.get_all("SC Alert", filters=flt_, pluck="sc_recipients")))
         eng.check_overdue_approvals()
         self.assertEqual(frappe.db.count("SC Alert", flt_), n)  # không sinh trùng
         self._as(MANAGER, eng.approve, self._reload(po))

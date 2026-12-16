@@ -19,7 +19,46 @@ from frappe.utils import now, today, flt, add_days
 DEFAULT_QUARANTINE_WAREHOUSE = "Kho Cách ly QC"
 
 
+SEVERITY_RANK = {"Info": 0, "Warning": 1, "Critical": 2}
+
+
+def _recipients(text):
+    return [u.strip() for u in (text or "").replace("\n", ",").split(",") if u.strip()]
+
+
 class SCAlert(Document):
+
+    # UX-B05: một cảnh báo đang mở cho một đối tượng. Nơi tạo cảnh báo thường insert một bản cho mỗi
+    # người nhận → gộp vào cảnh báo cũ (thêm người nhận, nâng mức độ, cập nhật nội dung) thay vì thêm thẻ.
+    def insert(self, *args, **kwargs):
+        dup = None if self.flags.ignore_dedup or self.original_alert else self._open_duplicate()
+        if not dup:
+            self.sc_recipients = ", ".join(dict.fromkeys(_recipients(self.sc_recipients) + ([self.assigned_to] if self.assigned_to else [])))
+            return super().insert(*args, **kwargs)
+        cur = frappe.db.get_value("SC Alert", dup, ["sc_recipients", "assigned_to", "severity", "message"], as_dict=True)
+        users = list(dict.fromkeys(_recipients(cur.sc_recipients) + ([cur.assigned_to] if cur.assigned_to else [])
+                                   + ([self.assigned_to] if self.assigned_to else [])))
+        upd = {"sc_recipients": ", ".join(users)}
+        if not cur.assigned_to and users:
+            upd["assigned_to"] = users[0]
+        if SEVERITY_RANK.get(self.severity, 0) > SEVERITY_RANK.get(cur.severity, 0):
+            upd["severity"] = self.severity
+        if self.message and self.message not in (cur.message or ""):
+            upd["message"] = ((cur.message + "\n") if cur.message else "") + self.message
+        frappe.db.set_value("SC Alert", dup, upd, update_modified=False)
+        return frappe.get_doc("SC Alert", dup)
+
+    def _open_duplicate(self):
+        if not self.alert_type:
+            return None
+        f = {"alert_type": self.alert_type, "resolved": 0, "original_alert": ["is", "not set"]}
+        if self.reference_doctype and self.reference_name:
+            f.update(reference_doctype=self.reference_doctype, reference_name=self.reference_name)
+        elif not self.title:
+            return None
+        if self.title:  # cùng đối tượng nhưng sự việc khác (tiêu đề khác) vẫn là cảnh báo riêng
+            f["title"] = self.title
+        return frappe.db.get_value("SC Alert", f, "name", order_by="creation asc")
 
     def validate(self):
         if self.resolved and not self.resolved_by:

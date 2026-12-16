@@ -176,7 +176,7 @@ def daily_budget_check(on=None):
         title = _("Khoa {0} đã dùng {1}% ngân sách vật tư tháng {2}").format(r.department, level, str(f)[:7])
         if frappe.db.exists("SC Alert", {"alert_type": ALERT, "reference_name": r.department, "title": title}):
             continue
-        for u in {x for x in [b.head_user, *execs] if x}:
+        for u in dict.fromkeys(x for x in [b.head_user, *execs] if x):  # Trưởng khoa là người phụ trách
             frappe.get_doc({"doctype": "SC Alert", "alert_type": ALERT, "severity": "Critical" if level == 100 else "Warning",
                             "alert_date": now(), "reference_doctype": "SC Department", "reference_name": r.department,
                             "assigned_to": u, "title": title[:140],

@@ -140,6 +140,7 @@ for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", 
         _ev[_e] = ["supplycore.utils.period_lock.check_doc"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
 doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = ["supplycore.utils.period_lock.check_sle",
                                                                      "supplycore.utils.stock_count.check_freeze"]  # F26
+doc_events["SC Stock Ledger Entry"]["after_insert"] = "supplycore.utils.stock_levels.on_sle"  # UX-B06
 doc_events.setdefault("SC GL Entry", {})["before_insert"] = "supplycore.utils.period_lock.check_gl"
 
 # F33: hóa đơn mua — chặn submit khi hóa đơn điện tử còn chênh lệch; BR02 bắt buộc phiếu nhận (cấu hình)

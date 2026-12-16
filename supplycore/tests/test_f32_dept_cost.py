@@ -77,8 +77,8 @@ class TestF32DeptCost(FrappeTestCase):
         _sle(self.item, W1, 2, 1000)
         dc.daily_budget_check()
         dc.daily_budget_check()  # không lặp
-        a = frappe.get_all("SC Alert", filters={"alert_type": "dept_budget", "reference_name": D1}, fields=["severity", "assigned_to"])
-        self.assertEqual(sum(1 for x in a if x.severity == "Critical" and x.assigned_to == "Administrator"), 1)
+        a = frappe.get_all("SC Alert", filters={"alert_type": "dept_budget", "reference_name": D1}, fields=["severity", "assigned_to", "sc_recipients"])
+        self.assertEqual(sum(1 for x in a if x.severity == "Critical" and "Administrator" in (x.sc_recipients or "")), 1)
 
     def test_r07_without_his(self):
         frappe.db.sql("DELETE FROM `tabSC Consumption Record`")  # rollback ở tearDown

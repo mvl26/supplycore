@@ -37,6 +37,8 @@ function buildFilters() {
   return filters
 }
 
+const recipients = (a) => (a.sc_recipients || '').split(',').map(x => x.trim()).filter(Boolean)
+
 async function load() {
   loading.value = true
   try {
@@ -46,7 +48,7 @@ async function load() {
       getList('SC Alert', {
         fields: ['name', 'alert_date', 'alert_type', 'severity', 'title', 'message',
                  'reference_doctype', 'reference_name', 'resolved', 'snooze_until',
-                 'snooze_reason', 'assigned_to', 'escalated'],
+                 'snooze_reason', 'assigned_to', 'escalated', 'sc_recipients'],
         filters,
         order_by: `${sortKey.value} ${sortDir.value}`,
         limit: pageSize.value,
@@ -199,9 +201,13 @@ function openRef(a) {
             <span v-if="a.snooze_until && !a.resolved" class="sc-badge sc-badge-neutral">
               <Icon name="alarm-clock" :size="14" /> Tạm ẩn <Icon name="arrow-right" :size="14" /> {{ fmt(a.snooze_until) }}
             </span>
-            <span v-if="a.assigned_to" class="sc-badge sc-badge-info"><Icon name="user" :size="14" /> {{ a.assigned_to }}</span>
+            <span v-if="a.assigned_to" class="sc-badge sc-badge-info" title="Người phụ trách"><Icon name="user" :size="14" /> {{ a.assigned_to }}</span>
           </div>
-          <p class="text-sm text-sc-text-muted mt-1">{{ a.message }}</p>
+          <p class="text-sm text-sc-text-muted mt-1 whitespace-pre-line">{{ a.message }}</p>
+          <!-- UX-B05: một cảnh báo cho một đối tượng, người nhận liệt kê trong thẻ -->
+          <p v-if="recipients(a).length > 1" class="text-xs text-sc-text-muted mt-1">
+            <Icon name="users" :size="13" /> Gửi tới {{ recipients(a).length }} người: {{ recipients(a).join(', ') }}
+          </p>
           <div class="flex items-center gap-3 mt-2 text-xs text-sc-text-muted">
             <span><Icon name="calendar" :size="14" /> {{ fmt(a.alert_date) }}</span>
             <button v-if="a.reference_doctype" @click="openRef(a)"

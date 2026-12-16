@@ -133,59 +133,17 @@ def _scan_fc_remaining_low(rule) -> int:
 
 
 def _scan_low_stock(rule) -> int:
-    """Scan items below safety_stock.
-
-    UC-05: support per-warehouse override via SC Item Reorder child rows.
-    - Items với override rows (safety_stock>0) → scan per (item, warehouse)
-    - Items KHÔNG có override rows → fallback item-level (logic cũ)
-    """
-    rows_wh = frappe.db.sql("""
-        SELECT r.parent AS item, i.item_name, r.warehouse,
-               COALESCE(SUM(sle.qty_change), 0) AS qty,
-               r.safety_stock
-        FROM `tabSC Item Reorder` r
-        JOIN `tabSC Item` i ON i.name = r.parent
-        LEFT JOIN `tabSC Stock Ledger Entry` sle
-            ON sle.item = r.parent AND sle.warehouse = r.warehouse
-           AND sle.is_cancelled = 0
-        WHERE i.disabled = 0 AND i.is_stock_item = 1
-          AND r.parenttype = 'SC Item'
-          AND COALESCE(r.safety_stock, 0) > 0
-        GROUP BY r.parent, r.warehouse, r.safety_stock, i.item_name
-        HAVING qty < r.safety_stock
-        LIMIT 50
-    """, as_dict=True)
-
-    rows_item = frappe.db.sql("""
-        SELECT i.name AS item, i.item_name, NULL AS warehouse,
-               COALESCE(SUM(sle.qty_change), 0) AS qty,
-               i.safety_stock
-        FROM `tabSC Item` i
-        LEFT JOIN `tabSC Stock Ledger Entry` sle
-            ON sle.item = i.name AND sle.is_cancelled = 0
-        WHERE i.disabled = 0 AND i.is_stock_item = 1
-          AND i.safety_stock > 0
-          AND NOT EXISTS (
-              SELECT 1 FROM `tabSC Item Reorder` r
-              WHERE r.parent = i.name AND r.parenttype = 'SC Item'
-                AND COALESCE(r.safety_stock, 0) > 0
-          )
-        GROUP BY i.name, i.item_name, i.safety_stock
-        HAVING qty < i.safety_stock
-        LIMIT 50
-    """, as_dict=True)
+    """Vật tư dưới tồn an toàn — cùng định nghĩa với Tổng quan (UX-B06: tồn khả dụng, theo kho nếu có dòng theo kho)."""
+    from supplycore.utils.stock_levels import below_safety_rows, fmt_qty
 
     def _title(r):
-        if r.warehouse:
-            return f"Item {r.item} dưới safety stock @ {r.warehouse}"
-        return f"Item {r.item} dưới safety stock"
+        return f"Vật tư {r.item} dưới tồn an toàn" + (f" tại {r.warehouse}" if r.warehouse else "")
 
     def _msg(r):
-        if r.warehouse:
-            return f"{r.item_name} @ {r.warehouse}: tồn {r.qty} < safety {r.safety_stock}"
-        return f"{r.item_name}: tồn {r.qty} < safety {r.safety_stock}"
+        return (f"{r.item_name}{' tại ' + r.warehouse if r.warehouse else ''}: tồn khả dụng {fmt_qty(r.qty)}"
+                f" < tồn an toàn {fmt_qty(r.safety_stock)}")
 
-    return _create_alerts_dedup(rule, rows_wh + rows_item, _title, _msg,
+    return _create_alerts_dedup(rule, below_safety_rows(limit=100), _title, _msg,
                                   lambda r: ("SC Item", r.item))
 
 
@@ -337,16 +295,8 @@ def _is_condition_lifted(alert) -> bool:
         return True  # Reference đã bị xóa → resolve
 
     if t == "low_stock" and ref_dt == "SC Item":
-        # Compare current qty vs safety_stock
-        safety = flt(frappe.db.get_value("SC Item", ref_nm, "safety_stock") or 0)
-        if safety <= 0:
-            return True
-        qty = flt(frappe.db.sql("""
-            SELECT COALESCE(SUM(qty_change), 0)
-            FROM `tabSC Stock Ledger Entry`
-            WHERE item = %s AND is_cancelled = 0
-        """, ref_nm)[0][0])
-        return qty >= safety
+        from supplycore.utils.stock_levels import below_safety_rows
+        return not below_safety_rows(item=ref_nm)
 
     if t == "expiring_batch" and ref_dt == "SC Batch":
         blocked = int(frappe.db.get_value("SC Batch", ref_nm, "blocked") or 0)
