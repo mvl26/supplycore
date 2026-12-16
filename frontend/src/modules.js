@@ -49,7 +49,7 @@ export const STATUS_BADGE = {
 // frontend displays Vietnamese. Used by DataTable badge column và DocView status.
 export const STATUS_LABEL = {
   // Docstatus / workflow
-  Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã gửi',
+  Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã ghi sổ',
   Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã huỷ',
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý',
@@ -127,8 +127,8 @@ export function isSubmittable(doctype) {
 // QA-BUG-M3-01: Per-field label override — cùng value 'Pending' có thể
 // hiển thị khác nhau tùy field (qc_status → 'Chờ QC', không phải 'Chờ duyệt').
 const FIELD_STATUS_LABEL = {
-  qc_status: { Pending: 'Chờ QC', Pass: 'Đạt', Fail: 'Không đạt', 'Partial Pass': 'Đạt một phần' },
-  overall_status: { Pending: 'Chờ QC' },  // SC Quality Inspection
+  qc_status: { Pending: 'Chờ KCS', Pass: 'Đạt', Fail: 'Không đạt', 'Partial Pass': 'Đạt một phần' },
+  overall_status: { Pending: 'Chờ KCS' },  // SC Quality Inspection
   approval_stage: { Pending: 'Chờ phê duyệt' },
   return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },
 }
@@ -358,7 +358,7 @@ export const DT = {
       { key: 'supplier_name', label: 'NCC' },
       { key: 'purchase_order', label: 'PO', mono: true },
       { key: 'is_return', label: 'Trả', type: 'check' },
-      { key: 'qc_status', label: 'QC', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'qc_status', label: 'KCS', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'sc_doc_complete', label: 'Chứng từ', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'posting_date', 'supplier', 'supplier_name', 'purchase_order', 'is_return', 'qc_status', 'sc_doc_complete', 'docstatus'],
@@ -389,9 +389,9 @@ export const DT = {
     listFields: ['name', 'warehouse_name', 'warehouse_type', 'is_group', 'disabled'],
   },
   'SC Stock Ledger Entry': {
-    module: 'm4', label: 'Sổ kho (SLE)', icon: 'list',
+    module: 'm4', label: 'Sổ kho', icon: 'list', readonly: true,  // V-04: chỉ sinh từ chứng từ
     listColumns: [
-      { key: 'name', label: 'SLE', mono: true },
+      { key: 'name', label: 'Số dòng sổ', mono: true },
       { key: 'posting_date', label: 'Ngày', type: 'date' },
       { key: 'item', label: 'Vật tư' },
       { key: 'warehouse', label: 'Kho' },
@@ -412,8 +412,8 @@ export const DT = {
       { key: 'item', label: 'Vật tư' },
       { key: 'supplier_batch_no', label: 'Số lô NCC' },
       { key: 'manufacturing_date', label: 'SX', type: 'date' },
-      { key: 'expiry_date', label: 'HD', type: 'date' },
-      { key: 'qc_status', label: 'QC', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'expiry_date', label: 'Hạn dùng', type: 'date' },
+      { key: 'qc_status', label: 'KCS', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'sc_batch_status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     dateRangePairs: [
@@ -1108,7 +1108,11 @@ DT['SC Account Mapping'] = {
 Object.assign(STATUS_BADGE, { 'Đã xuất': 'sc-badge-success', 'Đã hủy': 'sc-badge-neutral' })
 
 // Nhãn nút submit khác "Gửi duyệt" cho chứng từ mà submit là hành động nghiệp vụ, không phải trình duyệt
-export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho', 'SC ABC Analysis': 'Chốt kỳ phân tích' }
+// U-03: mặc định "Ghi sổ" — bấm là chứng từ có hiệu lực ngay, không phải gửi đi duyệt
+export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho', 'SC ABC Analysis': 'Chốt kỳ phân tích',
+  'SC Purchase Receipt': 'Ghi nhập kho', 'SC Stock Entry': 'Ghi sổ kho', 'SC Patient Dispensing': 'Ghi cấp phát',
+  'SC Purchase Order': 'Phát hành đơn', 'SC Material Request': 'Chốt yêu cầu' }
+export const submitLabel = (dt) => SUBMIT_LABELS[dt] || 'Ghi sổ'
 
 // F37 — Hóa chất
 DT['SC Chemical Incident'] = {

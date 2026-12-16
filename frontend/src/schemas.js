@@ -1636,7 +1636,7 @@ export const FORM_SCHEMAS = {
       columns: [
         { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '11%' },
         { name: 'batch_no', label: 'Lô', type: 'Data', readonly: true, width: '10%' },
-        { name: 'expiry_date', label: 'HD', type: 'Date', readonly: true, width: '8%' },
+        { name: 'expiry_date', label: 'Hạn dùng', type: 'Date', readonly: true, width: '8%' },
         { name: 'qty_received', label: 'SL nhận', type: 'Float', readonly: true, width: '6%' },
         { name: 'qty_accepted', label: 'SL đạt', type: 'Float', width: '6%' },
         { name: 'qty_rejected', label: 'Không đạt', type: 'Float', width: '6%' },
@@ -1755,7 +1755,7 @@ export const FORM_SCHEMAS = {
         { name: 'country_of_origin', label: 'Xuất xứ', type: 'Data' },
       ]},
       { title: 'Trạng thái', fields: [
-        { name: 'qc_status', label: 'QC', type: 'Select',
+        { name: 'qc_status', label: 'KCS', type: 'Select',
           options: [
             { value: 'Pending', label: 'Chờ' },
             { value: 'Accepted', label: 'Đạt' },

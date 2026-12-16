@@ -87,7 +87,7 @@ function newDoc(dt) {
   </div>
   <div v-else>
     <PageHeader :title="moduleInfo.name" :icon="moduleInfo.icon"
-      :code="`${moduleInfo.code} · ${moduleInfo.group}`" />
+      :code="moduleInfo.group" />
 
     <!-- M6 UC-18B: nhập phiếu chuyển kho tự động từ HIS -->
     <div v-if="moduleId === 'm6'" class="mb-5">
@@ -114,7 +114,6 @@ function newDoc(dt) {
               </span>
               <div class="min-w-0">
                 <div class="text-[13.5px] font-semibold text-sc-text truncate">{{ d.label }}</div>
-                <div class="text-[11px] text-sc-text-muted font-mono truncate">{{ d.dt }}</div>
               </div>
             </div>
             <span class="text-2xl font-bold font-mono text-sc-navy leading-none">
@@ -123,7 +122,7 @@ function newDoc(dt) {
           </div>
         </div>
         <div class="border-t border-sc-border flex">
-          <button v-if="access.canDoctype(d.dt, 'create')" @click="newDoc(d.dt)"
+          <button v-if="!DT[d.dt]?.readonly && access.canDoctype(d.dt, 'create')" @click="newDoc(d.dt)"
             class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs
                    font-semibold text-sc-royal hover:bg-sc-royal-50 transition-colors border-r border-sc-border">
             <Icon name="plus" :size="14" /> Tạo mới
@@ -151,7 +150,7 @@ function newDoc(dt) {
           </span>
         </h3>
         <div class="flex gap-2">
-          <button v-if="access.canDoctype(activeDt, 'create')" @click="newDoc(activeDt)"
+          <button v-if="!DT[activeDt]?.readonly && access.canDoctype(activeDt, 'create')" @click="newDoc(activeDt)"
             class="sc-btn-primary text-xs"><Icon name="plus" :size="14" /> Tạo mới</button>
           <button @click="gotoList(activeDt)" class="sc-btn-secondary text-xs">
             Danh sách đầy đủ <Icon name="arrow-right" :size="14" /></button>

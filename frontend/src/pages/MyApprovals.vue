@@ -1,4 +1,5 @@
 <script setup>
+import { roleLabel } from '../i18n'
 // F03 — "Chờ tôi duyệt": chứng từ đang ở bậc mà người xem được duyệt (kể cả ủy quyền).
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -38,7 +39,6 @@ const shown = computed(() => rows.value.filter(r =>
   (!fWarehouse.value || r.warehouse === fWarehouse.value) &&
   (!fOverdue.value || r.overdue)))
 
-const ROLE_LABEL = { 'SupplyCore Manager': 'QL', 'SupplyCore Executive': 'GĐ' }
 const open = (r) => router.push(`/doc/${encodeURIComponent(r.doctype)}/${encodeURIComponent(r.name)}`)
 </script>
 
@@ -98,7 +98,7 @@ const open = (r) => router.push(`/doc/${encodeURIComponent(r.doctype)}/${encodeU
             <td class="px-4 py-2 text-right whitespace-nowrap">{{ r.amount != null ? fmtVND(r.amount) : '—' }}</td>
             <td class="px-4 py-2">{{ r.owner_name }}</td>
             <td class="px-4 py-2 whitespace-nowrap">
-              {{ r.step_no }}/{{ r.steps_total }} · {{ ROLE_LABEL[r.role] || r.role }}
+              {{ r.step_no }}/{{ r.steps_total }} · {{ roleLabel(r.role) }}
               <div v-if="r.on_behalf_of" class="text-xs text-sc-text-muted">thay {{ r.on_behalf_of }}</div>
             </td>
             <td class="px-4 py-2 whitespace-nowrap text-xs">{{ fmtDateTime(r.step_started_at) }}</td>

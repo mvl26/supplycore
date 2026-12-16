@@ -135,7 +135,7 @@ onMounted(load)
       <div class="flex-1 min-w-0">
         <h1 class="text-[22px] font-bold text-sc-text">Cấu hình hệ thống</h1>
         <p class="text-sc-text-muted text-[14px] mt-1">
-          Công tắc theo loại hình bệnh viện. Đổi cấu hình chỉ ảnh hưởng chứng từ tạo hoặc submit sau thời điểm đổi.
+          Công tắc theo loại hình bệnh viện. Đổi cấu hình chỉ ảnh hưởng chứng từ tạo hoặc ghi sổ sau thời điểm đổi.
         </p>
       </div>
       <template v-if="meta?.can_write">

@@ -2,6 +2,9 @@
 import { ref, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getList, call } from '../api'
 import { doctypeLabel } from '../i18n'
+import { fmtDate } from '../utils'
+// "+ Tạo kho mới", "+ Tạo báo giá NCC mới" — hạ chữ đầu, giữ nguyên từ viết tắt
+const newLabel = (dt) => doctypeLabel(dt).replace(/^(\S)(\S*)/, (m, a, b) => (b && b === b.toLowerCase() ? a.toLowerCase() : a) + b)
 
 const props = defineProps({
   modelValue: String,
@@ -188,7 +191,7 @@ const subLabel = (r) => {
   if (props.linkTo === 'SC Batch' && (r.item || r.expiry_date)) {
     const parts = []
     if (r.item) parts.push(r.item)
-    if (r.expiry_date) parts.push(`HSD: ${r.expiry_date}`)
+    if (r.expiry_date) parts.push(`Hạn dùng: ${fmtDate(r.expiry_date)}`)
     return parts.join(' · ')
   }
   return ''
@@ -220,7 +223,7 @@ const hasName = (r) => {
         <button v-if="allowCreate" type="button"
           @mousedown.prevent="emit('createNew', { search }); open = false"
           class="w-full text-left px-3 py-2 text-sm font-semibold text-sc-royal hover:bg-sc-bg border-b border-sc-border bg-blue-50">
-          + Tạo mới {{ linkTo.replace(/^SC /, '') }}{{ typing && search ? ` "${search}"` : '' }}
+          + Tạo {{ newLabel(linkTo) }} mới{{ typing && search ? ` "${search}"` : '' }}
         </button>
         <div v-if="loading" class="px-3 py-2 text-sm text-sc-text-muted">Đang tìm...</div>
         <template v-else-if="results.length === 0">
@@ -231,7 +234,7 @@ const hasName = (r) => {
           <button v-if="typing && search && !allowCreate" type="button"
             @mousedown.prevent="emit('createNew', { search }); open = false"
             class="w-full text-left px-3 py-2 text-sm font-medium text-sc-royal hover:bg-sc-bg border-t border-sc-border bg-blue-50">
-            + Tạo mới {{ linkTo.replace(/^SC /, '') }} "{{ search }}"
+            + Tạo {{ newLabel(linkTo) }} mới "{{ search }}"
           </button>
         </template>
         <button v-else v-for="r in results" :key="r.name" type="button"

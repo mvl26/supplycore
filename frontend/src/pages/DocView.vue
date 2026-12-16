@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getDoc, submitDoc, cancelDoc, updateDoc, createDoc, deleteDoc, call } from '../api'
-import { DT } from '../modules'
+import { DT, MODULES } from '../modules'
 import { FORM_SCHEMAS, QUICK_CREATE } from '../schemas'
 import QuickCreateModal from '../components/QuickCreateModal.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -29,8 +29,8 @@ import FrameworkContractDetail from '../components/FrameworkContractDetail.vue'
 import DetailViewGeneric from '../components/DetailViewGeneric.vue'
 import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
-import { fmtDate, fmtDateTime, fmtNumber, today } from '../utils'
-import { statusLabel, isSubmittable, SUBMIT_LABELS } from '../modules'
+import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today } from '../utils'
+import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
 import { fieldLabel } from '../i18n'
@@ -332,7 +332,10 @@ async function onStockFill(picked) {
 const statusBadge = computed(() => {
   if (!doc.value) return null
   const ds = doc.value.docstatus
-  if (ds === 1) return { text: 'Đã gửi', cls: 'sc-badge-success' }
+  // U-03: "Đã gửi" chỉ dùng cho việc gửi đơn tới NCC
+  if (ds === 1 && doctype.value === 'SC Purchase Order')
+    return doc.value.sent_to_supplier_at ? { text: 'Đã gửi NCC', cls: 'sc-badge-success' } : { text: 'Đã duyệt — chưa gửi NCC', cls: 'sc-badge-info' }
+  if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: 'Đã huỷ', cls: 'sc-badge-critical' }
   return { text: 'Nháp', cls: 'sc-badge-neutral' }
 })
@@ -513,11 +516,11 @@ const POST_SUBMIT_NAV = {
 
 async function doSubmit() {
   if (!doc.value?.name) return
-  if (!confirm('Gửi bản ghi này vào quy trình duyệt? Sau khi gửi, bản ghi sẽ KHÔNG sửa được trừ khi Huỷ duyệt.')) return
+  if (!confirm(`${submitLabel(doctype.value)} ${doc.value.name}? Sau bước này chứng từ có hiệu lực và không sửa được; muốn đổi phải Hủy chứng từ.`)) return
   saving.value = true
   try {
     await submitDoc(doctype.value, name.value)
-    toast.success('Đã gửi duyệt')
+    toast.success(`Đã ${submitLabel(doctype.value).toLowerCase()} ${doc.value.name}`)
     await load()
     const navFn = POST_SUBMIT_NAV[doctype.value]
     const nav = navFn?.(doc.value)
@@ -597,9 +600,11 @@ function displayField(value, key) {
   if (/value|amount|total|cost|rate/.test(key) && typeof value === 'number') {
     return fmtNumber(value)
   }
-  if (NUMERIC_KEYS.has(key)) return value
+  if (key === 'fiscal_year') return String(value)
+  if (NUMERIC_KEYS.has(key)) return fmtQty(value)
   if (value === 1) return 'Có'
   if (value === 0) return ''
+  if (typeof value === 'number') return fmtQty(value)  // U-05: 96 chứ không 96.0
   return value
 }
 // Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
@@ -618,7 +623,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
   <div v-else>
     <PageHeader
       :title="isNew ? `Tạo ${cfg.label}` : `${cfg.label} ${doc.name || ''}`"
-      :icon="cfg.icon" :code="doctype"
+      :icon="cfg.icon" :code="MODULES.find(m => m.id === cfg.module)?.name || ''"
       :subtitle="isNew ? 'Bản ghi mới — điền form và lưu' :
         `Cập nhật: ${doc.modified ? fmtDateTime(doc.modified) : ''}`">
       <template #actions>
@@ -643,11 +648,11 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !dirty && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm"
-            title="Gửi bản ghi vào quy trình duyệt. Sau khi gửi sẽ không sửa được trừ khi Huỷ duyệt.">
-            <Icon name="upload" :size="14" /> {{ SUBMIT_LABELS[doctype] || 'Gửi duyệt' }}
+            title="Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.">
+            <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
           </button>
           <span v-else-if="doc.docstatus === 0 && isSubmittable(doctype) && dirty"
-            class="text-xs text-sc-text-muted self-center italic">Lưu để hiện nút Gửi duyệt</span>
+            class="text-xs text-sc-text-muted self-center italic">Lưu trước rồi mới {{ submitLabel(doctype).toLowerCase() }}</span>
           <button v-if="doc.docstatus === 0" @click="doDeleteDraft" :disabled="saving"
             class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"
             title="Xóa bản nháp chưa duyệt">

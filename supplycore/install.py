@@ -28,6 +28,13 @@ def set_time_zone():
     # Frappe để trống time_zone thì lấy Asia/Kolkata → giờ chứng từ lệch 1,5 giờ so với Việt Nam
     if not frappe.db.get_single_value("System Settings", "time_zone"):
         frappe.db.set_single_value("System Settings", "time_zone", "Asia/Ho_Chi_Minh")
+    set_vn_formats()
+
+
+def set_vn_formats():
+    # U-05: số "." ngăn nghìn, ngày dd-mm-yyyy cho mọi chuỗi server định dạng (cảnh báo, bản in)
+    from supplycore.patches.v0_7.ux07_vn_formats import apply
+    apply()
 
 
 def create_default_roles():

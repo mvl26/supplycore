@@ -110,7 +110,7 @@ const isExpiringSoon = (date) => {
 }
 const isExpired = (date) => date && new Date(date) < new Date()
 const qcLabel = (s) => ({
-  Accepted: 'Đạt', Rejected: 'Không đạt', Conditional: 'Có điều kiện',
+  Accepted: 'Đạt', Rejected: 'Không đạt', Conditional: 'Có điều kiện', Pending: 'Chờ KCS', Pass: 'Đạt', Fail: 'Không đạt',
 }[s] || s)
 </script>
 

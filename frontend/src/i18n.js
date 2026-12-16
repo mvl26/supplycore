@@ -163,3 +163,17 @@ export function doctypeLabel(dt) {
   if (!dt) return ''
   return DOCTYPE_LABEL[dt] || dt.replace(/^SC /, '')
 }
+
+// U-04: tên vai trò tiếng Việt theo bảng 0.4 đặc tả
+export const ROLE_LABEL = {
+  'SupplyCore Executive': 'Giám đốc', 'SupplyCore Manager': 'Trưởng phòng vật tư / Trưởng khoa Dược',
+  'SupplyCore Chief Accountant': 'Kế toán trưởng', 'SupplyCore Accountant': 'Kế toán',
+  'SupplyCore Purchaser': 'Nhân viên cung ứng', 'SupplyCore Tender Officer': 'Tổ đấu thầu',
+  'SupplyCore Storekeeper': 'Thủ kho', 'Warehouse Officer': 'Thủ kho lẻ', 'QC Officer': 'Kiểm tra chất lượng',
+  'SupplyCore Council Member': 'Thành viên hội đồng', 'SupplyCore Ward Staff': 'Khoa lâm sàng',
+  'Department Requester': 'Khoa lâm sàng', 'Pharmacy Officer': 'Dược sĩ', 'BHYT Officer': 'Cán bộ BHYT',
+  'SupplyCore Chemical Safety': 'An toàn hóa chất', 'SupplyCore Integration': 'Tài khoản tích hợp',
+  'SupplyCore Auditor': 'Kiểm soát nội bộ', 'SupplyCore Item Master': 'Quản lý danh mục', 'SupplyCore User': 'Người dùng',
+  'System Manager': 'Quản trị hệ thống',
+}
+export const roleLabel = (r) => ROLE_LABEL[r] || r

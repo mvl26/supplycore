@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getList, count, VOUCHER_IO_DOCTYPES as VIO_LIST } from '../api'
-import { DT } from '../modules'
+import { DT, MODULES } from '../modules'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import DataTable from '../components/DataTable.vue'
@@ -25,6 +25,8 @@ const toast = useToastStore()
 
 const doctype = computed(() => decodeURIComponent(route.params.dt))
 const cfg = computed(() => DT[doctype.value])
+// V-04: sổ sách sinh tự động (Sổ kho, nhật ký quét…) không tạo tay
+const canCreate = computed(() => !cfg.value?.readonly && access.canDoctype(doctype.value, 'create'))
 
 // Columns trở thành sortable mặc định (server-side qua order_by SQL)
 const columns = computed(() => {
@@ -321,20 +323,20 @@ onMounted(() => {
     DocType không tồn tại
   </div>
   <div v-else>
-    <PageHeader :title="cfg.label" :icon="cfg.icon" :code="doctype"
+    <PageHeader :title="cfg.label" :icon="cfg.icon" :code="MODULES.find(m => m.id === cfg.module)?.name || ''"
       :subtitle="`${total.toLocaleString('vi-VN')} bản ghi${search || activeFilterCount() ? ' (đã lọc)' : ''}`">
       <template #actions>
         <button @click="load" class="sc-btn-secondary text-sm" title="Tải lại"><Icon name="rotate-cw" :size="14" /></button>
         <VoucherIO v-if="VOUCHER_IO_DOCTYPES.has(doctype)"
           :doctype="doctype" :label="cfg.label"
           :filters="buildFilters()" :order-by="buildOrderBy()"
-          :can-import="access.canDoctype(doctype, 'create')"
+          :can-import="canCreate"
           @imported="load" />
         <ListImportExport v-else :doctype="doctype" :list-columns="columns"
           :filters="buildFilters()" :order-by="buildOrderBy()"
-          :can-import="access.canDoctype(doctype, 'create')"
+          :can-import="canCreate"
           @imported="load" />
-        <button v-if="access.canDoctype(doctype, 'create')"
+        <button v-if="canCreate"
           @click="newDoc" class="sc-btn-primary text-sm"><Icon name="plus" :size="14" /> Tạo mới</button>
       </template>
     </PageHeader>

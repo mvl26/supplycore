@@ -131,7 +131,7 @@ export const DETAIL_CONFIGS = {
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 0) return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
-      if (d.qc_required && d.qc_status === 'Pending') return { label: 'Chờ QC', cls: 'sc-badge-warning', icon: 'shield-alert' }
+      if (d.qc_required && d.qc_status === 'Pending') return { label: 'Chờ KCS', cls: 'sc-badge-warning', icon: 'shield-alert' }
       if (d.qc_status === 'Rejected') return { label: 'QC từ chối', cls: 'sc-badge-critical', icon: 'shield-x' }
       if (d.is_return) return { label: 'Trả NCC', cls: 'sc-badge-info', icon: 'undo-2' }
       return { label: 'Đã nhập kho', cls: 'sc-badge-success', icon: 'check-circle-2' }
@@ -175,7 +175,7 @@ export const DETAIL_CONFIGS = {
         { label: 'ĐVT', accessor: 'uom', align: 'center', anchor: 'muted' },
         { label: 'SL', accessor: 'qty', align: 'right', fmt: 'number' },
         { label: 'Lô', accessor: 'batch_no', mono: true },
-        { label: 'HSD', accessor: 'expiry_date', fmt: 'date', align: 'center' },
+        { label: 'Hạn dùng', accessor: 'expiry_date', fmt: 'date', align: 'center' },
         { label: 'Đơn giá', accessor: 'rate', align: 'right', fmt: 'money' },
         { label: 'Thành tiền', accessor: 'amount', align: 'right', fmt: 'money', anchor: 'navy' },
       ],

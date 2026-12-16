@@ -7,6 +7,7 @@ import { DT, statusLabel, STATUS_BADGE } from '../modules'
 import { WORKSPACE_BY_ID, canSee } from '../workspaces'
 import { useAccessStore } from '../stores/access'
 import { count, getList } from '../api'
+import { fmtCell, fmtDateTime } from '../utils'
 import Icon from '../components/Icon.vue'
 
 const route = useRoute()
@@ -65,11 +66,8 @@ const pillClass = (s) => {
   if (/info/.test(b)) return 'sc-pill b'
   return 'sc-pill'
 }
-const fmt = (v, c = {}) => (v === null || v === undefined || v === '') ? '—'
-  : c.type === 'currency' ? Number(v).toLocaleString('vi-VN') + ' ₫'
-  : c.type === 'date' ? String(v).slice(0, 10).split('-').reverse().join('/')
-  : (typeof v === 'number' ? v.toLocaleString('vi-VN') : String(v))
-const canCreate = (dt) => access.canDoctype(dt, 'create')
+const fmt = (v, c = {}) => fmtCell(v, c) || '—'
+const canCreate = (dt) => !DT[dt]?.readonly && access.canDoctype(dt, 'create')  // V-04
 const openList = (dt) => router.push(`/list/${encodeURIComponent(dt)}`)
 const openNew = (dt) => router.push(`/doc/${encodeURIComponent(dt)}/new`)
 const openDoc = (name) => router.push(`/doc/${encodeURIComponent(recentDt.value)}/${encodeURIComponent(name)}`)
@@ -111,7 +109,6 @@ const openDoc = (name) => router.push(`/doc/${encodeURIComponent(recentDt.value)
           <span class="sc-ws-ico"><Icon :name="l.icon" :size="18" /></span>
           <div class="min-w-0 flex-1">
             <div class="font-semibold text-[14px] truncate">{{ l.label }}</div>
-            <div class="text-[12px] text-sc-text-muted font-mono">{{ l.dt }}</div>
           </div>
           <span class="sc-ws-count">{{ counts[l.dt] ?? '…' }}</span>
           <button v-if="canCreate(l.dt)" class="sc-icon-btn" :title="`Tạo ${l.label}`" :aria-label="`Tạo ${l.label}`"
@@ -147,7 +144,7 @@ const openDoc = (name) => router.push(`/doc/${encodeURIComponent(recentDt.value)
                 <span v-if="c.type === 'badge'" :class="pillClass(r[c.key])">{{ statusLabel(r[c.key]) }}</span>
                 <template v-else>{{ fmt(r[c.key], c) }}</template>
               </td>
-              <td class="text-sc-text-muted text-[12.5px]">{{ (r.modified || '').slice(0, 16) }}</td>
+              <td class="text-sc-text-muted text-[12.5px] whitespace-nowrap">{{ fmtDateTime(r.modified) }}</td>
             </tr>
           </tbody>
         </table>

@@ -1,7 +1,7 @@
 <script setup>
 import { statusLabel } from '../modules'
 import Icon from './Icon.vue'
-import { fmtDate, fmtDateTime } from '../utils'
+import { fmtCell } from '../utils'
 
 const props = defineProps({
   rows:    { type: Array, default: () => [] },
@@ -19,10 +19,6 @@ const emit = defineEmits(['rowClick', 'sort'])
 function fmt(value, col) {
   if (value == null) return ''
   if (col.format) return col.format(value)
-  if (col.type === 'date' && value) return fmtDate(value)
-  if (col.type === 'datetime' && value) return fmtDateTime(value)
-  if (col.type === 'currency') return (Number(value) || 0).toLocaleString('vi-VN') + ' ₫'
-  if (col.type === 'int') return Number(value).toLocaleString('vi-VN')
   if (col.type === 'badge') {
     const map = col.badgeMap || {}
     const cls = map[value] || 'sc-badge-neutral'
@@ -33,7 +29,7 @@ function fmt(value, col) {
   }
   // Cột enum dạng chữ (không badge) → Việt hoá giá trị
   if (col.translate && value !== '') return statusLabel(value, col.key)
-  return value
+  return fmtCell(value, col)
 }
 
 function onHeaderClick(c) {

@@ -134,6 +134,8 @@ def menu() -> dict:
     from supplycore.utils.settings import apply_procurement_law, has_bhyt
 
     features["bhyt"] = has_bhyt()
+    from supplycore.utils import settings as _sc_settings
+    features["enforce_receipt_docs"] = bool(int(_sc_settings.get("enforce_receipt_docs") or 0))  # UX-B08
     features["procurement_law"] = apply_procurement_law()
 
     # F02: phạm vi kho/khoa của user (None = mọi) + cờ E1 "chưa được phân kho"

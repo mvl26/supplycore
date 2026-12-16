@@ -140,7 +140,7 @@ const isBelowSafety = (r) => r.safety_stock > 0 && r.qty < r.safety_stock
       <div class="flex items-center gap-1.5">
         <span class="text-xs text-sc-text-muted whitespace-nowrap">Sắp xếp:</span>
         <select v-model="sortField" class="sc-input py-1.5 text-sm w-auto">
-          <option value="">Mặc định (HSD gần nhất)</option>
+          <option value="">Mặc định (hạn dùng gần nhất)</option>
           <option value="received_date">Ngày nhập</option>
           <option value="expiry_date">Hạn dùng</option>
         </select>
@@ -174,7 +174,7 @@ const isBelowSafety = (r) => r.safety_stock > 0 && r.qty < r.safety_stock
               <th>Vị trí</th>
               <th>KCS</th>
               <th>Ngày nhập</th>
-              <th>HD</th>
+              <th>Hạn dùng</th>
               <th class="text-right">SL tồn</th>
               <th class="text-right">Tồn an toàn</th>
             </tr>

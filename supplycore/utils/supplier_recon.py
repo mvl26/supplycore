@@ -187,7 +187,7 @@ def apply_supplier_balance(doc, supplier_closing, source, note=None):
         frappe.get_doc({"doctype": "SC Alert", "alert_type": "supplier_recon_diff", "severity": "Warning", "alert_date": now(),
                         "reference_doctype": doc.doctype, "reference_name": doc.name, "assigned_to": owner,
                         "title": _("NCC {0} báo số dư khác {1}").format(doc.supplier_name or doc.supplier,
-                                                                       frappe.format(doc.difference, {"fieldtype": "Currency"}))[:140]
+                                                                       frappe.utils.fmt_money(flt(doc.difference), precision=0) + " ₫")[:140]
                         }).insert(ignore_permissions=True)
     return doc.status
 

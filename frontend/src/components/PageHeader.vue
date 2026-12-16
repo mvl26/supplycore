@@ -1,12 +1,15 @@
 <script setup>
+import { computed } from 'vue'
 import Icon from './Icon.vue'
 
-defineProps({
+const props = defineProps({
   title:    String,
   subtitle: String,
   icon:     String,
   code:     String,
 })
+// U-04: không hiện mã kỹ thuật (SC PURCHASE ORDER, SCR-13, UC-26, M10…) — chỉ nhãn tiếng Việt
+const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code)) ? props.code : '')
 </script>
 
 <template>
@@ -19,11 +22,11 @@ defineProps({
       </div>
 
       <div class="flex-1 min-w-0">
-        <div v-if="code" class="mb-1">
+        <div v-if="shownCode" class="mb-1">
           <span class="font-mono text-[10.5px] font-bold tracking-wide uppercase
-            text-sc-royal bg-sc-royal-50 rounded px-1.5 py-0.5">{{ code }}</span>
+            text-sc-royal bg-sc-royal-50 rounded px-1.5 py-0.5">{{ shownCode }}</span>
         </div>
-        <h1 class="text-lg sm:text-xl md:text-2xl font-bold text-sc-navy leading-tight truncate">{{ title }}</h1>
+        <h1 class="text-lg sm:text-xl md:text-2xl font-bold text-sc-navy leading-tight truncate" :title="title">{{ title }}</h1>
         <p v-if="subtitle" class="text-[13px] text-sc-text-muted mt-1">{{ subtitle }}</p>
       </div>
     </div>

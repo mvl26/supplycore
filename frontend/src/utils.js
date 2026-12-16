@@ -1,12 +1,18 @@
 // Util helpers
 
-export const today = () => new Date().toISOString().slice(0, 10)
+// Ngày theo giờ máy người dùng (toISOString là UTC → trước 7h sáng giờ VN ra ngày hôm qua)
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 export const fmtVND = (v) => new Intl.NumberFormat('vi-VN', {
   style: 'currency', currency: 'VND', maximumFractionDigits: 0,
 }).format(Number(v) || 0)
 
 export const fmtNumber = (v) => new Intl.NumberFormat('vi-VN').format(Number(v) || 0)
+// U-05: số lượng — "." ngăn nghìn, tối đa 3 chữ số thập phân, không ".0" thừa (96 chứ không 96.0)
+export const fmtQty = (v) => (v === '' || v == null || isNaN(Number(v))) ? '' :
+  new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(Number(v))
+// Năm, mã số: không định dạng như số lượng (tránh "2.027")
+export const fmtPlain = (v) => (v == null ? '' : String(v))
 
 export const fmtShort = (v) => {
   const n = Number(v) || 0
@@ -45,4 +51,19 @@ export const fmtDateTime = (v) => {
   const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   return `${date} ${time}`
+}
+
+// U-05: một bộ định dạng ô cho mọi bảng — ngày dd/mm/yyyy, số "." ngăn nghìn, năm/mã hiện thô
+const PLAIN_KEY = /(^|_)(year|fiscal_year|nam|code|no|phone|tax_id)$/i
+export function fmtCell(v, c = {}) {
+  if (v === null || v === undefined || v === '') return ''
+  const t = c.type
+  if (t === 'date') return fmtDate(v)
+  if (t === 'datetime') return fmtDateTime(v)
+  if (t === 'currency') return fmtNumber(Math.round(Number(v) || 0)) + ' ₫'
+  if (PLAIN_KEY.test(c.key || '') || /Năm/.test(c.label || '')) return String(v)
+  if (t === 'int' || t === 'float' || t === 'number' || typeof v === 'number') return fmtQty(v)
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})/.test(v)) return fmtDateTime(v)
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return fmtDate(v)
+  return v
 }

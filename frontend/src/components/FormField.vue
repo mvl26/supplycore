@@ -2,6 +2,8 @@
 import { ref, watch, computed } from 'vue'
 import LinkAutocomplete from './LinkAutocomplete.vue'
 import Icon from './Icon.vue'
+import DateInput from './DateInput.vue'
+import NumberInput from './NumberInput.vue'
 import { call } from '../api'
 import { QUICK_CREATE } from '../schemas'
 import { fmtNumber } from '../utils'
@@ -257,16 +259,10 @@ function removeAttachAt(idx) {
       <span class="text-sm">{{ field.label }}{{ field.required ? ' *' : '' }}</span>
     </label>
 
-    <!-- Date -->
-    <input v-else-if="field.type === 'Date'" type="date"
-      :value="modelValue ?? ''" :required="field.required" :readonly="isReadonly()"
-      @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
-
-    <!-- Datetime -->
-    <input v-else-if="field.type === 'Datetime'" type="datetime-local"
-      :value="modelValue ? String(modelValue).replace(' ', 'T').slice(0, 16) : ''"
-      :required="field.required" :readonly="isReadonly()"
-      @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
+    <!-- Date / Datetime: luôn dd/mm/yyyy (U-05) -->
+    <DateInput v-else-if="field.type === 'Date' || field.type === 'Datetime'" :with-time="field.type === 'Datetime'"
+      :model-value="modelValue ?? ''" :required="field.required" :readonly="isReadonly()" :input-class="inputClass"
+      @update:model-value="v => update(v)" />
 
     <!-- Time -->
     <input v-else-if="field.type === 'Time'" type="time"
@@ -279,11 +275,13 @@ function removeAttachAt(idx) {
       placeholder="0"
       @input="onCurrencyInput" :class="[inputClass, 'text-right font-mono', isReadonly() && 'bg-gray-50']" />
 
-    <!-- Number-like -->
-    <input v-else-if="['Int','Float','Percent'].includes(field.type)" type="number"
-      :step="field.type === 'Int' ? '1' : '0.01'"
+    <!-- Number-like: "." ngăn nghìn, không ".0" (U-05); Year/Năm hiện thô -->
+    <input v-else-if="field.type === 'Int' && /year|năm/i.test(field.name + ' ' + (field.label || ''))" type="text" inputmode="numeric"
       :value="modelValue ?? ''" :required="field.required" :readonly="isReadonly()"
-      @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
+      @input="e => update(e.target.value.replace(/\D/g, ''))" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
+    <NumberInput v-else-if="['Int','Float','Percent'].includes(field.type)" :integer="field.type === 'Int'"
+      :model-value="modelValue" :required="field.required" :readonly="isReadonly()" :input-class="inputClass"
+      @update:model-value="v => update(v)" />
 
     <!-- Attach: file upload via /api/method/upload_file -->
     <div v-else-if="field.type === 'Attach'" class="flex items-center gap-2 flex-wrap">

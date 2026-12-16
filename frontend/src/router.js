@@ -4,6 +4,8 @@ import Workspace from './pages/Workspace.vue'
 import Settings from './pages/Settings.vue'
 import MyApprovals from './pages/MyApprovals.vue'
 import { WORKSPACE_BY_ID, canSeeWorkspace } from './workspaces'
+import { DT, MODULES } from './modules'
+import { doctypeLabel } from './i18n'
 import AlertCenter from './pages/AlertCenter.vue'
 import ModuleHub from './pages/ModuleHub.vue'
 import DocList from './pages/DocList.vue'
@@ -31,7 +33,7 @@ const router = createRouter({
     { path: '/login',  name: 'login', component: Login, meta: { public: true, layout: 'blank', title: 'Đăng nhập' } },
     { path: '/',       name: 'home', component: Dashboard, meta: { title: 'Tổng quan' } },
     { path: '/dashboard', name: 'dashboard', component: Dashboard, meta: { title: 'Tổng quan' } },
-    { path: '/alerts', name: 'alerts', component: AlertCenter, meta: { title: 'Alert Center', requireFeature: 'alerts' } },
+    { path: '/alerts', name: 'alerts', component: AlertCenter, meta: { title: 'Cảnh báo', requireFeature: 'alerts' } },
 
     { path: '/ws/:ws', name: 'workspace', component: Workspace, meta: { title: 'Phân hệ', requireWorkspace: true } },
     { path: '/m:n(\\d+)', name: 'module', component: ModuleHub, meta: { title: 'Module', requireModule: true } },
@@ -181,8 +183,16 @@ router.beforeEach(async (to) => {
   return { path: '/m' }
 })
 
+// U-13: tiêu đề tab cụ thể — số chứng từ + loại, tên danh sách, tên phân hệ
+export function setPageTitle(t) { document.title = t ? `${t} — SupplyCore` : 'SupplyCore' }
 router.afterEach((to) => {
-  document.title = `${to.meta?.title || 'SupplyCore'} — SupplyCore`
+  const dt = to.params?.dt ? decodeURIComponent(to.params.dt) : ''
+  const label = dt ? (DT[dt]?.label || doctypeLabel(dt)) : ''
+  if (to.name === 'docView') setPageTitle(to.params.name === 'new' ? `Tạo ${label}` : `${to.params.name} — ${label}`)
+  else if (to.name === 'docList') setPageTitle(label)
+  else if (to.name === 'workspace') setPageTitle(WORKSPACE_BY_ID[to.params.ws]?.title || to.meta?.title)
+  else if (to.name === 'module') setPageTitle(MODULES.find(m => m.route === to.path)?.name || to.meta?.title)
+  else setPageTitle(to.meta?.title)
 })
 
 export default router

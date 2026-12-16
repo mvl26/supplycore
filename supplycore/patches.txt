@@ -65,3 +65,4 @@ supplycore.patches.v0_7.ux02_dispensing_encounter
 supplycore.patches.v0_7.ux04_pending_for_receiving_wh
 supplycore.patches.v0_7.ux05_merge_duplicate_alerts
 supplycore.patches.v0_7.ux06_low_stock_alerts
+supplycore.patches.v0_7.ux07_vn_formats

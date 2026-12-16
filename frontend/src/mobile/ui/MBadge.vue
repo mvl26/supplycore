@@ -32,7 +32,7 @@ const MAP_DEFAULT = {
   Low:             ['info', 'Thấp'],
   // Workflow / phê duyệt
   Draft:               ['muted', 'Nháp'],
-  Submitted:           ['info',  'Đã gửi'],
+  Submitted:           ['info',  'Đã ghi sổ'],
   Approved:            ['ok',    'Đã duyệt'],
   'Manager Review':    ['warn',  'Chờ QL duyệt'],
   'Executive Review':  ['warn',  'Chờ GĐ duyệt'],
