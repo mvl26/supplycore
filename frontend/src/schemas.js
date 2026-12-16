@@ -46,10 +46,12 @@ export const FORM_SCHEMAS = {
       ]},
       // F07 — mã dùng chung, danh mục BHYT (ẩn khi has_bhyt = 0 nhờ tiêu đề chứa "BHYT")
       { title: 'BHYT', dependsOn: 'has_bhyt', fields: [
-        { name: 'bhyt_code', label: 'Mã BHYT', type: 'Data', required: true, dependsOn: 'has_bhyt' },
-        { name: 'common_code', label: 'Mã dùng chung', type: 'Data', required: true, dependsOn: 'has_bhyt',
-          hint: 'Kiểm tra theo Quy tắc định dạng mã đang bật' },
-        { name: 'bhyt_name', label: 'Tên theo danh mục BHYT', type: 'Data', required: true, dependsOn: 'has_bhyt' },
+        // UX-V12-01: vật tư mới bắt buộc ngay; vật tư cũ thiếu mã vẫn lưu được thông tin khác —
+        // máy chủ chỉ chặn khi sửa chính nhóm thông tin BHYT (F07); rà soát vật tư thiếu mã ở trang Danh mục BHYT → Kiểm tra
+        { name: 'bhyt_code', label: 'Mã BHYT', type: 'Data', required: true, requiredWhen: (d) => !d.creation, dependsOn: 'has_bhyt' },
+        { name: 'common_code', label: 'Mã dùng chung', type: 'Data', required: true, requiredWhen: (d) => !d.creation, dependsOn: 'has_bhyt',
+          hintApi: 'supplycore.utils.bhyt_catalog.format_rule_hint', hintArgs: { code_field: 'common_code' } },
+        { name: 'bhyt_name', label: 'Tên theo danh mục BHYT', type: 'Data', required: true, requiredWhen: (d) => !d.creation, dependsOn: 'has_bhyt' },
         { name: 'bhyt_list_type', label: 'Mẫu danh mục', type: 'Select', dependsOn: 'has_bhyt',
           options: ['', '04/DM (TBYT dùng trong thanh toán)', '06/DM (TBYT dùng cho DVKT)'] },
         { name: 'bhyt_group', label: 'Nhóm BHYT', type: 'Select', dependsOn: 'has_bhyt',
@@ -1533,11 +1535,13 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Đề nghị', fields: [
         { name: 'request_type', label: 'Loại đề nghị', type: 'Select', options: ['Mã mới', 'Sửa thông tin', 'Ngừng sử dụng'], required: true, default: 'Mã mới' },
-        { name: 'ref_item', label: 'Mã hiện có (khi sửa / ngừng)', type: 'Link', linkTo: 'SC Item' },
+        { name: 'ref_item', label: 'Mã cần sửa / ngừng', type: 'Link', linkTo: 'SC Item', dependsOn: "eval:doc.request_type !== 'Mã mới'" },
         { name: 'requested_by_dept', label: 'Khoa đề nghị', type: 'Link', linkTo: 'SC Department', required: true },
         { name: 'is_urgent', label: 'Khẩn cấp', type: 'Check' },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
-        { name: 'created_item', label: 'Mã đã tạo', type: 'Link', linkTo: 'SC Item', readonly: true },
+        { name: 'created_item', label: 'Mã vật tư kết quả (tạo mới / dùng mã hiện có)', type: 'Link', linkTo: 'SC Item', readonly: true },
+        { name: 'max_score', label: 'Độ giống cao nhất với mã hiện có', type: 'Percent', readonly: true,
+          hint: 'Chi tiết ở bảng "Mã gần giống" cuối phiếu' },
       ]},
       { title: 'Vật tư đề xuất', fields: [
         { name: 'proposed_name', label: 'Tên đề xuất', type: 'Data', required: true },

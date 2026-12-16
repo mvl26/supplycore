@@ -132,6 +132,7 @@ export function isSubmittable(doctype) {
 // QA-BUG-M3-01: Per-field label override — cùng value 'Pending' có thể
 // hiển thị khác nhau tùy field (qc_status → 'Chờ QC', không phải 'Chờ duyệt').
 const FIELD_STATUS_LABEL = {
+  code_field: { common_code: 'Mã dùng chung', bhyt_code: 'Mã BHYT' },  // UX-V12-03
   qc_status: { Pending: 'Chờ KCS', Pass: 'Đạt', Fail: 'Không đạt', 'Partial Pass': 'Đạt một phần' },
   overall_status: { Pending: 'Chờ KCS' },  // SC Quality Inspection
   approval_stage: { Pending: 'Chờ phê duyệt' },
@@ -703,7 +704,7 @@ DT['SC Code Format Rule'] = {
   module: 'm0', label: 'Quy tắc định dạng mã', icon: 'sliders',
   listColumns: [
     { key: 'name', label: 'Quy tắc' },
-    { key: 'code_field', label: 'Áp dụng cho' },
+    { key: 'code_field', label: 'Áp dụng cho', translate: true },
     { key: 'regex', label: 'Biểu thức', mono: true },
     { key: 'effective_from', label: 'Hiệu lực từ', type: 'date' },
     { key: 'enabled', label: 'Đang dùng', type: 'check' },

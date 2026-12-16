@@ -32,6 +32,7 @@ function isFieldInvalid(field) {
   if (!touched.value) return false
   if (invalidFields.value.has(field.name) && !field.required) return true
   if (!field.required) return false
+  if (field.requiredWhen && !field.requiredWhen(doc.value)) return false
   const v = doc.value[field.name]
   return v == null || v === '' || (Array.isArray(v) && v.length === 0)
 }
@@ -56,6 +57,7 @@ function validate() {
       if (!isVisible(sec)) continue
       for (const f of sec.fields) {
         if (!f.required || !isVisible(f) || fieldReadonly(f)) continue
+        if (f.requiredWhen && !f.requiredWhen(doc.value)) continue
         if (empty(doc.value[f.name])) {
           invalidFields.value.add(f.name)
           problems.push(f.label || f.name)

@@ -92,6 +92,8 @@ def apply_review(doc):
         item.sc_ven_review = doc.name
         item.sc_safety_stock_days = days
         item.save(ignore_permissions=True)
+        if not cint(r.safety_stock_days):  # UX-V12-02: dòng ghi đúng số ngày đã áp (trước đây để 0 = "theo mức")
+            r.db_set("safety_stock_days", days, update_modified=False)
     doc.db_set("status", "Đã áp dụng")
 
 

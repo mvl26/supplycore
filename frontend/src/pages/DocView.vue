@@ -593,7 +593,7 @@ async function doSubmit() {
 
 const NO_CANCEL = ['SC Transfer Receipt']
 // UX-Q07: chứng từ ghi sổ qua luồng riêng (dự trù khoa: qua bảng tổng hợp hoặc Duyệt dự trù bổ sung) — không có nút Ghi sổ
-const NO_MANUAL_SUBMIT = ['SC Department Forecast']
+const NO_MANUAL_SUBMIT = ['SC Department Forecast', 'SC Item Request']  // UX-V12-04: đề nghị mã đóng qua các bước (hội đồng / dùng mã hiện có)
 async function doCancel() {
   let details = []
   try { details = await call('supplycore.api.frontend.cancel_impact', { doctype: doctype.value, name: name.value }) } catch (e) {}
@@ -670,6 +670,8 @@ function fieldTypeOf(key) {
 function displayField(value, key, type = null) {
   type = type || fieldTypeOf(key)
   if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
+  // UX-V12-04: độ giống (0–1) hiện phần trăm
+  if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
   if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(value) : fmtQty(value)
   if (type === 'Check') return value ? 'Có' : 'Không'
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(value)) return fmtDateTime(value)

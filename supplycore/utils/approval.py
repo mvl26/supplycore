@@ -594,7 +594,9 @@ def before_submit(doc, method=None):
             ok = False
         status = doc.approval_status
     if admin_bypass:
-        _log(doc, LOG_APPROVE, _("Administrator submit — bỏ qua quy trình duyệt"), step=current_step(doc) or {},
+        # UX-V12-02: chỉ xảy ra khi nhập liệu bằng script / dữ liệu mẫu (không qua giao diện)
+        _log(doc, LOG_APPROVE, _("Nhập liệu hệ thống (script, dữ liệu mẫu — không qua giao diện): ghi sổ không qua quy trình duyệt"),
+             step=current_step(doc) or {},
              persist=False)
         doc.update({"approval_status": APPROVED, "step_started_at": None})
         _sync_legacy(doc, persist=False)

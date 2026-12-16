@@ -124,6 +124,12 @@ function onCurrencyInput(e) {
   emit('update:modelValue', n)
 }
 
+// UX-V12-03: lời nhắc lấy từ máy chủ (vd quy tắc định dạng mã đang bật hay chưa)
+const dynHint = ref('')
+if (props.field.hintApi) {
+  call(props.field.hintApi, props.field.hintArgs || {}).then(t => { dynHint.value = t || '' }).catch(() => {})
+}
+
 // Attach upload state
 const uploading = ref(false)
 const uploadErr = ref('')
@@ -246,7 +252,8 @@ function removeAttachAt(idx) {
       :value="modelValue ?? ''" :required="field.required" :disabled="isReadonly()"
       @change="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'opacity-70 cursor-not-allowed']">
       <option value="">— Chọn —</option>
-      <option v-for="o in field.options" :key="o.value ?? o" :value="o.value ?? o">
+      <!-- UX-V12-05: bỏ phương án rỗng trùng với "— Chọn —" -->
+      <option v-for="o in (field.options || []).filter(x => (x?.value ?? x) !== '')" :key="o.value ?? o" :value="o.value ?? o">
         {{ o.label ?? o }}
       </option>
     </select>
@@ -341,7 +348,7 @@ function removeAttachAt(idx) {
       :required="field.required" :readonly="isReadonly()"
       @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
 
-    <div v-if="field.hint" class="text-xs text-sc-text-muted mt-1">{{ field.hint }}</div>
+    <div v-if="dynHint || field.hint" class="text-xs text-sc-text-muted mt-1">{{ dynHint || field.hint }}</div>
     <div v-if="isPastDateWarn" class="text-xs text-sc-warning mt-1">⚠ Ngày đã ở quá khứ (trước hôm nay)</div>
   </div>
 </template>

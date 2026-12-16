@@ -94,7 +94,7 @@ function openAction(a) {
   if ((a.args && a.args.length) || a.note) {  // UX-S01/S04: hành động có lời báo trước → mở hộp xác nhận
     selected.value = a
     args.value = {}
-    ;(a.args || []).forEach(f => { args.value[f.key] = f.default ?? '' })
+    ;(a.args || []).forEach(f => { args.value[f.key] = (typeof f.default === 'function' ? f.default(props.doc || {}) : f.default) ?? '' })
   } else {
     runAction(a, {})
   }
@@ -206,7 +206,7 @@ const btnClass = {
       <FieldInput v-for="f in selected?.args || []" :key="f.key"
         v-model="args[f.key]"
         :label="f.label" :type="f.type || 'text'"
-        :options="f.options" :required="f.required" :hint="f.hint" />
+        :options="typeof f.options === 'function' ? f.options(doc || {}) : f.options" :required="f.required" :hint="f.hint" />
     </div>
     <template #footer>
       <button @click="selected = null" class="sc-btn-secondary text-sm">Hủy</button>

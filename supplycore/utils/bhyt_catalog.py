@@ -54,8 +54,27 @@ def check_format(code_field, value, on_date=None):
                 return True, ""
         except re.error:
             continue
-    return False, _("Mã {0} không khớp quy tắc định dạng: {1}").format(
-        value, "; ".join(f"{r['name']} ({r['regex']})" for r in rules))
+    # UX-V12-03: hiện dạng dễ đọc (Nxx.xx.xxx…) thay cho biểu thức chính quy
+    return False, _("Mã {0} không đúng định dạng. Dạng đúng: {1}").format(
+        value, "; ".join(f"{pattern_text(r['regex'])} (quy tắc {r['name']})" for r in rules))
+
+
+def pattern_text(regex):
+    """N\\d{2}\\.\\d{2} → Nxx.xx; biểu thức phức tạp hơn thì giữ nguyên."""
+    s = (regex or "").strip().lstrip("^").rstrip("$")
+    s = re.sub(r"\\d\{(\d+)\}", lambda m: "x" * int(m.group(1)), s)
+    s = re.sub(r"\\d\{(\d+),(\d*)\}", lambda m: "x" * int(m.group(1)) + "…", s)
+    s = s.replace("\\d+", "x…").replace("\\d", "x").replace("\\.", ".").replace("\\-", "-")
+    return regex if re.search(r"[\\\[\]()|*+?{}]", s) else s
+
+
+@frappe.whitelist()
+def format_rule_hint(code_field="common_code"):
+    """UX-V12-03: lời nhắc dưới ô mã trên form vật tư — nói rõ đang kiểm hay chưa."""
+    rules = active_rules(code_field)
+    if not rules:
+        return _("Chưa bật quy tắc định dạng nào — mã chưa được kiểm tra định dạng")
+    return _("Kiểm tra theo quy tắc: {0}").format("; ".join(f"{r['name']} — dạng {pattern_text(r['regex'])}" for r in rules))
 
 
 # ---------------------------------------------------------------------------

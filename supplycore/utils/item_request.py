@@ -43,10 +43,13 @@ def find_similar(name, brand=None, model=None, reg_no=None, exclude=None, limit=
         if reg_no and it.registration_no and norm(reg_no) == norm(it.registration_no):
             out.append({"item": it.name, "item_name": it.item_name, "score": 1.0, "matched_on": _("Số lưu hành")})
             continue
-        s = max(score(name, it.item_name),
-                score(key, f"{it.item_name} {it.brand_name or it.manufacturer or ''} {it.model or ''}"))
+        s_name = score(name, it.item_name)
+        s_full = score(key, f"{it.item_name} {it.brand_name or it.manufacturer or ''} {it.model or ''}") if (brand or model) else 0
+        s = max(s_name, s_full)
         if s >= THRESHOLD - 0.15:
-            out.append({"item": it.name, "item_name": it.item_name, "score": round(s, 3), "matched_on": _("Tên, hãng, model")})
+            # UX-V12-04: ghi đúng tiêu chí đã khớp (phiếu không có hãng / model thì chỉ khớp theo tên)
+            on = _("Tên") if s_name >= s_full else ", ".join([_("Tên")] + ([_("hãng")] if brand else []) + ([_("model")] if model else []))
+            out.append({"item": it.name, "item_name": it.item_name, "score": round(s, 3), "matched_on": on})
     out.sort(key=lambda r: -r["score"])
     return out[:limit]
 
@@ -71,6 +74,11 @@ def validate(doc):
                 if m["score"] >= THRESHOLD:
                     doc.append("duplicate_check", m)
         doc.max_score = max((r.score for r in doc.duplicate_check), default=0)
+        if doc.duplicate_check:  # UX-V12-04: báo ngay khi lưu, không để người lập tự tìm bảng cuối phiếu
+            top = doc.duplicate_check[0]
+            frappe.msgprint(_("Có {0} mã gần giống, giống nhất: {1} — {2} ({3:.0f}%). Xem bảng \"Mã gần giống\" cuối phiếu; "
+                              "nếu đúng là cùng vật tư, bộ phận chuẩn hóa sẽ chọn \"Dùng mã hiện có\".").format(
+                len(doc.duplicate_check), top.item, top.item_name, top.score * 100), indicator="orange", alert=True)
         if doc.is_new() or not doc.status:
             doc.status = DRAFT
 

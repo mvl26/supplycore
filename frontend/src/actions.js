@@ -145,7 +145,11 @@ export const ACTIONS = {
       args: [{ key: 'note', label: 'Ghi chú chuẩn hóa (bắt buộc nếu trùng ≥ 0,95)', type: 'text' }] },
     { method: 'standardize', label: 'Dùng mã hiện có', icon: 'tag', variant: 'secondary',
       when: (d) => d.docstatus === 0 && d.status === 'Chờ chuẩn hóa' && (d.duplicate_check || []).length,
-      args: [{ key: 'use_existing', label: 'Mã hiện có', type: 'text', required: true }, { key: 'note', label: 'Ghi chú', type: 'text' }] },
+      // UX-V12-04: chọn từ các mã đã khớp, điền sẵn mã giống nhất
+      args: [{ key: 'use_existing', label: 'Mã hiện có', type: 'select', required: true,
+               options: (d) => (d.duplicate_check || []).map(r => ({ value: r.item, label: `${r.item} — ${r.item_name} (${Math.round((r.score || 0) * 100)}%)` })),
+               default: (d) => (d.duplicate_check || [])[0]?.item },
+             { key: 'note', label: 'Ghi chú', type: 'text' }] },
     { method: 'decide', label: 'Quyết định', icon: 'check', variant: 'primary',
       when: (d, me) => d.docstatus === 0 && me !== d.owner && (d.status === 'Chờ hội đồng' || (d.is_urgent && d.status === 'Chờ chuẩn hóa')),
       args: [{ key: 'decision', label: 'Quyết định', type: 'select', options: ['Đồng ý', 'Không đồng ý', 'Bổ sung'], required: true },
