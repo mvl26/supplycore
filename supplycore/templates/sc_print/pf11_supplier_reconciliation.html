@@ -30,6 +30,18 @@
   <tbody>{% for r in doc.difference_items %}<tr><td>{{ r.reference_no or r.reference_name or '' }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td><td>{{ r.explanation }}</td></tr>{% endfor %}</tbody>
 </table>
 {% endif %}
+{% set inv = sc_open_invoices(doc.supplier, doc.to_date) %}
+<div class="meta"><b>Danh sách hóa đơn còn nợ tại {{ sc_fmt_date(doc.to_date) }}</b></div>
+{% if inv %}
+<table class="lines">
+  <thead><tr><th>STT</th><th>Số hóa đơn</th><th>Ngày hóa đơn</th><th>Hạn thanh toán</th><th>Giá trị hóa đơn</th><th>Còn nợ</th></tr></thead>
+  <tbody>{% set ns = namespace(t=0) %}{% for r in inv %}{% set ns.t = ns.t + r.outstanding_amount %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.supplier_invoice_no or r.name }}</td><td class="c">{{ sc_fmt_date(r.invoice_date) }}</td>
+    <td class="c">{{ sc_fmt_date(r.due_date) }}</td><td class="n">{{ sc_fmt_money(r.grand_total) }}</td><td class="n">{{ sc_fmt_money(r.outstanding_amount) }}</td></tr>{% endfor %}
+  <tr class="total"><td colspan="5" class="n">Cộng</td><td class="n">{{ sc_fmt_money(ns.t) }}</td></tr>
+  </tbody>
+</table>
+{% else %}<div class="meta"><i>Không có hóa đơn còn nợ.</i></div>{% endif %}
 <div class="meta">Biên bản lập thành 02 bản, mỗi bên giữ 01 bản. Nếu sau 15 ngày kể từ ngày nhận mà nhà cung cấp không có ý kiến thì coi như xác nhận số liệu trên.</div>
 {{ signatures(["Kế toán", "Kế toán trưởng", "Đại diện nhà cung cấp"], doc.to_date) }}
 </div>

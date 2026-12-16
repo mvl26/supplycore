@@ -259,3 +259,39 @@ def sc_ghs(item, size_mm=7):
         return ""
     w = f'<b style="font-size:8pt;margin-left:1mm">{escape(word.upper())}</b>' if word and word != "Không" else ""
     return Markup(f'<div class="ghs" style="display:flex;align-items:center;gap:0.5mm">{"".join(parts)}{w}</div>')
+
+
+def sc_period_label(d):
+    """UX-V14-06: kỳ của phiếu lĩnh — tháng/năm và quý."""
+    d = getdate(d) if d else getdate()
+    return f"Tháng {d.month:02d}/{d.year} (Quý {(d.month - 1) // 3 + 1})"
+
+
+def sc_forecast_left(department, item, on=None):
+    """UX-V14-06 (PF-04): dự trù còn lại của khoa cho vật tư trong năm = SL duyệt ở các phiếu dự trù đã duyệt
+    (năm + bổ sung) − SL đã duyệt lĩnh trong năm. None khi khoa chưa có dự trù cho vật tư."""
+    if not (department and item):
+        return None
+    d = getdate(on) if on else getdate()
+    planned = frappe.db.sql("""SELECT SUM(COALESCE(i.approved_qty, i.requested_qty)) FROM `tabSC Department Forecast Item` i
+        JOIN `tabSC Department Forecast` f ON f.name = i.parent
+        WHERE f.department = %s AND f.fiscal_year = %s AND f.docstatus = 1 AND i.item = %s""", (department, d.year, item))[0][0]
+    if planned is None:
+        return None
+    used = frappe.db.sql("""SELECT SUM(COALESCE(i.approved_qty, i.requested_qty)) FROM `tabSC DR Item` i
+        JOIN `tabSC Dispensing Request` r ON r.name = i.parent
+        WHERE r.department = %s AND YEAR(r.request_date) = %s AND r.docstatus = 1 AND i.item = %s""", (department, d.year, item))[0][0]
+    return flt(planned) - flt(used)
+
+
+_ENTRY_TYPE = {"Material Issue": "Xuất kho", "Material Receipt": "Nhập kho", "Material Transfer": "Chuyển kho"}
+
+
+def sc_entry_type(v):
+    """UX-V14-06 (PF-02): loại phiếu kho bằng tiếng Việt."""
+    return _ENTRY_TYPE.get(v or "", v or "")
+
+
+def sc_open_invoices(supplier, upto):
+    from supplycore.utils.supplier_recon import open_invoices
+    return open_invoices(supplier, upto)

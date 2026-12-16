@@ -40,7 +40,7 @@ async function decide(decision) {
 }
 async function printList() {
   const html = await call('supplycore.utils.item_request.print_list', { names: picked.value.length ? picked.value : rows.value.map(r => r.name) })
-  const w = window.open('', '_blank'); w.document.write(html); w.document.close(); setTimeout(() => w.print(), 300)
+  const w = window.open('', '_blank'); if (!w) { toast.error('Trình duyệt đang chặn cửa sổ bật lên — cho phép cửa sổ bật lên cho trang này rồi bấm In lại.'); return } w.document.write(html); w.document.close(); setTimeout(() => w.print(), 300)
 }
 </script>
 

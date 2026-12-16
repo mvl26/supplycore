@@ -1,5 +1,5 @@
 {#- PF-10 Đề nghị thanh toán -#}
-{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures, money_words %}
 {{ styles(landscape=False) }}
 <div class="sc-print">
 {{ header(doc, "Giấy đề nghị thanh toán" if doc.request_type == "Thanh toán" else "Giấy đề nghị tạm ứng", "PF-10", "Số: " ~ doc.name) }}
@@ -23,6 +23,7 @@
 </table>
 {% endif %}
 <div class="meta"><b>Số tiền chi: {{ sc_fmt_money(doc.net_total) }} đồng</b>{% if doc.remarks %} · Nội dung: {{ doc.remarks }}{% endif %}</div>
+{{ money_words(doc.net_total) }}
 <div class="meta"><b>Hồ sơ kèm theo:</b>
   {% for d in doc.docs_checklist %}{{ '☑' if d.attached else '☐' }} {{ d.doc_kind }} {{ d.reference_name or '' }}{{ '; ' if not loop.last }}{% endfor %}</div>
 {{ signatures(["Người đề nghị", "Kế toán trưởng", "Giám đốc"], doc.request_date) }}

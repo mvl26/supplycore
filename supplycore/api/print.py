@@ -20,6 +20,9 @@ def _default_format(doctype, name, names):
 def formats(doctype, name=None):
     names = frappe.get_all("Print Format", filters={"doc_type": doctype, "disabled": 0},
                            order_by="standard desc, name asc", pluck="name")
+    if doctype == "SC Stock Entry" and name:  # UX-V14-09: phiếu chuyển chỉ mời PF-03, phiếu xuất / nhập chỉ PF-02
+        is_tr = frappe.db.get_value(doctype, name, "entry_type") == "Material Transfer"
+        names = [n for n in names if not (n.startswith("PF-02") and is_tr) and not (n.startswith("PF-03") and not is_tr)]
     return {"formats": names, "default": _default_format(doctype, name, names) if name else (names[0] if names else None)}
 
 

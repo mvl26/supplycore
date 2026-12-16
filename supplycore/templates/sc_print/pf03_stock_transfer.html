@@ -2,11 +2,14 @@
 {{ styles() }}
 <div class="sc-print">
 {{ header(doc, "Phiếu chuyển kho") }}
+{#- UX-V14-06: phiếu bước nhận (từ kho Đang chuyển) — tra yêu cầu chuyển qua phiếu xác nhận nhận, in kho xuất gốc -#}
+{% set rcpt = frappe.db.get_value('SC Transfer Receipt', {'stock_entries': ['like', '%"' ~ doc.name ~ '"%'], 'docstatus': 1}, ['name', 'transfer'], as_dict=True) if not doc.transfer_request else None %}
+{% set tr_name = doc.transfer_request or (rcpt.transfer if rcpt else None) %}
+{% set tr = frappe.get_doc('SC Transfer Request', tr_name) if tr_name else None %}
 <div class="meta">
-  <div><span class="k">Kho xuất:</span> {{ doc.from_warehouse or '' }}</div>
-  {% set tr = frappe.get_doc('SC Transfer Request', doc.transfer_request) if doc.transfer_request else None %}
+  <div><span class="k">Kho xuất:</span> {{ (tr.from_warehouse if rcpt and tr else doc.from_warehouse) or '' }}{% if rcpt %} (nhận từ {{ doc.from_warehouse }} theo xác nhận {{ rcpt.name }}){% endif %}</div>
   <div><span class="k">Kho nhận:</span> {{ (tr.to_warehouse if tr else doc.to_warehouse) or '' }}{% if tr and tr.sc_transfer_mode == 'Hai bước' %} (qua {{ doc.to_warehouse }}, chờ bên nhận xác nhận){% endif %}</div>
-  {% if doc.transfer_request %}<div><span class="k">Yêu cầu chuyển:</span> {{ doc.transfer_request }}</div>{% endif %}
+  {% if tr %}<div><span class="k">Yêu cầu chuyển:</span> {{ tr.name }}{% if tr.requested_for_department %} — {{ tr.requested_for_department }}{% endif %}</div>{% endif %}
 </div>
 <table class="lines">
   <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>Lô</th><th>SL xuất</th><th>SL thực nhận</th><th>Ghi chú</th></tr></thead>

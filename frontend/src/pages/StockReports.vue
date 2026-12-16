@@ -52,7 +52,7 @@ const report = computed(() => tab.value === 'card' ? 'stock_card' : 'stock_movem
 async function printIt() {
   try {
     const html = await call('supplycore.utils.stock_reports.print_html', { report: report.value, ...args() })
-    const w = window.open('', '_blank'); w.document.write(html); w.document.close(); setTimeout(() => w.print(), 400)
+    const w = window.open('', '_blank'); if (!w) { toast.error('Trình duyệt đang chặn cửa sổ bật lên — cho phép cửa sổ bật lên cho trang này rồi bấm In lại.'); return } w.document.write(html); w.document.close(); setTimeout(() => w.print(), 400)
   } catch (e) { toast.error(e.message) }
 }
 function excel() {

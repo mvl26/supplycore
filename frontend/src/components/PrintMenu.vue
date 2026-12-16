@@ -39,6 +39,8 @@ async function labels() {
   try {
     const html = await call('supplycore.api.print.batch_labels_html', { purchase_receipt: props.name })
     const w = window.open('', '_blank')
+    // UX-V14-09: trình duyệt chặn cửa sổ bật lên → báo rõ thay cho lỗi "Cannot read properties of null"
+    if (!w) { toast.error('Trình duyệt đang chặn cửa sổ bật lên — cho phép cửa sổ bật lên cho trang này rồi bấm In lại.'); return }
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Nhãn lô ${props.name}</title></head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`)
     w.document.close()
   } catch (e) { toast.error(e.message) }

@@ -18,7 +18,10 @@
     <td class="n">{{ sc_fmt_money(r.valuation_rate) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td>
     <td>{{ 'Trả NCC đổi hàng' if r.return_to_supplier else (r.reason_detail or '') }}</td></tr>
   {% endfor %}
+  {#- UX-V14-07: dòng trả NCC đổi hàng không hủy nên không tính vào giá trị hủy — ghi rõ trên tờ trình #}
+  {% set ret = doc.items | selectattr('return_to_supplier') | map(attribute='amount') | map('float') | sum %}
   <tr class="total"><td colspan="8" class="n">Tổng giá trị hủy</td><td class="n">{{ sc_fmt_money(doc.total_amount) }}</td><td></td></tr>
+  {% if ret %}<tr><td colspan="8" class="n"><i>Trả NCC đổi hàng (không hủy, không tính vào giá trị hủy)</i></td><td class="n"><i>{{ sc_fmt_money(ret) }}</i></td><td></td></tr>{% endif %}
   </tbody>
 </table>
 {{ money_words(doc.total_amount) }}

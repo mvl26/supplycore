@@ -1,6 +1,6 @@
 {#- PF-19 Biểu kế hoạch lựa chọn nhà thầu -#}
-{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
-{{ styles() }}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures, money_words %}
+{{ styles(landscape=True) }}
 <div class="sc-print">
 {{ header(doc, "Biểu kế hoạch lựa chọn nhà thầu", "PF-19", doc.plan_name) }}
 <div class="meta">
@@ -25,5 +25,6 @@
   <tr><td></td><td><b>Tổng cộng</b></td><td class="n"><b>{{ sc_fmt_money(ns.total) }}</b></td><td colspan="7"></td></tr>
   </tbody>
 </table>
+{{ money_words(ns.total) }}
 {{ signatures(["Người lập", "Trưởng phòng Vật tư", "Giám đốc"]) }}
 </div>

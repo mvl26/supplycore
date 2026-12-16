@@ -13,16 +13,24 @@
   <div><span class="k">Hình thức:</span> {{ doc.method }}{% if doc.disposal_vendor %} — đơn vị xử lý {{ frappe.db.get_value('SC Supplier', doc.disposal_vendor, 'supplier_name') or doc.disposal_vendor }}{% endif %}</div>
   {% if doc.waste_manifest_no %}<div><span class="k">Chứng từ CTNH số:</span> {{ doc.waste_manifest_no }}</div>{% endif %}
 </div>
+{% set destroy = doc.items | rejectattr('return_to_supplier') | list %}
+{% if not destroy %}
+<div class="meta" style="border:1px solid #000;padding:6px"><b>Phiếu không có dòng hủy:</b> toàn bộ {{ doc.items|length }} dòng là trả nhà cung cấp đổi hàng,
+  không lập biên bản hủy. Dùng tờ trình PF-16 và phiếu trả hàng NCC.</div>
+{% else %}
 <table class="lines">
   <thead><tr><th>STT</th><th>Tên vật tư</th><th>ĐVT</th><th>Số lô</th><th>Hạn dùng</th><th>SL hủy</th><th>Giá trị</th></tr></thead>
   <tbody>
-  {% for r in doc.items if not r.return_to_supplier %}
+  {% for r in destroy %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name or sc_item(r.item, 'item_name') }} ({{ r.item }})</td><td class="c">{{ r.uom or '' }}</td>
     <td>{{ r.batch_no or '' }}</td><td class="c">{{ sc_fmt_date(r.expiry_date) }}</td><td class="n">{{ sc_fmt_qty(r.qty) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
 {{ money_words(doc.total_amount) }}
+{% endif %}
 <div class="date">{{ sc_date_line(doc.disposal_date) }}</div>
-<div class="sig">{% if council %}{% for m in council.members %}<div><div class="t">{{ m.council_role }}</div><div class="h">{{ m.position }}</div><div class="nm">{{ m.full_name }}</div></div>{% endfor %}{% endif %}</div>
+{#- UX-V14-07: chưa chọn hội đồng vẫn có khối chữ ký theo chức danh #}
+<div class="sig">{% if council and council.members %}{% for m in council.members %}<div><div class="t">{{ m.council_role }}</div><div class="h">{{ m.position }}</div><div class="nm">{{ m.full_name }}</div></div>{% endfor %}
+{% else %}{% for t in ["Chủ tịch hội đồng", "Thư ký", "Thủ kho", "Đại diện phòng Vật tư"] %}<div><div class="t">{{ t }}</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">&nbsp;</div></div>{% endfor %}{% endif %}</div>
 </div>

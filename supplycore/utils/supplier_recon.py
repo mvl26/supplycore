@@ -257,3 +257,10 @@ def contract_value_execution(supplier=None):
         r.unpaid = flt(r.invoiced) - flt(r.paid)
     return rows
 
+
+
+def open_invoices(supplier, upto):
+    """UX-V14-06 (PF-11): hóa đơn còn nợ tại ngày cuối kỳ — kèm biên bản để hai bên dò từng hóa đơn."""
+    return frappe.db.sql("""SELECT name, supplier_invoice_no, invoice_date, due_date, grand_total, outstanding_amount
+        FROM `tabSC Purchase Invoice` WHERE supplier = %s AND docstatus = 1 AND invoice_date <= %s AND outstanding_amount > 0.5
+        ORDER BY invoice_date, name""", (supplier, upto), as_dict=True)

@@ -65,7 +65,7 @@ async function save() {
 async function printMonth() {
   try {
     const html = await call('supplycore.utils.env_monitor.monthly_log_html', { point: sel.value, month: month.value })
-    const w = window.open('', '_blank'); w.document.write(html); w.document.close(); setTimeout(() => w.print(), 400)
+    const w = window.open('', '_blank'); if (!w) { toast.error('Trình duyệt đang chặn cửa sổ bật lên — cho phép cửa sổ bật lên cho trang này rồi bấm In lại.'); return } w.document.write(html); w.document.close(); setTimeout(() => w.print(), 400)
   } catch (e) { toast.error(e.message) }
 }
 </script>

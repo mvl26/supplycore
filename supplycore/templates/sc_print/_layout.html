@@ -2,6 +2,10 @@
 {% macro styles(landscape=False) -%}
 <style>
   @page { size: A4 {{ 'landscape' if landscape else 'portrait' }}; margin: 12mm 12mm 14mm 14mm; }
+  {%- if landscape %}
+  {#- UX-V14-06: khổ ngang cả khi xem trên màn hình và khi tải PDF (wkhtmltopdf đọc orientation của .print-format) #}
+  .print-format { orientation: Landscape; width: 297mm; max-width: 297mm !important; }
+  {%- endif %}
   .sc-print { font-family: "Times New Roman", "DejaVu Serif", serif; font-size: 12.5px; color: #000; position: relative; }
   .sc-print .hd { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
   .sc-print .hd .l, .sc-print .hd .r { text-align: center; line-height: 1.35; }
@@ -43,7 +47,8 @@
     {% if h.address %}<span style="font-size:11px">{{ h.address }}</span>{% endif %}
   </div>
   <div class="r">
-    {% if form_no %}<b>Mẫu số: {{ form_no }}</b>{% endif %}
+    {#- UX-V14-09: mã nội bộ PF-xx không in là "Mẫu số" — chỉ in mẫu số theo quy định (vd C31-HD) #}
+    {% if form_no and not form_no.startswith('PF-') %}<b>Mẫu số: {{ form_no }}</b>{% endif %}
     <span>Số: <b style="display:inline">{{ doc.name }}</b></span><br>
     {% set d = doc.get('posting_date') or doc.get('transaction_date') or doc.get('request_date') or doc.get('count_date') or doc.get('recall_date') or doc.get('creation') %}
     <span>Ngày: {{ sc_fmt_date(d) }}</span>
