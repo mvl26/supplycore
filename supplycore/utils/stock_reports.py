@@ -70,7 +70,7 @@ def net_loose(rows, qty="qty", value="value", expiry="expiry_date"):
             lq = -need
         out.extend(lots)
         if abs(lq) > 1e-9 or abs(lv) > 0.5:
-            base = dict(loose[0]) if loose else dict(grp[0], batch=None)
+            base = frappe._dict(loose[0]) if loose else frappe._dict(grp[0], batch=None)
             base.update({qty: lq, value: lv, "batch": None, "loose": 1})
             out.append(base)
     return [r for r in out if abs(flt(r.get(qty))) > 1e-9 or abs(flt(r.get(value))) > 0.5]
