@@ -242,10 +242,29 @@ def _check_groups(doc):
             bad.append(f"{code} ({g})")
     if not bad:
         return
-    msg = _("Vật tư ngoài nhóm hàng NCC {0} được phép cung cấp: {1}").format(doc.supplier, ", ".join(bad[:10]))
+    sname = frappe.get_cached_value("SC Supplier", doc.supplier, "supplier_name") or doc.supplier  # UX-V7-01: tên thay cho mã
+    msg = _("Vật tư ngoài nhóm hàng {0} được phép cung cấp: {1}").format(sname, ", ".join(bad[:10]))
     if mode == "Chặn":
         frappe.throw(msg, title=_("F12-BR02"))
     frappe.msgprint(msg, indicator="orange", alert=True)
+
+
+def supplier_block_reason(supplier, item):
+    """UX-V7-01: lý do NCC không đặt được vật tư (dùng khi gợi ý NCC) — None nếu đặt được.
+    Chỉ tính điều kiện chặn: NCC chưa Đã duyệt; vật tư ngoài nhóm hàng khi cấu hình F12-BR02 = Chặn."""
+    if not supplier:
+        return None
+    st = status_of(supplier)
+    if st != APPROVED:
+        return _("NCC đang {0}").format(st)
+    if (settings.get("supplier_group_check") or "Cảnh báo") != "Chặn":
+        return None
+    allowed = set(frappe.get_all("SC Supplier Item Group", filters={"parent": supplier, "parenttype": "SC Supplier"},
+                                 pluck="item_group"))
+    g = frappe.get_cached_value("SC Item", item, "item_group")
+    if allowed and g and g not in _with_ancestors(allowed):
+        return _("NCC không được phép cung cấp nhóm {0}").format(g)
+    return None
 
 
 def _with_ancestors(groups):

@@ -732,7 +732,7 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Phiếu bù tủ trực', fields: [
         { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true },
-        { name: 'supplying_store', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'supplying_store', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
         { name: 'posting_date', label: 'Ngày', type: 'Date', required: true },
         { name: 'mode', label: 'Hình thức', type: 'Select', options: ['Tự động', 'Tay'], required: true, default: 'Tay' },
         { name: 'swap_near_expiry', label: 'Đổi lô sắp hết hạn (≤ 60 ngày) cùng lần bù', type: 'Check', default: 1 },
@@ -972,7 +972,7 @@ export const FORM_SCHEMAS = {
           ], default: 'Purchase' },
         { name: 'transaction_date', label: 'Ngày tạo', type: 'Date', required: true, default: 'today' },
         { name: 'schedule_date', label: 'Ngày cần', type: 'Date', required: true, warnPastDate: true },
-        { name: 'warehouse', label: 'Kho nhận', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'warehouse', label: 'Kho nhận', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
@@ -1571,7 +1571,7 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Đề nghị hủy', fields: [
         { name: 'request_date', label: 'Ngày đề nghị', type: 'Date', required: true, default: 'today' },
-        { name: 'warehouse', label: 'Kho Chờ hủy', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'warehouse', label: 'Kho Chờ hủy', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_warehouse_role: 'Chờ hủy' }, required: true },
         { name: 'reason_type', label: 'Lý do', type: 'Select', required: true, options: ['Hết hạn', 'Hỏng', 'Thu hồi', 'Kém chất lượng', 'Khác'] },
         { name: 'recall_notice', label: 'Lệnh thu hồi', type: 'Link', linkTo: 'SC Recall Notice' },
         { name: 'method', label: 'Hình thức', type: 'Select', required: true, options: ['Thuê đơn vị xử lý', 'Trả NCC', 'Tiêu hủy tại chỗ'] },
@@ -1801,8 +1801,8 @@ export const FORM_SCHEMAS = {
         { name: 'requested_by', label: 'Người yêu cầu', type: 'Link', linkTo: 'User' },
       ]},
       { title: 'Kho', fields: [
-        { name: 'from_warehouse', label: 'Kho nguồn', type: 'Link', linkTo: 'SC Warehouse', required: true },
-        { name: 'to_warehouse', label: 'Kho đích', type: 'Link', linkTo: 'SC Warehouse', required: true },
+        { name: 'from_warehouse', label: 'Kho nguồn', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
+        { name: 'to_warehouse', label: 'Kho đích', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
@@ -1879,7 +1879,7 @@ export const FORM_SCHEMAS = {
         { name: 'department', label: 'Khoa yêu cầu', type: 'Link', linkTo: 'SC Department', required: true },
         { name: 'encounter_id', label: 'Mã lượt khám (HIS)', type: 'Data', dependsOn: "eval:doc.purpose === 'Patient-Specific'",
           hint: 'Chỉ lưu mã lượt khám, không lưu họ tên người bệnh' },
-        { name: 'from_warehouse', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse' },
+        { name: 'from_warehouse', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 } },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
@@ -1917,7 +1917,7 @@ export const FORM_SCHEMAS = {
       columns: [
         { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '24%',
           scope: { warehouseField: 'warehouse' } },
-        { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', required: true, width: '18%' },
+        { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true, width: '18%' },
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '10%',
           scope: { itemField: 'item' } },
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '10%' },

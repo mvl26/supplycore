@@ -35,17 +35,36 @@ def _linked_qty(mr_items):
         WHERE po.docstatus < 2 AND l.mr_item IN %s GROUP BY l.mr_item""", (tuple(mr_items),)))
 
 
+def _fc_candidates(item):
+    return frappe.db.sql("""SELECT fc.name AS fc, fc.supplier, fci.unit_price, IFNULL(fci.remaining_qty, 0) AS remaining_qty
+        FROM `tabFramework Contract` fc JOIN `tabFC Item` fci ON fci.parent = fc.name
+        WHERE fc.docstatus = 1 AND fc.status = 'Active' AND fc.valid_from <= CURDATE() AND fc.valid_to >= CURDATE()
+          AND fci.item_code = %s
+        ORDER BY fci.unit_price ASC""", (item,), as_dict=True)
+
+
+def fc_remaining(fc, item):
+    if not fc:
+        return None
+    v = frappe.db.get_value("FC Item", {"parent": fc, "item_code": item}, "remaining_qty")
+    return None if v is None else flt(v)
+
+
 def _suggest(item, qty, fc=None):
-    """(2) gợi ý NCC: HĐ đã chọn trên đề nghị → HĐ còn hiệu lực rẻ nhất (F17) → NCC mặc định."""
+    """(2) gợi ý NCC: HĐ đã chọn trên đề nghị → HĐ còn hiệu lực rẻ nhất (F17) → NCC mặc định.
+    UX-V7-01: bỏ qua NCC không đặt được (chưa duyệt / ngoài nhóm hàng khi cấu hình chặn) và HĐ đã hết số lượng."""
+    from supplycore.utils.supplier_onboarding import supplier_block_reason
     if fc:
         sup = frappe.db.get_value("Framework Contract", fc, "supplier")
-        if sup:
+        if sup and not supplier_block_reason(sup, item):
             return sup, fc
-    from supplycore.m2_planning.api.po_suggest import _find_best_fc_for_item
-    m = _find_best_fc_for_item(item, flt(qty))
-    if m:
-        return m["supplier"], m["fc"]
-    return frappe.get_cached_value("SC Item", item, "default_supplier"), None
+    cands = [c for c in _fc_candidates(item) if flt(c.remaining_qty) > 0 and not supplier_block_reason(c.supplier, item)]
+    best = next((c for c in cands if flt(c.remaining_qty) >= flt(qty)), None) \
+        or max(cands, key=lambda c: flt(c.remaining_qty), default=None)
+    if best:
+        return best.supplier, best.fc
+    sup = frappe.get_cached_value("SC Item", item, "default_supplier")
+    return (sup, None) if sup and not supplier_block_reason(sup, item) else (None, None)
 
 
 @frappe.whitelist()
@@ -76,6 +95,19 @@ def pending_lines(warehouse=None, item_group=None, supplier=None):
             continue
         r.supplier, r.fc = _suggest(r.item, r.remaining_qty, r.framework_contract)
         r.supplier_name = frappe.get_cached_value("SC Supplier", r.supplier, "supplier_name") if r.supplier else None
+        # UX-V7-01: số còn lại của HĐ gợi ý; đặt lần này mặc định không vượt; ghi chú khi HĐ trên đề nghị không dùng được
+        r.fc_remaining = fc_remaining(r.fc, r.item)
+        r.suggest_qty = min(r.remaining_qty, r.fc_remaining) if r.fc_remaining is not None else r.remaining_qty
+        r.notes = []
+        if r.framework_contract and r.fc != r.framework_contract:
+            from supplycore.utils.supplier_onboarding import supplier_block_reason
+            fsup = frappe.db.get_value("Framework Contract", r.framework_contract, "supplier")
+            r.notes.append(_("HĐ trên đề nghị {0} không dùng được: {1}").format(
+                r.framework_contract, supplier_block_reason(fsup, r.item) or _("hết hiệu lực")))
+        if r.fc_remaining is not None and r.fc_remaining < r.remaining_qty:
+            r.notes.append(_("HĐ chỉ còn {0:g} — phần còn lại đặt sau hoặc chọn NCC khác").format(r.fc_remaining))
+        if not r.supplier:
+            r.notes.append(_("Chưa có NCC đặt được — chọn NCC"))
         if supplier and r.supplier != supplier:
             continue
         out.append(r)
@@ -83,10 +115,10 @@ def pending_lines(warehouse=None, item_group=None, supplier=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def make_pos(lines):
+def make_pos(lines, partial=0):
     """(3) Tạo PO nháp: mỗi NCC + kho nhận một PO (BR01), cộng SL cùng vật tư, giữ liên kết dòng đề nghị (AC01).
 
-    lines: [{mr_item, qty?, supplier?}]"""
+    lines: [{mr_item, qty?, supplier?, fc?}] — fc: HĐ đã gợi ý (UX-V7-01: PO dùng đúng HĐ đó, không tự chọn HĐ khác của NCC)"""
     if not frappe.has_permission("SC Purchase Order", "create"):
         frappe.throw(_("Không có quyền tạo đơn hàng"), frappe.PermissionError)
     lines = json.loads(lines) if isinstance(lines, str) else lines
@@ -108,34 +140,79 @@ def make_pos(lines):
         if qty <= 0 or qty > left + 1e-9:  # BR02
             frappe.throw(_("Dòng {0} ({1}) chỉ còn {2:g} chưa đặt").format(mri.parent, mri.item, max(left, 0)), title=_("F19-BR02"))
         linked[mri.name] = flt(linked.get(mri.name)) + qty
-        sup = x.get("supplier") or _suggest(mri.item, qty, mri.framework_contract)[0]
+        fc = x.get("fc")
+        sup = x.get("supplier")
+        if not sup or not fc:
+            s_sup, s_fc = _suggest(mri.item, qty, mri.framework_contract)
+            sup = sup or s_sup
+            fc = fc or (s_fc if s_sup == sup else None)
+        if fc and frappe.db.get_value("Framework Contract", fc, "supplier") != sup:
+            fc = None
         if not sup:
             frappe.throw(_("Vật tư {0} chưa có NCC gợi ý — chọn NCC").format(mri.item))
         wh = mr.warehouse or mri.warehouse
         g = groups.setdefault((sup, wh), {"lines": OrderedDict(), "dates": []})
-        ln = g["lines"].setdefault((mri.item, mri.uom), {"qty": 0, "rate": flt(mri.estimated_unit_cost), "links": []})
+        ln = g["lines"].setdefault((mri.item, mri.uom), {"qty": 0, "rate": flt(mri.estimated_unit_cost), "links": [],
+                                                         "fc_item": frappe.db.get_value("FC Item", {"parent": fc, "item_code": mri.item}) if fc else None})
         ln["qty"] += qty
         ln["links"].append({"material_request": mri.parent, "mr_item": mri.name, "item": mri.item, "qty": qty})
         g["dates"].append(getdate(mri.schedule_date or mr.schedule_date or add_days(nowdate(), 14)))
-    created = []
+    created, errors, notes = [], [], {}
     for (sup, wh), g in groups.items():
         mrs = {l["material_request"] for ln in g["lines"].values() for l in ln["links"]}
-        po = frappe.new_doc("SC Purchase Order")
-        po.update({"supplier": sup, "to_warehouse": wh, "transaction_date": nowdate(),
-                   "schedule_date": max(min(g["dates"]), getdate(nowdate())), "material_request": next(iter(mrs)) if len(mrs) == 1 else None,
-                   "remarks": _("Gộp từ đề nghị: {0}").format(", ".join(sorted(mrs)))})
-        for (item, uom), ln in g["lines"].items():
-            po.append("items", {"item": item, "uom": uom, "qty": ln["qty"], "rate": ln["rate"], "warehouse": wh,
-                                "schedule_date": po.schedule_date})
-        po.insert()
-        for row, ((item, uom), ln) in zip(po.items, g["lines"].items()):
-            for l in ln["links"]:
-                po.append("sc_mr_links", dict(l, po_item=row.name))
-        po.save()
-        created.append(po.name)
-        for mr in mrs:
-            _sync_mr_status(mr)
+        if cint(partial):  # UX-V7-01: đơn lỗi không kéo đơn khác; báo từng đơn
+            frappe.local.message_log = []
+            frappe.db.savepoint("sc_make_po")
+            try:
+                name = _make_one_po(sup, wh, g, mrs)
+                created.append(name)
+                notes[name] = _drain_messages()
+            except Exception as e:
+                frappe.db.rollback(save_point="sc_make_po")
+                msgs = _drain_messages()
+                errors.append({"supplier": sup, "supplier_name": frappe.get_cached_value("SC Supplier", sup, "supplier_name") or sup,
+                               "warehouse": wh, "items": [it for it, _u in g["lines"]],
+                               "message": msgs[-1] if msgs else str(e)})
+                if msgs[:-1]:
+                    errors[-1]["notes"] = msgs[:-1]
+            continue
+        created.append(_make_one_po(sup, wh, g, mrs))
+    if cint(partial):
+        return {"created": created, "errors": errors, "notes": notes}
     return created
+
+
+def _drain_messages():
+    import re
+    out = []
+    for m in frappe.local.message_log or []:
+        try:
+            m = json.loads(m) if isinstance(m, str) else m
+        except Exception:
+            m = {"message": m}
+        txt = re.sub(r"<br\s*/?>", "\n", str((m or {}).get("message") or ""))
+        out += [x.strip() for x in re.sub(r"<[^>]+>", "", txt).split("\n") if x.strip()]
+    frappe.local.message_log = []
+    return list(dict.fromkeys(out))
+
+
+def _make_one_po(sup, wh, g, mrs):
+    """Một PO nháp cho một NCC + kho nhận."""
+    po = frappe.new_doc("SC Purchase Order")
+    po.update({"supplier": sup, "to_warehouse": wh, "transaction_date": nowdate(),
+               "schedule_date": max(min(g["dates"]), getdate(nowdate())), "material_request": next(iter(mrs)) if len(mrs) == 1 else None,
+               "remarks": _("Gộp từ đề nghị: {0}").format(", ".join(sorted(mrs)))})
+    for (item, uom), ln in g["lines"].items():
+        po.append("items", {"item": item, "uom": uom, "qty": ln["qty"], "rate": ln["rate"], "warehouse": wh,
+                            "schedule_date": po.schedule_date, "sc_fc_item": ln.get("fc_item")})
+    po.insert()
+    for row, ((item, uom), ln) in zip(po.items, g["lines"].items()):
+        for l in ln["links"]:
+            po.append("sc_mr_links", dict(l, po_item=row.name))
+    po.save()
+    for mr in mrs:
+        _sync_mr_status(mr)
+    return po.name
 
 
 def _sync_mr_status(mr):
