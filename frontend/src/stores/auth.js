@@ -15,11 +15,11 @@ export const useAuthStore = defineStore('auth', {
     isManager: (s) => s.user?.roles?.includes('SupplyCore Manager'),
     isAdmin: (s) => s.user?.roles?.includes('System Manager') || s.user?.roles?.includes('SupplyCore Manager'),
     isExecutive: (s) => s.user?.roles?.includes('SupplyCore Executive'),
-    isAccountant: (s) => s.user?.roles?.includes('SupplyCore Accountant'),
+    isAccountant: (s) => s.user?.roles?.includes('SupplyCore Accountant') || s.user?.roles?.includes('SupplyCore Chief Accountant'),
     isStorekeeper: (s) => s.user?.roles?.includes('SupplyCore Storekeeper'),
     primaryRole: (s) => {
       const order = ['SupplyCore Executive', 'SupplyCore Manager',
-        'SupplyCore Accountant', 'SupplyCore Storekeeper',
+        'SupplyCore Chief Accountant', 'SupplyCore Accountant', 'SupplyCore Storekeeper',
         'Pharmacy Officer', 'Warehouse Officer', 'SupplyCore Ward Staff']
       return order.find(r => s.user?.roles?.includes(r)) || 'User'
     },

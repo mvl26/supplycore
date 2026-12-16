@@ -231,7 +231,7 @@ function exportTrend() {
       <div class="sc-hero-filters flex flex-wrap items-center gap-2">
       <select v-model="roleView" @change="load(1)"
         class="sc-input max-w-[220px] text-sm" title="Lọc widget theo vai trò">
-        <option value="">Theo vai trò của tôi ({{ roleLabel(persona.role) }})</option>
+        <option value="">Theo vai trò của tôi ({{ persona.name || roleLabel(persona.role) }})</option>
         <option value="SupplyCore Executive">Xem đầy đủ (Giám đốc)</option>
         <option value="SupplyCore Manager">Vai trò Quản lý</option>
         <option value="SupplyCore Accountant">Vai trò Kế toán</option>

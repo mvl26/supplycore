@@ -16,6 +16,7 @@ DEFAULT_ROLES = [
     "SupplyCore Accountant",    # SC-ACCOUNTANT
     "SupplyCore Executive",     # SC-EXECUTIVE
     "SupplyCore Purchaser",     # SC-PURCHASER
+    "SupplyCore Chief Accountant",  # KTT — bảng 0.4 đặc tả; bậc 1 duyệt đề nghị thanh toán (V-03)
 ]
 
 

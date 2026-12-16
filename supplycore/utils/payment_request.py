@@ -265,7 +265,7 @@ def _settled(req, pi=None, method=None):
 
 def make_payment_entry(doc):
     """(4) AC02: phiếu chi nháp phân bổ đúng hóa đơn; khấu trừ tạm ứng tách phiếu riêng."""
-    if not ({"SupplyCore Accountant", "System Manager"} & set(frappe.get_roles())):
+    if not ({"SupplyCore Accountant", "SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles())):
         frappe.throw(_("Kế toán lập phiếu chi"), frappe.PermissionError)
     if doc.docstatus != 1 or doc.status not in ("Đã duyệt", "Đã chi một phần"):
         frappe.throw(_("Chỉ lập phiếu chi cho đề nghị đã duyệt"))

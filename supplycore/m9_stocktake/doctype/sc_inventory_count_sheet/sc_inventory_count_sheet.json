@@ -276,6 +276,11 @@
    "report": 1
   },
   {
+   "role": "SupplyCore Chief Accountant",
+   "read": 1,
+   "report": 1
+  },
+  {
    "role": "SupplyCore Auditor",
    "read": 1,
    "report": 1,
@@ -284,7 +289,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 15:06:55",
+ "modified": "2026-12-16 14:00:00.000000",
  "module": "M9 Stocktake",
  "name": "SC Inventory Count Sheet",
  "search_fields": "warehouse,count_date,status",

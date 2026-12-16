@@ -588,6 +588,15 @@
    "print": 1
   },
   {
+   "role": "SupplyCore Chief Accountant",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
    "role": "SupplyCore Executive",
    "read": 1,
    "report": 1,
@@ -618,7 +627,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 15:32:32",
+ "modified": "2026-12-16 14:00:00.000000",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

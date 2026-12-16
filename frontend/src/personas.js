@@ -23,6 +23,7 @@ export const ROLE_TO_PERSONA = [
   ['System Manager',        'admin'],
   ['SupplyCore Executive',  'admin'],
   ['SupplyCore Manager',    'lan'],
+  ['SupplyCore Chief Accountant', 'phong'],
   ['SupplyCore Accountant', 'phong'],
   ['SupplyCore Storekeeper','tam'],
   ['Warehouse Officer',     'tam'],

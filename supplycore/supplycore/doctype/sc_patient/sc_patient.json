@@ -47,9 +47,10 @@
   {"role": "SupplyCore Ward Staff", "read": 1, "write": 1, "create": 1, "report": 1},
   {"role": "Pharmacy Officer", "read": 1, "write": 1, "create": 1, "report": 1},
   {"role": "BHYT Officer", "read": 1, "write": 1, "report": 1},
-  {"role": "SupplyCore Accountant", "read": 1, "report": 1}
+  {"role": "SupplyCore Accountant", "read": 1, "report": 1},
+  {"role": "SupplyCore Chief Accountant", "read": 1, "report": 1}
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-05-07 00:00:00",
+ "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-16 14:00:00.000000",
  "module": "Supplycore", "name": "SC Patient",
  "search_fields": "patient_id,patient_name,bhyt_card_no",
  "title_field": "patient_name",

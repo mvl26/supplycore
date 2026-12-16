@@ -124,6 +124,8 @@ def menu() -> dict:
     """Ma trận quyền cho user hiện tại. Gọi 1 lần tại boot, cache ở FE."""
     user = frappe.session.user
     user_roles = set(frappe.get_roles(user))
+    if "SupplyCore Chief Accountant" in user_roles:  # V-03: KTT thấy mọi màn hình của kế toán
+        user_roles.add("SupplyCore Accountant")
 
     is_admin = "System Manager" in user_roles or "SupplyCore Manager" in user_roles
 

@@ -43,10 +43,11 @@
   {"role": "System Manager", "read": 1, "report": 1, "export": 1, "print": 1},
   {"role": "SupplyCore Manager", "read": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Accountant", "read": 1, "report": 1, "print": 1},
+  {"role": "SupplyCore Chief Accountant", "read": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Storekeeper", "read": 1, "report": 1},
   {"role": "Warehouse Officer", "read": 1, "report": 1}
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-05-07 00:00:00",
+ "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-16 14:00:00.000000",
  "module": "Supplycore", "name": "SC Stock Ledger Entry",
  "search_fields": "voucher_no,item,warehouse,batch",
  "sort_field": "posting_date", "sort_order": "DESC"

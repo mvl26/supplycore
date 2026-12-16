@@ -19,5 +19,5 @@ def execute():
     if not frappe.db.exists("SC Approval Rule", "Đề nghị thanh toán"):
         frappe.get_doc({"doctype": "SC Approval Rule", "rule_name": "Đề nghị thanh toán", "document_type": "SC Payment Request",
                         "enabled": 1, "priority": 0, "description": "F34: Kế toán trưởng kiểm soát → Giám đốc duyệt",
-                        "steps": [{"step_no": 1, "role": "SupplyCore Accountant", "sla_hours": 24},
+                        "steps": [{"step_no": 1, "role": "SupplyCore Chief Accountant", "sla_hours": 24},
                                   {"step_no": 2, "role": "SupplyCore Executive", "sla_hours": 48}]}).insert(ignore_permissions=True)

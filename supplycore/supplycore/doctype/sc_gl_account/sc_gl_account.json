@@ -36,9 +36,10 @@
  "permissions": [
   {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Manager", "read": 1, "write": 1, "create": 1, "report": 1},
-  {"role": "SupplyCore Accountant", "read": 1, "write": 1, "create": 1, "report": 1, "print": 1}
+  {"role": "SupplyCore Accountant", "read": 1, "write": 1, "create": 1, "report": 1, "print": 1},
+  {"role": "SupplyCore Chief Accountant", "read": 1, "write": 1, "create": 1, "report": 1, "print": 1}
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-05-07 00:00:00",
+ "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-16 14:00:00.000000",
  "module": "Supplycore", "name": "SC GL Account", "title_field": "account_name",
  "search_fields": "account_code,account_name",
  "sort_field": "account_code", "sort_order": "ASC"

@@ -216,7 +216,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-15 14:33:23",
+ "modified": "2026-12-16 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "M2 Planning",
  "name": "SC Forecast Consolidation",
@@ -296,6 +296,15 @@
    "read": 1,
    "report": 1,
    "role": "SupplyCore Accountant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SupplyCore Chief Accountant",
    "share": 1
   },
   {

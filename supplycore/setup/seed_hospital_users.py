@@ -26,6 +26,9 @@ HOSPITAL_USERS = [
      "SupplyCore Accountant",  "BvKetoan@2026"),
     ("duocsi.qc@bv.local",          "Dược sĩ / KCS",           "Dược sĩ QC",
      "Pharmacy Officer",       "BvDuocsi@2026"),
+    # V-03: Kế toán trưởng duyệt bậc 1 đề nghị thanh toán (KTT → GĐ)
+    ("ketoan.truong@bv.local",      "Kế toán trưởng",          "Kế toán trưởng",
+     "SupplyCore Chief Accountant", "BvKtt@2026"),
 ]
 
 

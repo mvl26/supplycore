@@ -815,6 +815,12 @@
    "report": 1
   },
   {
+   "role": "SupplyCore Chief Accountant",
+   "read": 1,
+   "write": 1,
+   "report": 1
+  },
+  {
    "role": "SupplyCore Storekeeper",
    "read": 1,
    "write": 1,
@@ -852,7 +858,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 16:53:56",
+ "modified": "2026-12-16 14:00:00.000000",
  "module": "Supplycore",
  "name": "SC Item",
  "title_field": "item_name",
