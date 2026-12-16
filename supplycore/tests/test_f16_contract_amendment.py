@@ -86,7 +86,8 @@ class TestF16ContractAmendment(FrappeTestCase):
     def test_e3_substitute_same_group_cheaper(self):
         row = self.fc.items[0]
         sub = frappe.get_doc({"doctype": "SC Item", "item_code": "_T-F16-SUB-" + frappe.generate_hash(length=4), "item_name": "Hàng thay F16",
-                              "item_group": frappe.get_cached_value("SC Item", row.item_code, "item_group"), "uom": row.uom}).insert()
+                              "item_group": frappe.get_cached_value("SC Item", row.item_code, "item_group"), "uom": row.uom,
+                              "item_type": "Vật tư khác"}).insert()  # không phụ thuộc pháp lý của nhóm hàng (F06)
         with self.assertRaises(frappe.ValidationError):
             self._amend("Thay hàng", [{"fc_item": row.name, "new_item": sub.name, "new_value": 12000}])
         self._amend("Thay hàng", [{"fc_item": row.name, "new_item": sub.name, "new_value": 9500}])
