@@ -93,6 +93,8 @@ export const STATUS_LABEL = {
   'Bank Transfer': 'Chuyển khoản', Cash: 'Tiền mặt', Cheque: 'Séc',
   // Variance reason
   'Counting Error': 'Lỗi đếm', Damage: 'Hư hỏng',
+  // UX-Q09: phiếu kiểm kê
+  Reconciled: 'Đã điều chỉnh tồn', 'All Items': 'Toàn bộ vật tư', 'By Item Group': 'Theo nhóm vật tư', 'By Zone': 'Theo khu vực kệ',
   Theft: 'Mất cắp', Expiry: 'Hết hạn',
   // Alert frequency
   Realtime: 'Thời gian thực', Hourly: 'Theo giờ',
@@ -536,10 +538,10 @@ export const DT = {
   'SC Inventory Count Sheet': {
     module: 'm9', label: 'Phiếu kiểm kê', icon: 'clipboard-list',
     listColumns: [
-      { key: 'name', label: 'ICS', mono: true },
+      { key: 'name', label: 'Số phiếu', mono: true },
       { key: 'count_date', label: 'Ngày', type: 'date' },
       { key: 'warehouse', label: 'Kho' },
-      { key: 'count_scope', label: 'Phạm vi' },
+      { key: 'count_scope', label: 'Phạm vi', translate: true },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'count_date', 'warehouse', 'count_scope', 'status', 'docstatus'],

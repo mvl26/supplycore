@@ -33,8 +33,9 @@ const stats = computed(() => {
       totalVarianceValue += (a - s) * Number(x.valuation_rate || 0)
     }
     if (x.needs_recount) recount++
-    if (props.doc?.campaign ? !!x.counted_by_2 : (x.recount_actual_qty != null && x.recount_actual_qty !== '')) recounted2++
-    if (x.third_count_qty != null && x.third_count_qty !== '') recounted3++
+    // UX-Q09: số mặc định 0 không phải "đã đếm" — chỉ tính dòng cần đếm lại đã có người / số đếm
+    if (x.needs_recount && (props.doc?.campaign ? !!x.counted_by_2 : Number(x.recount_actual_qty) > 0)) recounted2++
+    if (x.needs_recount && (props.doc?.campaign ? !!x.counted_by_3 : Number(x.third_count_qty) > 0)) recounted3++
     totalSysQty += s
     totalActualQty += a
   }
@@ -109,7 +110,7 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
 
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
       <div class="border rounded p-3">
-        <div class="text-xs text-sc-text-muted">Tổng items</div>
+        <div class="text-xs text-sc-text-muted">Tổng số mặt hàng</div>
         <div class="text-2xl font-bold font-mono">{{ stats.total }}</div>
       </div>
       <div class="border rounded p-3"
@@ -122,7 +123,7 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
       </div>
       <div class="border rounded p-3"
         :class="stats.mismatch > 0 ? 'border-red-300 bg-red-50' : 'border-green-300 bg-green-50'">
-        <div class="text-xs text-sc-text-muted">Items lệch</div>
+        <div class="text-xs text-sc-text-muted">Số mặt hàng lệch</div>
         <div class="text-2xl font-bold font-mono"
           :class="stats.mismatch > 0 ? 'text-red-700' : 'text-green-700'">
           {{ blind ? '—' : stats.mismatch }}
@@ -136,7 +137,7 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
           {{ stats.recount }}
         </div>
         <div v-if="stats.recount > 0" class="text-xs">
-          Đã L2: <strong>{{ stats.recounted2 }}</strong> · L3: <strong>{{ stats.recounted3 }}</strong>
+          Đã đếm lần 2: <strong>{{ stats.recounted2 }}</strong> · lần 3: <strong>{{ stats.recounted3 }}</strong>
         </div>
       </div>
       <div class="border rounded p-3"
@@ -161,10 +162,10 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
         class="bg-amber-50 border-l-4 border-amber-400 p-3 rounded">
         <Icon name="clock" :size="16" /> <strong>Đang đếm:</strong>
         <span v-if="stats.counted < stats.total">
-          Còn <strong>{{ stats.total - stats.counted }}</strong> items chưa đếm.
+          Còn <strong>{{ stats.total - stats.counted }}</strong> mặt hàng chưa đếm.
         </span>
         <span v-if="stats.recount > stats.recounted2">
-          Còn <strong>{{ stats.recount - stats.recounted2 }}</strong> items cần đếm lại lần 2.
+          Còn <strong>{{ stats.recount - stats.recounted2 }}</strong> mặt hàng cần đếm lại lần 2.
         </span>
       </div>
       <div v-else class="bg-green-50 border-l-4 border-green-400 p-3 rounded">

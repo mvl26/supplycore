@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getList, call } from '../api'
 import { doctypeLabel } from '../i18n'
 import { fmtDate } from '../utils'
@@ -24,6 +24,7 @@ const NAME_FIELD = {
   'User': 'full_name', 'SC Warehouse': 'warehouse_name', 'SC Department': 'department_name',
   'SC Item Group': 'group_name', 'SC UOM': 'uom_name',
   'Framework Contract': 'contract_number',
+  'SC Tender Plan': 'plan_name', 'SC Tender Package': 'package_name',  // UX-Q10: chọn kế hoạch thấy tên
 }
 const nameFieldOf = (dt) => NAME_FIELD[dt] || null
 // Nhãn hiển thị "Tên (mã)" — nếu không có tên thì chỉ mã.
@@ -127,7 +128,7 @@ async function doSearch(q) {
                   : props.linkTo === 'Framework Contract' ? ['name', 'contract_number', 'supplier_name']
                   : props.linkTo === 'SC Warehouse' ? ['name', 'warehouse_name', 'sc_is_usable', 'sc_parent_store']
                   : props.linkTo === 'SC Department' ? ['name', 'department_name']
-                  : ['name']
+                  : nf ? ['name', nf] : ['name']
     // U-06: kho dùng được trước, kho tạm sau; xếp theo tên để kho tạm đứng cạnh kho cha
     const order = props.linkTo === 'SC Batch' ? 'expiry_date asc'
       : props.linkTo === 'SC Warehouse' ? 'sc_is_usable desc, name asc' : 'modified desc'
@@ -138,13 +139,26 @@ async function doSearch(q) {
     if (or_filters.length) args.or_filters = or_filters
     const rows = await getList(props.linkTo, args)
     if (my !== _seq) return        // đã có lần tìm mới hơn → bỏ kết quả cũ
-    results.value = rows
+    results.value = rankExact(rows, q)
   } catch (e) {
     if (my === _seq) results.value = []
   } finally {
     if (my === _seq) loading.value = false
   }
 }
+
+// UX-Q05: kết quả khớp đúng mã / tên lên đầu; có khớp đúng thì không mời tạo mới (tránh tạo trùng danh mục)
+const norm = (s) => String(s || '').trim().toLowerCase()
+function isExact(r, q) {
+  const nf = nameFieldOf(props.linkTo)
+  return !!q && (norm(r.name) === norm(q) || (nf && norm(r[nf]) === norm(q)))
+}
+function rankExact(rows, q) {
+  if (!q || !rows?.length) return rows || []
+  const ex = rows.filter(r => isExact(r, q))
+  return ex.length ? [...ex, ...rows.filter(r => !isExact(r, q))] : rows
+}
+const hasExact = computed(() => results.value.some(r => isExact(r, search.value)))
 
 let _t = null
 function onInput(e) {
@@ -222,11 +236,6 @@ const hasName = (r) => {
     <Teleport to="body">
       <div v-if="open && !readonly" :style="dropdownStyle"
         class="bg-white border border-sc-border rounded-md shadow-lg max-h-72 overflow-y-auto">
-        <button v-if="allowCreate" type="button"
-          @mousedown.prevent="emit('createNew', { search }); open = false"
-          class="w-full text-left px-3 py-2 text-sm font-semibold text-sc-royal hover:bg-sc-bg border-b border-sc-border bg-blue-50">
-          + Tạo {{ newLabel(linkTo) }} mới{{ typing && search ? ` "${search}"` : '' }}
-        </button>
         <div v-if="loading" class="px-3 py-2 text-sm text-sc-text-muted">Đang tìm...</div>
         <template v-else-if="results.length === 0">
           <div class="px-3 py-2 text-sm text-sc-text-muted">
@@ -245,6 +254,12 @@ const hasName = (r) => {
           <div class="font-medium text-sc-text">{{ primaryText(r) }}</div>
           <div v-if="hasName(r)" class="text-xs text-sc-text-muted font-mono">{{ r.name }}</div>
           <div v-if="subLabel(r)" class="text-xs text-sc-text-muted truncate">{{ subLabel(r) }}</div>
+        </button>
+        <!-- UX-Q05: "Tạo mới" xuống cuối, ẩn khi đã có kết quả khớp đúng -->
+        <button v-if="allowCreate && !loading && !hasExact" type="button"
+          @mousedown.prevent="emit('createNew', { search }); open = false"
+          class="w-full text-left px-3 py-2 text-sm font-semibold text-sc-royal hover:bg-sc-bg border-t border-sc-border bg-blue-50">
+          + Tạo {{ newLabel(linkTo) }} mới{{ typing && search ? ` "${search}"` : '' }}
         </button>
       </div>
     </Teleport>

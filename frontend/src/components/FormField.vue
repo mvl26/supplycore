@@ -6,11 +6,16 @@ import DateInput from './DateInput.vue'
 import NumberInput from './NumberInput.vue'
 import { call } from '../api'
 import { QUICK_CREATE } from '../schemas'
+import { statusLabel } from '../modules'
+import { useAccessStore } from '../stores/access'
 import { fmtNumber } from '../utils'
 
 // CR-03: bật "+ Tạo mới" cho mọi Link field có linkTo nằm trong registry
 // quick-create (hoặc field tự khai báo canCreateNew).
-const canQuickCreate = (f) => !!f.canCreateNew || !!QUICK_CREATE[f.linkTo]
+// UX-Q05: chỉ người có quyền tạo danh mục đó mới thấy dòng "+ Tạo … mới"
+const access = useAccessStore()
+const canQuickCreate = (f) => (!!f.canCreateNew || !!QUICK_CREATE[f.linkTo]) 
+  && (!access.doctypes?.[f.linkTo] || access.canDoctype(f.linkTo, 'create'))  // doctype không theo dõi quyền: máy chủ tự chặn
 
 const props = defineProps({
   modelValue: [String, Number, Boolean, Date],
@@ -331,7 +336,8 @@ function removeAttachAt(idx) {
 
     <!-- Default: text/data -->
     <input v-else type="text"
-      :value="modelValue ?? ''" :required="field.required" :readonly="isReadonly()"
+      :value="(isReadonly() && /(^|_)status$/.test(field.name) && modelValue) ? statusLabel(modelValue, field.name) : (modelValue ?? '')"
+      :required="field.required" :readonly="isReadonly()"
       @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
 
     <div v-if="field.hint" class="text-xs text-sc-text-muted mt-1">{{ field.hint }}</div>

@@ -78,6 +78,37 @@ def apply_norms(doc):
 # ---------------------------------------------------------------------------
 # Phiếu dự trù khoa
 # ---------------------------------------------------------------------------
+def _row_reference(department, period_type, item, f=None, t=None):
+    if not (f and t):
+        f, t = ref_window(period_type)
+    u = _usage(department, f, t).get(item)
+    return {"used_last_period": flt(u.consumed_qty) if u else 0, "stock_on_hand": flt(_dept_stock(department).get(item)),
+            "norm_qty": _norm_qty(department, item), "est_rate": est_rate(item),
+            "uom": frappe.get_cached_value("SC Item", item, "use_uom") or frappe.get_cached_value("SC Item", item, "uom")}
+
+
+@frappe.whitelist()
+def row_reference(item, department=None, period_type=None):
+    """UX-Q06: số tham chiếu của một dòng ngay khi chọn vật tư (SD kỳ trước, tồn khoa, định mức, giá)."""
+    if not (item and department):
+        return {}
+    frappe.has_permission("SC Department Forecast", "read", throw=True)
+    return _row_reference(department, period_type or "Năm", item)
+
+
+def _fill_new_rows(doc):
+    """UX-Q06: dòng mới / đổi vật tư lấy luôn số tham chiếu khi lưu (không phải bấm "Cập nhật số liệu tham chiếu")."""
+    before = doc.get_doc_before_save()
+    old = {r.name: r.item for r in (before.items if before else [])}
+    for r in doc.items:
+        if r.item and old.get(r.name) != r.item:
+            ref = _row_reference(doc.department, doc.period_type, r.item, doc.ref_from, doc.ref_to)
+            r.used_last_period = r.used_last_period or ref["used_last_period"]  # giữ số đã có (nhập tay / import)
+            r.stock_on_hand = r.stock_on_hand or ref["stock_on_hand"]
+            r.norm_qty = r.norm_qty or ref["norm_qty"]
+            r.est_rate = r.est_rate or ref["est_rate"]
+
+
 def validate_forecast(doc):
     # BR01: mỗi khoa một dự trù Năm cho một năm
     if doc.period_type == "Năm":
@@ -87,6 +118,8 @@ def validate_forecast(doc):
             frappe.throw(_("Khoa {0} đã có dự trù năm {1}: {2}").format(doc.department, doc.fiscal_year, dup), title=_("F18-BR01"))
     if not doc.ref_from:
         doc.ref_from, doc.ref_to = ref_window(doc.period_type)
+    if doc.docstatus == 0 and doc.status == "Nháp" and doc.department:
+        _fill_new_rows(doc)
     if doc.docstatus == 0:
         apply_norms(doc)
     seen = set()

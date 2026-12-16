@@ -181,7 +181,7 @@ function reloadDoc() {
       </h3>
       <div class="flex items-center gap-2 text-sm">
         <span v-if="saving" class="text-amber-700 text-xs inline-flex items-center gap-1"><Icon name="save" :size="14" /> Đang lưu...</span>
-        <button @click="reloadDoc" class="sc-btn-secondary text-xs inline-flex items-center gap-1"><Icon name="rotate-cw" :size="14" /> Reload</button>
+        <button @click="reloadDoc" class="sc-btn-secondary text-xs inline-flex items-center gap-1"><Icon name="rotate-cw" :size="14" /> Tải lại</button>
       </div>
     </div>
 
@@ -239,8 +239,8 @@ function reloadDoc() {
             <th class="text-right">SL đếm</th>
             <th class="text-right">% lệch</th>
             <th>Cờ</th>
-            <th class="text-right">SL đếm L2</th>
-            <th class="text-right">SL đếm L3</th>
+            <th class="text-right">SL đếm lần 2</th>
+            <th class="text-right">SL đếm lần 3</th>
           </tr>
         </thead>
         <tbody>
@@ -294,7 +294,7 @@ function reloadDoc() {
 
     <div class="mt-3 text-xs text-sc-text-muted">
       <Icon name="info" :size="14" /> Mẹo: Bấm <kbd class="px-1 py-0.5 bg-gray-100 rounded">Enter</kbd> hoặc <kbd class="px-1 py-0.5 bg-gray-100 rounded">↓</kbd> để chuyển ô tiếp theo · <kbd class="px-1 py-0.5 bg-gray-100 rounded">↑</kbd> quay lại.
-      Ngưỡng đếm lại: <strong>{{ threshold }}%</strong>. Item có |% lệch| > ngưỡng sẽ tự bật cờ "Đếm lại".
+      Ngưỡng đếm lại: <strong>{{ threshold }}%</strong>. Mặt hàng có |% lệch| > ngưỡng sẽ tự bật cờ "Đếm lại".
     </div>
   </div>
 </template>

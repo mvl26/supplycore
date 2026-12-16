@@ -355,6 +355,9 @@ const statusBadge = computed(() => {
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
   if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info' }
   if (usesApproval.value && doc.value.approval_status === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
+  // Chứng từ duyệt theo trạng thái riêng (vd dự trù khoa "Đã gửi phòng VT") — hiện trạng thái thay cho "Nháp"
+  if (!usesApproval.value && doc.value.status && !['Nháp', 'Draft'].includes(doc.value.status))
+    return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-info' }
   return { text: 'Nháp', cls: 'sc-badge-neutral' }
 })
 
@@ -561,6 +564,8 @@ async function doSubmit() {
 }
 
 const NO_CANCEL = ['SC Transfer Receipt']
+// UX-Q07: chứng từ ghi sổ qua luồng riêng (dự trù khoa: qua bảng tổng hợp hoặc Duyệt dự trù bổ sung) — không có nút Ghi sổ
+const NO_MANUAL_SUBMIT = ['SC Department Forecast']
 async function doCancel() {
   let details = []
   try { details = await call('supplycore.api.frontend.cancel_impact', { doctype: doctype.value, name: name.value }) } catch (e) {}
@@ -703,12 +708,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
-          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
+          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
           </button>
-          <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc)" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
             class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"
             title="Xóa bản nháp chưa duyệt">
             <Icon name="trash-2" :size="14" /> Xóa nháp

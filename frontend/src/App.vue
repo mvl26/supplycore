@@ -1,4 +1,5 @@
 <script setup>
+import { vnNumbers, humanizeDoctypes } from './i18n'
 import { onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppShell from './components/AppShell.vue'
@@ -20,7 +21,7 @@ const isMobile = computed(() => !!(route.meta?.mobile || isNative()))
 const toast = useToastStore()
 window.addEventListener('sc:server-messages', (e) => {
   for (const m of e.detail || []) {
-    const text = String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+    const text = vnNumbers(humanizeDoctypes(String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')))
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean)
     const title = m.title && m.title !== 'Message' ? m.title : ''
     toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',

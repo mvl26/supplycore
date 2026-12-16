@@ -1,7 +1,7 @@
 // Frappe REST API client — standalone SupplyCore
 
 import { isNative, getServerUrl, getToken, clearToken } from './platform'
-import { doctypeLabel, humanizeDoctypes } from './i18n'
+import { doctypeLabel, humanizeDoctypes, vnNumbers } from './i18n'
 
 const getCsrf = () => {
   if (typeof window === 'undefined') return null
@@ -124,7 +124,7 @@ export function friendlyError(rawMsg) {
   if (!rawMsg) return rawMsg
   let txt = String(rawMsg)
   // UX-P06: câu báo phạm vi đã đủ ý — giữ nguyên, không thay bằng câu "không có quyền" chung chung
-  if (/ngoài phạm vi|Không tìm thấy chứng từ/.test(txt)) return humanizeDoctypes(txt)
+  if (/ngoài phạm vi|Không tìm thấy chứng từ/.test(txt)) return vnNumbers(humanizeDoctypes(txt))
   // UX-R07: câu liên kết của Frappe bằng tiếng Anh → tiếng Việt, giữ số chứng từ
   // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
   txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
@@ -138,7 +138,7 @@ export function friendlyError(rawMsg) {
       return `${rule.msg} (Mã: ${rule.code})`
     }
   }
-  return humanizeDoctypes(txt)
+  return vnNumbers(humanizeDoctypes(txt))
 }
 
 function parseFrappeError(body) {

@@ -150,6 +150,7 @@ export function fieldLabel(key) {
 
 // Nhãn tiếng Việt cho DocType (dùng ở placeholder dropdown, tiêu đề…) — F03
 const DOCTYPE_LABEL = {
+  'Bin Location': 'Vị trí kệ', 'SC Stock Reconciliation': 'Phiếu điều chỉnh tồn',  // UX-Q09
   'SC Supplier': 'Nhà cung cấp', 'Framework Contract': 'Hợp đồng khung',
   'SC Item': 'Vật tư', 'SC Code Format Rule': 'Quy tắc định dạng mã', 'SC Storage Condition': 'Điều kiện bảo quản', 'SC Supplier Doc Type': 'Loại giấy tờ NCC', 'SC Supplier Quotation': 'Báo giá NCC', 'SC Quotation Comparison': 'So sánh báo giá', 'SC Batch Status Change': 'Phiếu đổi trạng thái lô', 'SC Receipt Doc Type': 'Loại chứng từ nhận hàng', 'SC Receiving Inspection Record': 'Biên bản kiểm nhập', 'SC Disposal Request': 'Đề nghị hủy', 'SC Period Closing': 'Khóa kỳ kho', 'SC Transfer Receipt': 'Xác nhận nhận chuyển kho', 'SC Item Request': 'Đề nghị mã vật tư', 'SC Supplier Onboarding': 'Thẩm định NCC', 'SC Tender Plan': 'Kế hoạch lựa chọn nhà thầu', 'SC Tender Package': 'Gói thầu', 'SC Award Decision': 'Kết quả lựa chọn nhà thầu', 'SC Contract Amendment': 'Phụ lục hợp đồng', 'SC Department Forecast': 'Dự trù của khoa', 'SC Scan Log': 'Nhật ký quét mã', 'SC Stock Count Campaign': 'Đợt kiểm kê', 'SC Cabinet Par Level': 'Cơ số tủ trực', 'SC E-Invoice Inbox': 'Hóa đơn điện tử đầu vào', 'SC Payment Request': 'Đề nghị thanh toán', 'SC Supplier Reconciliation': 'Biên bản đối chiếu công nợ', 'SC VEN Review': 'Đợt rà soát VEN', 'SC Supplier Scorecard': 'Phiếu đánh giá NCC', 'SC Medical Service': 'Dịch vụ kỹ thuật', 'SC Consumption Norm': 'Định mức tiêu hao', 'SC Consumption Record': 'Tiêu hao theo lượt khám (HIS)', 'SC Journal Export': 'Phiếu xuất bút toán', 'SC Chemical Incident': 'Sự cố hóa chất', 'SC ABC Analysis': 'Phân tích ABC-VEN', 'SC Chemical Regulation List': 'Danh mục hóa chất theo văn bản', 'SC GHS Class': 'Nhóm nguy hại GHS', 'SC Account Mapping': 'Ánh xạ tài khoản kế toán', 'SC Integration Source': 'Nguồn tích hợp HIS', 'SC Integration Log': 'Nhật ký tích hợp HIS', 'SC Supplier Scorecard Template': 'Mẫu đánh giá NCC', 'SC Supplier Item Alias': 'Ánh xạ tên hàng NCC', 'SC Cabinet Replenishment': 'Phiếu bù tủ trực', 'SC Monitoring Point': 'Điểm đo nhiệt độ', 'SC Environment Reading': 'Lần đo nhiệt độ, độ ẩm', 'SC Environment Incident': 'Sự cố nhiệt độ, độ ẩm', 'SC Forecast Consolidation': 'Tổng hợp dự trù', 'SC Item Group': 'Nhóm vật tư', 'SC UOM': 'Đơn vị tính',
   'SC Warehouse': 'Kho', 'SC Batch': 'Lô', 'SC Department': 'Khoa phòng',
@@ -159,6 +160,19 @@ const DOCTYPE_LABEL = {
   'SC Payment Entry': 'Phiếu thanh toán', 'Procurement Plan': 'Kế hoạch mua sắm',
   'Release Order': 'Lệnh xuất', 'SC GL Account': 'Tài khoản', 'User': 'Người dùng',
   'SC Council': 'Hội đồng', 'SC Approval Rule': 'Quy tắc duyệt', 'SC Approval Delegation': 'Ủy quyền duyệt',
+}
+
+// UX-Q08: số trong câu báo của máy chủ viết theo kiểu Việt như trên lưới: 2,000,000 → 2.000.000; 66.7% → 66,7%;
+// 30.0% → 30%; 5.000.000,00 → 5.000.000. Không đụng mã chứng từ (SC-PR-2026-01398) và ngày (16/12/2026).
+export function vnNumbers(txt) {
+  if (!txt) return txt
+  return String(txt)
+    .replace(/(^|[^\w.,\-/])(\d{1,3}(?:,\d{3})+)(\.\d+)?(?![\w,]|\.\d)/g, (_m, pre, int, dec) => {
+      const d = dec && !/^\.0+$/.test(dec) ? ',' + dec.slice(1).replace(/0+$/, '') : ''
+      return pre + int.replace(/,/g, '.') + d
+    })
+    .replace(/(^|[^\w.,\-/])(\d+)\.(\d+)(?=\s?%)/g, (_m, pre, a, b) => (/^0+$/.test(b) ? pre + a : pre + a + ',' + b.replace(/0+$/, '')))
+    .replace(/(\d{1,3}(?:\.\d{3})+),00(?!\d)/g, '$1')
 }
 
 // UX-P06: thay tên kỹ thuật "SC Xxx" trong câu báo của máy chủ bằng tên tiếng Việt (tên dài thay trước)

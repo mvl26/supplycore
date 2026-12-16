@@ -178,6 +178,7 @@ function updateCell(idx, name, value) {
 async function runAutoFetch(idx, row, af) {
   const params = {}
   for (const k of af.on) params[k] = row[k]
+  for (const k of af.parent || []) params[k] = props.parentDoc?.[k]  // UX-Q06: tham số lấy từ đầu phiếu
   try {
     const res = await call(af.api, params)
     if (!res || typeof res !== 'object') return
@@ -186,6 +187,10 @@ async function runAutoFetch(idx, row, af) {
       // Bỏ qua key không phải column hợp lệ
       if (!props.schema.columns.some(c => c.name === k)) continue
       if (v != null && v !== '') updates[k] = v
+    }
+    if (af.recompute) {  // vd Chênh % theo số mới
+      const merged = { ...rows.value[idx], ...res, ...updates }
+      Object.assign(updates, af.recompute(merged))
     }
     if (Object.keys(updates).length) {
       const arr2 = rows.value.map((r, i) => i === idx ? { ...r, ...updates } : r)
