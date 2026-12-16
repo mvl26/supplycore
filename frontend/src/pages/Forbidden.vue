@@ -40,7 +40,7 @@ const target = computed(() => route.query.from || '')
 
     <div class="flex justify-center gap-2">
       <button @click="router.back()" class="sc-btn-secondary text-sm">
-        <Icon name="arrow-left" :size="14" /> Quay lại
+        <Icon name="chevron-left" :size="14" /> Quay lại
       </button>
       <router-link to="/dashboard" class="sc-btn-primary text-sm">
         <Icon name="home" :size="14" /> Về Dashboard

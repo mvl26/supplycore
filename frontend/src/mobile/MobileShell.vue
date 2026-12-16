@@ -17,7 +17,7 @@
 
     <nav class="m-tabbar" :style="{ paddingBottom: 'var(--m-safe-b)' }">
       <router-link v-for="t in tabs" :key="t.to" :to="t.to" class="m-tab"
-        active-class="m-tab--active" @click="tapLight">
+        active-class="m-tab--active" :class="{ 'm-tab--active': (t.also || []).includes($route.path) }" @click="tapLight">
         <span class="m-tab__dot" />
         <Icon :name="t.icon" :size="22" />
         <span class="m-tab__lbl">{{ t.label }}</span>
@@ -49,7 +49,7 @@ const toast = useToastStore()
 const tabs = [
   { to: '/m/lookup',    icon: 'layers',          label: 'Tra cứu'   },
   { to: '/m/approve',   icon: 'clipboard-check', label: 'Duyệt'     },
-  { to: '/m/receiving', icon: 'truck',           label: 'Tiếp nhận' },
+  { to: '/m/receiving', icon: 'truck',           label: 'Tiếp nhận', also: ['/m/transfer-in', '/m/temperature'] },
   { to: '/m/dashboard', icon: 'bar-chart',       label: 'Bảng tin'  },
 ]
 

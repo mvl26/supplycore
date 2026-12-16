@@ -145,7 +145,7 @@ loadList()
       <!-- ── DETAIL VIEW ───────────────────────────────────────────────── -->
       <template v-else>
         <button class="m-btn m-btn--ghost m-btn--sm" style="align-self:flex-start" @click="back">
-          <Icon name="arrow-left" :size="16" />
+          <Icon name="chevron-left" :size="16" />
           Quay lại
         </button>
 

@@ -199,3 +199,30 @@ def hourly_check():
                             "message": _("Kho nhận {0}").format(r.to_warehouse)}).insert(ignore_permissions=True)
             n += 1
     return n
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_on_mobile(transfer, rows=None, remarks=None):
+    """UX-V06 (mục 0.3 điểm 7): xác nhận nhận chuyển kho trên app di động trong một lần gọi.
+
+    rows: [{idx, qty_received, qty_damaged, note}] theo thứ tự dòng của phiếu xác nhận. Cùng kiểm tra như web
+    (F28-BR01, phạm vi kho F02) vì đi qua chính phiếu SC Transfer Receipt.
+    """
+    import json
+
+    if not frappe.has_permission("SC Transfer Receipt", "create"):
+        frappe.throw(_("Không có quyền xác nhận nhận hàng"), frappe.PermissionError)
+    rows = json.loads(rows) if isinstance(rows, str) else (rows or [])
+    doc = frappe.get_doc("SC Transfer Receipt", make_receipt(transfer))
+    by_idx = {cint(r.get("idx")): r for r in rows}
+    for it in doc.items:
+        r = by_idx.get(cint(it.idx))
+        if r:
+            it.qty_received = flt(r.get("qty_received"))
+            it.qty_damaged = flt(r.get("qty_damaged"))
+            it.note = (r.get("note") or "").strip() or None
+    if remarks:
+        doc.remarks = remarks
+    doc.save()
+    doc.submit()
+    return {"name": doc.name, "result": doc.get("result")}

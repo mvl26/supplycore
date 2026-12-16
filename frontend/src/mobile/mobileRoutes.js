@@ -30,6 +30,19 @@ export const mobileRoutes = [
         component: () => import('./screens/Receiving.vue'),
         meta: { mobile: true, title: 'Tiếp nhận' },
       },
+      // UX-V06 (mục 0.3 điểm 7): nhận chuyển kho, ghi nhiệt độ trên app di động
+      {
+        path: 'transfer-in',
+        name: 'mTransferIn',
+        component: () => import('./screens/TransferIn.vue'),
+        meta: { mobile: true, title: 'Chuyển đến' },
+      },
+      {
+        path: 'temperature',
+        name: 'mTemperature',
+        component: () => import('./screens/Temperature.vue'),
+        meta: { mobile: true, title: 'Nhiệt độ' },
+      },
       {
         path: 'dashboard',
         name: 'mDashboard',

@@ -92,7 +92,7 @@
       <template v-else-if="mode === 'stock'">
         <div class="sl-back-row">
           <button class="m-btn m-btn--ghost m-btn--sm sl-back-btn" @click="onBack">
-            <Icon name="arrow-left" :size="16" />Quay lại
+            <Icon name="chevron-left" :size="16" />Quay lại
           </button>
           <span class="sl-selected-name">{{ selectedItem?.item_name || selectedItem?.name || '' }}</span>
         </div>

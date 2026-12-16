@@ -21,6 +21,7 @@
       <!-- ── DANH SÁCH PHIẾU NHẬP CHỜ ── -->
       <template v-if="!current">
         <!-- Đang tải danh sách -->
+        <MReceiveTabs />
         <MSkeleton v-if="loading" :count="4" />
 
         <!-- Lỗi tải -->
@@ -34,8 +35,8 @@
         <MEmpty
           v-else-if="rows.length === 0"
           icon="truck"
-          title="Không có phiếu nhập chờ"
-          sub="Tất cả phiếu đã được xử lý"
+          title="Không có phiếu nhập nháp chờ ghi nhập kho"
+          sub="Phiếu đã ghi nhập kho, chờ kiểm nhập: xem mục Chờ kiểm nhập trên bản web"
         />
 
         <!-- Danh sách — giữ hiển thị khi đang mở phiếu (opening=true) -->
@@ -77,7 +78,7 @@
         <!-- Hàng quay lại -->
         <div class="rc-back-row">
           <button class="m-btn m-btn--ghost m-btn--sm rc-back-btn" @click="backToList">
-            <Icon name="arrow-left" :size="16" /> Danh sách
+            <Icon name="chevron-left" :size="16" /> Danh sách
           </button>
           <span class="rc-detail-name">{{ current.name }}</span>
         </div>
@@ -227,6 +228,7 @@ import MSkeleton from '../ui/MSkeleton.vue'
 import MEmpty from '../ui/MEmpty.vue'
 import MErrorState from '../ui/MErrorState.vue'
 import MPullRefresh from '../ui/MPullRefresh.vue'
+import MReceiveTabs from '../ui/MReceiveTabs.vue'
 import { tapLight, notifySuccess, notifyError } from '../native'
 import { useNetwork } from '../useNetwork'
 import { getList, getDoc, updateDoc, submitDoc } from '../../api'

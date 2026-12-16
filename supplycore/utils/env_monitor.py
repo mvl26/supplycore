@@ -387,3 +387,19 @@ def monthly_log(point, month):
 def monthly_log_html(point, month):
     frappe.has_permission("SC Monitoring Point", "read", point, throw=True)
     return frappe.render_template("templates/sc_print/pf23_env_log.html", {"data": monthly_log(point, month), "frappe": frappe})
+
+
+@frappe.whitelist(methods=["POST"])
+def record_reading(point, temperature=None, humidity=None, action_taken=None, remarks=None):
+    """UX-V06 (mục 0.3 điểm 7): ghi nhiệt độ / độ ẩm tại chỗ trên app di động. Cùng kiểm tra như web
+    (validate_reading: ngoài ngưỡng phải ghi hành động; after_reading: sự cố, cảnh báo)."""
+    if not frappe.has_permission("SC Environment Reading", "create"):
+        frappe.throw(_("Không có quyền ghi nhiệt độ"), frappe.PermissionError)
+    doc = frappe.get_doc({"doctype": "SC Environment Reading", "point": point, "reading_time": now(), "source": "Tay",
+                          "temperature": None if temperature in (None, "") else flt(temperature),
+                          "humidity": None if humidity in (None, "") else flt(humidity),
+                          "action_taken": action_taken or None, "remarks": remarks or None})
+    doc.insert()
+    p = frappe.get_doc("SC Monitoring Point", point)
+    return {"name": doc.name, "out_of_range": cint(doc.get("out_of_range")), "incident": doc.get("incident"),
+            "range": _range_text(p)}
