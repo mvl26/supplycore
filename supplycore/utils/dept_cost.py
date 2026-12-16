@@ -173,15 +173,19 @@ def daily_budget_check(on=None):
         level = 100 if pct >= 100 else (90 if pct >= 90 else None)
         if not level:
             continue
-        title = _("Khoa {0} đã dùng {1}% ngân sách vật tư tháng {2}").format(r.department, level, str(f)[:7])
-        if frappe.db.exists("SC Alert", {"alert_type": ALERT, "reference_name": r.department, "title": title}):
+        # UX-V13-02: tên khoa đã có chữ "Khoa"; tháng dạng 12/2026; tiêu đề theo ngưỡng (khóa chống trùng), số thật ở nội dung
+        dept = r.department if str(r.department).lower().startswith(("khoa", "phòng")) else _("Khoa {0}").format(r.department)
+        title = _("{0} đã vượt {1}% ngân sách vật tư tháng {2} ({3}%)").format(
+            dept, level, getdate(f).strftime("%m/%Y"), f"{pct:.1f}".replace(".", ","))
+        if frappe.db.exists("SC Alert", {"alert_type": ALERT, "reference_name": r.department,
+                                         "title": ["like", title.rsplit(" (", 1)[0] + "%"]}):
             continue
         for u in dict.fromkeys(x for x in [b.head_user, *execs] if x):  # Trưởng khoa là người phụ trách
             frappe.get_doc({"doctype": "SC Alert", "alert_type": ALERT, "severity": "Critical" if level == 100 else "Warning",
                             "alert_date": now(), "reference_doctype": "SC Department", "reference_name": r.department,
                             "assigned_to": u, "title": title[:140],
-                            "message": _("Chi phí từ đầu tháng {0} / ngân sách {1} ({2:.1f}%)").format(
+                            "message": _("Chi phí từ đầu tháng {0} / ngân sách {1} ({2}%)").format(
                                 frappe.format(flt(r.value), {"fieldtype": "Currency"}),
-                                frappe.format(flt(b.budget), {"fieldtype": "Currency"}), pct)}).insert(ignore_permissions=True)
+                                frappe.format(flt(b.budget), {"fieldtype": "Currency"}), f"{pct:.1f}".replace(".", ","))}).insert(ignore_permissions=True)
         n += 1
     return n

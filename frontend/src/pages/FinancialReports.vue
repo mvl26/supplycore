@@ -169,12 +169,12 @@ const bucketCls = {
   over_90: 'bg-red-50 border-red-200',
 }
 
-onMounted(loadSuggestions)
+onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang là có số
 </script>
 
 <template>
-  <PageHeader title="Báo cáo tài chính M8" icon="bar-chart"
-    code="UC-26" subtitle="4 báo cáo nghiệp vụ + drill-down chứng từ">
+  <PageHeader title="Báo cáo tài chính" icon="bar-chart"
+    subtitle="Tồn kho theo giá trị, công nợ NCC theo tuổi nợ, chi phí vật tư theo kỳ — bấm một dòng để xem chứng từ">
     <template #actions>
       <button @click="runReport" :disabled="loading"
         class="sc-btn-primary text-sm disabled:opacity-50">

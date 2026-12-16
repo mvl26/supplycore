@@ -6,7 +6,8 @@ import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import LinkAutocomplete from '../components/LinkAutocomplete.vue'
-import { fmtNumber } from '../utils'
+import { fmtNumber, fmtPct, fmtMonth } from '../utils'
+import MonthInput from '../components/MonthInput.vue'
 
 const toast = useToastStore()
 const ym = (d) => d.toISOString().slice(0, 7)
@@ -60,8 +61,8 @@ onMounted(load)
       subtitle="Giá vốn xuất kho. Kho khoa: ghi khi cấp (trừ hàng trả lại trong tháng trả). Tủ trực: theo cấu hình — khi bù hoặc khi tiêu hao." />
 
     <div class="sc-card p-4 flex flex-wrap items-end gap-3">
-      <label class="text-xs">Từ tháng<input v-model="from" type="month" class="sc-input block mt-1" /></label>
-      <label class="text-xs">Đến tháng<input v-model="to" type="month" class="sc-input block mt-1" /></label>
+      <label class="text-xs">Từ tháng<MonthInput v-model="from" class="block mt-1" /></label>
+      <label class="text-xs">Đến tháng<MonthInput v-model="to" class="block mt-1" /></label>
       <label class="text-xs w-64">Khoa<LinkAutocomplete v-model="dept" link-to="SC Department" class="mt-1" /></label>
       <label v-if="tab === 'r05'" class="text-xs w-56">Nhóm vật tư<LinkAutocomplete v-model="group" link-to="SC Item Group" class="mt-1" /></label>
       <button class="sc-btn-primary" :disabled="busy" @click="load"><Icon name="search" :size="14" /> Xem</button>
@@ -83,12 +84,12 @@ onMounted(load)
           <template v-for="r in r05.rows" :key="r.department + r.month">
             <tr class="border-t border-sc-border cursor-pointer hover:bg-slate-50" @click="open[r.department + r.month] = !open[r.department + r.month]">
               <td class="p-2"><Icon :name="open[r.department + r.month] ? 'chevron-down' : 'chevron-right'" :size="12" /> {{ r.department }}</td>
-              <td class="font-mono">{{ r.month }}</td>
+              <td class="font-mono">{{ fmtMonth(r.month) }}</td>
               <td class="text-right font-mono">{{ money(r.value) }}</td>
               <td class="text-right font-mono text-sc-text-muted">{{ r.budget ? money(r.budget) : 'chưa đặt' }}</td>
-              <td class="text-right font-mono" :class="pctCls(r.pct_budget)">{{ r.pct_budget == null ? '—' : r.pct_budget + '%' }}</td>
+              <td class="text-right font-mono" :class="pctCls(r.pct_budget)">{{ fmtPct(r.pct_budget) }}</td>
               <td class="text-right font-mono text-sc-text-muted">{{ money(r.last_year) }}</td>
-              <td class="text-right font-mono pr-3">{{ r.pct_yoy == null ? '—' : (r.pct_yoy > 0 ? '+' : '') + r.pct_yoy + '%' }}</td>
+              <td class="text-right font-mono pr-3">{{ r.pct_yoy == null ? '—' : (r.pct_yoy > 0 ? '+' : '') + fmtPct(r.pct_yoy) }}</td>
             </tr>
             <tr v-for="g in (open[r.department + r.month] ? r.groups : [])" :key="g.item_group" class="text-xs bg-slate-50/60">
               <td class="pl-8 py-1" colspan="2">{{ g.item_group || '(chưa phân nhóm)' }}</td>
@@ -112,7 +113,7 @@ onMounted(load)
             <td><span class="font-mono text-xs">{{ r.item }}</span> · {{ r.item_name }}</td>
             <td class="text-right font-mono">{{ fmtNumber(r.qty) }} {{ r.uom }}</td>
             <td class="text-right font-mono">{{ money(r.value) }}</td>
-            <td class="pl-4"><div class="flex items-center gap-2"><div class="h-2 rounded bg-teal-700" :style="{ width: `${Math.max(2, r.share * 1.6)}px` }"></div><span class="text-xs font-mono">{{ r.share }}%</span></div></td>
+            <td class="pl-4"><div class="flex items-center gap-2"><div class="h-2 rounded bg-teal-700" :style="{ width: `${Math.max(2, r.share * 1.6)}px` }"></div><span class="text-xs font-mono">{{ fmtPct(r.share) }}</span></div></td>
           </tr>
           <tr v-if="!r06.length"><td colspan="5" class="p-6 text-center text-sc-text-muted">Chọn khoa rồi bấm Xem</td></tr>
         </tbody>

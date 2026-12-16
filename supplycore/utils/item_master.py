@@ -266,11 +266,19 @@ def review():
 
     items = frappe.get_all("SC Item", filters={"disabled": 0}, limit_page_length=0,
                            fields=["name", "item_name", "item_group", "item_type", "has_batch_no", "no_batch_exception",
-                                   "storage_condition", "uom", "is_stock_item"])
+                                   "storage_condition", "uom", "is_stock_item", "has_bhyt", "common_code", "bhyt_name",
+                                   "bhyt_code"])
     no_batch = [i for i in items if (i.item_type or "Vật tư khác") != "Vật tư khác" and not i.has_batch_no
                 and not i.no_batch_exception and cint(i.is_stock_item)]
     no_storage = [i for i in items if not i.storage_condition and (i.item_type or "Vật tư khác") != "Vật tư khác"]
     no_group = [i for i in items if not i.item_group]
+    # UX-V13-05: vật tư thanh toán BHYT thiếu mã dùng chung / tên BHYT (V12-01) — chỉ khi bệnh viện dùng BHYT
+    from supplycore.utils import settings
+    no_bhyt = [] if not settings.has_bhyt() else [
+        dict(item=i.name, item_name=i.item_name, item_group=i.item_group, item_type=i.item_type,
+             missing=", ".join(lbl for f, lbl in (("bhyt_code", _("Mã BHYT")), ("common_code", _("Mã dùng chung")),
+                                                    ("bhyt_name", _("Tên BHYT"))) if not i.get(f)))
+        for i in items if cint(i.has_bhyt) and not (i.common_code and i.bhyt_name and i.bhyt_code)]
     uoms = frappe.get_all("SC UOM", pluck="name")
     norm = {}
     for u in uoms:
@@ -283,7 +291,7 @@ def review():
     slim = lambda rows: [{"item": i.name, "item_name": i.item_name, "item_group": i.item_group, "item_type": i.item_type}
                          for i in rows]
     return {"no_batch": slim(no_batch), "no_storage": slim(no_storage), "no_group": slim(no_group),
-            "dup_uoms": dup_uoms, "dup_barcodes": dup_barcodes, "missing_legal": missing_report(),
+            "dup_uoms": dup_uoms, "dup_barcodes": dup_barcodes, "missing_legal": missing_report(), "missing_bhyt": no_bhyt,
             "total_items": len(items)}
 
 
@@ -295,7 +303,7 @@ def review_xlsx():
 
     data = review()
     sheets = [("Thiếu lô", "no_batch"), ("Thiếu bảo quản", "no_storage"), ("Thiếu nhóm", "no_group"),
-              ("Thiếu pháp lý", "missing_legal"), ("ĐVT trùng", "dup_uoms"), ("Mã vạch trùng", "dup_barcodes")]
+              ("Thiếu pháp lý", "missing_legal"), ("BHYT thiếu mã", "missing_bhyt"), ("ĐVT trùng", "dup_uoms"), ("Mã vạch trùng", "dup_barcodes")]
     wb = Workbook()
     wb.remove(wb.active)
     for title, key in sheets:

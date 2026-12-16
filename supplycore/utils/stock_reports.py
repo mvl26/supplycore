@@ -42,6 +42,40 @@ def _check():
 # ---------------------------------------------------------------------------
 # R-01 Thẻ kho
 # ---------------------------------------------------------------------------
+def net_loose(rows, qty="qty", value="value", expiry="expiry_date"):
+    """UX-V13-01: dòng sổ kho xuất KHÔNG ghi lô (xuất âm, dữ liệu trước khi bật quản lý lô) làm tồn theo lô lệch tồn sổ.
+    Trừ phần âm không lô vào các lô cùng vật tư-kho theo FEFO (giá trị theo tỷ lệ); còn dư thì giữ một dòng "không rõ lô".
+    Trả các dòng có tồn ≠ 0 — tổng số lượng / giá trị bằng tổng sổ kho (khớp R-02)."""
+    from collections import defaultdict
+    groups = defaultdict(list)
+    for r in rows:
+        groups[(r.get("item"), r.get("warehouse"))].append(r)
+    out = []
+    for grp in groups.values():
+        loose = [r for r in grp if not r.get("batch")]
+        lots = sorted([r for r in grp if r.get("batch")], key=lambda r: (str(r.get(expiry) or "9999-12-31"), r.get("batch")))
+        lq = sum(flt(r.get(qty)) for r in loose)
+        lv = sum(flt(r.get(value)) for r in loose)
+        if lq < -1e-9:
+            need = -lq
+            for r in lots:
+                q = flt(r.get(qty))
+                if q <= 1e-9 or need <= 1e-9:
+                    continue
+                take = min(q, need)
+                unit = flt(r.get(value)) / q if q else 0
+                r[qty], r[value] = q - take, flt(r.get(value)) - unit * take
+                lv += unit * take  # phần giá trị đã chuyển vào lô
+                need -= take
+            lq = -need
+        out.extend(lots)
+        if abs(lq) > 1e-9 or abs(lv) > 0.5:
+            base = dict(loose[0]) if loose else dict(grp[0], batch=None)
+            base.update({qty: lq, value: lv, "batch": None, "loose": 1})
+            out.append(base)
+    return [r for r in out if abs(flt(r.get(qty))) > 1e-9 or abs(flt(r.get(value))) > 0.5]
+
+
 def _describe(r):
     """Diễn giải thẻ kho: chứng từ cũ ghi "Transfer Request …" / "Đổi trạng thái lô" chung chung → dùng lời tiếng Việt / ghi chú cụ thể."""
     p = r.purpose or ""
@@ -129,6 +163,8 @@ def stock_movement(from_date, to_date, warehouse=None, item_group=None, by_batch
         # UX-V10-05: hết hàng mà còn giá trị (xuất âm / ghi lùi ngày tính theo đơn giá khác đơn giá nhập) → tách thành
         # "chênh lệch định giá" để tồn cuối = 0 ₫, vẫn giữ đầu + nhập − xuất + chênh lệch = cuối
         # Đầu kỳ cũng vậy, để tồn cuối kỳ trước = tồn đầu kỳ sau (AC02)
+        # UX-V13-04: giữ số theo sổ để chân bảng đối chiếu được (đầu + nhập − xuất = cuối theo sổ = báo cáo Tồn kho — giá trị)
+        r.ledger_opening_value, r.ledger_closing_value = flt(r.opening_value), flt(r.closing_value)
         gap = 0.0
         if abs(flt(r.opening_qty)) < 1e-9 and abs(flt(r.opening_value)) > 0.5:
             gap -= flt(r.opening_value)

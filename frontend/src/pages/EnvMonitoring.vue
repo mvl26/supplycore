@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import EnvChart from '../components/EnvChart.vue'
 import { fmtDateTime } from '../utils'
+import MonthInput from '../components/MonthInput.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -109,7 +110,7 @@ async function printMonth() {
           :placeholder="outNow ? 'Ví dụ: đóng cửa tủ, chuyển hàng sang tủ dự phòng, báo kỹ thuật' : ''" /></label>
         <button class="sc-btn-primary w-full mt-3" :disabled="busy || (f.temperature === '' && f.humidity === '') || (outNow && !f.action_taken.trim())" @click="save">Ghi</button>
         <div class="mt-4 pt-3 border-t border-sc-border flex items-end gap-2">
-          <label class="text-sm flex-1">Sổ theo dõi tháng<input v-model="month" type="month" class="sc-input w-full" /></label>
+          <label class="text-sm flex-1">Sổ theo dõi tháng<MonthInput v-model="month" class="block" /></label>
           <button class="sc-btn-secondary text-sm" @click="printMonth"><Icon name="printer" :size="14" /> In PF-23</button>
         </div>
       </div>

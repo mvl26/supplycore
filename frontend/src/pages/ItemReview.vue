@@ -16,6 +16,7 @@ const TABS = [
   { key: 'no_batch', label: 'Thiếu quản lý lô' },
   { key: 'no_storage', label: 'Thiếu điều kiện bảo quản' },
   { key: 'missing_legal', label: 'Thiếu thông tin pháp lý' },
+  { key: 'missing_bhyt', label: 'BHYT thiếu mã dùng chung' },
   { key: 'no_group', label: 'Thiếu nhóm hàng' },
   { key: 'dup_uoms', label: 'ĐVT trùng' },
   { key: 'dup_barcodes', label: 'Mã vạch trùng' },
@@ -50,11 +51,11 @@ function xlsx() { window.open('/api/method/supplycore.utils.item_master.review_x
     <div v-if="data" class="sc-card p-0 overflow-hidden">
       <div v-if="!rows.length" class="p-6 text-sm text-sc-text-muted">Không có vấn đề nào.</div>
       <table v-else-if="isItemTab" class="sc-table">
-        <thead><tr><th>Mã</th><th>Tên vật tư</th><th>Nhóm</th><th>Loại hàng</th><th v-if="tab === 'missing_legal'">Còn thiếu</th></tr></thead>
+        <thead><tr><th>Mã</th><th>Tên vật tư</th><th>Nhóm</th><th>Loại hàng</th><th v-if="['missing_legal', 'missing_bhyt'].includes(tab)">Còn thiếu</th></tr></thead>
         <tbody>
           <tr v-for="r in rows" :key="r.item" class="cursor-pointer hover:bg-sc-bg" @click="open(r)">
             <td class="font-mono text-xs">{{ r.item }}</td><td>{{ r.item_name }}</td><td>{{ r.item_group || '—' }}</td>
-            <td>{{ r.item_type || '—' }}</td><td v-if="tab === 'missing_legal'" class="text-sc-critical">{{ r.missing }}</td>
+            <td>{{ r.item_type || '—' }}</td><td v-if="['missing_legal', 'missing_bhyt'].includes(tab)" class="text-sc-critical">{{ r.missing }}</td>
           </tr>
         </tbody>
       </table>

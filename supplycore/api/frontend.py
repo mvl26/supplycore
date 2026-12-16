@@ -374,10 +374,13 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         LEFT JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         WHERE {' AND '.join(conds)}
         GROUP BY sle.item, sle.warehouse, sle.batch
-        HAVING qty > 0
+        HAVING ABS(qty) > 0.000001 OR ABS(value) > 0.5
         ORDER BY i.item_name, sle.warehouse, b.expiry_date ASC
-        LIMIT 500
+        LIMIT 1000
     """, params, as_dict=True)
+    # UX-V13-01: xuất không ghi lô trừ vào lô theo FEFO — tổng khớp sổ kho / R-02
+    from supplycore.utils.stock_reports import net_loose
+    rows = net_loose(rows)[:500]
     # L21/T09: đánh dấu tồn KHẢ DỤNG = đã QC Đạt và KHÔNG bị khoá. Lô chưa QC
     # (Pending/NULL), Không đạt (Rejected), Có điều kiện (Conditional) hoặc bị
     # khoá KHÔNG tính vào tồn khả dụng — frontend cộng riêng để không thổi phồng

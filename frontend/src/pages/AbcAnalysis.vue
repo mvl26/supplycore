@@ -5,7 +5,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { call, getList } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
-import { fmtNumber, fmtDate } from '../utils'
+import { fmtNumber, fmtDate, fmtPct } from '../utils'
 
 const router = useRouter()
 const route = useRoute()
@@ -127,7 +127,7 @@ const grid = computed(() => {
         </div>
       </div>
       <div v-if="r13.unclassified_ven_pct" class="sc-card p-3 text-sm bg-amber-50 text-amber-800">
-        {{ r13.unclassified_ven_pct }}% giá trị thuộc vật tư chưa phân loại VEN — đề nghị Hội đồng rà soát VEN (F10).
+        {{ fmtPct(r13.unclassified_ven_pct) }} giá trị thuộc vật tư chưa phân loại VEN — đề nghị Hội đồng rà soát VEN (F10).
       </div>
       <div class="sc-card p-4">
         <div class="text-sm font-semibold mb-1">Đường Pareto — % giá trị lũy kế theo % số mã</div>
@@ -168,7 +168,7 @@ const grid = computed(() => {
               <td class="p-2 text-sc-text-muted">{{ l.rank }}</td>
               <td><a class="text-sc-royal hover:underline cursor-pointer" @click="router.push(`/doc/SC Item/${l.item}`)">{{ l.item_name || l.item }}</a></td>
               <td class="text-right font-mono">{{ fmtNumber(l.qty) }}</td><td class="text-right font-mono">{{ fmtNumber(Math.round(l.value)) }}</td>
-              <td class="text-right font-mono">{{ l.pct }}</td><td class="text-right font-mono">{{ l.cum_pct }}</td>
+              <td class="text-right font-mono">{{ fmtPct(l.pct) }}</td><td class="text-right font-mono">{{ fmtPct(l.cum_pct) }}</td>
               <td class="pl-4"><span class="sc-badge" :class="ABC_BADGE[l.abc_class]">{{ l.abc_class }}</span></td><td>{{ l.ven_class }}</td>
             </tr>
           </tbody>
@@ -196,7 +196,7 @@ const grid = computed(() => {
               <td v-for="c in row.cells" :key="c.ven" class="w-40 h-20 rounded cursor-pointer align-middle text-center hover:ring-2 hover:ring-sc-royal"
                 :style="heat(c.pct)" :title="`${c.abc}${c.ven === 'Chưa phân loại' ? ' · chưa phân loại VEN' : c.ven}: ${c.count} mã`" @click="openCell(c)">
                 <div class="text-lg font-semibold">{{ c.count }} <span class="text-xs font-normal">mã</span></div>
-                <div class="text-xs">{{ short(c.value) }} · {{ c.pct }}%</div>
+                <div class="text-xs">{{ short(c.value) }} · {{ fmtPct(c.pct) }}</div>
               </td>
             </tr>
           </tbody>

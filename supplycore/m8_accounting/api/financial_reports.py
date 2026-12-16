@@ -26,18 +26,21 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
         SELECT sle.item, i.item_name, i.item_group, i.uom,
                sle.warehouse, sle.batch,
                SUM(sle.qty_change) AS qty,
-               AVG(CASE WHEN sle.qty_change > 0 THEN sle.valuation_rate ELSE NULL END) AS avg_rate,
-               SUM(sle.qty_change) * COALESCE(
-                   AVG(CASE WHEN sle.qty_change > 0 THEN sle.valuation_rate ELSE NULL END), 0
-               ) AS value
+               -- UX-V13-01: giá trị theo sổ (stock_value_difference) như R-02, không lấy bình quân giá nhập × SL
+               SUM(sle.stock_value_difference) AS value,
+               b.expiry_date
         FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Item` i ON i.name = sle.item
+        LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         WHERE {' AND '.join(where)}
         GROUP BY sle.item, sle.warehouse, sle.batch
-        HAVING qty > 0
-        ORDER BY i.item_name LIMIT %(lim)s
+        HAVING ABS(qty) > 0.000001 OR ABS(value) > 0.5
+        ORDER BY i.item_name, sle.warehouse, b.expiry_date
     """
-    rows = frappe.db.sql(sql, params, as_dict=True)
+    from supplycore.utils.stock_reports import net_loose
+    rows = net_loose(frappe.db.sql(sql, params, as_dict=True))[:int(limit)]
+    for r in rows:
+        r["avg_rate"] = flt(r["value"]) / flt(r["qty"]) if flt(r["qty"]) else 0
     total_qty = sum(flt(r["qty"]) for r in rows)
     total_value = sum(flt(r["value"]) for r in rows)
     fin = check_period_finalized(today(), as_of_date or today())

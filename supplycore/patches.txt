@@ -71,3 +71,4 @@ supplycore.patches.v0_7.ux09_transfer_request_approval
 supplycore.patches.v0_7.ux10_roles_table_04
 supplycore.patches.v0_7.ux11_pending_payment_requests_ktt
 supplycore.patches.v0_7.ux12_batch_status_change_approval
+supplycore.patches.v0_7.ux13_recon_rule_ktt

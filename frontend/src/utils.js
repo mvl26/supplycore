@@ -83,3 +83,9 @@ export function groupWarehouses(list) {
     out.push({ ...t, label: t.name + (t.sc_warehouse_role ? ` (${t.sc_warehouse_role})` : '') })
   return out
 }
+
+// UX-V13-05: phần trăm kiểu Việt — 74,4% (không 74.4%)
+export const fmtPct = (v, digits = 1) => (v == null || v === '' || isNaN(Number(v))) ? '—'
+  : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: digits }).format(Number(v))}%`
+// "2026-12" → "12/2026"
+export const fmtMonth = (v) => { const m = /^(\d{4})-(\d{2})/.exec(String(v || '')); return m ? `${m[2]}/${m[1]}` : (v || '') }

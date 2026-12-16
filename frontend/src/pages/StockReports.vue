@@ -63,7 +63,9 @@ function excel() {
 const totals = computed(() => {
   if (tab.value !== 'movement' || !Array.isArray(data.value)) return null
   const s = (k) => data.value.reduce((a, r) => a + (r[k] || 0), 0)
-  return { ov: s('opening_value'), iv: s('in_value'), xv: s('out_value'), cv: s('closing_value') }
+  // UX-V13-04: đối chiếu theo sổ kho; cột Tồn cuối khác số sổ đúng bằng chênh lệch định giá ở dòng đã hết hàng
+  const lo = s('ledger_opening_value'), lc = s('ledger_closing_value'), cv = s('closing_value')
+  return { ov: lo, iv: s('in_value'), xv: s('out_value'), lc, cv, gap: cv - lc }
 })
 </script>
 
@@ -130,7 +132,8 @@ const totals = computed(() => {
             <td class="text-right font-semibold">{{ fmtNumber(r.closing_qty) }}</td><td class="text-right">{{ fmtVND(r.closing_value) }}
               <div v-if="r.value_gap" class="text-xs text-amber-700" title="Hết hàng nhưng phần xuất được tính theo đơn giá khác đơn giá nhập (xuất âm hoặc chứng từ ghi lùi ngày)">
                 chênh lệch định giá {{ fmtVND(r.value_gap) }}</div></td></tr>
-          <tr v-if="totals" class="font-semibold"><td :colspan="f.by_batch ? 3 : 2">Tổng giá trị: đầu {{ fmtVND(totals.ov) }} · nhập {{ fmtVND(totals.iv) }} · xuất {{ fmtVND(totals.xv) }}</td>
+          <tr v-if="totals" class="font-semibold"><td :colspan="f.by_batch ? 3 : 2">Theo sổ kho: đầu {{ fmtVND(totals.ov) }} + nhập {{ fmtVND(totals.iv) }} − xuất {{ fmtVND(totals.xv) }} = cuối {{ fmtVND(totals.lc) }}
+              <div v-if="Math.abs(totals.gap) >= 1" class="text-xs font-normal text-amber-700">Cộng cột Tồn cuối: {{ fmtVND(totals.cv) }} — khác số sổ {{ fmtVND(totals.gap) }} là chênh lệch định giá ở các dòng đã hết hàng (cần điều chỉnh giá vốn)</div></td>
             <td colspan="9"></td><td class="text-right">{{ fmtVND(totals.cv) }}</td></tr>
         </tbody>
       </table>

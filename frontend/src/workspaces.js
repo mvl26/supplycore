@@ -21,6 +21,7 @@ export const WORKSPACES = [
     ],
     tools: [{ to: '/item-requests', label: 'Duyệt danh mục vật tư', icon: 'check', needDt: 'SC Item Request' }, 
       { to: '/item-review', label: 'Rà soát danh mục', icon: 'search', needDt: 'SC Item' },
+      { to: '/abc-analysis', label: 'Phân tích ABC-VEN (R-13/14/15)', icon: 'bar-chart', needDt: 'SC ABC Analysis' },  // UX-V13-05
       { to: '/bhyt-catalog', label: 'Xuất danh mục BHYT', icon: 'file-text', needDt: 'SC BHYT Code Config', bhyt: true },
       { to: '/warehouses', label: 'Cấu trúc kho', icon: 'warehouse', feature: 'warehouses' },
       { to: '/map-editor', label: 'Thiết kế bản đồ', icon: 'map', feature: 'map_editor' },
@@ -190,6 +191,7 @@ export const WORKSPACES = [
       { to: '/alerts', label: 'Trung tâm cảnh báo', icon: 'bell', feature: 'alerts' },
       { to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' },
       { to: '/dept-cost', label: 'Chi phí vật tư theo khoa', icon: 'bar-chart' },
+      { to: '/abc-analysis', label: 'Phân tích ABC-VEN (R-13/14/15)', icon: 'bar-chart', needDt: 'SC ABC Analysis', home: true },
     ],
     flow: [
       'Bộ quét chạy 06:00 mỗi sáng',
@@ -230,5 +232,7 @@ export function workspaceForRoute(route) {
     const m = `m${route.params.n}`
     return WORKSPACES.find(w => w.legacy.includes(m)) || null
   }
-  return WORKSPACES.find(w => w.tools.some(t => t.to === route.path)) || null
+  // UX-V13-05: màn dùng chung nhiều phân hệ → sáng phân hệ "nhà" (home: true) thay cho phân hệ đầu tiên có liên kết
+  return WORKSPACES.find(w => w.tools.some(t => t.to === route.path && t.home))
+    || WORKSPACES.find(w => w.tools.some(t => t.to === route.path)) || null
 }

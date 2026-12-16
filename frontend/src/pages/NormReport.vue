@@ -7,6 +7,7 @@ import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import LinkAutocomplete from '../components/LinkAutocomplete.vue'
 import { fmtNumber } from '../utils'
+import MonthInput from '../components/MonthInput.vue'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -29,7 +30,7 @@ onMounted(load)
     <PageHeader title="R-10 Tiêu hao thực so với định mức" icon="bar-chart"
       subtitle="Số ca và tiêu hao lấy từ dữ liệu HIS theo lượt khám (F31); định mức theo phiên bản hiệu lực trong tháng. Vượt dung sai sẽ gửi cảnh báo gộp theo tháng cho Trưởng khoa." />
     <div class="sc-card p-4 flex flex-wrap items-end gap-3">
-      <label class="text-xs">Tháng<input v-model="month" type="month" class="sc-input block mt-1" /></label>
+      <label class="text-xs">Tháng<MonthInput v-model="month" class="block mt-1" /></label>
       <label class="text-xs w-64">Khoa<LinkAutocomplete v-model="dept" link-to="SC Department" class="mt-1" /></label>
       <label class="text-sm flex items-center gap-1"><input v-model="onlyOver" type="checkbox" /> Chỉ dòng vượt định mức</label>
     </div>
