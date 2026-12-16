@@ -550,7 +550,7 @@ export const FORM_SCHEMAS = {
           { name: 'item_name', label: 'Tên', type: 'Data', readonly: true, width: '22%' },
           { name: 'current_class', label: 'Hiện tại', type: 'Data', readonly: true, width: '10%' },
           { name: 'suggested_class', label: 'Gợi ý', type: 'Data', readonly: true, width: '7%' },
-          { name: 'proposed_class', label: 'Đề xuất', type: 'Select', options: ['', 'V', 'E', 'N'], required: true, width: '9%' },
+          { name: 'proposed_class', label: 'Đề xuất', type: 'Select', options: ['', 'V', 'E', 'N'], width: '9%' },
           { name: 'safety_stock_days', label: 'Dự trữ (ngày)', type: 'Int', width: '10%' },
           { name: 'reason', label: 'Lý do', type: 'Data', width: '24%' },
         ] },

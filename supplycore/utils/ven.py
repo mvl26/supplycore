@@ -63,6 +63,9 @@ def validate_review(doc):
         seen.add(r.item)
         if doc.docstatus == 0:
             r.current_class = frappe.db.get_value("SC Item", r.item, "sc_ven_class") or UNCLASSIFIED
+        # đề xuất bắt buộc khi ghi sổ (nháp cho phép trống để "Lấy vật tư" rồi điền dần)
+        if doc.docstatus == 1 and not r.proposed_class:
+            frappe.throw(_("Dòng {0} ({1}): chưa chọn mức đề xuất V/E/N").format(r.idx, r.item))
         if cint(r.safety_stock_days) < 0:
             frappe.throw(_("{0}: số ngày dự trữ không âm").format(r.item))
     if doc.docstatus == 0 and frappe.db.has_column("SC VEN Review", "approval_status"):

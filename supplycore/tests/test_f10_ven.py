@@ -11,7 +11,9 @@ from supplycore.utils import ven
 class TestF10VEN(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.item = frappe.db.get_value("SC Item", {"disabled": 0, "is_stock_item": 1}, ["name", "item_group"], as_dict=True)
+        # bỏ qua vật tư thử của tester (TEST-UX-…, có thể thiếu nhóm hàng)
+        self.item = frappe.db.get_value("SC Item", {"disabled": 0, "is_stock_item": 1, "item_group": ["is", "set"],
+                                                    "name": ["not like", "TEST-UX%"]}, ["name", "item_group"], as_dict=True)
 
     def tearDown(self):
         frappe.set_user("Administrator")

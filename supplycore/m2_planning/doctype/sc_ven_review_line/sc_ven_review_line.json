@@ -62,8 +62,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Đề xuất",
-   "options": "\nV\nE\nN",
-   "reqd": 1
+   "options": "\nV\nE\nN"
   },
   {
    "columns": 1,

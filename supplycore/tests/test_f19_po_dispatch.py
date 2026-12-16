@@ -26,7 +26,7 @@ class TestF19PODispatch(FrappeTestCase):
         self._mail = patch("frappe.sendmail")
         self.sent = self._mail.start()
         self.wh = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
-        self.items = frappe.get_all("SC Item", filters={"disabled": 0}, pluck="name", limit=3)
+        self.items = frappe.get_all("SC Item", filters={"disabled": 0, "name": ["not like", "TEST-UX%"]}, pluck="name", limit=3)
         self.a, self.b = _supplier("A"), _supplier("B")
 
     def tearDown(self):
