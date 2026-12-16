@@ -7,6 +7,7 @@ import { useToastStore } from '../stores/toast'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import { fmtVND, fmtDateTime } from '../utils'
+import { askConfirm } from '../stores/confirm'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -66,6 +67,10 @@ async function run(fn, okMsg) {
   } finally { busy.value = false }
 }
 const submitForApproval = () => run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
+async function withdraw() {
+  if (!await askConfirm({ title: 'Rút lại để sửa?', message: 'Chứng từ về Nháp; các lượt duyệt đã có không còn hiệu lực, sửa xong phải trình duyệt lại từ bậc 1.', confirmText: 'Rút lại' })) return
+  return run(() => api.withdraw(props.doctype, props.name), 'Đã rút lại — chứng từ về Nháp')
+}
 function confirmDialog() {
   if (dialog.value === 'return') {
     if (!comment.value.trim()) { toast.error('Nhập lý do trả về'); return }
@@ -92,6 +97,10 @@ const lastLogs = computed(() => {
       <div class="acts">
         <button v-if="info.can_submit_for_approval" class="sc-btn-primary text-sm" :disabled="busy" @click="submitForApproval">
           <Icon name="send" :size="14" /> {{ info.status === 'Từ chối' ? 'Trình lại' : 'Trình duyệt' }}
+        </button>
+        <!-- UX-V15-02: người lập rút lại để sửa (khóa nội dung khi đang duyệt) -->
+        <button v-if="info.can_withdraw && !info.can_approve" class="sc-btn-secondary text-sm" :disabled="busy" @click="withdraw">
+          <Icon name="rotate-cw" :size="14" /> Rút lại để sửa
         </button>
         <!-- UX-V10-01: đã duyệt nhưng chưa ghi sổ được → trả về người lập sửa hoặc xóa -->
         <button v-if="info.can_return" class="sc-btn-secondary text-sm danger" :disabled="busy" @click="dialog = 'return'">

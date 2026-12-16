@@ -329,7 +329,13 @@ def post_stock(doc):
                                 voucher_type=VOUCHER, voucher_no=doc.name, voucher_detail_no=f"{doc.name}-{i}", batch=batch,
                                 posting_date=pd, posting_time=get_datetime(doc.consumed_on).strftime("%H:%M:%S") if pd == getdate(doc.consumed_on) else None,
                                 remarks=f"HIS {doc.his_source} lượt {doc.encounter_id}")
-    doc.db_set({"unit_cost": rate, "status": DONE})
+    doc.db_set({"unit_cost": rate, "status": DONE, "batch_summary": batch_summary(picks)})
+
+
+def batch_summary(picks):
+    """UX-V15-04: ghi rõ lô đã trừ (FEFO có thể nhiều lô); phần không lô = tồn nhập trước khi quản lý lô."""
+    return "; ".join(f"{b} × {flt(q):g}" if b else _("Không lô (tồn nhập trước khi quản lý lô) × {0:g}").format(flt(q))
+                     for b, q in picks) or None
 
 
 def reverse_stock(doc):

@@ -271,18 +271,16 @@ export const DT = {
     ],
     listFields: ['name', 'department_name', 'department_code', 'department_type', 'disabled'],
   },
+  // UX-V15-03 (F31-BR01): danh mục chỉ đọc, không hiện họ tên / ngày sinh / số thẻ — người bệnh do HIS quản lý
   'SC Patient': {
-    module: 'm0', label: 'Bệnh nhân', icon: 'heart-pulse',
+    module: 'm0', label: 'Bệnh nhân (mã từ HIS)', icon: 'heart-pulse', readonly: true,
     listColumns: [
       { key: 'name', label: 'Mã BN', mono: true },
-      { key: 'patient_name', label: 'Họ tên' },
-      { key: 'gender', label: 'Giới' },
-      { key: 'bhyt_card_no', label: 'Thẻ BHYT', mono: true },
       { key: 'bhyt_type', label: 'Loại BHYT' },
+      { key: 'bhyt_payment_rate', label: 'Tỷ lệ BHYT' },
       { key: 'current_department', label: 'Khoa' },
     ],
-    listFields: ['name', 'patient_name', 'gender', 'dob', 'bhyt_card_no',
-                  'bhyt_type', 'bhyt_payment_rate', 'current_department', 'disabled'],
+    listFields: ['name', 'bhyt_type', 'bhyt_payment_rate', 'current_department', 'disabled'],
   },
   'SC BHYT Code Config': {
     module: 'm0', label: 'Mã BHYT', icon: 'tag',
@@ -1102,7 +1100,7 @@ DT['SC Consumption Norm'] = {
 
 // F31 — Tiêu hao theo lượt khám từ HIS (không lưu thông tin cá nhân)
 DT['SC Consumption Record'] = {
-  module: 'm7', label: 'Tiêu hao từ HIS', icon: 'list',
+  module: 'm7', label: 'Tiêu hao từ HIS', icon: 'list', readonly: true,  // UX-V15-06: bản ghi do API / hàng chờ HIS tạo
   listColumns: [
     { key: 'name', label: 'Mã', mono: true }, { key: 'consumed_on', label: 'Thời điểm', type: 'date' },
     { key: 'encounter_id', label: 'Mã lượt KCB', mono: true }, { key: 'item', label: 'Vật tư' },

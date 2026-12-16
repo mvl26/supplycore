@@ -45,16 +45,41 @@ def make_amendment(framework_contract, amendment_type, amendment_no, reason):
     return d.name
 
 
+def _line_rows(fc, amendment_type):
+    """Dòng hợp đồng kèm giá trị cũ theo loại phụ lục — người dùng chỉ nhập giá trị mới (UX-V15-01)."""
+    field = LINE_TYPES.get(amendment_type)
+    if not field:
+        return []
+    out = []
+    for r in fc.items:
+        if amendment_type == "Tùy chọn mua thêm":
+            base = flt(r.original_qty) or flt(r.contract_qty)
+            old = flt(r.option_activated_qty)
+            if not flt(r.option_pct):
+                continue
+        else:
+            old = flt(r.unit_price) if field in ("Đơn giá", "Thay hàng") else flt(r.contract_qty)
+        out.append({"fc_item": r.name, "item_code": r.item_code, "field_changed": field, "old_value": old, "new_value": None})
+    return out
+
+
+@frappe.whitelist()
+def preview_lines(framework_contract=None, amendment_type=None):
+    """UX-V15-01: chọn hợp đồng + loại trên form mới → điền sẵn lưới dòng (chưa lưu)."""
+    if not (framework_contract and amendment_type in LINE_TYPES):
+        return {"lines": []}
+    fc = frappe.get_doc("Framework Contract", framework_contract)
+    fc.check_permission("read")
+    return {"lines": _line_rows(fc, amendment_type)}
+
+
 def load_lines(doc):
     """(1) Điền các dòng hợp đồng theo loại phụ lục."""
     fc = frappe.get_doc("Framework Contract", doc.framework_contract)
-    field = LINE_TYPES.get(doc.amendment_type)
-    if not field:
+    doc.set("lines", _line_rows(fc, doc.amendment_type))
+    if not doc.lines:
         return 0
-    doc.set("lines", [])
-    for r in fc.items:
-        doc.append("lines", {"fc_item": r.name, "item_code": r.item_code, "field_changed": field,
-                             "old_value": r.unit_price if field in ("Đơn giá", "Thay hàng") else r.contract_qty if field == "Số lượng" else 0})
+    doc.flags.skip_lines_check = True
     doc.save()
     return len(doc.lines)
 
@@ -66,7 +91,8 @@ def validate(doc):
     if fc.status == "Liquidated":
         frappe.throw(_("Hợp đồng đã thanh lý"))
     if fc.contract_date and getdate(doc.effective_date) < getdate(fc.contract_date):  # BR02
-        frappe.throw(_("Ngày hiệu lực phụ lục phải từ ngày ký hợp đồng ({0})").format(fc.contract_date), title=_("F16-BR02"))
+        frappe.throw(_("Ngày hiệu lực phụ lục phải từ ngày ký hợp đồng ({0})").format(getdate(fc.contract_date).strftime("%d/%m/%Y")),
+                     title=_("Ngày hiệu lực"))
     rows = {r.name: r for r in fc.items}
     t = doc.amendment_type
     if t == "Gia hạn":
@@ -75,15 +101,22 @@ def validate(doc):
         if getdate(fc.valid_to) < getdate(today()):  # E4
             frappe.msgprint(_("Hợp đồng đã hết hạn từ {0} — gia hạn khi chưa thanh lý").format(fc.valid_to), indicator="orange", alert=True)
     if t in LINE_TYPES:
+        if doc.docstatus == 1 and not doc.flags.sc_final_check:  # ghi sổ: bỏ dòng không đổi rồi kiểm đủ
+            return final_check(doc)
         if not doc.lines and doc.flags.skip_lines_check:
             return
         if not doc.lines:
-            frappe.throw(_("Nhập các dòng thay đổi (bấm \"Lấy dòng hợp đồng\")"))
+            frappe.throw(_("Chưa có dòng hợp đồng — chọn hợp đồng và loại phụ lục để điền sẵn các dòng"))
         for l in doc.lines:
             r = rows.get(l.fc_item) or next((x for x in fc.items if x.item_code == l.item_code), None)
             if not r:
                 frappe.throw(_("Dòng {0}: không thuộc hợp đồng {1}").format(l.idx, fc.name))
             l.fc_item, l.item_code, l.field_changed = r.name, r.item_code, LINE_TYPES[t]
+            # UX-V15-01: nháp được lưu khi chưa nhập hết giá trị mới — dòng để trống kiểm khi trình duyệt / ghi sổ
+            if not doc.flags.sc_final_check and not flt(l.new_value) and not l.new_item:
+                l.old_value = flt(r.option_activated_qty) if t == "Tùy chọn mua thêm" else \
+                    flt(r.unit_price) if t in ("Đổi giá", "Thay hàng") else flt(r.contract_qty)
+                continue
             _validate_line(doc, fc, r, l)
     if doc.docstatus == 0:
         doc.status = {"Chờ duyệt": "Chờ duyệt"}.get(doc.get("approval_status"), "Nháp")
@@ -137,7 +170,32 @@ def _open_pos(fc_name, fc_items):
           AND IFNULL(po.status, '') NOT IN ('Closed', 'Completed', 'Cancelled')""", {"r": tuple(fc_items)}, pluck=True)
 
 
+def final_check(doc):
+    """UX-V15-01: trước khi trình duyệt / ghi sổ — bỏ dòng không đổi, mọi dòng còn lại phải hợp lệ."""
+    t = doc.amendment_type
+    if t not in LINE_TYPES:
+        return
+    keep = [l for l in doc.lines if (flt(l.new_value) and flt(l.new_value) != flt(l.old_value)) or
+            (t == "Thay hàng" and l.new_item)]
+    if not keep:
+        frappe.throw(_("Chưa có dòng nào thay đổi — nhập giá trị mới ở cột \"Mới\""), title=_("Thiếu dòng thay đổi"))
+    if len(keep) != len(doc.lines):
+        doc.set("lines", keep)
+        for i, l in enumerate(doc.lines, 1):
+            l.idx = i
+    doc.flags.sc_final_check = True
+    validate(doc)
+
+
+def before_approval_start(doc):
+    final_check(doc)
+    doc.db_update()
+    doc.update_children()
+
+
 def before_submit(doc):
+    if not doc.flags.sc_final_check:
+        final_check(doc)
     if doc.amendment_type == "Thanh lý":
         _liquidation_figures(doc)
 

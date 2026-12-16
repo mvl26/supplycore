@@ -351,14 +351,14 @@ function loadIntoGrid() {
             <Icon name="upload" :size="13" /> Export
           </button>
         </template>
-        <button @click="newRow" type="button" class="sc-btn-secondary text-xs">
+        <button v-if="!schema.noAdd" @click="newRow" type="button" class="sc-btn-secondary text-xs">
           + Thêm dòng
         </button>
       </div>
     </div>
 
     <div v-if="rows.length === 0" class="border border-dashed border-sc-border rounded-md p-6 text-center text-sm text-sc-text-muted">
-      Chưa có dòng nào — click "+ Thêm dòng" để bắt đầu
+      {{ schema.noAdd ? (schema.emptyText || 'Chưa có dòng — chọn chứng từ nguồn để hệ thống điền sẵn') : 'Chưa có dòng nào — click "+ Thêm dòng" để bắt đầu' }}
     </div>
 
     <div v-else class="overflow-x-auto">

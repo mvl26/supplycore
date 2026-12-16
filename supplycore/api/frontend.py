@@ -72,7 +72,7 @@ def list_docs(doctype, fields=None, filters=None, order_by=None, limit=20, start
 
 
 @frappe.whitelist()
-def search_framework_contract(q=None, limit=20):
+def search_framework_contract(q=None, limit=20, filters=None):
     """L11: tìm HĐ khung theo mã HĐ, số HĐ, mã NCC, tên NCC, và MÃ/TÊN VẬT TƯ
     trong danh mục (child) — điều mà or_filters đơn giản không làm được."""
     if not frappe.has_permission("Framework Contract", "read"):
@@ -80,9 +80,17 @@ def search_framework_contract(q=None, limit=20):
     q = (q or "").strip()
     params = {"lim": int(limit or 20)}
     cond = ""
+    # UX-V15-06: lọc của ô chọn (vd phụ lục chỉ chọn hợp đồng đã ký, đang hiệu lực) — chỉ nhận trường an toàn, phép "="
+    if isinstance(filters, str):
+        filters = json.loads(filters or "[]")
+    extra = []
+    for i, f in enumerate(filters or []):
+        if isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] in ("docstatus", "status", "supplier") and f[1] == "=":
+            params[f"f{i}"] = f[2]
+            extra.append(f"fc.`{f[0]}` = %(f{i})s")
     if q:
         params["like"] = f"%{q}%"
-        cond = """WHERE fc.name LIKE %(like)s
+        cond = """WHERE (fc.name LIKE %(like)s
                   OR fc.supplier LIKE %(like)s
                   OR fc.supplier_name LIKE %(like)s
                   OR fc.contract_number LIKE %(like)s
@@ -90,7 +98,9 @@ def search_framework_contract(q=None, limit=20):
                      SELECT 1 FROM `tabFC Item` fci
                      WHERE fci.parent = fc.name
                        AND (fci.item_code LIKE %(like)s OR fci.item_name LIKE %(like)s)
-                  )"""
+                  ))"""
+    if extra:
+        cond = (cond + " AND " if cond else "WHERE ") + " AND ".join(extra)
     return frappe.db.sql(f"""
         SELECT fc.name, fc.contract_number, fc.supplier_name
         FROM `tabFramework Contract` fc
@@ -764,6 +774,7 @@ def save_doc(doctype, name, fields):
         if k not in ("name", "doctype", "owner", "creation", "modified", "modified_by",
                      "docstatus", "idx", "parent", "parentfield", "parenttype"):
             doc.set(k, v)
+    doc.flags.sc_ui_edit = True  # UX-V15-02: sửa qua form — khóa nội dung chứng từ đã trình duyệt
     doc.save()
     return doc.as_dict()
 

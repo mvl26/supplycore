@@ -1,4 +1,5 @@
 <script setup>
+import { doctypeLabel } from '../i18n'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { call } from '../api'
@@ -113,14 +114,14 @@ const missingLabel = {
 </script>
 
 <template>
-  <PageHeader title="Truy xuất lô — UC-29" icon="file-search" code="M10"
+  <PageHeader title="Truy xuất lô" icon="file-search"
     subtitle="Tra cứu vòng đời 1 lô vật tư: nguồn gốc → di chuyển → cấp phát → tồn hiện tại" />
 
   <!-- Lookup form -->
   <div class="sc-card p-4 mb-4">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
-        <label class="text-xs text-sc-text-muted block mb-1">Mã lô (Batch No)</label>
+        <label class="text-xs text-sc-text-muted block mb-1">Mã lô</label>
         <div class="flex gap-2">
           <input v-model="batchInput" @keyup.enter="lookup"
             class="sc-input font-mono" placeholder="VD: GLU500-202503-001" />
@@ -347,7 +348,7 @@ const missingLabel = {
               :class="m.is_cancelled ? 'opacity-50 line-through' : ''">
               <td class="text-xs">
                 {{ fmtDate(m.posting_date) }}
-                <div class="text-sc-text-muted">{{ m.posting_time }}</div>
+                <div class="text-sc-text-muted">{{ String(m.posting_time || '').split('.')[0] }}</div>
               </td>
               <td>{{ m.warehouse }}</td>
               <td class="text-xs font-mono">{{ m.bin_location || '—' }}</td>
@@ -361,7 +362,7 @@ const missingLabel = {
                   @click="voucherLink(m.voucher_type, m.voucher_no)">
                   {{ m.voucher_no }}
                 </span>
-                <div class="text-sc-text-muted">{{ m.voucher_type?.replace('SC ', '') }}</div>
+                <div class="text-sc-text-muted">{{ doctypeLabel(m.voucher_type) }}</div>
               </td>
               <td class="text-xs text-sc-text-muted">{{ m.remarks || '' }}</td>
             </tr>

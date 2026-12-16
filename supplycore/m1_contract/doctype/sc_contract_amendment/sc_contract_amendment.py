@@ -10,6 +10,10 @@ class SCContractAmendment(Document):
         from supplycore.utils.contract_amendment import validate
         validate(self)
 
+    def before_approval_start(self):
+        from supplycore.utils.contract_amendment import before_approval_start
+        before_approval_start(self)
+
     def before_submit(self):
         from supplycore.utils.contract_amendment import before_submit
         before_submit(self)

@@ -202,7 +202,7 @@ async function onCreateNewLink(payload) {
   const NAME_FIELD = {
     'SC Item Group': 'group_name', 'SC UOM': 'uom_name', 'SC Supplier': 'supplier_name',
     'SC Warehouse': 'warehouse_name', 'SC Department': 'department_name',
-    'SC Item': 'item_name', 'SC Patient': 'patient_name',
+    'SC Item': 'item_name',
     'SC GL Account': 'account_name',
   }
   if (searchText && NAME_FIELD[field.linkTo]) {
@@ -397,8 +397,8 @@ const statusBadge = computed(() => {
 const auth = useAuthStore()
 function lockedForReviewer(d) {
   // UX-W04: đã duyệt chờ ghi sổ cũng khóa với người không phải người lập (server chặn sửa/xóa như khi chờ duyệt)
+  // UX-V15-02: người lập cũng khóa — muốn sửa thì "Rút lại để sửa" ở khối Phê duyệt
   return !!d && APPROVAL_DOCTYPES.includes(doctype.value) && ['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)
-    && d.owner !== auth.user?.name
 }
 function isApprovalLocked(d) {
   if (!d) return false
@@ -646,7 +646,10 @@ const fieldGroups = computed(() => {
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
-    'naming_series', 'min_members_required', 'council_replaced_by'])
+    'naming_series', 'min_members_required', 'council_replaced_by',
+    // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
+    'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
+  if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }
   for (const [k, v] of Object.entries(doc.value)) {
     if (skip.has(k)) continue
     if (Array.isArray(v)) items.push({ key: k, value: v })

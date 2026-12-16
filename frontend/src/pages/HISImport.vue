@@ -58,14 +58,14 @@ function openTR() {
 <template>
   <div>
     <PageHeader title="Nhập phiếu chuyển kho HIS" icon="file-text"
-      code="M6 · UC-18B" subtitle="Đọc tự động phiếu xuất điều chuyển HIS (PDF) → phiếu nháp để sửa" />
+      subtitle="Đọc tự động phiếu xuất điều chuyển HIS (PDF) → phiếu nháp để sửa" />
 
     <div class="sc-card p-5 mb-5 max-w-2xl">
       <p class="text-[13px] text-sc-text-soft mb-4">
         Chọn file <span class="font-medium">PDF</span> phiếu "PHIẾU XUẤT ĐIỀU CHUYỂN" từ HIS.
         Hệ thống nhận diện nội dung, đối chiếu vật tư (theo Mã HIS) và kho, rồi
         <span class="font-medium">luôn tạo một phiếu chuyển kho dạng nháp</span> để bạn
-        đối chiếu với bản gốc, sửa nếu cần, rồi submit tay.
+        đối chiếu với bản gốc, sửa nếu cần, rồi bấm Ghi sổ.
       </p>
 
       <div class="mb-4 text-[12px] text-sc-text-muted">

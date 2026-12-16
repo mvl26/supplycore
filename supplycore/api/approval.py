@@ -48,6 +48,15 @@ def reject(doctype, name, comment=None):
 
 
 @frappe.whitelist(methods=["POST"])
+def withdraw(doctype, name):
+    """UX-V15-02: người lập rút lại để sửa."""
+    doc = _doc(doctype, name)
+    doc.flags.in_approval = True
+    eng.withdraw(doc)
+    return eng.summary(frappe.get_doc(doctype, name))
+
+
+@frappe.whitelist(methods=["POST"])
 def return_to_owner(doctype, name, comment=None):
     """UX-V10-01: trả về người lập chứng từ đã duyệt nhưng chưa ghi sổ được."""
     doc = _doc(doctype, name)

@@ -520,6 +520,12 @@ def on_validate(doc, method=None):
         return
     _guard_reviewer_edit(doc)
     before = doc.get_doc_before_save()
+    # UX-V15-02: đã trình duyệt thì khóa nội dung khi sửa qua form — kể cả người lập. Muốn sửa: "Rút lại để sửa"
+    # (về Nháp, trình lại từ bậc 1). Bậc đã duyệt không còn giá trị cho nội dung mới.
+    if doc.flags.get("sc_ui_edit") and before and _content_changed(before, doc):
+        frappe.throw(_("{0} {1} đang {2} — nội dung đã khóa. Bấm \"Rút lại để sửa\" rồi trình duyệt lại từ bậc 1.")
+                     .format(doc_label(doc.doctype), doc.name, (doc.approval_status or "").lower()),
+                     title=_("Đã trình duyệt"))
     if not before or _fingerprint(before) == _fingerprint(doc):
         return
     rule, steps = _plan(doc)
@@ -536,6 +542,37 @@ def on_validate(doc, method=None):
     _sync_legacy(doc, persist=False)
 
 
+_APPROVAL_FIELDS = {"approval_status", "current_step", "approval_rule", "approval_steps", "step_started_at", "approval_log",
+                    "approval_stage", "manager_approved_by", "manager_approved_at", "manager_comment", "executive_approved_by",
+                    "executive_approved_at", "executive_comment", "rejection_reason", "modified", "modified_by"}
+
+
+def _content_changed(before, doc) -> bool:
+    from frappe.core.doctype.version.version import get_diff
+    diff = get_diff(before, doc, for_child=False) if before else None
+    if not diff:
+        return False
+    if any(f not in _APPROVAL_FIELDS for f, _o, _n in diff.get("changed") or []):
+        return True
+    ignored = lambda rows: [r for r in rows or [] if r[0] not in _APPROVAL_FIELDS]
+    return bool(ignored(diff.get("added")) or ignored(diff.get("removed"))
+                or [r for r in diff.get("row_changed") or [] if r[0] not in _APPROVAL_FIELDS])
+
+
+def withdraw(doc):
+    """UX-V15-02: người lập rút chứng từ đang chờ duyệt / đã duyệt chưa ghi sổ về Nháp để sửa; các lượt duyệt cũ hết hiệu lực."""
+    user = frappe.session.user
+    if doc.docstatus != 0 or (doc.get("approval_status") or DRAFT) not in (PENDING, APPROVED):
+        frappe.throw(_("Chỉ rút lại chứng từ đang chờ duyệt hoặc đã duyệt chưa ghi sổ"))
+    if user != doc.owner and "System Manager" not in frappe.get_roles(user):
+        frappe.throw(_("Chỉ người lập được rút lại chứng từ"), frappe.PermissionError)
+    _log(doc, LOG_RESET, _("Người lập rút lại để sửa — các lượt duyệt trước không còn hiệu lực, trình lại từ bậc 1"),
+         step=current_step(doc) or {})
+    _set(doc, {"approval_status": DRAFT, "current_step": 0, "step_started_at": None})
+    _sync_legacy(doc)
+    return DRAFT
+
+
 def _guard_reviewer_edit(doc):
     """UX-P03: chứng từ đã trình — chỉ người lập sửa (sửa thì trình lại từ bậc 1). Người duyệt không sửa / xóa hộ.
     Chỉ áp cho thao tác qua giao diện (có request); script, seed, test và hành động duyệt (in_approval) không bị chặn."""
@@ -548,6 +585,10 @@ def _guard_reviewer_edit(doc):
 def on_trash(doc, method=None):
     if doc.docstatus == 0 and doc.get("approval_status") in (PENDING, APPROVED):
         _guard_reviewer_edit(doc)
+        # UX-V15-02: qua giao diện, người lập cũng phải rút lại trước khi xóa (giữ lịch sử duyệt đang chạy)
+        if getattr(frappe.local, "request", None) and not doc.flags.in_approval:
+            frappe.throw(_("{0} {1} đang trong quy trình duyệt — bấm \"Rút lại để sửa\" trước khi xóa.")
+                         .format(doc_label(doc.doctype), doc.name), title=_("Đã trình duyệt"))
 
 
 def on_update(doc, method=None):
@@ -723,8 +764,10 @@ def summary(doc, user=None) -> dict:
     can_return = (status == APPROVED and doc.docstatus == 0 and not c.get("post_submit")
                   and (user == doc.owner or user == "Administrator" or _approved_by(doc, user)
                        or "System Manager" in frappe.get_roles(user)))
+    can_withdraw = (status in (PENDING, APPROVED) and doc.docstatus == 0 and not c.get("post_submit")
+                    and (user == doc.owner or "System Manager" in frappe.get_roles(user)))
     return {
-        "warnings": approval_warnings(doc), "can_return": bool(can_return),
+        "warnings": approval_warnings(doc), "can_return": bool(can_return), "can_withdraw": bool(can_withdraw),
         "enabled": True, "label": c.get("label"), "status": status, "current_step": cint(doc.get("current_step")),
         "rule": doc.get("approval_rule"), "steps": steps, "post_submit": bool(c.get("post_submit")),
         "auto_submit": bool(c.get("auto_submit")), "step_started_at": doc.get("step_started_at"),

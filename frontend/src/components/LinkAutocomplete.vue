@@ -103,7 +103,8 @@ async function doSearch(q) {
   try {
     // L11: HĐ khung tìm theo mã/số HĐ, mã/tên NCC, mã/tên vật tư (child) — endpoint riêng
     if (props.linkTo === 'Framework Contract') {
-      const rows = await call('supplycore.api.frontend.search_framework_contract', { q: q || '', limit: 20 })
+      const rows = await call('supplycore.api.frontend.search_framework_contract', { q: q || '', limit: 20,
+        filters: (props.extraFilters || []).filter(f => Array.isArray(f) && f.length >= 3) })
       if (my !== _seq) return
       results.value = rows || []
       return
@@ -115,7 +116,7 @@ async function doSearch(q) {
       : []
     const fields = props.linkTo === 'SC Item' ? ['name', 'item_name', 'registration_status']
                   : props.linkTo === 'SC Supplier' ? ['name', 'supplier_name']
-                  : props.linkTo === 'SC Patient' ? ['name', 'patient_name']
+                  : props.linkTo === 'SC Patient' ? ['name']
                   : props.linkTo === 'User' ? ['name', 'full_name']
                   : props.linkTo === 'SC Batch' ? ['name', 'item', 'expiry_date']
                   : props.linkTo === 'Framework Contract' ? ['name', 'contract_number', 'supplier_name']

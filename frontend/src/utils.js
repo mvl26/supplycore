@@ -92,7 +92,7 @@ export const fmtMonth = (v) => { const m = /^(\d{4})-(\d{2})/.exec(String(v || '
 
 // L03/T05: tên hiển thị của bản ghi liên kết theo doctype (ô chọn và chế độ xem chứng từ — UX-V14-09)
 export const LINK_NAME_FIELD = {
-  'SC Item': 'item_name', 'SC Supplier': 'supplier_name', 'SC Patient': 'patient_name',
+  'SC Item': 'item_name', 'SC Supplier': 'supplier_name', 
   'User': 'full_name', 'SC Warehouse': 'warehouse_name', 'SC Department': 'department_name',
   'SC Item Group': 'group_name', 'SC UOM': 'uom_name',
   'Framework Contract': 'contract_number',

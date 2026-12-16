@@ -238,11 +238,14 @@ async function runOnChange(name, value) {
   for (const sec of (schema.value?.sections || [])) for (const x of sec.fields) if (x.name === name) f = x
   if (!f?.onChange || !value || doc.value.docstatus) return
   try {
-    const res = await call(f.onChange.method, { [f.onChange.arg || name]: value })
+    // onChange.args: lấy nhiều trường của phiếu (vd hợp đồng + loại phụ lục); replace: thay cả bảng đã có
+    const args = f.onChange.args ? Object.fromEntries(f.onChange.args.map(k => [k, k === name ? value : doc.value[k]]))
+      : { [f.onChange.arg || name]: value }
+    const res = await call(f.onChange.method, args)
     if (!res || doc.value[name] !== value) return
     const patch = {}
     for (const [k, v] of Object.entries(res)) {
-      if (Array.isArray(v)) { if (!(doc.value[k] || []).length) patch[k] = v }
+      if (Array.isArray(v)) { if (f.onChange.replace || !(doc.value[k] || []).length) patch[k] = v }
       else patch[k] = v
     }
     if (Object.keys(patch).length) emit('update:modelValue', { ...doc.value, ...patch })

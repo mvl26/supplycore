@@ -464,6 +464,7 @@ export const approval = {
   submit: (doctype, name) => call('supplycore.api.approval.submit_for_approval', { doctype, name }),
   approve: (doctype, name, comment) => call('supplycore.api.approval.approve', { doctype, name, comment }),
   reject: (doctype, name, comment) => call('supplycore.api.approval.reject', { doctype, name, comment }),
+  withdraw: (doctype, name) => call('supplycore.api.approval.withdraw', { doctype, name }),
   returnToOwner: (doctype, name, comment) => call('supplycore.api.approval.return_to_owner', { doctype, name, comment }),
   myPending: (params = {}) => call('supplycore.api.approval.my_pending', params),
   myPendingCount: () => call('supplycore.api.approval.my_pending_count'),

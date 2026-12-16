@@ -401,6 +401,7 @@ export const FORM_SCHEMAS = {
         { name: 'his_item_code', label: 'Mã vật tư HIS', type: 'Data', readonly: true },
         { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item' },
         { name: 'batch_no', label: 'Lô (trống = FEFO)', type: 'Link', linkTo: 'SC Batch' },
+        { name: 'batch_summary', label: 'Lô đã trừ (FEFO)', type: 'Small Text', readonly: true },  // UX-V15-04
         { name: 'qty', label: 'Số lượng', type: 'Float', required: true },
         { name: 'bhyt_paid', label: 'BHYT thanh toán', type: 'Check' },
         { name: 'bhyt_amount', label: 'Số tiền BHYT', type: 'Currency' },
@@ -869,16 +870,11 @@ export const FORM_SCHEMAS = {
   },
   'SC Patient': {
     sections: [
+      // UX-V15-03 (F31-BR01): không nhập / hiện họ tên, ngày sinh, điện thoại, địa chỉ, số thẻ BHYT
       { title: 'Thông tin BN', fields: [
         { name: 'patient_id', label: 'Mã BN', type: 'Data', required: true },
-        { name: 'patient_name', label: 'Họ tên', type: 'Data', required: true },
-        { name: 'gender', label: 'Giới tính', type: 'Select', options: ['Nam', 'Nữ', 'Khác'] },
-        { name: 'dob', label: 'Ngày sinh', type: 'Date' },
-        { name: 'phone', label: 'Điện thoại', type: 'Data' },
-        { name: 'address', label: 'Địa chỉ', type: 'Small Text' },
       ]},
       { title: 'BHYT', fields: [
-        { name: 'bhyt_card_no', label: 'Số thẻ BHYT', type: 'Data' },
         { name: 'bhyt_type', label: 'Loại BHYT', type: 'Select',
           options: ['Đúng tuyến', 'Trái tuyến', 'Không có BHYT'] },
         { name: 'bhyt_payment_rate', label: 'Tỷ lệ BHYT (%)', type: 'Percent', default: 80 },
@@ -1354,10 +1350,14 @@ export const FORM_SCHEMAS = {
   'SC Contract Amendment': {
     sections: [
       { title: 'Phụ lục', fields: [
-        { name: 'framework_contract', label: 'Hợp đồng', type: 'Link', linkTo: 'Framework Contract', required: true },
+        // UX-V15-01: chọn hợp đồng (đã ký) + loại → lưới điền sẵn dòng hợp đồng với giá trị cũ; chỉ nhập giá trị mới
+        { name: 'framework_contract', label: 'Hợp đồng', type: 'Link', linkTo: 'Framework Contract', required: true,
+          filters: { docstatus: 1, status: 'Active' },
+          onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'amendment_no', label: 'Số phụ lục', type: 'Data', required: true },
         { name: 'amendment_type', label: 'Loại phụ lục', type: 'Select', required: true,
-          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thanh lý', 'Khác'] },
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thanh lý', 'Khác'],
+          onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'effective_date', label: 'Hiệu lực từ', type: 'Date', required: true, default: 'today' },
         { name: 'new_end_date', label: 'Ngày hết hạn mới (gia hạn)', type: 'Date' },
         { name: 'apply_to_undelivered', label: 'Áp dụng giá mới cho hàng chưa giao', type: 'Check' },
@@ -1376,14 +1376,16 @@ export const FORM_SCHEMAS = {
       ]},
     ],
     tables: [
-      { field: 'lines', label: 'Dòng thay đổi',
+      { field: 'lines', label: 'Dòng thay đổi (để trống cột Mới = không đổi)', noAdd: true,
+        emptyText: 'Chọn hợp đồng và loại phụ lục — các dòng hợp đồng sẽ được điền sẵn',
+        dependsOn: "eval:['Đổi giá','Đổi số lượng','Tùy chọn mua thêm','Thay hàng'].includes(doc.amendment_type)",
         columns: [
-          { name: 'item_code', label: 'Vật tư', type: 'Data', readonly: true, width: '22%' },
+          { name: 'item_code', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', readonly: true, width: '30%' },
           { name: 'field_changed', label: 'Nội dung', type: 'Data', readonly: true, width: '14%' },
-          { name: 'old_value', label: 'Cũ', type: 'Float', readonly: true, width: '14%' },
-          { name: 'new_value', label: 'Mới', type: 'Float', width: '16%' },
-          { name: 'new_item', label: 'Vật tư thay thế', type: 'Link', linkTo: 'SC Item', width: '22%' },
-          { name: 'fc_item', label: 'Dòng HĐ', type: 'Data', readonly: true, width: '12%' },
+          { name: 'old_value', label: 'Hiện tại', type: 'Float', readonly: true, width: '14%' },
+          { name: 'new_value', label: 'Mới (đơn giá / SL / SL mua thêm)', type: 'Float', width: '20%' },
+          { name: 'new_item', label: 'Vật tư thay thế', type: 'Link', linkTo: 'SC Item', width: '22%', noCreate: true,
+            showWhen: (d) => d.amendment_type === 'Thay hàng' },
         ] },
     ],
   },
@@ -2365,14 +2367,6 @@ export const QUICK_CREATE = {
     prefillField: 'warehouse_name',
     fields: [
       { name: 'warehouse_name', label: 'Tên kho', type: 'Data', required: true },
-    ],
-  },
-  'SC Patient': {
-    title: 'Tạo nhanh Bệnh nhân',
-    prefillField: 'patient_name',
-    fields: [
-      { name: 'patient_id', label: 'Mã BN', type: 'Data', required: true },
-      { name: 'patient_name', label: 'Họ tên', type: 'Data', required: true },
     ],
   },
   'SC Department': {

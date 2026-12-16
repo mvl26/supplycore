@@ -1,6 +1,8 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
+import { call } from '../api'
 import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, fmtPct } from '../utils'
 
 const props = defineProps({
@@ -8,6 +10,21 @@ const props = defineProps({
 })
 
 const items = computed(() => Array.isArray(props.doc.items) ? props.doc.items : [])
+const router = useRouter()
+
+// UX-V15-05: phụ lục của hợp đồng (mọi trạng thái) và lịch sử giá theo phụ lục
+const amendments = ref([])
+watch(() => props.doc?.name, async (n) => {
+  amendments.value = []
+  if (!n) return
+  try {
+    amendments.value = await call('frappe.client.get_list', { doctype: 'SC Contract Amendment',
+      fields: ['name', 'amendment_no', 'amendment_type', 'effective_date', 'status', 'approval_status', 'docstatus'],
+      filters: { framework_contract: n }, order_by: 'creation desc', limit_page_length: 100 }) || []
+  } catch (e) { amendments.value = [] }
+}, { immediate: true })
+const rateHistory = computed(() => Array.isArray(props.doc.rate_history) ? props.doc.rate_history : [])
+const amendStatus = (a) => a.docstatus === 1 ? 'Đã hiệu lực' : a.docstatus === 2 ? 'Đã hủy' : (a.approval_status || 'Nháp')
 
 const totals = computed(() => {
   const t = { contract_qty: 0, ordered_qty: 0, remaining_qty: 0, total_amount: 0 }
@@ -79,12 +96,13 @@ const approvalSteps = computed(() => {
       by: d.manager_approved_by, at: d.manager_approved_at, comment: d.manager_comment,
       done: !!d.manager_approved_at,
     },
-    {
+    // UX-V15-06: bước Giám đốc chỉ hiện khi quy tắc có bậc này cho hợp đồng (hoặc đã có người duyệt)
+    ...((String(d.approval_steps || '').includes('SupplyCore Executive') || d.executive_approved_at) ? [{
       key: 'executive',
-      title: 'Lãnh đạo duyệt',
+      title: 'Giám đốc duyệt',
       by: d.executive_approved_by, at: d.executive_approved_at, comment: d.executive_comment,
       done: !!d.executive_approved_at,
-    },
+    }] : []),
     {
       key: 'activate',
       title: 'Kích hoạt hợp đồng',
@@ -378,7 +396,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
               <th>Mã VT</th>
               <th>Tên vật tư</th>
               <th>Tên thương mại · hãng · nước</th>
-              <th class="text-center">UOM</th>
+              <th class="text-center">ĐVT</th>
               <th class="text-right">SL HĐ</th>
               <th class="text-right">Đã đặt</th>
               <th class="text-right">Còn lại</th>
@@ -421,6 +439,37 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
               <td class="px-4 py-2.5 text-right font-mono font-semibold text-sc-navy">{{ fmtMoney(totals.total_amount) }}</td>
             </tr>
           </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- UX-V15-05: Phụ lục hợp đồng + Lịch sử giá -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="sc-card p-5">
+        <h3 class="font-semibold text-sc-navy mb-3 flex items-center gap-2"><Icon name="file-text" :size="15" /> Phụ lục hợp đồng ({{ amendments.length }})</h3>
+        <p v-if="!amendments.length" class="text-sm text-sc-text-muted">Chưa có phụ lục — bấm "Lập phụ lục" ở trên.</p>
+        <table v-else class="w-full text-sm">
+          <thead><tr class="text-left text-xs text-sc-text-muted"><th class="py-1">Số phụ lục</th><th>Loại</th><th>Hiệu lực từ</th><th>Trạng thái</th></tr></thead>
+          <tbody>
+            <tr v-for="a in amendments" :key="a.name" class="border-t border-sc-border cursor-pointer hover:bg-sc-bg"
+              @click="router.push(`/doc/SC Contract Amendment/${a.name}`)">
+              <td class="py-1.5 text-sc-royal">{{ a.amendment_no || a.name }}</td><td>{{ a.amendment_type }}</td>
+              <td>{{ fmtDate(a.effective_date) }}</td><td>{{ amendStatus(a) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sc-card p-5">
+        <h3 class="font-semibold text-sc-navy mb-3 flex items-center gap-2"><Icon name="clock" :size="15" /> Lịch sử giá</h3>
+        <p v-if="!rateHistory.length" class="text-sm text-sc-text-muted">Chưa đổi giá — đơn giá theo hợp đồng gốc.</p>
+        <table v-else class="w-full text-sm">
+          <thead><tr class="text-left text-xs text-sc-text-muted"><th class="py-1">Vật tư</th><th class="text-right">Đơn giá</th><th>Từ ngày</th><th>Đến ngày</th><th>Phụ lục</th></tr></thead>
+          <tbody>
+            <tr v-for="(r, i) in rateHistory" :key="i" class="border-t border-sc-border">
+              <td class="py-1.5">{{ r.item_code }}</td><td class="text-right font-mono">{{ fmtMoney(r.rate) }}</td>
+              <td>{{ fmtDate(r.valid_from) }}</td><td>{{ r.valid_to ? fmtDate(r.valid_to) : '—' }}</td><td>{{ r.amendment || 'Gốc' }}</td>
+            </tr>
+          </tbody>
         </table>
       </div>
     </div>
