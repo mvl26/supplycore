@@ -81,6 +81,7 @@ def prepare_po(doc, method=None):
     if doc.docstatus != 0:
         return
     on = doc.transaction_date or nowdate()
+    typed = {r.idx: flt(r.rate) for r in doc.get("items") or []}
     for r in doc.get("items") or []:
         if not r.item:
             continue
@@ -113,6 +114,14 @@ def prepare_po(doc, method=None):
         else:
             r.sc_fc_item = r.sc_framework_contract = r.sc_quotation_item = None
             r.sc_contract_rate = None
+    # UX-R03: báo khi đơn giá người dùng gõ bị trả về giá nguồn — trước đây đổi lặng lẽ
+    reset = [r for r in doc.get("items") or [] if r.item and r.sc_contract_rate is not None and typed.get(r.idx)
+             and abs(typed[r.idx] - flt(r.rate)) > 0.005]
+    if reset:
+        frappe.msgprint("<br>".join(_("Dòng {0} ({1}): đơn giá lấy theo {2}: {3} — không dùng {4} đã nhập").format(
+            r.idx, r.item, _("hợp đồng") if r.sc_source_type == CONTRACT else _("báo giá"),
+            frappe.format(r.rate, "Currency"), frappe.format(typed[r.idx], "Currency")) for r in reset),
+            title=_("Đơn giá theo nguồn"), indicator="orange")
     # một hợp đồng duy nhất → điền header (tương thích báo cáo cũ dùng framework_contract)
     fcs = {r.sc_framework_contract for r in doc.items if r.sc_framework_contract}
     if len(fcs) == 1 and not doc.get("framework_contract") and _law():

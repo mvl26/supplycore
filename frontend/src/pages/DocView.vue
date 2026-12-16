@@ -329,7 +329,8 @@ async function onStockFill(picked) {
       uom: r.uom || uomMap[r.item] || null,   // ĐVT theo vật tư
       batch: r.batch || null,
     }
-    row[qtyField] = r.qty
+    row[qtyField] = null   // UX-R05: để trống — người dùng nhập SL cần chuyển (bảng ghi tồn ở cột bên cạnh)
+    row.available_at_source = r.qty
     items.push(row)
     added++
   }
@@ -519,7 +520,8 @@ async function save() {
 // Sau submit thì điều hướng tới trang phù hợp với UC
 // PR: KHÔNG auto-nav — phải QC xong, user tự bấm "Xếp hàng lên kệ" ở ActionPanel.
 const POST_SUBMIT_NAV = {
-  'SC Stock Entry': (d) => d?.docstatus === 1 && d.to_warehouse
+  // UX-R05: chỉ khi hàng vào kho thật — phiếu xuất chuyển hai bước đi vào kho "Đang chuyển", chưa xếp kệ
+  'SC Stock Entry': (d) => d?.docstatus === 1 && d.to_warehouse && !/Đang chuyển/.test(d.to_warehouse)
     ? { path: '/putaway', query: { warehouse: d.to_warehouse } } : null,
 }
 
@@ -730,12 +732,6 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       </div>
     </div>
 
-    <!-- Stock-aware widget chung -->
-    <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
-      :warehouse="doc.from_warehouse"
-      :selectable="isNew || editing"
-      :title="isNew || editing ? 'Chọn tồn kho nguồn — tích để điền vào bảng chi tiết' : 'Tồn kho nguồn'"
-      @fill="onStockFill" />
     <template v-if="doctype === 'SC Patient Dispensing' && doc.items?.length">
       <FefoPickGuide v-for="(it, i) in doc.items.filter(it => it.item && it.warehouse && it.qty)"
         :key="`fefo-${i}`" :item="it.item" :warehouse="it.warehouse" :qtyNeeded="it.qty" />
@@ -755,6 +751,11 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       <ScanBox v-if="['SC Purchase Receipt', 'SC Stock Entry', 'SC Patient Dispensing'].includes(doctype) && doc && !doc.is_return"
         :doctype="doctype" :doc="doc" />
       <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" @submit="save" @create-new="onCreateNewLink" />
+      <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
+      <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
+        :warehouse="doc.from_warehouse" selectable
+        title="Chọn tồn kho nguồn — tích để điền vào bảng chi tiết"
+        @fill="onStockFill" />
       <div v-if="!schema" class="sc-card p-6 text-center">
         <p class="text-sc-text-muted">Form schema chưa được định nghĩa cho {{ doctype }}.</p>
       </div>

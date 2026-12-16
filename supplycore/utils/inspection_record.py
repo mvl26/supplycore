@@ -196,13 +196,26 @@ def before_submit(doc):
     confirmed = [m for m in doc.members if m.confirmed]
     need = min_members()
     if len(confirmed) < need:  # AC01
-        frappe.throw(_("Mới {0}/{1} thành viên xác nhận").format(len(confirmed), need), title=_("Chưa đủ thành viên hội đồng"))
+        frappe.throw(_missing_msg(doc, len(confirmed), need), title=_("Chưa đủ thành viên hội đồng"))
     if council_mode():
         if not any(m.confirmed and m.role_in_council == CHAIR for m in doc.members):
             frappe.throw(_("Chủ tịch hội đồng chưa xác nhận"))
         if {m.member for m in confirmed} == {doc.owner}:  # BR01
             frappe.throw(_("Người lập không thể là người duy nhất xác nhận (F21-BR01)"))
     doc.status = SIGNED
+
+
+def _who(m):
+    return "{0} ({1})".format(m.full_name or m.member, m.role_in_council or _("thành viên"))
+
+
+def _missing_msg(doc, have, need):
+    """UX-T01: nói rõ còn thiếu ai — trước đây chỉ "Mới 2/3 thành viên xác nhận"."""
+    waiting = [_who(m) for m in doc.members if not m.confirmed and m.role_in_council != CHAIR]
+    msg = _("Mới {0}/{1} thành viên xác nhận.").format(have, need)
+    if waiting:
+        msg += " " + _("Còn chờ: {0}.").format(", ".join(waiting))
+    return msg
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +250,12 @@ def confirm(name, opinion=None, dissent=0):
         frappe.throw(_("Bạn không có tên trong thành phần tham dự"), frappe.PermissionError)
     if doc.status != WAITING and council_mode():
         frappe.throw(_("Biên bản chưa gửi hội đồng xác nhận"))
+    if row.role_in_council == CHAIR and council_mode():
+        # UX-T01: Chủ tịch xác nhận = ký biên bản → phải sau cùng; báo trước khi ghi, nêu tên người còn thiếu
+        others = sum(1 for m in doc.members if m.confirmed and m.name != row.name)
+        if others + 1 < min_members():
+            frappe.throw(_("Chủ tịch hội đồng xác nhận sau cùng (xác nhận của Chủ tịch là ký biên bản). ")
+                         + _missing_msg(doc, others, min_members()), title=_("Chưa đủ thành viên hội đồng"))
     row.confirmed, row.confirmed_on = 1, now()
     row.opinion = (opinion or "").strip() or None
     row.dissent = 1 if str(dissent).strip().lower() in ("1", "true", "bảo lưu ý kiến") else 0

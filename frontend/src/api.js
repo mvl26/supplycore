@@ -74,6 +74,14 @@ async function request(path, options = {}) {
     err.body = body
     throw err
   }
+  // UX-R03: msgprint của server khi gọi thành công (vd "đơn giá lấy theo hợp đồng") — trước đây bị bỏ qua
+  if (body._server_messages && typeof window !== 'undefined') {
+    try {
+      const msgs = JSON.parse(body._server_messages).map(m => { try { return JSON.parse(m) } catch (e) { return { message: m } } })
+      const shown = msgs.filter(m => m && m.message && !m.raise_exception)
+      if (shown.length) window.dispatchEvent(new CustomEvent('sc:server-messages', { detail: shown }))
+    } catch (e) { /* ignore */ }
+  }
   return body
 }
 

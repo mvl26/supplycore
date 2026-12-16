@@ -5,6 +5,7 @@ import AppShell from './components/AppShell.vue'
 import ToastContainer from './components/ToastContainer.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import { useAuthStore } from './stores/auth'
+import { useToastStore } from './stores/toast'
 import { isNative } from './platform'
 
 const route = useRoute()
@@ -14,6 +15,18 @@ const isBlank = computed(() => route.meta?.layout === 'blank')
 // Mobile bypass: mobile routes provide their own chrome (MobileShell / setup screens).
 // isNative() is a static boolean set at page load — safe to use in computed.
 const isMobile = computed(() => !!(route.meta?.mobile || isNative()))
+
+// UX-R03: thông báo server trả kèm khi lưu thành công → toast (cảnh báo giữ 8 giây)
+const toast = useToastStore()
+window.addEventListener('sc:server-messages', (e) => {
+  for (const m of e.detail || []) {
+    const text = String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+    const lines = text.split('\n').map(s => s.trim()).filter(Boolean)
+    const title = m.title && m.title !== 'Message' ? m.title : ''
+    toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',
+      8000, title ? lines : (lines.length > 1 ? lines.slice(1) : null))
+  }
+})
 
 onMounted(async () => {
   // getSession() catches all network errors and returns 'Guest', so boot() never

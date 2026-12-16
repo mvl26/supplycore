@@ -173,9 +173,18 @@ export const ACTIONS = {
   'SC Receiving Inspection Record': [
     { method: 'send_for_confirmation', label: 'Gửi hội đồng xác nhận', icon: 'check', variant: 'primary',
       when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    // UX-T01: Chủ tịch xác nhận sau cùng (= ký) — nút của Chủ tịch chỉ hiện khi mọi thành viên khác đã xác nhận
     { method: 'confirm', label: 'Xác nhận biên bản', icon: 'check', variant: 'primary',
       when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng'
-        && (d.members || []).some(m => m.member === me && !m.confirmed),
+        && (d.members || []).some(m => m.member === me && !m.confirmed && m.role_in_council !== 'Chủ tịch'),
+      args: [
+        { key: 'dissent', label: 'Ý kiến', type: 'select', options: ['Đồng ý', 'Bảo lưu ý kiến'], default: 'Đồng ý' },
+        { key: 'opinion', label: 'Nội dung ý kiến (bắt buộc khi bảo lưu)', type: 'textarea' },
+      ] },
+    { method: 'confirm', label: 'Xác nhận và ký biên bản (Chủ tịch)', icon: 'check', variant: 'primary',
+      when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng'
+        && (d.members || []).some(m => m.member === me && !m.confirmed && m.role_in_council === 'Chủ tịch')
+        && (d.members || []).filter(m => m.confirmed).length + 1 >= (d.min_members_required || 3),
       args: [
         { key: 'dissent', label: 'Ý kiến', type: 'select', options: ['Đồng ý', 'Bảo lưu ý kiến'], default: 'Đồng ý' },
         { key: 'opinion', label: 'Nội dung ý kiến (bắt buộc khi bảo lưu)', type: 'textarea' },

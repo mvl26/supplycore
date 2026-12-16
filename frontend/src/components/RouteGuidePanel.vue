@@ -11,7 +11,7 @@ const props = defineProps({
 })
 const toast = useToastStore()
 
-const open = ref(true)
+const open = ref(false)  // UX-R05: thu gọn mặc định — trước đây chiếm trọn màn hình đầu
 const loading = ref(false)
 const mapData = ref(null)
 const caption = ref('')

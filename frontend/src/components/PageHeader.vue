@@ -17,7 +17,8 @@ const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code))
 
 <template>
   <div class="sc-rise flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-3 sm:gap-4 mb-6 pb-5 border-b border-sc-border">
-    <div class="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
+    <!-- UX-T03: tiêu đề giữ tối thiểu ~22rem; không đủ chỗ thì nhóm nút xuống dòng thay vì bóp tiêu đề -->
+    <div class="flex items-start gap-3 sm:gap-4 flex-1 min-w-0 sm:min-w-[22rem]">
       <div v-if="icon"
         class="h-11 w-11 sm:h-12 sm:w-12 rounded-xl bg-gradient-to-br from-sc-royal to-sc-navy
                text-white flex items-center justify-center shadow-sc-md flex-shrink-0">
@@ -35,7 +36,7 @@ const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code))
       </div>
     </div>
 
-    <div class="flex items-center gap-2 flex-wrap sc-no-print">
+    <div class="flex items-center gap-2 flex-wrap sc-no-print sm:ml-auto">
       <slot name="actions" />
     </div>
   </div>

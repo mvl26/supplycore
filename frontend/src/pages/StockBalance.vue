@@ -240,7 +240,7 @@ const qcLabel = (s) => ({
                 :class="['sc-badge ml-1', ['Thu hồi','Chờ hủy','Đã hủy','Tạm khóa'].includes(r.sc_batch_status) ? 'sc-badge-critical' : 'sc-badge-warning']">
                 {{ r.sc_batch_status }}</span>
               <span v-else-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khoá</span>
-              <span v-if="r.warehouse_role && r.warehouse_role !== 'Bình thường'" class="sc-badge sc-badge-warning ml-1"
+              <span v-if="r.warehouse_role && r.warehouse_role !== 'Bình thường' && r.warehouse_role !== r.sc_batch_status" class="sc-badge sc-badge-warning ml-1"
                 :title="'Kho tạm — không cấp phát (F23)'">Kho {{ r.warehouse_role }}</span>
             </td>
             <td>

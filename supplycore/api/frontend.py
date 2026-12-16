@@ -103,7 +103,11 @@ def get_doc(doctype, name):
     """Get full doc + child tables."""
     if not frappe.has_permission(doctype, "read", doc=name):
         frappe.throw(_("Không có quyền đọc {0} {1}").format(doctype, name), frappe.PermissionError)
-    return frappe.get_doc(doctype, name).as_dict()
+    out = frappe.get_doc(doctype, name).as_dict()
+    if doctype == "SC Receiving Inspection Record":  # UX-T01: SPA biết khi nào Chủ tịch được ký
+        from supplycore.utils.inspection_record import min_members
+        out["min_members_required"] = min_members()
+    return out
 
 
 @frappe.whitelist()
@@ -341,8 +345,8 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         conds.append("sle.item = %(item)s"); params["item"] = item
     if warehouse:
         conds.append("sle.warehouse = %(wh)s"); params["wh"] = warehouse
-    if batch:
-        conds.append("sle.batch = %(batch)s"); params["batch"] = batch
+    if batch:  # UX-R07: gõ một phần mã lô cũng ra
+        conds.append("sle.batch LIKE %(batch)s"); params["batch"] = f"%{batch.strip()}%"
     if item_group:
         conds.append("i.item_group = %(g)s"); params["g"] = item_group
 
@@ -369,7 +373,18 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     # (Pending/NULL), Không đạt (Rejected), Có điều kiện (Conditional) hoặc bị
     # khoá KHÔNG tính vào tồn khả dụng — frontend cộng riêng để không thổi phồng
     # tồn. Vẫn trả về mọi dòng để hiển thị nhóm riêng kèm badge trạng thái.
+    from supplycore.utils.batch_status import LOCK_STATUSES, NORMAL, PENDING, QUARANTINE, TO_DESTROY, IN_TRANSIT, AVAILABLE
+    role_status = {PENDING: PENDING, QUARANTINE: QUARANTINE, TO_DESTROY: TO_DESTROY, IN_TRANSIT: IN_TRANSIT}
     for r in rows:
+        # UX-R04: trạng thái hiển thị theo LÔ-KHO (F23-E1). Trạng thái lô là mức xấu nhất mọi kho — 1 chai hỏng
+        # vào kho Biệt trữ khiến mọi dòng của lô hiện "Biệt trữ". Chỉ trạng thái khóa (thu hồi, tạm khóa…) áp cả lô.
+        lot = r.get("sc_batch_status")
+        if lot not in LOCK_STATUSES and r.get("batch"):
+            if r.get("warehouse_role") != NORMAL:
+                r["sc_batch_status"] = role_status.get(r.get("warehouse_role"), lot)
+            else:
+                r["sc_batch_status"] = PENDING if r.get("qc_status") == "Pending" else AVAILABLE
+        r["lot_status"] = lot  # trạng thái cả lô — trang chi tiết lô
         # F23-BR03: hàng ở kho tạm vẫn trong tồn kế toán nhưng là cột Không khả dụng
         r["available"] = 1 if (r.get("qc_status") == "Accepted" and not r.get("blocked")
                                and r.get("warehouse_role") == "Bình thường") else 0
