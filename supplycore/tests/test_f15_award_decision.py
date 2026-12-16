@@ -36,6 +36,7 @@ class TestF15AwardDecision(FrappeTestCase):
     def _decision(self, rates=(9000, 9500, 9800)):
         d = frappe.get_doc("SC Award Decision", aw.make_from_package(self.pkg.name))
         d.decision_no = "15/QĐ-BV"
+        d.signed_by, d.attachment = "Giám đốc", "/files/_t_qd15.pdf"  # UX-V14-02: bắt buộc khi ghi nhận
         for k, r in enumerate(d.awards):
             r.supplier = self.sups[0] if k < 2 else self.sups[1]  # 3 phần, 2 nhà thầu
             r.rate = rates[k]

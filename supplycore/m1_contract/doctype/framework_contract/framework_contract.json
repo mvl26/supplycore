@@ -524,7 +524,7 @@
   {
    "fieldname": "sc_payment_terms_days",
    "fieldtype": "Int",
-   "label": "Thời hạn thanh toán (ngày, F34)",
+   "label": "Thời hạn thanh toán (ngày)",
    "default": "90"
   },
   {

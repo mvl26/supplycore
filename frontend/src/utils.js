@@ -89,3 +89,13 @@ export const fmtPct = (v, digits = 1) => (v == null || v === '' || isNaN(Number(
   : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: digits }).format(Number(v))}%`
 // "2026-12" → "12/2026"
 export const fmtMonth = (v) => { const m = /^(\d{4})-(\d{2})/.exec(String(v || '')); return m ? `${m[2]}/${m[1]}` : (v || '') }
+
+// L03/T05: tên hiển thị của bản ghi liên kết theo doctype (ô chọn và chế độ xem chứng từ — UX-V14-09)
+export const LINK_NAME_FIELD = {
+  'SC Item': 'item_name', 'SC Supplier': 'supplier_name', 'SC Patient': 'patient_name',
+  'User': 'full_name', 'SC Warehouse': 'warehouse_name', 'SC Department': 'department_name',
+  'SC Item Group': 'group_name', 'SC UOM': 'uom_name',
+  'Framework Contract': 'contract_number',
+  'SC Tender Plan': 'plan_name', 'SC Tender Package': 'package_name',  // UX-Q10: chọn kế hoạch thấy tên
+  'SC Medical Service': 'service_name',  // UX-V14-09
+}

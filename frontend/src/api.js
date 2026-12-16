@@ -1,7 +1,7 @@
 // Frappe REST API client — standalone SupplyCore
 
 import { isNative, getServerUrl, getToken, clearToken } from './platform'
-import { doctypeLabel, humanizeDoctypes, vnNumbers } from './i18n'
+import { doctypeLabel, humanizeDoctypes, vnNumbers, stripBaCodes } from './i18n'
 
 const getCsrf = () => {
   if (typeof window === 'undefined') return null
@@ -131,10 +131,13 @@ export function friendlyError(rawMsg) {
   // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
   txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
     (_m, del, dt1, n1, dt2, n2) => `Không ${del ? 'xóa / hủy' : 'hủy'} được ${doctypeLabel(dt1)} ${n1} vì ${doctypeLabel(dt2)} ${n2} đang liên kết — xử lý chứng từ đó trước.`)
+  // UX-V14-09: "Data missing in table: <bảng>" cho mọi bảng (không chỉ Chi tiết)
+  const miss = txt.match(/Data missing in table:\s*([^\n<.]+)/i)
+  if (miss && !/^(Items|Chi tiết)$/i.test(miss[1].trim())) return `Bảng "${miss[1].trim()}" chưa có dòng nào — thêm ít nhất một dòng rồi lưu lại.`
   for (const rule of ERROR_MAP) {
     if (rule.re.test(txt)) {
       // ValidationError không có msg cố định → giữ original (chỉ thêm prefix code nếu cần)
-      if (!rule.msg) return txt
+      if (!rule.msg) return stripBaCodes(txt)
       // Log raw để dev debug ở console
       try { console.warn(`[${rule.code}] ${txt}`) } catch (e) {}
       return `${rule.msg} (Mã: ${rule.code})`

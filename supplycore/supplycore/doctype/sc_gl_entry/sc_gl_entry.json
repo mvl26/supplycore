@@ -147,7 +147,7 @@
   {
    "fieldname": "sc_journal_export",
    "fieldtype": "Link",
-   "label": "Đã xuất (F36)",
+   "label": "Đã xuất",
    "options": "SC Journal Export",
    "read_only": 1,
    "search_index": 1
@@ -155,7 +155,7 @@
   {
    "fieldname": "sc_journal_reversal",
    "fieldtype": "Link",
-   "label": "Đã xuất đảo (F36)",
+   "label": "Đã xuất đảo",
    "options": "SC Journal Export",
    "read_only": 1
   }

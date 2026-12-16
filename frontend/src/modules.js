@@ -1145,7 +1145,8 @@ Object.assign(STATUS_BADGE, { 'Đã xuất': 'sc-badge-success', 'Đã hủy': '
 export const SUBMIT_LABELS = { 'SC Journal Export': 'Xuất file', 'SC Consumption Record': 'Ghi trừ kho', 'SC ABC Analysis': 'Chốt kỳ phân tích',
   'SC Purchase Receipt': 'Ghi nhập kho', 'SC Stock Entry': 'Ghi sổ kho', 'SC Patient Dispensing': 'Ghi cấp phát',
   'SC Purchase Order': 'Phát hành đơn', 'SC Material Request': 'Chốt yêu cầu', 'Framework Contract': 'Kích hoạt hợp đồng',
-  'SC Period Closing': 'Khóa kỳ' }
+  'SC Period Closing': 'Khóa kỳ',
+  'SC Award Decision': 'Ghi nhận kết quả', 'SC Consumption Norm': 'Ban hành định mức' }  // UX-V14-09
 export const submitLabel = (dt) => SUBMIT_LABELS[dt] || 'Ghi sổ'
 
 // F37 — Hóa chất

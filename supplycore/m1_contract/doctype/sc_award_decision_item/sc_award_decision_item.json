@@ -148,7 +148,7 @@
    "allow_on_submit": 1,
    "fieldname": "item_request",
    "fieldtype": "Link",
-   "label": "Đề nghị mã (F09)",
+   "label": "Đề nghị mã",
    "options": "SC Item Request",
    "read_only": 1
   },

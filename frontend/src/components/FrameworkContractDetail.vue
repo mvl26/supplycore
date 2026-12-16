@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import Icon from './Icon.vue'
-import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime } from '../utils'
+import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, fmtPct } from '../utils'
 
 const props = defineProps({
   doc: { type: Object, required: true },
@@ -98,9 +98,11 @@ function fmtMoney(v) {
   return fmtVND(v)
 }
 
+// UX-V14-09: dưới 1 triệu hiện đủ số (490.000 ₫), không viết tắt "490k ₫"
 function fmtMoneyShort(v) {
-  return fmtVNDShort(v)
+  return Math.abs(Number(v) || 0) < 1_000_000 ? fmtVND(v) : fmtVNDShort(v)
 }
+const pct = (v) => fmtPct(v)
 
 const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s.by))
 </script>
@@ -215,18 +217,18 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
         <div class="font-mono text-xl font-semibold text-sc-text leading-none">
           {{ fmtMoneyShort(value.used) }}
         </div>
-        <div class="text-xs text-sc-text-muted mt-1">{{ value.usedPct.toFixed(1) }}% tổng giá trị</div>
+        <div class="text-xs text-sc-text-muted mt-1">{{ pct(value.usedPct) }} tổng giá trị</div>
       </div>
 
       <div class="sc-card p-4">
         <div class="flex items-center gap-2 text-xs uppercase tracking-wider text-sc-text-muted mb-2">
           <Icon name="hourglass" :size="13" />
-          <span>Đang gọi (RO)</span>
+          <span>Đã gọi hàng, chưa lên đơn</span>
         </div>
         <div class="font-mono text-xl font-semibold text-sc-text leading-none">
           {{ fmtMoneyShort(value.committed) }}
         </div>
-        <div class="text-xs text-sc-text-muted mt-1">{{ value.committedPct.toFixed(1) }}% chưa convert PO</div>
+        <div class="text-xs text-sc-text-muted mt-1">{{ pct(value.committedPct) }} — lệnh gọi hàng chưa lập đơn mua</div>
       </div>
 
       <div class="sc-card p-4 ring-1 ring-emerald-200/70 bg-emerald-50/30">
@@ -237,7 +239,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
         <div class="font-mono text-xl font-semibold text-emerald-700 leading-none">
           {{ fmtMoneyShort(value.remaining) }}
         </div>
-        <div class="text-xs text-emerald-700/70 mt-1">{{ value.remainingPct.toFixed(1) }}% còn dùng</div>
+        <div class="text-xs text-emerald-700/70 mt-1">{{ pct(value.remainingPct) }} còn dùng</div>
       </div>
     </div>
 
@@ -251,11 +253,11 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
       </div>
       <div class="flex h-3 rounded-full overflow-hidden bg-sc-border/60">
         <div class="bg-sc-navy transition-all" :style="{ width: value.usedPct + '%' }"
-          :title="`Đã sử dụng ${value.usedPct.toFixed(1)}%`"></div>
+          :title="`Đã sử dụng ${pct(value.usedPct)}`"></div>
         <div class="bg-sc-royal-light transition-all" :style="{ width: value.committedPct + '%' }"
-          :title="`Đang gọi ${value.committedPct.toFixed(1)}%`"></div>
+          :title="`Đã gọi hàng, chưa lên đơn ${pct(value.committedPct)}`"></div>
         <div class="bg-emerald-400 transition-all" :style="{ width: value.remainingPct + '%' }"
-          :title="`Còn lại ${value.remainingPct.toFixed(1)}%`"></div>
+          :title="`Còn lại ${pct(value.remainingPct)}`"></div>
       </div>
       <div class="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-xs">
         <span class="inline-flex items-center gap-1.5">
@@ -264,7 +266,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="inline-block w-2.5 h-2.5 rounded-sm bg-sc-royal-light"></span>
-          <span class="text-sc-text-muted">Đang gọi</span>
+          <span class="text-sc-text-muted">Đã gọi hàng, chưa lên đơn</span>
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>
@@ -358,7 +360,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
         <div v-if="items.length" class="text-xs text-sc-text-muted">
           Đã đặt
           <span class="font-mono font-semibold text-sc-navy">
-            {{ totals.contract_qty > 0 ? ((totals.ordered_qty / totals.contract_qty) * 100).toFixed(1) : 0 }}%
+            {{ fmtPct(totals.contract_qty > 0 ? (totals.ordered_qty / totals.contract_qty) * 100 : 0) }}
           </span>
           / hợp đồng
         </div>
@@ -375,6 +377,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
               <th class="w-10 text-center">#</th>
               <th>Mã VT</th>
               <th>Tên vật tư</th>
+              <th>Tên thương mại · hãng · nước</th>
               <th class="text-center">UOM</th>
               <th class="text-right">SL HĐ</th>
               <th class="text-right">Đã đặt</th>
@@ -388,6 +391,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
               <td class="text-center text-sc-text-muted font-mono">{{ idx + 1 }}</td>
               <td class="font-mono text-sc-navy">{{ row.item_code || '—' }}</td>
               <td class="max-w-[260px] truncate" :title="row.item_name">{{ row.item_name || '—' }}</td>
+              <td class="text-xs">{{ [row.trade_name, row.brand, row.origin].filter(Boolean).join(' · ') || '—' }}<span v-if="row.option_pct" class="block text-sc-text-muted">Mua thêm tối đa {{ fmtPct(row.option_pct, 0) }}</span></td>
               <td class="text-center text-sc-text-muted">{{ row.uom || '—' }}</td>
               <td class="text-right font-mono">{{ fmtNumber(row.contract_qty) }}</td>
               <td class="text-right font-mono">{{ fmtNumber(row.ordered_qty || 0) }}</td>
@@ -404,7 +408,7 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
           </tbody>
           <tfoot>
             <tr class="bg-sc-bg border-t-2 border-sc-navy/20">
-              <td colspan="4" class="px-4 py-2.5 font-semibold text-sc-navy">
+              <td colspan="5" class="px-4 py-2.5 font-semibold text-sc-navy">
                 <span class="inline-flex items-center gap-2">
                   <Icon name="sigma" :size="14" />
                   TỔNG <span class="text-sc-text-muted font-normal">({{ items.length }} dòng)</span>

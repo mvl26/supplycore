@@ -387,7 +387,7 @@
   {
    "fieldname": "sc_section_dispatch",
    "fieldtype": "Section Break",
-   "label": "Gửi đơn và phản hồi NCC (F19)",
+   "label": "Gửi đơn và phản hồi NCC",
    "collapsible": 1
   },
   {

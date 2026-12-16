@@ -135,7 +135,7 @@
   {
    "fieldname": "check_docs",
    "fieldtype": "Check",
-   "label": "Đủ chứng từ (F20)",
+   "label": "Đủ chứng từ",
    "read_only": 1
   },
   {

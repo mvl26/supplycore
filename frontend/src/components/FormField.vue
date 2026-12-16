@@ -14,7 +14,7 @@ import { fmtNumber } from '../utils'
 // quick-create (hoặc field tự khai báo canCreateNew).
 // UX-Q05: chỉ người có quyền tạo danh mục đó mới thấy dòng "+ Tạo … mới"
 const access = useAccessStore()
-const canQuickCreate = (f) => (!!f.canCreateNew || !!QUICK_CREATE[f.linkTo]) 
+const canQuickCreate = (f) => !f.noCreate && (!!f.canCreateNew || !!QUICK_CREATE[f.linkTo]) 
   && (!access.doctypes?.[f.linkTo] || access.canDoctype(f.linkTo, 'create'))  // doctype không theo dõi quyền: máy chủ tự chặn
 
 const props = defineProps({
@@ -58,6 +58,16 @@ async function resolveScope() {
     } catch (e) { extraFilters.value = [] }
     return
   }
+  // UX-V14-09: SC Item theo hợp đồng ở đầu phiếu (đơn mua theo hợp đồng) — chỉ vật tư của hợp đồng
+  if (props.field.linkTo === 'SC Item' && scope.contractField) {
+    const fc = props.parentDoc?.[scope.contractField]
+    if (!fc) { extraFilters.value = []; return }
+    try {
+      const items = await call('supplycore.api.frontend.contract_items', { contract: fc })
+      extraFilters.value = [['name', 'in', (items && items.length) ? items : ['__none__']]]
+    } catch (e) { extraFilters.value = [] }
+    return
+  }
   if (!scope?.itemField) { extraFilters.value = []; return }
   const itemVal = props.context?.[scope.itemField]
   if (!itemVal) { extraFilters.value = []; return }
@@ -87,6 +97,7 @@ watch(() => {
     s?.warehouseField
       ? (s.warehouseFromParent ? props.parentDoc?.[s.warehouseField] : props.context?.[s.warehouseField])
       : null,
+    s?.contractField ? props.parentDoc?.[s.contractField] : null,
   ]
 }, resolveScope, { immediate: true })
 

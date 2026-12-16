@@ -191,7 +191,19 @@ export function humanizeDoctypes(txt) {
   _dtKeys = _dtKeys || Object.keys(DOCTYPE_LABEL).filter(k => /^SC /.test(k)).sort((a, b) => b.length - a.length)
   let out = String(txt)
   for (const k of _dtKeys) if (out.includes(k)) out = out.split(k).join(DOCTYPE_LABEL[k])
-  return out
+  return stripBaCodes(out)
+}
+
+// UX-V14-09: mã mục tài liệu BA (F30, F17-BR03, AC02…) không hiện cho người dùng — "(F14)" bỏ hẳn, ", F30)" bỏ phần mã
+const _BA = '(?:F|BR|AC|UC)\\d{2}(?:-[A-Z]*\\d+)?'
+const _BA_PAREN = new RegExp(`\\s*\\(\\s*${_BA}(?:\\s*[,/]\\s*${_BA})*\\s*\\)`, 'g')
+const _BA_TAIL = new RegExp(`,\\s*${_BA}(?=\\))`, 'g')
+const _BA_TITLE = new RegExp(`^${_BA}$`)
+export function stripBaCodes(txt) {
+  if (!txt) return txt
+  const s = String(txt)
+  if (_BA_TITLE.test(s.trim())) return ''
+  return s.replace(_BA_PAREN, '').replace(_BA_TAIL, '')
 }
 
 export function doctypeLabel(dt) {

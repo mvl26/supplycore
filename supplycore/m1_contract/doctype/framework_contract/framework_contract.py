@@ -52,6 +52,54 @@ class FrameworkContract(Document):
     def on_submit(self):
         self.db_set("status", self._compute_active_or_expired())
 
+    def _award_missing(self):
+        """UX-V14-03: hợp đồng ký theo kết quả trúng thầu — đủ số, ngày ký, bản scan, bảo đảm thực hiện trước khi trình / hiệu lực."""
+        if not self.get("award_decision"):
+            return []
+        miss = []
+        if not self.contract_number:
+            miss.append(_("Số hợp đồng"))
+        if not self.contract_date:
+            miss.append(_("Ngày ký"))
+        if not (self.get("attachments") or self.get("attachment")):
+            miss.append(_("Bản scan hợp đồng đã ký"))
+        if flt(self.get("performance_bond_amount")) <= 0:
+            miss.append(_("Bảo đảm thực hiện hợp đồng"))
+        return miss
+
+    def before_approval_start(self):
+        miss = self._award_missing()
+        if miss:
+            frappe.throw(_("Hợp đồng theo kết quả {0} còn thiếu: {1} — nhập khi ký rồi mới trình duyệt")
+                         .format(self.award_decision, ", ".join(miss)), title=_("Chưa đủ hồ sơ ký"))
+
+    def before_submit(self):
+        miss = self._award_missing()
+        if miss:
+            frappe.throw(_("Hợp đồng chưa hiệu lực được — còn thiếu: {0}").format(", ".join(miss)), title=_("Chưa đủ hồ sơ ký"))
+
+    def before_cancel(self):
+        # UX-V14-01: hợp đồng sinh từ kết quả trúng thầu hủy được (khi chưa có đơn hàng — Frappe vẫn chặn nếu có PO):
+        # gỡ liên kết ở dòng kết quả để kết quả không khóa ngược hợp đồng; kết quả sau đó hủy được hoặc tạo lại hợp đồng
+        self._unlink_award()
+
+    def on_trash(self):
+        self._unlink_award()
+
+    def _unlink_award(self):
+        if not self.get("award_decision"):
+            return
+        rows = frappe.get_all("SC Award Decision Item", filters={"framework_contract": self.name}, pluck="name")
+        for r in rows:
+            frappe.db.set_value("SC Award Decision Item", r, "framework_contract", None, update_modified=False)
+        if rows:
+            cur = frappe.db.get_value("SC Award Decision", self.award_decision, "contracts_created") or ""
+            left = ", ".join(x.strip() for x in cur.split(",") if x.strip() and x.strip() != self.name)
+            frappe.db.set_value("SC Award Decision", self.award_decision, "contracts_created", left or None, update_modified=False)
+            frappe.get_doc("SC Award Decision", self.award_decision).add_comment(
+                "Info", _("Gỡ hợp đồng {0} khỏi kết quả ({1})").format(self.name, _("hủy") if self.docstatus == 2 or
+                                                                    self.flags.in_cancel else _("xóa")))
+
     def on_cancel(self):
         self.db_set("status", "Terminated")
         # Block các Release Order đang draft tham chiếu HĐ này
@@ -77,7 +125,7 @@ class FrameworkContract(Document):
     def _validate_dates(self):
         if getdate(self.valid_to) <= getdate(self.valid_from):
             frappe.throw(_("Ngày hết hạn phải sau ngày hiệu lực"), title="SC-E-DATE")
-        if getdate(self.contract_date) > getdate(self.valid_from):
+        if self.contract_date and getdate(self.contract_date) > getdate(self.valid_from):
             frappe.throw(_("Ngày ký không được sau ngày hiệu lực"), title="SC-E-DATE")
 
     def _validate_supplier_active(self):

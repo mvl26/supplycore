@@ -393,7 +393,7 @@
   {
    "fieldname": "section_sc_approval",
    "fieldtype": "Section Break",
-   "label": "Phê duyệt NCC (F12)"
+   "label": "Phê duyệt NCC"
   },
   {
    "fieldname": "sc_supplier_status",

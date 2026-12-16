@@ -72,6 +72,7 @@ function validate() {
       rows.forEach((r, i) => {
         for (const c of it.columns || []) {
           if (!c.required || (c.showWhen && !c.showWhen(doc.value))) continue
+          if (c.requiredWhen && !c.requiredWhen(r, doc.value)) continue  // UX-V14-09
           if (empty(r[c.name])) {
             invalidCells.value.add(`${i}:${c.name}`)
             problems.push(`Dòng ${i + 1}: ${c.label}`)
@@ -132,7 +133,8 @@ function markServerError(msg) {
   }
   for (const sec of schema.value?.sections || []) {
     for (const f of sec.fields) {
-      if (f.label && isVisible(f) && txt.toLowerCase().includes(f.label.toLowerCase())) {
+      // UX-V14-09: không tô ô chỉ đọc (vd "Giá gói" khi lỗi "vượt giá gói") — người dùng không sửa được ô đó
+      if (f.label && isVisible(f) && !fieldReadonly(f) && txt.toLowerCase().includes(f.label.toLowerCase())) {
         touched.value = true
         invalidFields.value = new Set([f.name])
         focusFirst(`[data-field="${f.name}"]`)
@@ -226,6 +228,25 @@ function updateField(name, value) {
   const next = { ...doc.value, [name]: value }
   applyDerives(next, name, value)
   emit('update:modelValue', next)
+  runOnChange(name, value)
+}
+
+// UX-V14-04: field.onChange = { method, arg, fillEmptyOnly } — đổi giá trị → gọi máy chủ, điền các trường / bảng trả về
+// (bảng chỉ điền khi đang trống, không ghi đè dòng người dùng đã nhập)
+async function runOnChange(name, value) {
+  let f = null
+  for (const sec of (schema.value?.sections || [])) for (const x of sec.fields) if (x.name === name) f = x
+  if (!f?.onChange || !value || doc.value.docstatus) return
+  try {
+    const res = await call(f.onChange.method, { [f.onChange.arg || name]: value })
+    if (!res || doc.value[name] !== value) return
+    const patch = {}
+    for (const [k, v] of Object.entries(res)) {
+      if (Array.isArray(v)) { if (!(doc.value[k] || []).length) patch[k] = v }
+      else patch[k] = v
+    }
+    if (Object.keys(patch).length) emit('update:modelValue', { ...doc.value, ...patch })
+  } catch (e) { toast.error(e.message) }
 }
 
 async function handleLinkSelected(field, linked) {
@@ -280,7 +301,7 @@ function fieldReadonly(field) {
               @selected="linked => handleLinkSelected(f, linked)"
               @create-new="(payload) => emit('createNew', payload?.field ? payload : { field: f, ...(payload || {}) })" />
             <div v-if="isFieldInvalid(f)" class="text-xs text-sc-danger mt-1">
-              Trường bắt buộc — vui lòng điền giá trị.
+              {{ f.required ? 'Trường bắt buộc — vui lòng điền giá trị.' : 'Kiểm tra lại ô này — xem thông báo lỗi.' }}
             </div>
           </div>
         </template>

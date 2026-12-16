@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getList, call } from '../api'
 import { doctypeLabel } from '../i18n'
-import { fmtDate } from '../utils'
+import { fmtDate, LINK_NAME_FIELD } from '../utils'
 // "+ Tạo kho mới", "+ Tạo báo giá NCC mới" — hạ chữ đầu, giữ nguyên từ viết tắt
 const newLabel = (dt) => doctypeLabel(dt).replace(/^(\S)(\S*)/, (m, a, b) => (b && b === b.toLowerCase() ? a.toLowerCase() : a) + b)
 
@@ -19,14 +19,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'selected', 'createNew'])
 
 // L03/T05: ưu tiên hiển thị TÊN (mã làm phụ). Map field tên theo doctype.
-const NAME_FIELD = {
-  'SC Item': 'item_name', 'SC Supplier': 'supplier_name', 'SC Patient': 'patient_name',
-  'User': 'full_name', 'SC Warehouse': 'warehouse_name', 'SC Department': 'department_name',
-  'SC Item Group': 'group_name', 'SC UOM': 'uom_name',
-  'Framework Contract': 'contract_number',
-  'SC Tender Plan': 'plan_name', 'SC Tender Package': 'package_name',  // UX-Q10: chọn kế hoạch thấy tên
-}
-const nameFieldOf = (dt) => NAME_FIELD[dt] || null
+const nameFieldOf = (dt) => LINK_NAME_FIELD[dt] || null
 // Nhãn hiển thị "Tên (mã)" — nếu không có tên thì chỉ mã.
 function fmtLabel(row) {
   if (!row) return ''

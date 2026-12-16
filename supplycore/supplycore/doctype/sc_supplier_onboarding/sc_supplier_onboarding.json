@@ -86,7 +86,7 @@
   {
    "fieldname": "doc_status",
    "fieldtype": "Data",
-   "label": "Hồ sơ giấy tờ (F11)",
+   "label": "Hồ sơ giấy tờ",
    "read_only": 1
   },
   {

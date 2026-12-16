@@ -186,6 +186,19 @@ def cancel_impact(doctype, name):
             if frappe.get_meta("SC Purchase Receipt Item").has_field("purchase_order") else []
         if prs:
             out.append(_("Đã có phiếu nhập {0} — phải hủy phiếu nhập trước").format(", ".join(prs[:3])))
+    if doctype == "SC Award Decision":  # UX-V14-01: nêu trước hợp đồng bị hủy / xóa theo
+        from supplycore.utils.award import _contracts, _po_on
+        fcs = _contracts(doc)
+        pos = _po_on(fcs)
+        if pos:
+            out.append(_("Hợp đồng đã có đơn hàng {0} — không hủy được kết quả").format(", ".join(pos[:3])))
+        for f in fcs:
+            ds = frappe.db.get_value("Framework Contract", f, "docstatus")
+            out.append(_("Hủy hợp đồng {0}").format(f) if ds == 1 else _("Xóa hợp đồng nháp {0}").format(f))
+        if doc.tender_package:
+            out.append(_("Gói {0} quay về Đang đánh giá").format(doc.tender_package))
+    if doctype == "Framework Contract" and doc.get("award_decision"):
+        out.append(_("Gỡ hợp đồng khỏi kết quả {0} (có thể tạo lại hợp đồng từ kết quả)").format(doc.award_decision))
     if doctype in ("SC Purchase Receipt", "SC Stock Entry", "SC Patient Dispensing", "SC Stock Reconciliation"):
         rows = frappe.db.sql("""SELECT warehouse, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
             WHERE voucher_type = %s AND voucher_no = %s AND is_cancelled = 0 GROUP BY warehouse""", (doctype, name), as_dict=True)
@@ -617,6 +630,16 @@ def item_eligible_uoms(item=None):
     conv = frappe.get_all("SC Item UOM Conversion", filters={"parent": item, "parenttype": "SC Item"},
                           pluck="uom", order_by="conversion_factor desc")  # F08: bảng quy đổi nhiều cấp
     return [u for u in dict.fromkeys([row.uom, row.buy_uom, row.use_uom, *conv]).keys() if u]
+
+
+@frappe.whitelist()
+def contract_items(contract=None):
+    """UX-V14-09: đơn mua theo hợp đồng — ô chọn vật tư chỉ liệt kê vật tư của hợp đồng."""
+    if not contract:
+        return []
+    frappe.has_permission("Framework Contract", "read", doc=contract, throw=True)
+    return frappe.get_all("FC Item", filters={"parent": contract, "parenttype": "Framework Contract"}, pluck="item_code",
+                          distinct=True, ignore_permissions=True)
 
 
 @frappe.whitelist()

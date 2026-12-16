@@ -36,10 +36,28 @@ def make_from_package(package):
     return doc.name
 
 
+@frappe.whitelist()
+def package_defaults(package):
+    """UX-V14-04: chọn gói trên form tạo mới → điền sẵn kế hoạch, giá gói và danh sách phần (như "Nhập kết quả" trên gói)."""
+    pkg = frappe.get_doc("SC Tender Package", package)
+    pkg.check_permission("read")
+    return {"tender_plan": pkg.tender_plan, "package_name": pkg.package_name, "package_value": pkg.package_value,
+            "is_central": cint(pkg.selection_method == t.CENTRAL),
+            "awards": [{"lot_no": l.lot_no, "item": l.item, "uom": l.uom, "qty": l.qty, "lot_qty": l.qty, "est_rate": l.est_rate,
+                        "awarded_name": l.item_name or l.lot_name,
+                        "common_code": frappe.get_cached_value("SC Item", l.item, "common_code") if l.item else None}
+                       for l in pkg.lots if l.lot_status not in ("Hủy",)]}
+
+
 def validate(doc):
     pkg = _package(doc)
     if _law() and not pkg and not doc.is_migrated:
         frappe.throw(_("Chọn gói thầu (hoặc đánh dấu Dữ liệu chuyển đổi)"))
+    # UX-V14-02 (F15 luồng chính bước 1): chỉ nhập kết quả cho gói Đang đánh giá (mua sắm tập trung: gói chưa hủy)
+    if pkg and doc.docstatus == 0 and pkg.status != t.EVALUATING \
+            and not (pkg.selection_method == t.CENTRAL and pkg.status not in (t.CANCELLED, t.AWARDED)):
+        frappe.throw(_("Gói {0} đang ở bước \"{1}\" — chỉ nhập kết quả cho gói Đang đánh giá (phát hành hồ sơ, đánh giá xong ở F14)")
+                     .format(pkg.package_code or pkg.name, pkg.status), title=_("Gói chưa tới bước có kết quả"))
     lots = {l.lot_no: l for l in pkg.lots if l.lot_status != "Hủy"} if pkg else {}
     doc.package_value = pkg.package_value if pkg else 0
     per_lot = {}
@@ -80,6 +98,10 @@ def validate(doc):
 def before_submit(doc):
     if not doc.decision_no or doc.decision_no.startswith("("):
         frappe.throw(_("Nhập số quyết định phê duyệt kết quả"))
+    # UX-V14-02: quyết định phê duyệt kết quả phải có người ký và bản scan
+    miss = [lbl for f, lbl in (("signed_by", _("Người ký")), ("attachment", _("Quyết định (scan)"))) if not doc.get(f)]
+    if miss:
+        frappe.throw(_("Quyết định phê duyệt kết quả còn thiếu: {0}").format(", ".join(miss)))
     missing = [str(r.lot_no) for r in doc.awards if not r.no_result and not (r.supplier or r.supplier_name_new)]
     if missing:
         frappe.throw(_("Phần chưa có nhà thầu: {0} (hoặc đánh dấu Không có kết quả)").format(", ".join(missing)))
@@ -142,9 +164,13 @@ def before_cancel(doc):
     pos = _po_on(fcs)
     if pos:
         frappe.throw(_("Hợp đồng từ kết quả này đã có đơn hàng: {0} — không hủy kết quả").format(", ".join(pos[:5])), title=_("F15-BR04"))
-    signed = [f for f in fcs if frappe.db.get_value("Framework Contract", f, "docstatus") == 1]
-    if signed:
-        frappe.throw(_("Hủy hợp đồng đã ký trước: {0}").format(", ".join(signed)))
+    # UX-V14-01: hợp đồng đã ký nhưng chưa có đơn hàng → hủy cùng kết quả (hộp xác nhận đã nêu trước — cancel_impact)
+    for f in fcs:
+        if frappe.db.get_value("Framework Contract", f, "docstatus") == 1:
+            fc = frappe.get_doc("Framework Contract", f)
+            fc.flags.ignore_permissions = True
+            fc.add_comment("Info", _("Hủy theo kết quả lựa chọn nhà thầu {0}").format(doc.name))
+            fc.cancel()
 
 
 def on_cancel(doc):
@@ -177,16 +203,20 @@ def make_contracts(doc):
     months = cint(pkg.duration_months) if pkg else 12
     created = []
     for sup, rows in by_sup.items():
-        fc = frappe.get_doc({"doctype": "Framework Contract", "supplier": sup, "contract_date": start, "valid_from": start,
+        fc = frappe.get_doc({"doctype": "Framework Contract", "supplier": sup, "valid_from": start,
                              "valid_to": add_days(add_months(start, months or 12), -1), "award_decision": doc.name,
                              "tender_package": doc.tender_package,
                              "remarks": _("Tạo từ kết quả {0} (QĐ {1})").format(doc.name, doc.decision_no),
+                             "award_decision_no": doc.decision_no, "award_decision_date": doc.decision_date,
+                             "contract_type": pkg.contract_type if pkg and pkg.get("contract_type") else None,
                              "items": [{"item_code": r.item, "uom": r.uom, "contract_qty": r.qty, "unit_price": r.rate,
                                         "option_pct": flt(pkg.option_pct) if pkg else 0, "award_row": r.name,
+                                        "trade_name": r.awarded_name, "model": r.model, "reg_no": r.reg_no,
                                         "brand": r.brand, "origin": r.origin} for r in rows]})
         fc.flags.ignore_permissions = True
-        fc.flags.ignore_mandatory = True  # số hợp đồng nhập khi ký (bước 5)
+        fc.flags.ignore_mandatory = True  # số hợp đồng, ngày ký nhập khi ký (bước 5)
         fc.insert()
+        fc.db_set("contract_date", None, update_modified=False)  # UX-V14-03: không tự điền ngày ký = hôm nay
         for r in rows:
             frappe.db.set_value("SC Award Decision Item", r.name, "framework_contract", fc.name)
         created.append(fc.name)

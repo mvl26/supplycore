@@ -172,7 +172,7 @@
   {
    "fieldname": "sec_cases",
    "fieldtype": "Section Break",
-   "label": "Số ca dự kiến theo dịch vụ (F30)",
+   "label": "Số ca dự kiến theo dịch vụ",
    "collapsible": 1
   },
   {

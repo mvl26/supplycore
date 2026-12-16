@@ -242,7 +242,7 @@
   {
    "fieldname": "sc_cabinet_sec",
    "fieldtype": "Section Break",
-   "label": "Tủ trực (F29)",
+   "label": "Tủ trực",
    "collapsible": 1
   },
   {

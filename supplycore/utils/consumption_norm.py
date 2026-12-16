@@ -52,7 +52,7 @@ def validate_norm(doc):
         doc.version = (cint(last.version) if last else 0) + 1
         if last and getdate(doc.effective_from) <= getdate(last.effective_from):
             frappe.throw(_("Phiên bản mới phải có hiệu lực sau {0} (phiên bản {1})").format(
-                frappe.format(last.effective_from, {"fieldtype": "Date"}), last.name), title=_("F30-BR01"))
+                getdate(last.effective_from).strftime("%d/%m/%Y"), last.name), title=_("Trùng ngày hiệu lực"))
         if doc.get("approval_status") in (None, "", "Nháp"):
             doc.status = "Nháp"
 
@@ -248,6 +248,7 @@ def monthly_norm_check(on=None):
     if d.day != 1:
         return 0
     month = str(add_months(d, -1))[:7]
+    label = f"{month[5:7]}/{month[:4]}"  # UX-V14-09: tháng hiển thị MM/YYYY
     rows = [r for r in r10(month)["rows"] if r.exceeded]
     by_dept = {}
     for r in rows:
@@ -255,13 +256,13 @@ def monthly_norm_check(on=None):
     n = 0
     for dept, rs in by_dept.items():
         if frappe.db.exists("SC Alert", {"alert_type": "norm_exceeded", "reference_doctype": "SC Department", "reference_name": dept,
-                                         "title": ["like", f"%{month}%"]}):
+                                         "title": ["like", f"%{label}%"]}):
             continue
         head = frappe.db.get_value("SC Department", dept, "head_user") or "Administrator"
-        lines = "; ".join(f"{r.service_name}: {r.line} +{r.diff_pct}%" for r in rs[:10])
+        lines = "; ".join(f"{r.service_name}: {r.line} +{str(r.diff_pct).replace('.', ',')}%" for r in rs[:10])
         frappe.get_doc({"doctype": "SC Alert", "alert_type": "norm_exceeded", "severity": "Warning", "alert_date": now(),
                         "reference_doctype": "SC Department", "reference_name": dept, "assigned_to": head,
-                        "title": _("Khoa {0}: {1} dòng tiêu hao vượt định mức tháng {2}").format(dept, len(rs), month)[:140],
+                        "title": _("Khoa {0}: {1} dòng tiêu hao vượt định mức tháng {2}").format(dept, len(rs), label)[:140],
                         "message": lines}).insert(ignore_permissions=True)
         n += 1
     return n

@@ -101,7 +101,7 @@
   {
    "fieldname": "disposal_request",
    "fieldtype": "Link",
-   "label": "Phiếu hủy (F24)",
+   "label": "Phiếu hủy",
    "options": "SC Disposal Request"
   },
   {

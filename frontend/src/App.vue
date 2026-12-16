@@ -23,7 +23,7 @@ window.addEventListener('sc:server-messages', (e) => {
   for (const m of e.detail || []) {
     const text = vnNumbers(humanizeDoctypes(String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')))
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean)
-    const title = m.title && m.title !== 'Message' ? m.title : ''
+    const title = m.title && m.title !== 'Message' ? humanizeDoctypes(m.title) : ''
     toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',
       8000, title ? lines : (lines.length > 1 ? lines.slice(1) : null))
   }

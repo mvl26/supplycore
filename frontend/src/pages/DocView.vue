@@ -32,7 +32,7 @@ import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
 import { useAuthStore } from '../stores/auth'
 import { askConfirm } from '../stores/confirm'
-import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today } from '../utils'
+import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today, LINK_NAME_FIELD } from '../utils'
 import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
@@ -363,12 +363,17 @@ const docLabel = computed(() => (doctype.value === 'SC Purchase Receipt' && doc.
 // UX-S02: tiêu đề tab theo loại thực của chứng từ (phiếu trả NCC thay vì "Phiếu nhập")
 watch(() => [doc.value?.name, docLabel.value], ([n, l]) => { if (n && l && name.value !== 'new') setPageTitle(`${n} — ${l}`) })
 
+const BUSINESS_STATUS_DT = new Set(['SC Award Decision', 'Framework Contract', 'SC Consumption Norm', 'SC Tender Plan',
+  'SC Contract Amendment', 'SC Department Forecast', 'SC Forecast Consolidation'])
 const statusBadge = computed(() => {
   if (!doc.value) return null
   const ds = doc.value.docstatus
   // U-03: "Đã gửi" chỉ dùng cho việc gửi đơn tới NCC
   if (ds === 1 && doctype.value === 'SC Purchase Order')
     return doc.value.sent_to_supplier_at ? { text: 'Đã gửi NCC', cls: 'sc-badge-success' } : { text: 'Đã duyệt — chưa gửi NCC', cls: 'sc-badge-info' }
+  // UX-V14-09: chứng từ có trạng thái nghiệp vụ riêng (Đã ghi nhận, Đang hiệu lực, Hiệu lực…) — dùng luôn, không "Đã ghi sổ"
+  if (ds === 1 && doctype.value === 'Framework Contract' && doc.value.status === 'Active') return { text: 'Đang hiệu lực', cls: 'sc-badge-success' }
+  if (ds === 1 && BUSINESS_STATUS_DT.has(doctype.value) && doc.value.status) return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: 'Đã huỷ', cls: 'sc-badge-critical' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
@@ -699,6 +704,36 @@ const CHILD_SKIP = ['doctype', 'parent', 'parentfield', 'parenttype', 'idx', 'ow
 const childCols = (child) => schema.value?.items?.field === child.key ? (schema.value.items.columns || [])
   : ((schema.value?.tables || []).find(t => t.field === child.key)?.columns || null)  // UX-S03: bảng con khác cũng theo schema
 const childCol = (child, k) => (childCols(child) || []).find(c => c.name === k)
+
+// UX-V14-09: chế độ xem — cột liên kết (nhà thầu, vật tư, dịch vụ…) hiện "Tên (mã)" thay cho mã trần
+const linkNames = ref({})
+async function loadLinkNames() {
+  const want = {}
+  const s = schema.value
+  if (!s || !doc.value) return
+  const tables = [s.items, ...(s.tables || [])].filter(Boolean)
+  for (const t of tables) for (const c of t.columns || []) {
+    if (c.type !== 'Link' || !LINK_NAME_FIELD[c.linkTo]) continue
+    for (const r of doc.value[t.field] || []) if (r[c.name]) (want[c.linkTo] = want[c.linkTo] || new Set()).add(r[c.name])
+  }
+  const out = {}
+  await Promise.all(Object.entries(want).map(async ([dt, set]) => {
+    try {
+      const rows = await call('frappe.client.get_list', { doctype: dt, fields: ['name', LINK_NAME_FIELD[dt]],
+        filters: [['name', 'in', [...set]]], limit_page_length: 500 })
+      out[dt] = Object.fromEntries((rows || []).map(r => [r.name, r[LINK_NAME_FIELD[dt]]]))
+    } catch (e) { /* giữ mã */ }
+  }))
+  linkNames.value = out
+}
+watch(() => [doc.value?.name, doc.value?.modified, schema.value], () => { if (!editing.value) loadLinkNames() })
+function displayCell(child, row, k) {
+  const col = childCol(child, k)
+  const v = row[k]
+  const nm = col?.type === 'Link' && v ? linkNames.value[col.linkTo]?.[v] : null
+  if (nm && nm !== v) return `${nm} (${v})`
+  return displayField(v, k, col?.type)
+}
 const childKeys = (child) => childCols(child)?.map(c => c.name)
   || Object.keys(child.value[0] || {}).filter(k => !CHILD_SKIP.includes(k)).slice(0, 8)
 const childLabel = (child, k) => childCol(child, k)?.label || fieldLabel(k)
@@ -900,7 +935,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
                 <td class="text-sc-text-muted">{{ idx + 1 }}</td>
                 <td v-for="k in childKeys(child)" :key="k"
                   :class="typeof row[k] === 'number' ? 'font-mono text-right' : ''">
-                  {{ displayField(row[k], k, childCol(child, k)?.type) }}
+                  {{ displayCell(child, row, k) }}
                 </td>
               </tr>
             </tbody>

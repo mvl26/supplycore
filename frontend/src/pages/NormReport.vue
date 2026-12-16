@@ -6,7 +6,7 @@ import { call } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import LinkAutocomplete from '../components/LinkAutocomplete.vue'
-import { fmtNumber } from '../utils'
+import { fmtNumber, fmtPct } from '../utils'
 import MonthInput from '../components/MonthInput.vue'
 
 const router = useRouter()
@@ -28,7 +28,12 @@ onMounted(load)
 <template>
   <div class="space-y-4">
     <PageHeader title="R-10 Tiêu hao thực so với định mức" icon="bar-chart"
-      subtitle="Số ca và tiêu hao lấy từ dữ liệu HIS theo lượt khám (F31); định mức theo phiên bản hiệu lực trong tháng. Vượt dung sai sẽ gửi cảnh báo gộp theo tháng cho Trưởng khoa." />
+      subtitle="Số ca và tiêu hao lấy từ dữ liệu HIS theo lượt khám; định mức theo phiên bản hiệu lực trong tháng." />
+    <!-- UX-V14-08: cảnh báo vượt định mức chỉ gửi khi hết tháng — nói rõ để người xem không tìm cảnh báo của tháng đang chạy -->
+    <div class="sc-card p-3 text-sm text-sc-text-muted">
+      Dòng tô đỏ vượt dung sai. Cảnh báo gộp theo khoa gửi Trưởng khoa <b>ngày 01 tháng sau</b> cho cả tháng
+      (tháng đang chạy chưa có cảnh báo, số liệu còn thay đổi).
+    </div>
     <div class="sc-card p-4 flex flex-wrap items-end gap-3">
       <label class="text-xs">Tháng<MonthInput v-model="month" class="block mt-1" /></label>
       <label class="text-xs w-64">Khoa<LinkAutocomplete v-model="dept" link-to="SC Department" class="mt-1" /></label>
@@ -53,7 +58,7 @@ onMounted(load)
             <td class="text-right font-mono">{{ n(r.expected) }}</td>
             <td class="text-right font-mono">{{ n(r.per_case) }}</td>
             <td class="text-right font-mono">{{ n(r.norm_per_case) }}</td>
-            <td class="text-right font-mono pr-3" :class="r.exceeded ? 'text-red-700 font-semibold' : ''">{{ r.diff_pct === null || r.diff_pct === undefined ? '—' : (r.diff_pct > 0 ? '+' : '') + r.diff_pct + '%' }}</td>
+            <td class="text-right font-mono pr-3" :class="r.exceeded ? 'text-red-700 font-semibold' : ''">{{ r.diff_pct === null || r.diff_pct === undefined ? '—' : (r.diff_pct > 0 ? '+' : '') + fmtPct(r.diff_pct) }}</td>
           </tr>
           <tr v-if="!rows.length"><td colspan="9" class="p-6 text-center text-sc-text-muted">Không có số liệu</td></tr>
         </tbody>

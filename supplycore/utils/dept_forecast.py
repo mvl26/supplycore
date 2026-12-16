@@ -72,7 +72,7 @@ def apply_norms(doc):
     for it, q in nm.items():
         if it not in have and q > 0:
             doc.append("items", {"item": it, "norm_qty": q, "requested_qty": q, "used_last_period": 0,
-                                 "justification": _("Theo định mức dịch vụ (F30)")})
+                                 "justification": _("Theo định mức dịch vụ")})
 
 
 # ---------------------------------------------------------------------------
