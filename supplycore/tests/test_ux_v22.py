@@ -182,3 +182,25 @@ class TestUxV24(FrappeTestCase):
         rows = users.list_users("test.", 50, 1)
         self.assertTrue(all("test." in r["name"] for r in rows))
         self.assertIn("SupplyCore Item Master", [r["role"] for r in users.list_roles()])
+
+
+class TestUxV25(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v25_01_permission_message_names_roles(self):
+        from supplycore.api.frontend import _roles_with
+
+        self.assertTrue(_roles_with("SC Stock Entry", "cancel"))
+        frappe.set_user("test.auditor@sc.local")
+        po = frappe.get_all("SC Purchase Order", filters={"docstatus": 2}, pluck="name", limit=1)
+        if not po:
+            self.skipTest("Không có đơn đã hủy")
+        self.assertRaisesRegex(frappe.PermissionError, "Vai trò được tạo", frontend.amend_doc, "SC Purchase Order", po[0])
+
+    def test_v25_02_select_labels(self):
+        s = frontend.form_schema("SC Code Format Rule")
+        opts = [o for sec in (s.get("sections") or []) for f in sec.get("fields", []) for o in (f.get("options") or [])
+                if isinstance(o, dict)]
+        self.assertIn("Mã dùng chung", [o["label"] for o in opts])

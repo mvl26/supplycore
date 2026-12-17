@@ -178,7 +178,7 @@ def submit_doc(doctype, name):
 def cancel_doc(doctype, name, reason=None):
     """Hủy chứng từ đã ghi sổ. UX-U10: bắt buộc lý do, ghi vào dòng thời gian của chứng từ."""
     if not frappe.has_permission(doctype, "cancel", doc=name):
-        frappe.throw(_("Không có quyền hủy {0} {1}").format(doctype, name),
+        frappe.throw(_("Không có quyền hủy {0} {1}. Vai trò được hủy: {2}").format(doctype, name, _roles_with(doctype, "cancel")),
                       frappe.PermissionError)
     reason = (reason or "").strip()
     if len(reason) < 5:
@@ -240,6 +240,16 @@ def cancel_impact(doctype, name):
     return out
 
 
+def _roles_with(doctype, ptype):
+    """UX-V25-01: thông báo thiếu quyền nêu vai trò có quyền (tên tiếng Việt)."""
+    from supplycore.utils.approval import role_label
+
+    tbl = "Custom DocPerm" if frappe.db.exists("Custom DocPerm", {"parent": doctype}) else "DocPerm"
+    roles = sorted({r for r in frappe.get_all(tbl, filters={"parent": doctype, "permlevel": 0, ptype: 1}, pluck="role")
+                    if r not in ("System Manager", "Administrator")})
+    return ", ".join(role_label(r) for r in roles) or _("Quản trị hệ thống")
+
+
 @frappe.whitelist(methods=["POST"])
 def amend_doc(doctype, name):
     """UX-V23-05: lập bản sửa đổi nháp từ chứng từ đã hủy (amended_from)."""
@@ -248,7 +258,8 @@ def amend_doc(doctype, name):
     if src.docstatus != 2:
         frappe.throw(_("Chỉ tạo bản sửa đổi từ chứng từ đã hủy"))
     if not frappe.has_permission(doctype, "create"):
-        frappe.throw(_("Không có quyền tạo {0}").format(_(doctype)), frappe.PermissionError)
+        frappe.throw(_("Không có quyền tạo {0}. Vai trò được tạo: {1}").format(_(doctype), _roles_with(doctype, "create")),
+                     frappe.PermissionError)
     if frappe.get_meta(doctype).has_field("amended_from"):
         existing = frappe.db.get_value(doctype, {"amended_from": name, "docstatus": ["<", 2]}, "name")
         if existing:
@@ -1133,6 +1144,10 @@ _PLAIN = {"Data", "Small Text", "Text", "Long Text", "Int", "Float", "Currency",
           "Time", "Check", "Select", "Link", "Attach"}
 
 
+# UX-V25-02: giá trị Select kỹ thuật hiện tên tiếng Việt trên form tự sinh
+_SELECT_LABELS = {"common_code": "Mã dùng chung", "bhyt_code": "Mã BHYT"}
+
+
 def _field_schema(df):
     t = _TYPE_MAP.get(df.fieldtype, df.fieldtype)
     if t not in _PLAIN and t != "Table MultiSelect":
@@ -1150,7 +1165,7 @@ def _field_schema(df):
     if df.depends_on:
         out["dependsOn"] = df.depends_on
     if t == "Select":
-        out["options"] = [{"value": o, "label": _(o) if o else "—"} for o in (df.options or "").split("\n")]
+        out["options"] = [{"value": o, "label": _SELECT_LABELS.get(o) or (_(o) if o else "—")} for o in (df.options or "").split("\n")]
     elif t == "Link":
         out["linkTo"] = df.options
         try:  # link_filters của Frappe (chỉ phép "=") → filters cố định của ô Link

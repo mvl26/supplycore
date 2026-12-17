@@ -38,7 +38,7 @@
    "fieldname": "regex",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Biểu thức kiểm tra (regex)",
+   "label": "Mẫu định dạng mã",
    "reqd": 1
   },
   {
@@ -68,7 +68,7 @@
    "label": "Đang dùng"
   }
  ],
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 16:14:56.229807",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Code Format Rule",

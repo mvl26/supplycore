@@ -72,6 +72,17 @@ const visibleKpiKeys = computed(() => {
 // Hero (giao diện Medcons): 4 chỉ số chính; các chỉ số còn lại hiện ở lưới bên dưới
 const HERO_KPIS = ['stock_value', 'expiring_soon', 'pending_pos', 'contract_expiring_30d']
 const heroKpis = computed(() => HERO_KPIS.filter(showKpi))
+// UX-V25-02: ghi đúng vai trò của người dùng (tên tiếng Việt), không lấy tên "persona" gần đúng
+const ROLE_ORDER = ['SupplyCore Executive', 'SupplyCore Manager', 'SupplyCore Chief Accountant', 'SupplyCore Accountant',
+  'SupplyCore Purchaser', 'SupplyCore Tender Officer', 'SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer',
+  'Pharmacy Officer', 'BHYT Officer', 'SupplyCore Chemical Safety', 'SupplyCore Item Master', 'SupplyCore Auditor',
+  'SupplyCore Council Member', 'SupplyCore Ward Staff', 'Department Requester', 'SupplyCore User']
+const myRoleText = computed(() => {
+  const rs = (auth.user?.roles || []).map(x => x.role || x)
+  if (rs.includes('System Manager') || auth.user?.name === 'Administrator') return 'Quản trị hệ thống'
+  const mine = ROLE_ORDER.filter(r => rs.includes(r))
+  return mine.length ? mine.slice(0, 2).map(roleLabel).join(', ') : 'Điều hành chung'
+})
 const greeting = computed(() => {
   const h = new Date().getHours()
   // UX-P07: dùng họ tên đầy đủ (bỏ phần trong ngoặc) — lấy chữ cuối làm "(UX)", "trưởng" với tài khoản chức danh
@@ -229,7 +240,7 @@ function exportTrend() {
       <!-- U-07: lời chào chiếm cả hàng, bộ lọc xuống dưới (trừ màn hình rất rộng) — không bị bóp từng chữ một dòng -->
       <div class="min-w-[16rem] basis-full 2xl:basis-auto flex-1">
         <h1 class="truncate">{{ greeting }}</h1>
-        <p class="mt-1 first-letter:uppercase">{{ today }} · {{ persona?.id !== 'admin' ? persona.name : 'Điều hành chung' }}
+        <p class="mt-1 first-letter:uppercase">{{ today }} · {{ myRoleText }}
           <template v-if="lastRefresh"> · cập nhật {{ lastRefresh }}{{ dashboard?.cached ? ' (cache 5 phút)' : '' }}</template>
         </p>
       </div>

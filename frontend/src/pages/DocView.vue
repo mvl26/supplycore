@@ -48,6 +48,8 @@ const cfg = computed(() => DT[doctype.value])
 const _access = useAccessStore()
 // F01-BR05: bệnh viện không BHYT → bỏ trường BHYT
 watch(doctype, ensureSchema, { immediate: true })
+// UX-V25-01: nút theo quyền LÀM của vai trò (doctype không theo dõi quyền → không ẩn, máy chủ vẫn chặn)
+const can = (p) => !_access.doctypes?.[doctype.value] || _access.canDoctype(doctype.value, p)
 const schema = computed(() => bhytOn(_access) ? schemaFor(doctype.value) : stripBhytSchema(schemaFor(doctype.value)))
 const isNew = computed(() => name.value === 'new')
 
@@ -791,33 +793,33 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         <span v-if="statusBadge && !isNew" :class="['sc-badge', statusBadge.cls]">{{ statusBadge.text }}</span>
 
         <template v-if="isNew">
-          <button v-if="schema" @click="resetForm" :disabled="saving" class="sc-btn-secondary text-sm">
+          <span v-if="!can('create')" class="sc-badge sc-badge-warning">Vai trò của anh/chị không được lập {{ docLabel }}</span>
+          <button v-if="schema && can('create')" @click="resetForm" :disabled="saving" class="sc-btn-secondary text-sm">
             <Icon name="rotate-cw" :size="14" /> Đặt lại
           </button>
-          <button @click="save" :disabled="saving" class="sc-btn-primary text-sm">
+          <button v-if="can('create')" @click="save" :disabled="saving" class="sc-btn-primary text-sm">
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
         </template>
         <template v-else-if="editing">
           <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
-          <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="doc.docstatus === 0 && can('delete') && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
             class="sc-btn-secondary text-sm danger-outline"
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
           </button>
           <button @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
-          <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
+          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
-          <button @click="save" :disabled="saving" class="sc-btn-primary text-sm">
+          <button v-if="can('write')" @click="save" :disabled="saving" class="sc-btn-primary text-sm">
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
-          
         </template>
         <template v-else>
           <!-- Đã duyệt 3-tier nhưng chưa Submit → cho Submit kích hoạt -->
@@ -828,10 +830,10 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <!-- UX-V07: phiếu xác nhận nhận hàng không hủy (F28 — chênh lệch xử lý bằng điều chỉnh) → không hiện nút -->
           <!-- UX-V23-05: chứng từ đã hủy — lập bản sửa đổi để làm lại -->
-          <button v-if="doc.docstatus === 2 && isSubmittable(doctype)" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
+          <button v-if="doc.docstatus === 2 && isSubmittable(doctype) && can('create')" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
             <Icon name="copy" :size="14" /> Tạo bản sửa đổi
           </button>
-          <button v-if="doc.docstatus === 1 && isSubmittable(doctype) && !NO_CANCEL.includes(doctype)" @click="doCancel"
+          <button v-if="doc.docstatus === 1 && can('cancel') && isSubmittable(doctype) && !NO_CANCEL.includes(doctype)" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy
           </button>
