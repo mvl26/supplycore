@@ -389,3 +389,29 @@ class TestUxV29(FrappeTestCase):
         frappe.db.set_value("SC Purchase Invoice", pi[0], "status", "Paid")
         update_outstanding(pi[0])
         self.assertIn(frappe.db.get_value("SC Purchase Invoice", pi[0], "status"), ("Approved", "Overdue"))
+
+
+class TestUxV30(FrappeTestCase):
+    def tearDown(self):
+        frappe.local.request = None
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v30_02_ward_cannot_see_financial_kpis(self):
+        from supplycore.api import kpi
+
+        frappe.set_user("test.ward@sc.local")
+        frappe.local.request = _FakeRequest()
+        d = kpi.get_executive_dashboard("this_month")
+        for k in ("stock_value", "monthly_cost", "ap_outstanding"):
+            self.assertNotIn(k, d["kpis"])
+        self.assertNotIn("SupplyCore Executive", d["role_options"])
+        r = kpi.get_dashboard_for_role("SupplyCore Executive")
+        self.assertNotEqual(r["role"], "SupplyCore Executive")
+        self.assertEqual(kpi.get_monthly_cost_trend(), [])
+
+    def test_v30_07_global_search_finds_new_doctypes(self):
+        from supplycore.api.frontend import GLOBAL_SEARCH_DOCTYPES
+        dts = [x[0] for x in GLOBAL_SEARCH_DOCTYPES]
+        self.assertIn("SC Receiving Inspection Record", dts)
+        self.assertIn("SC Payment Request", dts)

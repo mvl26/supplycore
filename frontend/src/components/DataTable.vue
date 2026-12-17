@@ -24,11 +24,17 @@ function fmt(value, col) {
     const cls = map[value] || 'sc-badge-neutral'
     // QA-BUG-M3-01: truyền col.key để statusLabel pick field-aware label
     // (vd qc_status='Pending' → 'Chờ QC' thay vì 'Chờ duyệt')
-    const text = statusLabel(value, col.key) || '—'
+    const text = (col.labels && col.labels[value]) || statusLabel(value, col.key) || '—'  // UX-V30-07: nhãn riêng theo loại chứng từ
     return { __html: `<span class="sc-badge ${cls}">${text}</span>` }
   }
   // Cột enum dạng chữ (không badge) → Việt hoá giá trị
   if (col.translate && value !== '') return statusLabel(value, col.key)
+  // UX-V30-07: giá trị lựa chọn tiếng Anh còn sót (Routine, In Transit, Bank Transfer…) → nhãn tiếng Việt nếu có
+  if (typeof value === 'string' && /^[A-Z][A-Za-z -]+$/.test(value)) {
+    const t = statusLabel(value, col.key)
+    if (t && t !== value) return t
+  }
+  if (typeof value === 'string' && value.startsWith('Dispensing Request ')) return `Theo yêu cầu cấp phát ${value.slice(19)}`
   return fmtCell(value, col)
 }
 

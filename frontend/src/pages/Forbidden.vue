@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
+import { roleLabel } from '../i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useAccessStore } from '../stores/access'
@@ -12,38 +13,50 @@ const access = useAccessStore()
 
 const reason = computed(() => route.query.r || 'Bạn không có phận sự để truy cập khu vực này')
 const target = computed(() => route.query.from || '')
+// UX-V30-01: chưa tải được quyền (máy chủ chậm) → không phải thiếu quyền: tự thử lại rồi quay về trang cần mở
+const loading = computed(() => route.query.loading === '1')
+const busy = ref(false)
+async function retry() {
+  busy.value = true
+  try { await access.load(true) } finally { busy.value = false }
+  if (access.loaded && target.value) router.replace(target.value)
+}
+onMounted(() => { if (loading.value) retry() })
 </script>
 
 <template>
   <div class="sc-card p-10 text-center max-w-lg mx-auto mt-10">
     <div class="text-6xl mb-3"><Icon name="shield-alert" :size="64" /></div>
-    <h2 class="text-xl font-bold text-sc-navy mb-2">403 — Không có quyền</h2>
+    <h2 class="text-xl font-bold text-sc-navy mb-2">{{ loading ? 'Đang tải quyền của tài khoản…' : 'Không có quyền truy cập' }}</h2>
     <p class="text-sm text-sc-text-muted mb-4">{{ reason }}</p>
     <p v-if="target" class="text-xs text-sc-text-muted mb-4 font-mono">
       Đường dẫn: {{ target }}
     </p>
 
     <div class="text-xs text-left bg-sc-bg rounded-lg p-3 mb-4 border border-sc-border">
-      <div class="font-semibold mb-1">Role hiện tại:</div>
+      <div class="font-semibold mb-1">Vai trò hiện tại:</div>
       <div class="flex flex-wrap gap-1">
         <span v-for="r in access.roles.filter(x => x.startsWith('SupplyCore') || ['QC Officer','Pharmacy Officer','Warehouse Officer','BHYT Officer','Department Requester','System Manager'].includes(x))"
           :key="r"
           class="px-1.5 py-0.5 rounded bg-sc-royal/10 text-sc-royal font-medium">
-          {{ r }}
+          {{ roleLabel(r) }}
         </span>
-        <span v-if="!access.roles.length" class="text-sc-text-muted">— chưa load —</span>
+        <span v-if="!access.roles.length" class="text-sc-text-muted">— chưa tải được —</span>
       </div>
       <div class="mt-2 text-sc-text-muted">
-        Liên hệ <b>SupplyCore Manager</b> để xin thêm role nếu cần.
+        Liên hệ <b>Quản trị hệ thống</b> để xin thêm vai trò nếu cần.
       </div>
     </div>
 
     <div class="flex justify-center gap-2">
+      <button v-if="target" @click="retry" :disabled="busy" class="sc-btn-secondary text-sm">
+        <Icon name="rotate-cw" :size="14" /> {{ busy ? 'Đang thử lại…' : 'Thử lại' }}
+      </button>
       <button @click="router.back()" class="sc-btn-secondary text-sm">
         <Icon name="chevron-left" :size="14" /> Quay lại
       </button>
       <router-link to="/dashboard" class="sc-btn-primary text-sm">
-        <Icon name="home" :size="14" /> Về Dashboard
+        <Icon name="home" :size="14" /> Về Tổng quan
       </router-link>
     </div>
   </div>

@@ -55,7 +55,7 @@ export const STATUS_LABEL = {
   Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã ghi sổ',
   Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã hủy',
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
-  Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý',
+  Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý', 'In Transit': 'Đang chuyển',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',
   Empty: 'Trống', 'In Use': 'Đang dùng', Full: 'Đầy',  // UX-V17-05: vị trí lưu trữ
   Investigating: 'Đang điều tra', Closed: 'Đã đóng',
@@ -486,12 +486,13 @@ export const DT = {
   'SC Dispensing Request': {
     module: 'm7', label: 'Yêu cầu cấp phát', icon: 'clipboard-plus',
     listColumns: [
-      { key: 'name', label: 'Mã DR', mono: true },
+      { key: 'name', label: 'Số phiếu', mono: true },
       { key: 'request_date', label: 'Ngày', type: 'date' },
       { key: 'department', label: 'Khoa' },
       { key: 'from_warehouse', label: 'Kho' },
-      { key: 'purpose', label: 'Mục đích' },
-      { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'purpose', label: 'Mục đích', translate: true },
+      { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
+        labels: { Issued: 'Đã xuất kho', Approved: 'Đã duyệt', Draft: 'Nháp' } },  // UX-V30-07: cùng tên với trang chi tiết
     ],
     listFields: ['name', 'request_date', 'department', 'from_warehouse', 'purpose', 'status', 'docstatus'],
   },
@@ -1182,3 +1183,21 @@ DT['SC ABC Analysis'] = {
   listFields: ['name', 'from_date', 'to_date', 'basis', 'total_value', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Đã chốt': 'sc-badge-success' })
+
+// UX-V30-05: loại dữ liệu có trên máy chủ nhưng trước đây giao diện báo "DocType không tồn tại" — mở được ở chế độ chỉ xem
+for (const [dt, label, module, icon] of [
+  ['Procurement Plan', 'Kế hoạch mua sắm', 'm2', 'calendar'],
+  ['Release Order', 'Lệnh xuất theo hợp đồng', 'm1', 'file-text'],
+  ['QC Checklist Template', 'Mẫu danh mục kiểm tra QC', 'm3', 'clipboard-check'],
+  ['Batch Expiry Alert', 'Cảnh báo lô sắp hết hạn', 'm5', 'alert-triangle'],
+  ['FEFO Picker Rule', 'Quy tắc xuất theo hạn dùng (FEFO)', 'm5', 'layers'],
+  ['Putaway Rule', 'Quy tắc xếp hàng lên kệ', 'm4', 'package-plus'],
+  ['SC HIS Warehouse Map', 'Ánh xạ kho HIS', 'm7', 'map'],
+  ['SC Integration Log', 'Nhật ký tích hợp HIS', 'm7', 'list'],
+]) {
+  if (!DT[dt]) {
+    DT[dt] = { module, label, icon, readonly: true,
+      listColumns: [{ key: 'name', label: 'Số', mono: true }, { key: 'modified', label: 'Cập nhật', type: 'date' }],
+      listFields: ['name', 'modified', 'docstatus'] }
+  }
+}

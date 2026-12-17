@@ -280,13 +280,16 @@ export const PERSONA_QUICK_ACTIONS = {
   ],
   tam: [
     { to: '/putaway',                  icon: 'package-plus',  label: 'Xếp hàng lên kệ',  variant: 'primary' },
-    { to: '/list/SC Stock Entry',      icon: 'arrow-left-right', label: 'Cấp phát FEFO', variant: 'success' },
+    // UX-V30-03: yêu cầu cấp phát đã duyệt, chờ thủ kho lập phiếu xuất
+    { to: '/list/SC Dispensing Request?flt=' + encodeURIComponent(JSON.stringify({ status: 'Approved' })),
+      icon: 'arrow-left-right', label: 'Yêu cầu chờ xuất kho', variant: 'success' },
     { to: '/m9',                       icon: 'clipboard-check', label: 'Kiểm kê',         variant: 'ghost' },
     { to: '/warehouse-map',            icon: 'map',           label: 'Bản đồ kho',       variant: 'ghost' },
   ],
   mai: [
-    { to: '/list/SC Material Request',    icon: 'clipboard-plus', label: 'Tạo yêu cầu vật tư', variant: 'primary' },
-    { to: '/list/SC Dispensing Request',  icon: 'syringe',        label: 'Yêu cầu cấp phát',   variant: 'ghost' },
+    // UX-V30-03: khoa lĩnh vật tư = Yêu cầu cấp phát (không phải Yêu cầu mua)
+    { to: '/doc/SC Dispensing Request/new', icon: 'clipboard-plus', label: 'Tạo yêu cầu cấp phát', variant: 'primary' },
+    { to: '/list/SC Dispensing Request',  icon: 'syringe',        label: 'Yêu cầu cấp phát của khoa', variant: 'ghost' },
     { to: '/stock-balance',               icon: 'package',        label: 'Tồn kho khoa',       variant: 'ghost' },
   ],
   phong: [

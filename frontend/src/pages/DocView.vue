@@ -167,7 +167,7 @@ async function resetForm() {
   if (schema.value?.items) fresh[schema.value.items.field] = []
   for (const sec of (schema.value?.sections || [])) {
     for (const f of (sec.fields || [])) {
-      if (f.default !== undefined) fresh[f.name] = f.default === 'today' ? today() : f.default === 'nextYear' ? new Date().getFullYear() + 1 : f.default
+      if (f.default !== undefined) fresh[f.name] = f.default === 'today' ? today() : f.default === 'nextYear' ? new Date().getFullYear() + 1 : f.default === 'myDepartment' ? ((_access.scope?.departments || []).length === 1 ? _access.scope.departments[0] : undefined) : f.default
     }
   }
   doc.value = fresh
@@ -782,7 +782,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
 <template>
   <div v-if="!cfg" class="sc-card p-10 text-center text-sc-text-muted">
-    DocType {{ doctype }} không hỗ trợ
+    Loại chứng từ {{ doctype }} chưa có màn hình trên giao diện.
   </div>
   <div v-else-if="loading" class="sc-card p-10 text-center text-sc-text-muted">Đang tải...</div>
   <div v-else-if="!doc" class="sc-card p-10 text-center text-sc-text-muted">

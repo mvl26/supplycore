@@ -8,6 +8,14 @@ from frappe.utils import flt, today
 
 class SCDispensingRequest(Document):
 
+    def before_insert(self):
+        # UX-V30-04: khoa yêu cầu mặc định = khoa duy nhất trong phạm vi của người lập
+        if not self.department and getattr(frappe.local, "request", None):
+            from supplycore.utils.scope import allowed_departments
+            depts = allowed_departments()
+            if depts and len(depts) == 1:
+                self.department = depts[0]
+
     def validate(self):
         # F31-BR01 / UX-B02: chỉ lưu mã lượt khám, không lưu thông tin nhận dạng người bệnh
         if self.encounter_id:

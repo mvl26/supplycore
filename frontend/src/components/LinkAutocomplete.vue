@@ -159,10 +159,19 @@ function isExact(r, q) {
   const nf = nameFieldOf(props.linkTo)
   return !!q && (norm(r.name) === norm(q) || (nf && norm(r[nf]) === norm(q)))
 }
+// UX-V30-07: khớp đúng trước, rồi khớp NGUYÊN TỪ ("Nhi" → "Khoa Nhi" trước "Khoa Truyền nhiễm"), rồi khớp một phần
+const _nd = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+function wordScore(r, q) {
+  if (isExact(r, q)) return 0
+  const w = _nd(q).trim()
+  const texts = [r.name, primaryText(r)].map(_nd)
+  if (texts.some(t => t.split(/[^a-z0-9]+/).includes(w))) return 1
+  if (texts.some(t => t.split(/[^a-z0-9]+/).some(x => x.startsWith(w)))) return 2
+  return 3
+}
 function rankExact(rows, q) {
   if (!q || !rows?.length) return rows || []
-  const ex = rows.filter(r => isExact(r, q))
-  return ex.length ? [...ex, ...rows.filter(r => !isExact(r, q))] : rows
+  return rows.map((r, i) => [wordScore(r, q), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])
 }
 const hasExact = computed(() => results.value.some(r => isExact(r, search.value)))
 

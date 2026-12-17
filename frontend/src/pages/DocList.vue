@@ -321,7 +321,7 @@ onMounted(() => {
 
 <template>
   <div v-if="!cfg" class="sc-card p-10 text-center text-sc-text-muted">
-    DocType không tồn tại
+    Loại chứng từ này chưa có màn hình trên giao diện — liên hệ quản trị hệ thống.
   </div>
   <div v-else>
     <PageHeader :title="cfg.label" :icon="cfg.icon" :code="MODULES.find(m => m.id === cfg.module)?.name || ''"

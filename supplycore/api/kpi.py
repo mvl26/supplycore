@@ -39,6 +39,10 @@ ROLE_WIDGETS = {
     "Pharmacy Officer": [
         "monthly_cost", "expiring_soon",
     ],
+    # UX-V30-02: vai trò khác (khoa, QC, BHYT…) — chỉ chỉ số vận hành, không giá trị tồn / chi phí / công nợ
+    "_basic": [
+        "expiring_soon", "low_stock_items",
+    ],
 }
 
 
@@ -94,10 +98,40 @@ def _warehouses_for_department(department: str) -> list:
 # -----------------------------------------------------------------------
 # UC-32 main: executive dashboard (extended)
 # -----------------------------------------------------------------------
+def allowed_widgets(user=None):
+    """UX-V30-02: chỉ số người dùng được xem = hợp các vai trò đang có (Quản trị hệ thống, Administrator: tất cả)."""
+    user = user or frappe.session.user
+    roles = set(frappe.get_roles(user))
+    if user == "Administrator" or "System Manager" in roles or not getattr(frappe.local, "request", None):
+        return None
+    out = set()
+    for r, ws in ROLE_WIDGETS.items():
+        if r in roles:
+            out |= set(ws)
+    return out or set(ROLE_WIDGETS["_basic"])
+
+
 @frappe.whitelist()
 def get_executive_dashboard(period: str = "this_month",
                              warehouse=None, department=None,
                              force_refresh: int = 0) -> dict:
+    full = _executive_dashboard(period, warehouse, department, force_refresh)
+    allowed = allowed_widgets()
+    roles = set(frappe.get_roles())
+    out = dict(full)
+    out["role_options"] = [r for r in ROLE_WIDGETS if not r.startswith("_")
+                           and (r in roles or allowed is None)]
+    if allowed is None:
+        return out
+    out["kpis"] = {k: v for k, v in full["kpis"].items() if k in allowed}
+    out["drill_down"] = {k: v for k, v in full["drill_down"].items() if k in allowed or k == "open_alerts"}
+    if not ({"SupplyCore Executive", "SupplyCore Manager"} & roles):
+        out["top_items"] = []
+    return out
+
+
+def _executive_dashboard(period: str = "this_month", warehouse=None, department=None,
+                         force_refresh: int = 0) -> dict:
     """6+2 KPIs theo SCR-01 + UC-32:
        Existing: stock_value, monthly_cost, ap_outstanding, pending_pos,
                   expiring_soon, low_stock_items
@@ -325,6 +359,9 @@ def _drill_down_urls():
 @frappe.whitelist()
 def get_monthly_cost_trend(months: int = 12) -> list:
     """Trả 12 tháng gần nhất với chi phí PI submitted."""
+    allowed = allowed_widgets()
+    if allowed is not None and "monthly_cost" not in allowed:  # UX-V30-02
+        return []
     months = max(1, min(int(months), 36))
     rows = frappe.db.sql("""
         SELECT DATE_FORMAT(invoice_date, '%%Y-%%m') AS month,
@@ -348,8 +385,11 @@ def get_dashboard_for_role(role: str = None, period: str = "this_month",
                             warehouse=None) -> dict:
     """Trả dashboard tailored cho role.
     Nếu role không truyền → dùng role chính của session user."""
+    user_roles = set(frappe.get_roles(frappe.session.user))
+    # UX-V30-02: chỉ xem theo vai trò mình đang có (Quản trị hệ thống xem được mọi vai)
+    if role and role not in user_roles and "System Manager" not in user_roles:
+        role = None
     if not role:
-        user_roles = set(frappe.get_roles(frappe.session.user))
         for r in ("SupplyCore Executive", "SupplyCore Manager",
                    "SupplyCore Accountant", "SupplyCore Storekeeper",
                    "Pharmacy Officer"):
@@ -357,10 +397,9 @@ def get_dashboard_for_role(role: str = None, period: str = "this_month",
                 role = r
                 break
     if not role or role not in ROLE_WIDGETS:
-        # Default minimal view
-        role = "SupplyCore Manager"
+        role = "_basic"
 
-    full = get_executive_dashboard(period=period, warehouse=warehouse)
+    full = _executive_dashboard(period=period, warehouse=warehouse)
     widgets = ROLE_WIDGETS[role]
     filtered_kpis = {k: v for k, v in full["kpis"].items() if k in widgets}
 
@@ -372,6 +411,8 @@ def get_dashboard_for_role(role: str = None, period: str = "this_month",
         "kpis": filtered_kpis,
         "top_items": full["top_items"] if role in (
             "SupplyCore Executive", "SupplyCore Manager") else [],
+        "role_options": [r for r in ROLE_WIDGETS if not r.startswith("_")
+                         and (r in user_roles or "System Manager" in user_roles)],
         "open_alerts": full["open_alerts"],
         "open_alerts_total": full["open_alerts_total"],
         "drill_down": {k: v for k, v in full["drill_down"].items() if k in widgets},
@@ -391,7 +432,7 @@ def get_dashboard_snapshot_pdf_data(period: str = "this_month",
                                      force_refresh=1)
     trend = get_monthly_cost_trend(months=12)
     return {
-        "title": "SupplyCore — Dashboard Snapshot",
+        "title": "SupplyCore — Tổng quan",
         "generated_at": now(),
         "generated_by": frappe.session.user,
         "period": full["period"],

@@ -1085,8 +1085,8 @@ def get_doc_versions(doctype, name, limit=50):
 GLOBAL_SEARCH_DOCTYPES = [
     ("SC Item", "item_name", ["item_name", "bhyt_code"]),
     ("SC Supplier", "supplier_name", ["supplier_name", "tax_id"]),
-    ("Framework Contract", "supplier", ["contract_number", "supplier"]),
-    ("SC Purchase Order", "supplier", ["supplier"]),
+    ("Framework Contract", "supplier_name", ["contract_number", "supplier", "supplier_name"]),
+    ("SC Purchase Order", "supplier_name", ["supplier", "supplier_name"]),  # UX-V30-07: hiện tên NCC
     ("SC Material Request", "warehouse", []),
     ("SC Purchase Receipt", "supplier", ["supplier"]),
     ("SC Purchase Invoice", "supplier", ["supplier", "supplier_invoice_no"]),
@@ -1095,6 +1095,11 @@ GLOBAL_SEARCH_DOCTYPES = [
     ("SC Stock Entry", "entry_type", []),
     ("SC Recall Notice", "item", ["item"]),
     ("SC Warehouse", "warehouse_name", ["warehouse_name"]),
+    # UX-V30-07: tìm được biên bản kiểm nhập, đề nghị thanh toán, phiếu chi, yêu cầu cấp phát
+    ("SC Receiving Inspection Record", "supplier_name", ["supplier", "supplier_name"]),
+    ("SC Payment Request", "supplier_name", ["supplier", "supplier_name"]),
+    ("SC Payment Entry", "supplier", ["supplier", "reference_no"]),
+    ("SC Dispensing Request", "department", ["department"]),
 ]
 
 

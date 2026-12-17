@@ -529,8 +529,10 @@ export const DETAIL_CONFIGS = {
         { label: 'Đã cấp', accessor: 'issued_qty', align: 'right', fmt: 'number', anchor: 'navy' },
         { label: 'Kho cấp còn', accessor: 'available_at_source', align: 'right', fmt: 'number', anchor: 'muted' },  // UX-V24-02
         { label: 'Lô', accessor: 'batch', mono: true },
+        // UX-V30-06: lý do người duyệt giảm SL hiện cho người yêu cầu
+        { label: 'Lý do điều chỉnh', accessor: 'shortage_note' },
       ],
-      totals: [null, null, null, 'requested_qty', 'approved_qty', 'issued_qty', null, null],
+      totals: [null, null, null, 'requested_qty', 'approved_qty', 'issued_qty', null, null, null],
     },
   },
 

@@ -83,6 +83,9 @@ const myRoleText = computed(() => {
   const mine = ROLE_ORDER.filter(r => rs.includes(r))
   return mine.length ? mine.slice(0, 2).map(roleLabel).join(', ') : 'Điều hành chung'
 })
+const ROLE_VIEW_LABEL = { 'SupplyCore Executive': 'Xem đầy đủ (Giám đốc)', 'SupplyCore Manager': 'Vai trò Quản lý',
+  'SupplyCore Accountant': 'Vai trò Kế toán', 'SupplyCore Storekeeper': 'Vai trò Thủ kho', 'Pharmacy Officer': 'Vai trò Dược sĩ' }
+const roleOptions = computed(() => (dashboard.value?.role_options || []).map(v => ({ v, t: ROLE_VIEW_LABEL[v] || v })))
 const greeting = computed(() => {
   const h = new Date().getHours()
   // UX-P07: dùng họ tên đầy đủ (bỏ phần trong ngoặc) — lấy chữ cuối làm "(UX)", "trưởng" với tài khoản chức danh
@@ -94,6 +97,8 @@ const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-
 const workspaces = computed(() => WORKSPACES.filter(w => canSeeWorkspace(access, w)))
 
 function showKpi(key) {
+  // UX-V30-02: máy chủ chỉ trả chỉ số vai trò được xem — chỉ số không có trong dữ liệu thì ẩn
+  if (dashboard.value?.kpis && !(key in dashboard.value.kpis)) return false
   if (!visibleKpiKeys.value) return true
   return visibleKpiKeys.value.has(key)
 }
@@ -245,14 +250,11 @@ function exportTrend() {
         </p>
       </div>
       <div class="sc-hero-filters flex flex-wrap items-center gap-2">
-      <select v-model="roleView" @change="load(1)"
+      <select v-if="roleOptions.length > 1" v-model="roleView" @change="load(1)"
         class="sc-input max-w-[220px] text-sm" title="Lọc widget theo vai trò">
         <option value="">Theo vai trò của tôi ({{ myRoleLabel }})</option>
-        <option value="SupplyCore Executive">Xem đầy đủ (Giám đốc)</option>
-        <option value="SupplyCore Manager">Vai trò Quản lý</option>
-        <option value="SupplyCore Accountant">Vai trò Kế toán</option>
-        <option value="SupplyCore Storekeeper">Vai trò Thủ kho</option>
-        <option value="Pharmacy Officer">Vai trò Dược sĩ</option>
+        <!-- UX-V30-02: chỉ các vai trò tài khoản đang có (máy chủ cũng chặn) -->
+        <option v-for="r in roleOptions" :key="r.v" :value="r.v">{{ r.t }}</option>
       </select>
       <select v-model="warehouse" @change="load(1)"
         class="sc-input max-w-[160px] text-sm" title="Lọc theo kho">

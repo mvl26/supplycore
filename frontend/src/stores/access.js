@@ -15,6 +15,8 @@ const EMPTY = {
   scope: null,      // F02: {warehouses: [..]|null, departments: [..]|null, missing_warehouse: 0|1}
 }
 
+let _pending = null
+
 export const useAccessStore = defineStore('access', {
   state: () => ({
     ...EMPTY,
@@ -37,27 +39,39 @@ export const useAccessStore = defineStore('access', {
     activePersona() { return getPersona(this.activePersonaId) },
   },
   actions: {
+    // UX-V30-01: nhiều nơi gọi cùng lúc (router guard, AppShell) phải chờ CHUNG một lần tải — trước đây lần gọi thứ hai
+    // thoát ngay khi lần đầu chưa xong, guard kiểm quyền trên dữ liệu rỗng → 403 giả. Lỗi mạng / máy chủ chậm: thử lại,
+    // không đánh dấu "đã tải" với quyền rỗng (trước đây kẹt 403 tới khi tải lại trang).
     async load(force = false) {
       if (this.loaded && !force) return
-      if (this.loading) return
+      if (_pending) return _pending
       this.loading = true
-      try {
-        const data = await call('supplycore.api.access.menu')
-        this.user = data.user
-        this.roles = data.roles || []
-        this.is_admin = data.is_admin || 0
-        this.modules = data.modules || {}
-        this.features = data.features || {}
-        this.scope = data.scope || null
-        this.doctypes = data.doctypes || {}
-        this.loaded = true
-      } catch (e) {
-        // Guest hoặc lỗi mạng → để mọi flag false (FE sẽ chỉ thấy Dashboard fallback)
+      _pending = (async () => {
+        let lastErr = null
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+            const data = await call('supplycore.api.access.menu')
+            this.user = data.user
+            this.roles = data.roles || []
+            this.is_admin = data.is_admin || 0
+            this.modules = data.modules || {}
+            this.features = data.features || {}
+            this.scope = data.scope || null
+            this.doctypes = data.doctypes || {}
+            this.loaded = true
+            this.loadError = null
+            return
+          } catch (e) {
+            lastErr = e
+            if (e?.status === 401 || e?.status === 403) break  // chưa đăng nhập / hết phiên: không thử lại
+            await new Promise(r => setTimeout(r, 800 * (attempt + 1)))
+          }
+        }
         Object.assign(this, EMPTY)
-        this.loaded = true
-      } finally {
-        this.loading = false
-      }
+        this.loaded = false
+        this.loadError = lastErr?.message || 'Không tải được quyền'
+      })()
+      try { await _pending } finally { _pending = null; this.loading = false }
     },
     reset() {
       Object.assign(this, EMPTY)

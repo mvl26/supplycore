@@ -126,6 +126,11 @@ router.beforeEach(async (to, from, next) => {
   if (to.name === 'forbidden' || to.name === 'dashboard' || to.name === 'home') {
     return next()
   }
+  // UX-V30-01: chưa tải được quyền (máy chủ chậm, lỗi mạng) → màn "Đang tải" tự thử lại, không báo thiếu quyền
+  if (!access.loaded) {
+    return next({ name: 'forbidden', query: { from: to.fullPath, loading: '1',
+      r: 'Máy chủ phản hồi chậm nên chưa tải được quyền của tài khoản. Hệ thống đang thử lại…' } })
+  }
 
   // Feature flag check
   if (to.meta.requireFeature && !access.canFeature(to.meta.requireFeature)) {

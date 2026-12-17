@@ -1334,7 +1334,7 @@ export const FORM_SCHEMAS = {
         { name: 'over_budget', label: 'Vượt hạn mức', type: 'Check', readonly: true },
         { name: 'total_amount', label: 'Tổng đề xuất mua', type: 'Currency', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
-        { name: 'procurement_plan', label: 'Procurement Plan', type: 'Link', linkTo: 'Procurement Plan', readonly: true },
+        { name: 'procurement_plan', label: 'Kế hoạch mua sắm', type: 'Link', linkTo: 'Procurement Plan', readonly: true },
       ]},
     ],
     tables: [
@@ -1954,7 +1954,8 @@ export const FORM_SCHEMAS = {
             { value: 'Emergency', label: 'Cấp cứu' },
           ], default: 'Routine' },
         { name: 'required_by', label: 'Cần trước', type: 'Date' },
-        { name: 'department', label: 'Khoa yêu cầu', type: 'Link', linkTo: 'SC Department', required: true },
+        // UX-V30-04: điền sẵn khoa duy nhất trong phạm vi của người lập
+        { name: 'department', label: 'Khoa yêu cầu', type: 'Link', linkTo: 'SC Department', required: true, default: 'myDepartment' },
         { name: 'encounter_id', label: 'Mã lượt khám (HIS)', type: 'Data', dependsOn: "eval:doc.purpose === 'Patient-Specific'",
           hint: 'Chỉ lưu mã lượt khám, không lưu họ tên người bệnh' },
         { name: 'from_warehouse', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 } },
