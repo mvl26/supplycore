@@ -19,7 +19,11 @@ const q = ref('')
 async function load() {
   try { st.value = await call('supplycore.api.test_mode.status') } catch { st.value = null }
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // UX-V31-10: đẩy thông báo nổi lên trên dải báo đáy màn hình
+  document.body.classList.toggle('sc-impersonating', !!st.value?.impersonated_by)
+})
 
 const list = computed(() => (st.value?.candidates || []).filter(c => c.user !== st.value?.user).filter(c =>
   !q.value || (c.user + ' ' + (c.full_name || '') + ' ' + c.roles.map(roleLabel).join(' ')).toLowerCase().includes(q.value.toLowerCase())))
@@ -84,6 +88,11 @@ async function stop() {
 .sc-imp-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 8px 16px; background: #fff4e0; color: #7a4700; border-top: 2px solid #f2b45a; font-size: 13px; box-shadow: 0 -4px 16px rgba(0,0,0,.12); }
 .sc-imp-bar span { flex: 1; min-width: 0; }
-.sc-imp-btn { position: fixed; left: 12px; bottom: 12px; z-index: 60; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 8px;
+.sc-imp-btn { position: fixed; left: 12px; bottom: 12px; z-index: 60; opacity: .55; transition: opacity .15s; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 8px;
   background: #fff4e0; color: #7a4700; font-size: 13px; font-weight: 600; border: 1px solid #f2b45a; white-space: nowrap; }
+.sc-imp-btn:hover, .sc-imp-btn:focus-visible { opacity: 1; }
+@media (max-width: 900px) { .sc-imp-btn { padding: 0 8px; font-size: 0; gap: 0; } .sc-imp-btn :deep(svg) { margin: 0; } }
+</style>
+<style>
+body.sc-impersonating .sc-toasts { bottom: 64px; }
 </style>

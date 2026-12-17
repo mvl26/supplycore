@@ -152,3 +152,15 @@ class TestF36JournalExport(FrappeTestCase):
         m.dimension_rules = "sai dạng"
         with self.assertRaises(frappe.ValidationError):
             m.save()
+
+
+class TestUxV31Provisional(TestF36JournalExport):
+    """UX-V31-02: ánh xạ chưa được KTT xác nhận chỉ chặn bản Chính thức / Bổ sung, bản Tạm vẫn xuất (có cảnh báo)."""
+
+    def test_unconfirmed_only_blocks_official(self):
+        n = frappe.db.get_value("SC Account Mapping", {"regime": REG, "sc_account": "152"})
+        frappe.db.set_value("SC Account Mapping", n, "confirmed", 0)
+        t = self._exp(export_type="Tạm")
+        res = t.precheck()
+        self.assertTrue(res["ok"])
+        self.assertTrue(any("Kế toán trưởng" in m for m in res["messages"]))

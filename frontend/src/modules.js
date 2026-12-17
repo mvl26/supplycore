@@ -55,7 +55,7 @@ export const STATUS_LABEL = {
   Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã ghi sổ',
   Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã hủy',
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
-  Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý', 'In Transit': 'Đang chuyển',
+  Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý', 'In Transit': 'Đang chuyển', 'Partly Paid': 'Thanh toán một phần',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',
   Empty: 'Trống', 'In Use': 'Đang dùng', Full: 'Đầy',  // UX-V17-05: vị trí lưu trữ
   Investigating: 'Đang điều tra', Closed: 'Đã đóng',
@@ -523,7 +523,10 @@ export const DT = {
       { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right' },
       { key: 'three_way_match_status', label: 'Đối chiếu 3 bên', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
-      { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      // UX-V31-01/04: cùng nhãn với trang chi tiết hóa đơn
+      { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
+        labels: { Draft: 'Nháp', 'Pending Approval': 'Chờ duyệt', Approved: 'Chờ thanh toán', 'Partly Paid': 'Thanh toán một phần',
+                  Paid: 'Đã thanh toán', Overdue: 'Quá hạn', Cancelled: 'Đã hủy' } },
       { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'invoice_date', 'supplier', 'supplier_name', 'purchase_receipt', 'grand_total',

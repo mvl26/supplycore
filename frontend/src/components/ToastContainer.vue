@@ -14,7 +14,8 @@ const STYLE = {
 
 <template>
   <Teleport to="body">
-    <div class="fixed bottom-4 right-4 z-[60] space-y-2.5 max-w-md w-[calc(100vw-2rem)] sm:w-auto">
+    <!-- UX-V31-10: khi đang thao tác thay, thông báo nằm trên dải báo đáy màn hình, không che nút Đổi / Trở lại -->
+    <div class="fixed bottom-4 right-4 z-[70] space-y-2.5 max-w-md w-[calc(100vw-2rem)] sm:w-auto sc-toasts">
       <TransitionGroup name="sc-toast">
         <div v-for="t in toast.toasts" :key="t.id"
           class="flex items-start gap-3 rounded-xl px-3.5 py-3 text-[13px] font-medium

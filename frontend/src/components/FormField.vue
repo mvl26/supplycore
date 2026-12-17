@@ -374,7 +374,8 @@ function removeAttachAt(idx) {
       :required="field.required" :readonly="isReadonly()"
       @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
 
-    <div v-if="dynHint || field.hint" class="text-xs text-sc-text-muted mt-1">{{ dynHint || field.hint }}</div>
+    <!-- UX-V31-08: hintWhenEmpty — gợi ý chỉ khi ô còn trống -->
+    <div v-if="(dynHint || field.hint) && !(field.hintWhenEmpty && modelValue)" class="text-xs text-sc-text-muted mt-1">{{ dynHint || field.hint }}</div>
     <div v-if="isPastDateWarn" class="text-xs text-sc-warning mt-1">⚠ Ngày đã ở quá khứ (trước hôm nay)</div>
   </div>
 </template>

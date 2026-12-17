@@ -6,7 +6,7 @@ Số hiệu theo hệ thống tài khoản của từng chế độ; KTT bệnh 
 
 import frappe
 
-NOTE = "Mẫu F36 — KTT đối chiếu văn bản gốc và xác nhận"
+NOTE = "Ánh xạ mẫu — Kế toán trưởng đối chiếu văn bản gốc và xác nhận"
 SEED = {
     "TT 99/2025/TT-BTC": {
         "1111": "1111", "1121": "1121", "131": "131", "1331": "1331", "1381": "1381", "152": "152", "153": "153", "156": "156",

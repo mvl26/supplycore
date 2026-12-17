@@ -196,8 +196,11 @@ def precheck(doc):
         block = True
         msgs.append(_("Thiếu ánh xạ tài khoản ({0}): {1}").format(doc.regime, ", ".join(missing)))
     if unconfirmed:
-        block = True
-        msgs.append(_("Ánh xạ chưa được KTT xác nhận: {0}").format(", ".join(unconfirmed)))
+        # UX-V31-02: chỉ chặn bản Chính thức / Bổ sung; bản Tạm vẫn xuất được để xem trước, kèm cảnh báo
+        block = block or doc.export_type in OFFICIAL
+        msgs.append(_("Ánh xạ tài khoản chưa được Kế toán trưởng xác nhận: {0}. Kế toán trưởng mở màn \"Ánh xạ tài khoản "
+                      "kế toán\" (/supplycore/account-mapping) và bấm \"KTT xác nhận ánh xạ\".{1}").format(
+            ", ".join(unconfirmed), "" if doc.export_type in OFFICIAL else _(" Bản Tạm vẫn xuất được để xem trước.")))
     dr = sum(flt(r.credit if rev else r.debit) for r, rev in entries)
     cr = sum(flt(r.debit if rev else r.credit) for r, rev in entries)
     if abs(dr - cr) > 0.5:

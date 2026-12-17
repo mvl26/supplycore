@@ -39,7 +39,7 @@ export const ACTIONS = {
   // === F35: đối chiếu công nợ ===
   'SC Supplier Reconciliation': [
     { method: 'recompute', label: 'Tính lại từ sổ cái', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
-    { method: 'send_to_supplier', label: 'Gửi NCC xác nhận (email PF-11)', icon: 'send', variant: 'primary', when: (d) => d.docstatus === 0 && !d.__islocal },
+    { method: 'send_to_supplier', label: 'Gửi NCC xác nhận qua email', icon: 'send', variant: 'primary', when: (d) => d.docstatus === 0 && !d.__islocal },
     { method: 'record_supplier_balance', label: 'Ghi số dư NCC xác nhận', icon: 'edit', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal,
       args: [{ key: 'supplier_closing', label: 'Số dư cuối kỳ theo NCC (đồng)', type: 'text', required: true },
              { key: 'source', label: 'Nguồn', type: 'select', options: ['Bản ký scan', 'Email', 'Điện thoại'], required: true },

@@ -132,7 +132,7 @@ MAPPINGS: dict[tuple[str, str], dict] = {
 
     # ===== M3 PR → M8 Purchase Invoice =====
     ("SC Purchase Receipt", "SC Purchase Invoice"): {
-        "description": "Tạo hoá đơn từ phiếu nhập (3-way match)",
+        "description": "Tạo hóa đơn từ phiếu nhập (đối chiếu 3 chiều)",
         "source_link_field": "purchase_receipt",
         "header_map": {
             "supplier": "supplier",
@@ -304,6 +304,12 @@ def fetch(source_doctype: str, source_name: str, target_doctype: str) -> dict:
         header[k] = v
     if spec.get("source_link_field"):
         header[spec["source_link_field"]] = source.name
+    if target_doctype == "SC Purchase Invoice" and source.get("supplier"):
+        # UX-V31-06: gợi ý thuế suất theo hóa đơn gần nhất của NCC (người lập kiểm lại theo hóa đơn giấy / XML)
+        last = frappe.db.get_value("SC Purchase Invoice", {"supplier": source.supplier, "docstatus": 1, "vat_rate": [">", 0]},
+                                   "vat_rate", order_by="invoice_date desc")
+        if last:
+            header["vat_rate"] = int(last) if float(last).is_integer() else last
 
     # === Items ===
     items: list[dict] = []

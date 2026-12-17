@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { setPageTitle } from '../router'
-import { getDoc, submitDoc, cancelDoc, updateDoc, createDoc, deleteDoc, call } from '../api'
+import { getDoc, submitDoc, cancelDoc, updateDoc, createDoc, deleteDoc, call, runDocMethod } from '../api'
 import { DT, MODULES } from '../modules'
 import { FORM_SCHEMAS, QUICK_CREATE } from '../schemas'
 import QuickCreateModal from '../components/QuickCreateModal.vue'
@@ -410,6 +410,8 @@ function lockedForReviewer(d) {
   if (!d) return false
   // UX-V28-04: biên bản kiểm nhập đã gửi hội đồng — khóa sửa / xóa
   if (doctype.value === 'SC Receiving Inspection Record' && d.status === 'Chờ xác nhận hội đồng') return true
+  // UX-V31-03: gói thầu đã qua bước Dự kiến — căn cứ chấm thầu khóa, không xóa (tiến độ cập nhật bằng các nút hành động)
+  if (doctype.value === 'SC Tender Package' && d.status && d.status !== 'Dự kiến') return true
   if (!APPROVAL_DOCTYPES.includes(doctype.value)) return false
   if (['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)) return true
   // UX-V28-01: bị từ chối — chỉ người lập sửa / xóa / trình lại
@@ -593,6 +595,14 @@ const POST_SUBMIT_NAV = {
 
 async function doSubmit() {
   if (!doc.value?.name) return
+  // UX-V31-02: xuất bút toán — kiểm tra điều kiện TRƯỚC khi hỏi xác nhận "không sửa được"
+  if (doctype.value === 'SC Journal Export') {
+    try {
+      const r = await runDocMethod(doctype.value, name.value, 'precheck')
+      const res = r?.message || r
+      if (res && res.ok === false) { await load(); return }
+    } catch (e) { toast.error(e.message); return }
+  }
   if (!(await askConfirm({ title: `${submitLabel(doctype.value)} ${doc.value.name}?`,
     message: submitConfirmText(), confirmText: submitLabel(doctype.value) }))) return
   saving.value = true
