@@ -280,8 +280,14 @@ def check_can_approve(doc, user=None):
     # F02-BR01 / F03-BR02: không tự duyệt chứng từ mình lập
     if user == doc.owner and not self_approval_allowed(doc.doctype):
         return False, None, _("Người lập không được tự duyệt chứng từ của mình")
+    # UX-V28-01: người bấm Trình duyệt (khác người lập) cũng không tự duyệt vòng đó
+    cycle = _cycle_logs(doc)
+    submitter = next((r.user for r in cycle if r.action == LOG_SUBMIT), None)
+    if submitter and submitter == user and user != doc.owner and not self_approval_allowed(doc.doctype) \
+            and getattr(frappe.local, "request", None):
+        return False, None, _("Anh/chị đã trình duyệt chứng từ này — bậc duyệt cần người khác")
     # F03-BR02: không duyệt hai bậc liên tiếp
-    approvals = [r for r in _cycle_logs(doc) if r.action == LOG_APPROVE]
+    approvals = [r for r in cycle if r.action == LOG_APPROVE]
     if approvals and approvals[-1].user == user:
         return False, None, _("Anh/chị vừa duyệt bậc trước — bậc này cần người khác")
     if user == "Administrator":
@@ -396,6 +402,7 @@ def start(doc, persist=True):
         frappe.throw(_("Chứng từ đang ở trạng thái {0}, không trình lại được").format(doc.approval_status))
     if not c.get("post_submit") and doc.docstatus != 0:
         frappe.throw(_("Chỉ trình duyệt chứng từ nháp"))
+    _guard_owner_only(doc, _("trình duyệt"))  # UX-V28-01
     _call_hook(doc, "before_approval_start")  # điều kiện nghiệp vụ riêng trước khi trình (F26)
     rule, steps = _plan(doc, rule=find_rule(doc))
     if not steps:
@@ -539,6 +546,11 @@ def on_validate(doc, method=None):
             doc.set("approval_log", [])
         doc.approval_status = doc.approval_status or DRAFT
         return
+    if doc.docstatus == 0 and doc.get("approval_status") == REJECTED:
+        before = doc.get_doc_before_save()
+        if before and _content_changed(before, doc):
+            _guard_owner_only(doc, _("sửa"))  # UX-V28-01: bị từ chối — chỉ người lập sửa
+        return
     if doc.docstatus != 0 or doc.get("approval_status") not in (PENDING, APPROVED):
         return
     _guard_reviewer_edit(doc)
@@ -618,6 +630,17 @@ def _withdraw_submitted(doc, user):
     return new.name
 
 
+def _guard_owner_only(doc, what):
+    """UX-V28-01: qua giao diện, chỉ người lập (hoặc Quản trị hệ thống) sửa / trình lại chứng từ nháp hoặc bị từ chối."""
+    if doc.flags.in_approval or not getattr(frappe.local, "request", None) or doc.is_new():
+        return
+    user = frappe.session.user
+    if user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user):
+        return
+    frappe.throw(_("Chỉ người lập ({0}) được {1} {2} {3}. Người duyệt dùng Duyệt hoặc Từ chối kèm ý kiến.").format(
+        _full_name(doc.owner), what, doc_label(doc.doctype), doc.name), frappe.PermissionError, title=_("Không phải người lập"))
+
+
 def _guard_reviewer_edit(doc):
     """UX-P03: chứng từ đã trình — chỉ người lập sửa (sửa thì trình lại từ bậc 1). Người duyệt không sửa / xóa hộ.
     Chỉ áp cho thao tác qua giao diện (có request); script, seed, test và hành động duyệt (in_approval) không bị chặn."""
@@ -628,6 +651,8 @@ def _guard_reviewer_edit(doc):
 
 
 def on_trash(doc, method=None):
+    if doc.docstatus == 0 and doc.get("approval_status") == REJECTED:
+        _guard_owner_only(doc, _("xóa"))  # UX-V28-01
     if doc.docstatus == 0 and doc.get("approval_status") in (PENDING, APPROVED):
         _guard_reviewer_edit(doc)
         # UX-V15-02: qua giao diện, người lập cũng phải rút lại trước khi xóa (giữ lịch sử duyệt đang chạy)
@@ -798,7 +823,8 @@ def summary(doc, user=None) -> dict:
     can_approve, behalf, reason = check_can_approve(doc, user) if status == PENDING else (False, None, None)
     # UX-V20-01: chứng từ duyệt sau khi submit (Yêu cầu vật tư) — "Trình duyệt" = submit bản nháp
     can_submit = (status in (DRAFT, REJECTED) and doc.docstatus == 0
-                  and frappe.has_permission(doc.doctype, "submit" if c.get("post_submit") else "write", doc=doc, user=user))
+                  and frappe.has_permission(doc.doctype, "submit" if c.get("post_submit") else "write", doc=doc, user=user)
+                  and (user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user)))  # UX-V28-01
     steps = _steps(doc)
     if status in (DRAFT, REJECTED) and doc.docstatus == 0:
         try:

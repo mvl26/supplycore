@@ -292,3 +292,55 @@ class TestUxV27(FrappeTestCase):
         pi.three_way_match_status = "Mismatch"
         pi.grand_total = 100
         self.assertRaisesRegex(frappe.ValidationError, "Giải trình chênh lệch", pi.before_approval_start)
+
+
+class _FakeRequest:
+    pass
+
+
+class TestUxV28(FrappeTestCase):
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def tearDown(self):
+        frappe.local.request = None
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v28_01_reviewer_cannot_edit_or_resubmit_rejected(self):
+        from supplycore.tests.test_ux_v20 import _dr
+
+        dr = _dr(qty=3)
+        dr.insert()
+        frappe.db.set_value("SC Dispensing Request", dr.name, "owner", "test.ward@sc.local")
+        dr.reload()
+        eng.start(dr)
+        dr.reload()
+        eng.reject(dr, "sai")
+        frappe.set_user("test.manager@sc.local")
+        frappe.local.request = _FakeRequest()
+        dr = frappe.get_doc("SC Dispensing Request", dr.name)
+        self.assertFalse(eng.summary(dr)["can_submit_for_approval"])
+        self.assertRaises(frappe.PermissionError, eng.start, dr)
+        dr.items[0].requested_qty = 30
+        self.assertRaises(frappe.PermissionError, dr.save)
+
+    def test_v28_01_submitter_cannot_approve(self):
+        from supplycore.tests.test_ux_v20 import _dr
+
+        dr = _dr(qty=3)
+        dr.insert()
+        frappe.db.set_value("SC Dispensing Request", dr.name, "owner", "test.ward@sc.local")
+        dr.reload()
+        frappe.set_user("test.manager@sc.local")
+        dr.flags.in_approval = True  # bỏ qua chặn người lập để dựng tình huống người khác bấm trình
+        eng.start(dr)
+        dr.reload()
+        frappe.local.request = _FakeRequest()
+        ok, _b, reason = eng.check_can_approve(dr)
+        self.assertFalse(ok)
+        self.assertIn("đã trình duyệt", reason)
+
+    def test_v28_02_council_pending_rows(self):
+        from supplycore.api.approval import _council_rows
+        self.assertIsInstance(_council_rows("test.quanly2@sc.local"), list)

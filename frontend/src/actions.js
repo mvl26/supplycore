@@ -189,6 +189,10 @@ export const ACTIONS = {
   'SC Receiving Inspection Record': [
     { method: 'send_for_confirmation', label: 'Gửi hội đồng xác nhận', icon: 'check', variant: 'primary',
       when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    // UX-V28-04: đã gửi hội đồng thì khóa; người lập rút lại để sửa (xác nhận cũ mất hiệu lực)
+    { method: 'withdraw', label: 'Rút lại để sửa', icon: 'rotate-cw', variant: 'secondary',
+      when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng' && (me === d.owner || me === 'Administrator'),
+      note: 'Biên bản về Nháp; các xác nhận của thành viên không còn hiệu lực, phải gửi hội đồng lại sau khi sửa.' },
     // UX-T01: Chủ tịch xác nhận sau cùng (= ký) — nút của Chủ tịch chỉ hiện khi mọi thành viên khác đã xác nhận
     { method: 'confirm', label: 'Xác nhận biên bản', icon: 'check', variant: 'primary',
       when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng'

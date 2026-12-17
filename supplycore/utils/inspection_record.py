@@ -87,7 +87,10 @@ def sync_items(doc):
             doc.append("items", {"purchase_receipt": pr.name, "receipt_item": r.name, "item": r.item, "batch_no": r.batch_no,
                                  "expiry_date": r.expiry_date, "warehouse": _current_wh(r, pr),
                                  "uom": frappe.db.get_value("SC Item", r.item, "uom"), "qty_received": stock_qty(r),
-                                 "qty_accepted": stock_qty(r),  # UX-V26-05: mặc định đạt đủ, sửa phần không đạt
+                                 "qty_accepted": stock_qty(r),  # UX-V26-05: mặc định đạt đủ
+                                 # UX-V28-06: hạn dùng đủ thì mặc định Đạt; hạn ngắn để người kiểm chọn (có điều kiện)
+                                 "result": PASS if (not r.expiry_date or date_diff(r.expiry_date, nowdate())
+                                                    >= settings.min_shelf_life_days()) else None,
                                  "quality_inspection": qi, "check_packaging": 1, "check_label_vn": 1, "check_quality": 1})
 
 
@@ -130,9 +133,52 @@ def validate(doc):
     _validate_members(doc)
     sync_items(doc)
     _validate_items(doc)
+    _lock_when_waiting(doc, before)
     doc.conclusion = conclusion(doc)
     if doc.docstatus == 0 and doc.status not in (DRAFT, WAITING):
         doc.status = DRAFT
+
+
+def _content_key(d):
+    items = [(i.receipt_item, flt(i.qty_accepted), flt(i.qty_rejected), i.result or "", i.reject_reason or "") for i in d.items]
+    return items, sorted(m.member for m in d.members), d.council
+
+
+def _lock_when_waiting(doc, before):
+    """UX-V28-04: đã gửi hội đồng thì khóa kết quả và thành phần; muốn sửa bấm "Rút lại để sửa" (xác nhận cũ mất hiệu lực)."""
+    if doc.docstatus != 0 or not before or before.status != WAITING or doc.flags.sc_council_action:
+        return
+    if _content_key(before) != _content_key(doc):
+        frappe.throw(_("Biên bản đã gửi hội đồng xác nhận — kết quả và thành viên đã khóa. Bấm \"Rút lại để sửa\" "
+                       "(các xác nhận đã có sẽ mất hiệu lực, gửi lại hội đồng sau khi sửa)."), title=_("Đã gửi hội đồng"))
+
+
+@frappe.whitelist()
+def withdraw(name):
+    """UX-V28-04: rút biên bản đang chờ hội đồng về Nháp để sửa; xóa các xác nhận và việc cần làm của thành viên."""
+    doc = frappe.get_doc("SC Receiving Inspection Record", name)
+    doc.check_permission("write")
+    if doc.docstatus != 0 or doc.status != WAITING:
+        frappe.throw(_("Chỉ rút lại biên bản đang chờ hội đồng xác nhận"))
+    if frappe.session.user not in (doc.owner, "Administrator") and "System Manager" not in frappe.get_roles():
+        frappe.throw(_("Chỉ người lập biên bản được rút lại"), frappe.PermissionError)
+    for m in doc.members:
+        m.confirmed, m.confirmed_on, m.dissent, m.opinion = 0, None, 0, None
+    doc.status = DRAFT
+    doc.flags.sc_council_action = True
+    doc.save()
+    for t in frappe.get_all("ToDo", filters={"reference_type": doc.doctype, "reference_name": doc.name, "status": "Open"},
+                            pluck="name"):
+        frappe.db.set_value("ToDo", t, "status", "Cancelled")
+    doc.add_comment("Comment", _("Người lập rút biên bản về Nháp để sửa — các xác nhận trước không còn hiệu lực"))
+    return doc.status
+
+
+def on_trash(doc, method=None):
+    # UX-V28-04: không xóa biên bản đang chờ hội đồng / đã có xác nhận
+    if doc.status == WAITING or any(m.confirmed for m in doc.members):
+        frappe.throw(_("Biên bản đã gửi hội đồng hoặc đã có thành viên xác nhận — bấm \"Rút lại để sửa\" trước khi xóa."),
+                     title=_("Đã gửi hội đồng"))
 
 
 def load_council_members(doc):
@@ -160,6 +206,7 @@ def switch_to_current_council(name):
     if not new:
         frappe.throw(_("Hội đồng {0} chưa bị thay thế").format(doc.council))
     doc.council = new
+    doc.flags.sc_council_action = True
     doc.save()
     return new
 
@@ -252,9 +299,13 @@ def _who(m):
 def _missing_msg(doc, have, need):
     """UX-T01: nói rõ còn thiếu ai — trước đây chỉ "Mới 2/3 thành viên xác nhận"."""
     waiting = [_who(m) for m in doc.members if not m.confirmed and m.role_in_council != CHAIR]
+    chair = next((m for m in doc.members if not m.confirmed and m.role_in_council == CHAIR), None)
     msg = _("Mới {0}/{1} thành viên xác nhận.").format(have, need)
     if waiting:
         msg += " " + _("Còn chờ: {0}.").format(", ".join(waiting))
+    if chair:  # UX-V28-03: nêu cả Chủ tịch — xác nhận sau cùng bằng nút "Xác nhận và ký biên bản"
+        msg += " " + _("Sau cùng Chủ tịch {0} bấm \"Xác nhận và ký biên bản\" (nút hiện khi các thành viên khác đã xác nhận).").format(
+            chair.full_name or chair.member)
     return msg
 
 
@@ -296,6 +347,7 @@ def confirm(name, opinion=None, dissent=0):
         if others + 1 < min_members():
             frappe.throw(_("Chủ tịch hội đồng xác nhận sau cùng (xác nhận của Chủ tịch là ký biên bản). ")
                          + _missing_msg(doc, others, min_members()), title=_("Chưa đủ thành viên hội đồng"))
+    doc.flags.sc_council_action = True
     row.confirmed, row.confirmed_on = 1, now()
     row.opinion = (opinion or "").strip() or None
     row.dissent = 1 if str(dissent).strip().lower() in ("1", "true", "bảo lưu ý kiến") else 0

@@ -559,7 +559,10 @@ class SCPurchaseReceipt(Document):
         # Auto status — dùng giá trị received_qty vừa update
         all_received = all(flt(p.received_qty) >= flt(p.qty) for p in po.items)
         partial = any(flt(p.received_qty) > 0 for p in po.items)
-        new_status = "Received" if all_received else ("Partially Received" if partial else po.status)
+        # UX-V28-05: hủy hết phiếu nhập → đơn trở lại trạng thái trước khi nhận (để lập lại phiếu nhập theo đơn)
+        not_received = "Sent to Supplier" if po.get("sent_to_supplier_at") else "Approved"
+        new_status = "Received" if all_received else ("Partially Received" if partial else (
+            not_received if po.status in ("Received", "Partially Received") else po.status))
         if po.status != new_status and po.docstatus == 1:
             frappe.db.set_value("SC Purchase Order", po.name, "status", new_status)
 

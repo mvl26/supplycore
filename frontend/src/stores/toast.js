@@ -29,7 +29,8 @@ export const useToastStore = defineStore('toast', {
       if (timeout) setTimeout(() => this.dismiss(id), timeout)
       return id
     },
-    success(msg) { return this.push(msg, 'success') },
+    // UX-V28-06: thao tác thành công thì lỗi cũ không còn đúng — dọn các thẻ lỗi đang mở
+    success(msg) { this.toasts = this.toasts.filter(t => t.variant !== 'error'); return this.push(msg, 'success') },
     warning(msg) { return this.push(msg, 'warning', 8000) },
     // Lỗi không tự tắt; nhiều dòng (server trả nhiều thông báo) → hiện thành danh sách
     error(msg, items = null) {

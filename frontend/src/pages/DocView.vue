@@ -407,7 +407,15 @@ const auth = useAuthStore()
 function lockedForReviewer(d) {
   // UX-W04: đã duyệt chờ ghi sổ cũng khóa với người không phải người lập (server chặn sửa/xóa như khi chờ duyệt)
   // UX-V15-02: người lập cũng khóa — muốn sửa thì "Rút lại để sửa" ở khối Phê duyệt
-  return !!d && APPROVAL_DOCTYPES.includes(doctype.value) && ['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)
+  if (!d) return false
+  // UX-V28-04: biên bản kiểm nhập đã gửi hội đồng — khóa sửa / xóa
+  if (doctype.value === 'SC Receiving Inspection Record' && d.status === 'Chờ xác nhận hội đồng') return true
+  if (!APPROVAL_DOCTYPES.includes(doctype.value)) return false
+  if (['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)) return true
+  // UX-V28-01: bị từ chối — chỉ người lập sửa / xóa / trình lại
+  const me = auth.user?.name
+  const roles = (auth.user?.roles || []).map(x => x.role || x)
+  return d.approval_status === 'Từ chối' && me !== d.owner && me !== 'Administrator' && !roles.includes('System Manager')
 }
 function isApprovalLocked(d) {
   if (!d) return false

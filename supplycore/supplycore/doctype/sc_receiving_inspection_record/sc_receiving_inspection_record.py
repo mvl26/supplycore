@@ -32,6 +32,15 @@ class SCReceivingInspectionRecord(Document):
         from supplycore.utils.inspection_record import confirm
         return confirm(self.name, opinion, dissent)
 
+    def on_trash(self):
+        from supplycore.utils.inspection_record import on_trash
+        on_trash(self)
+
+    @frappe.whitelist()
+    def withdraw(self):
+        from supplycore.utils.inspection_record import withdraw
+        return withdraw(self.name)
+
     @frappe.whitelist()
     def switch_to_current_council(self):
         from supplycore.utils.inspection_record import switch_to_current_council

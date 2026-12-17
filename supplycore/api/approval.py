@@ -114,7 +114,29 @@ def _pending_rows(user, doctype=None):
                 "step_started_at": r.step_started_at, "due_at": due, "overdue": bool(due and due < now_datetime()),
                 "on_behalf_of": behalf,
             })
+    if not doctype or doctype == "SC Receiving Inspection Record":
+        out += _council_rows(user)
     out.sort(key=lambda x: (not x["overdue"], str(x["step_started_at"] or "")))
+    return out
+
+
+def _council_rows(user):
+    """UX-V28-02: biên bản kiểm nhập đang chờ thành viên này xác nhận (Chủ tịch: khi các thành viên khác đã xác nhận đủ)."""
+    from supplycore.utils.inspection_record import WAITING, CHAIR, min_members
+
+    rows = frappe.db.sql("""SELECT r.name, r.owner, r.supplier, r.modified, m.role_in_council
+        FROM `tabSC Receiving Inspection Record` r JOIN `tabSC Inspection Record Member` m ON m.parent = r.name
+        WHERE r.docstatus = 0 AND r.status = %s AND m.member = %s AND IFNULL(m.confirmed, 0) = 0""", (WAITING, user), as_dict=True)
+    out = []
+    for r in rows:
+        if r.role_in_council == CHAIR:
+            done = frappe.db.count("SC Inspection Record Member", {"parent": r.name, "confirmed": 1})
+            if done + 1 < min_members():
+                continue
+        out.append({"doctype": "SC Receiving Inspection Record", "label": _("Biên bản kiểm nhập"), "name": r.name,
+                    "owner": r.owner, "owner_name": eng._full_name(r.owner), "amount": None, "party": r.supplier,
+                    "warehouse": None, "step_no": 1, "steps_total": 1, "role": "SupplyCore Council Member",
+                    "step_started_at": r.modified, "due_at": None, "overdue": False, "on_behalf_of": None})
     return out
 
 
@@ -126,7 +148,8 @@ def my_pending(doctype=None, warehouse=None, overdue=0):
         rows = [r for r in rows if r["warehouse"] == warehouse]
     if cint(overdue):
         rows = [r for r in rows if r["overdue"]]
-    return {"rows": rows, "doctypes": [{"doctype": dt, "label": c["label"]} for dt, c in eng.REGISTRY.items()]}
+    return {"rows": rows, "doctypes": [{"doctype": dt, "label": c["label"]} for dt, c in eng.REGISTRY.items()]
+            + [{"doctype": "SC Receiving Inspection Record", "label": _("Biên bản kiểm nhập")}]}
 
 
 @frappe.whitelist()
