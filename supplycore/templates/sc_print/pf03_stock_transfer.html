@@ -16,8 +16,10 @@
   <tbody>
   {% for r in doc.items %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
-    <td>{{ r.batch or '' }}</td><td class="n">{{ sc_qty(r) }}</td>{% set rc = frappe.db.get_value('SC Transfer Receipt Item', {'parent': tr.sc_transfer_receipt, 'item': r.item, 'batch_no': r.batch}, 'qty_received') if tr and tr.sc_transfer_receipt else None %}
-    <td class="n">{{ sc_fmt_qty(rc) if rc is not none else '' }}</td><td></td></tr>
+    <td>{{ r.batch or '' }}</td><td class="n">{{ sc_qty(r) }}</td>{% set rr = frappe.db.get_value('SC Transfer Receipt Item', {'parent': tr.sc_transfer_receipt, 'item': r.item, 'batch_no': r.batch}, ['qty_received', 'qty_damaged', 'qty_short'], as_dict=True) if tr and tr.sc_transfer_receipt else None %}
+    <td class="n">{{ sc_fmt_qty(rr.qty_received) if rr else '' }}</td>
+    {#- UX-V33-08: ghi rõ hỏng / thiếu khi nhận -#}
+    <td>{% if rr and rr.qty_damaged %}Hỏng {{ sc_fmt_qty(rr.qty_damaged) }}{% endif %}{% if rr and rr.qty_damaged and rr.qty_short %}; {% endif %}{% if rr and rr.qty_short %}Thiếu {{ sc_fmt_qty(rr.qty_short) }}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

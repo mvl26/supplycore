@@ -285,11 +285,27 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "SupplyCore Storekeeper",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Warehouse Officer",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 19:39:33.223197",
  "module": "M9 Stocktake",
  "name": "SC Inventory Count Sheet",
  "search_fields": "warehouse,count_date,status",

@@ -206,8 +206,13 @@ def submit_replenishment(doc):
                                     "approved_qty": r.replenish_qty, "batch": r.batch} for r in lines]})
     tr.flags.ignore_permissions = True
     tr.flags.from_cabinet = True  # cơ số đã được khoa Dược duyệt (F03) → không cần duyệt lại từng lần bù
+    tr.requires_manager_approval = 0  # UX-V33-02: bù trong cơ số đã duyệt — hiển thị đúng, không ghi "Cần Trưởng phòng VT duyệt"
     tr.insert()
     tr.submit()
+    from supplycore.utils import approval as eng
+    eng._log(tr, eng.LOG_APPROVE, _("Bù tủ trực trong cơ số đã duyệt ({0}) — không duyệt lại từng lần bù").format(
+        doc.par_level or doc.name), step={})
+    tr.db_set({"approval_status": eng.APPROVED, "requires_manager_approval": 0}, update_modified=False)
     doc.db_set({"linked_transfer": tr.name, "status": "Chờ cấp"})
     swaps = [(r, b, q) for r in doc.items if flt(r.near_expiry_qty) > 0
              for b, q, _e in near_expiry(doc.cabinet).get(r.item, [])]
@@ -243,6 +248,8 @@ def on_transfer_progress(tr_name):
         return
     tr = frappe.db.get_value("SC Transfer Request", tr_name, ["status", "sc_receive_status"], as_dict=True)
     st = "Đã nhận" if tr.status == "Received" else ("Đang chuyển" if tr.status == "In Transit" else None)
+    if tr.sc_receive_status in ("Nhận có chênh lệch", "Từ chối"):
+        st = "Nhận có chênh lệch"  # UX-V33-08: không ghi "Đã nhận" khi khoa nhận thiếu / hỏng
     if st:
         frappe.db.set_value("SC Cabinet Replenishment", rep, "status", st)
     for r in frappe.get_all("SC Transfer Request Item", filters={"parent": tr_name}, fields=["item", "transferred_qty"]):
@@ -330,6 +337,16 @@ def make_manual(cabinet):
         frappe.throw(_("Không có quyền lập phiếu bù"), frappe.PermissionError)
     existing = _open_draft(cabinet)
     if existing:
+        # UX-V33-01: nháp cũ được tính lại theo tồn tủ hiện tại trước khi mở (trước đây giữ số của ngày lập)
+        d = frappe.get_doc("SC Cabinet Replenishment", existing)
+        old_date = d.posting_date
+        d.posting_date = nowdate()
+        fill_lines(d)
+        d.flags.ignore_permissions = True
+        d.save()
+        if str(old_date) != str(d.posting_date):
+            d.add_comment("Comment", _("Tính lại theo tồn tủ ngày {0} (nháp lập ngày {1})").format(
+                frappe.format(d.posting_date, {"fieldtype": "Date"}), frappe.format(old_date, {"fieldtype": "Date"})))
         return existing
     doc = frappe.get_doc({"doctype": "SC Cabinet Replenishment", "cabinet": cabinet, "mode": "Tay", "posting_date": nowdate()})
     fill_lines(doc)

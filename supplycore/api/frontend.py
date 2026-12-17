@@ -197,6 +197,10 @@ def cancel_impact(doctype, name):
     doc = frappe.get_doc(doctype, name)
     out = []
     fmt = lambda v: f"{flt(v):,.3f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
+    # UX-V33-06: chứng từ bị chặn hủy theo thiết kế → báo ngay khi mở hộp, không liệt kê "sẽ đảo sổ…"
+    blocked = _cancel_block(doctype, doc)
+    if blocked:
+        return ["⛔ " + blocked]
     if doctype == "SC Purchase Order":
         by_fc = {}
         for r in doc.items:
@@ -248,6 +252,25 @@ def _roles_with(doctype, ptype):
     roles = sorted({r for r in frappe.get_all(tbl, filters={"parent": doctype, "permlevel": 0, ptype: 1}, pluck="role")
                     if r not in ("System Manager", "Administrator")})
     return ", ".join(role_label(r) for r in roles) or _("Quản trị hệ thống")
+
+
+def _cancel_block(doctype, doc):
+    if doctype == "SC Stock Entry":
+        for dt, label in (("SC Transfer Receipt", _("phiếu xác nhận nhận hàng")),
+                          ("SC Receiving Inspection Record", _("biên bản kiểm nhập"))):
+            owner = frappe.db.get_value(dt, {"docstatus": 1, "stock_entries": ["like", f'%"{doc.name}"%']}, "name")
+            if owner:
+                return _("Phiếu kho do {0} {1} sinh ra — không hủy riêng; xử lý chênh lệch bằng chứng từ đó.").format(label, owner)
+    if doctype == "SC Transfer Request" and doc.get("stock_entry") \
+            and frappe.db.get_value("SC Stock Entry", doc.stock_entry, "docstatus") == 1:
+        return _("Đã có phiếu kho {0} — hủy phiếu kho trước, sau đó mới hủy yêu cầu chuyển kho.").format(doc.stock_entry)
+    if doctype == "SC Cabinet Replenishment" and doc.get("linked_transfer"):
+        se = frappe.db.get_value("SC Transfer Request", doc.linked_transfer, "stock_entry")
+        if se and frappe.db.get_value("SC Stock Entry", se, "docstatus") == 1:
+            return _("Kho đã xuất hàng ({0}) — không hủy được phiếu bù.").format(se)
+    if doctype == "SC Transfer Receipt":
+        return _("Phiếu xác nhận nhận hàng không hủy — chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.")
+    return None
 
 
 @frappe.whitelist(methods=["POST"])

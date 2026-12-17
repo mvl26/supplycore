@@ -8,19 +8,29 @@
   <div><span class="k">Nhập tại kho:</span> {{ doc.to_warehouse or '' }}</div>
   {% if doc.get('supplier_invoice_no') %}<div><span class="k">Số hóa đơn:</span> {{ doc.supplier_invoice_no }}</div>{% endif %}
 </div>
+{% set insp = sc_pr_inspection(doc) %}
 <table class="lines">
   <thead><tr><th>STT</th><th>Mã</th><th>Tên vật tư</th><th>ĐVT</th><th>Lô</th><th>Hạn dùng</th>
-    <th>SL chứng từ</th><th>SL thực nhập</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+    <th>SL chứng từ</th><th>SL thực nhập</th>{% if insp %}<th>Không đạt</th>{% endif %}<th>Đơn giá</th><th>Thành tiền</th></tr></thead>
   <tbody>
+  {% set ns = namespace(total=0) %}
   {% for r in doc.items %}
+  {# UX-V33-04: có biên bản kiểm nhập đã ký → SL thực nhập = SL đạt (vào kho sử dụng), không đạt ghi riêng #}
+  {% set acc_rej = insp.get(r.name) if insp else None %}
+  {% set nhap = acc_rej[0] if acc_rej else (r.qty or 0) %}
+  {% set amt = nhap * (r.rate or 0) %}
+  {% set ns.total = ns.total + amt %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
-    <td>{{ r.supplier_batch_no or r.batch_no or '' }}</td><td class="c">{{ sc_fmt_date(r.expiry_date) }}</td>
-    <td class="n">{{ sc_fmt_qty(r.po_qty or r.qty) }}</td><td class="n">{{ sc_qty(r) }}</td>
-    <td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td></tr>
+    <td>{{ r.batch_no or '' }}{% if r.supplier_batch_no and r.supplier_batch_no != r.batch_no %}<br><small>Lô NCC: {{ r.supplier_batch_no }}</small>{% endif %}</td>
+    <td class="c">{{ sc_fmt_date(r.expiry_date) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.po_qty or r.qty) }}</td><td class="n">{{ sc_fmt_qty(nhap) if acc_rej else sc_qty(r) }}</td>
+    {% if insp %}<td class="n">{{ sc_fmt_qty(acc_rej[1]) if acc_rej and acc_rej[1] else '' }}</td>{% endif %}
+    <td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(amt) }}</td></tr>
   {% endfor %}
-  <tr class="total"><td colspan="9" class="n">Cộng</td><td class="n">{{ sc_fmt_money(doc.total_value) }}</td></tr>
+  <tr class="total"><td colspan="{{ 10 if insp else 9 }}" class="n">Cộng</td><td class="n">{{ sc_fmt_money(ns.total) }}</td></tr>
   </tbody>
 </table>
-{{ money_words(doc.total_value) }}
+{% if insp %}<p class="note">Theo biên bản kiểm nhập {{ doc.inspection_record }}: hàng không đạt chuyển kho biệt trữ, không tính vào giá trị nhập kho.</p>{% endif %}
+{{ money_words(ns.total) }}
 {{ signatures(["Người lập", "Người giao hàng", "Thủ kho", "Kế toán trưởng"], doc.posting_date) }}
 </div>

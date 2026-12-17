@@ -2114,7 +2114,7 @@ export const FORM_SCHEMAS = {
         { name: 'recount_threshold_pct', label: 'Ngưỡng đếm lại (%)', type: 'Percent',
           hint: 'Mặt hàng lệch quá ngưỡng → đếm lại lần 2 (mặc định 5%)' },
         { name: 'hide_system_qty', label: 'In phiếu ẩn SL hệ thống', type: 'Check',
-          hint: 'Bật để đếm "mù" — không cho biết SL hệ thống' },
+          hint: 'Chỉ áp dụng cho bản in phiếu đếm. Đếm mù trên màn hình: lập Đợt kiểm kê có bật "Đếm mù"' },  // UX-V33-03
       ]},
       { title: 'Tổng hợp', fields: [
         { name: 'total_items', label: 'Tổng số mặt hàng', type: 'Int', readonly: true },

@@ -20,7 +20,8 @@ const focusedIdx = ref(-1)
 
 const items = computed(() => props.doc?.items || [])
 const threshold = computed(() => Number(props.doc?.recount_threshold_pct || 5))
-const hideSys = computed(() => Number(props.doc?.hide_system_qty) === 1)
+// UX-V33-03: "In phiếu ẩn SL hệ thống" chỉ áp cho bản in; màn hình chỉ đếm mù khi phiếu thuộc đợt kiểm kê đang đếm mù
+const hideSys = computed(() => Number(props.doc?.blind_active) === 1)
 
 const stats = computed(() => {
   const total = items.value.length
@@ -29,7 +30,7 @@ const stats = computed(() => {
     const a = Number(r.actual_qty ?? 0)
     const s = Number(r.system_qty ?? 0)
     if (Number(r.is_counted) === 1) counted++
-    if (Number(r.is_counted) === 1 && a !== s && !hideSys.value) mismatch++
+    if (Number(r.is_counted) === 1 && a !== s && !hideSys.value) mismatch++  // UX-V33-03: chỉ ẩn khi đợt kiểm kê đang đếm mù
     if (r.needs_recount) recount++
   }
   return { total, counted, mismatch, recount, remaining: total - counted }
@@ -255,11 +256,10 @@ function reloadDoc() {
             <td class="text-right">
               <input :id="`count-input-${r.name}`"
                 type="number" step="any" inputmode="decimal"
-                :value="r.actual_qty"
+                :value="Number(r.is_counted) === 1 ? r.actual_qty : ''" placeholder="chưa đếm"
                 @input="e => onCountInput(r, e.target.value)"
                 @keydown="e => onKey(e, idx)"
-                class="w-24 text-right font-mono px-2 py-1 border rounded focus:border-sc-royal focus:outline-none focus:ring-2 focus:ring-sc-royal/30"
-                placeholder="—" />
+                class="w-24 text-right font-mono px-2 py-1 border rounded focus:border-sc-royal focus:outline-none focus:ring-2 focus:ring-sc-royal/30" />
             </td>
             <td class="text-right font-mono"
               :class="Math.abs(variancePct(r)) > threshold ? 'text-red-700 font-bold' : (Math.abs(variancePct(r)) > 0 ? 'text-amber-700' : 'text-sc-text-muted')">

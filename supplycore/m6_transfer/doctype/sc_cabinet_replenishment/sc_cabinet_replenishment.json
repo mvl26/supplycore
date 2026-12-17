@@ -89,7 +89,7 @@
    "in_standard_filter": 1,
    "label": "Trạng thái",
    "no_copy": 1,
-   "options": "Nháp\nChờ cấp\nĐang chuyển\nĐã nhận\nĐã hủy",
+   "options": "Nháp\nChờ cấp\nĐang chuyển\nĐã nhận\nNhận có chênh lệch\nĐã hủy",
    "read_only": 1
   },
   {
@@ -141,7 +141,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 17:00:00.000000",
+ "modified": "2026-12-17 19:39:17.694841",
  "modified_by": "Administrator",
  "module": "M6 Transfer",
  "name": "SC Cabinet Replenishment",

@@ -303,5 +303,5 @@ jinja = {
     "methods": [f"supplycore.utils.printing.{fn}" for fn in (
         "sc_money_in_words", "sc_fmt_money", "sc_fmt_qty", "sc_fmt_date", "sc_date_line", "sc_print_header",
         "sc_signer", "sc_watermark", "sc_qty", "sc_item", "sc_setting", "sc_code128", "sc_ghs",
-        "sc_period_label", "sc_forecast_left", "sc_entry_type", "sc_open_invoices", "sc_forecast_matrix")],
+        "sc_period_label", "sc_forecast_left", "sc_entry_type", "sc_open_invoices", "sc_forecast_matrix", "sc_pr_inspection")],
 }

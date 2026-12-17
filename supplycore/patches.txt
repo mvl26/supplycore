@@ -79,3 +79,4 @@ supplycore.patches.v0_7.ux21_roles_desk_access
 supplycore.patches.v0_7.ux20_resolve_cancelled_alerts
 supplycore.patches.v0_7.ux29_invoice_paid_status
 supplycore.patches.v0_7.ux31_mapping_note
+supplycore.patches.v0_7.ux33_cabinet_tr_approval

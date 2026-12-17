@@ -122,6 +122,14 @@ def _has_any(user_roles: set[str], required: list[str]) -> bool:
     return bool(user_roles.intersection(required))
 
 
+def _if_owner_perm(meta, ptype, user):
+    from frappe.permissions import get_role_permissions
+    try:
+        return bool((get_role_permissions(meta, user=user, is_owner=True).get("if_owner") or {}).get(ptype))
+    except Exception:
+        return False
+
+
 @frappe.whitelist()
 def menu() -> dict:
     """Ma trận quyền cho user hiện tại. Gọi 1 lần tại boot, cache ở FE."""
@@ -164,6 +172,8 @@ def menu() -> dict:
                 "cancel": 1 if (meta.is_submittable and
                                   frappe.has_permission(dt, "cancel", user=user)) else 0,
                 "delete": 1 if frappe.has_permission(dt, "delete", user=user) else 0,
+                # UX-V33-09: quyền xóa chỉ áp cho chứng từ do mình lập (DocPerm if_owner)
+                "delete_own": 1 if _if_owner_perm(meta, "delete", user) else 0,
                 "is_submittable": int(meta.is_submittable or 0),
             }
         except Exception:

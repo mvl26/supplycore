@@ -138,6 +138,8 @@ export function friendlyError(rawMsg) {
   // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
   txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
     (_m, del, dt1, n1, dt2, n2) => `Không ${del ? 'xóa / hủy' : 'hủy'} được ${doctypeLabel(dt1)} ${n1} vì ${doctypeLabel(dt2)} ${n2} đang liên kết — xử lý chứng từ đó trước.`)
+  // UX-V33-07: câu gợi ý tiếng Anh Frappe nối sau lỗi liên kết
+  txt = txt.replace(/\s*You can disable this .+? instead of deleting it\.?/g, ' Có thể ngừng sử dụng thay vì xóa.')
   // UX-V14-09: "Data missing in table: <bảng>" cho mọi bảng (không chỉ Chi tiết)
   const miss = txt.match(/Data missing in table:\s*([^\n<.]+)/i)
   if (miss && !/^(Items|Chi tiết)$/i.test(miss[1].trim())) return `Bảng "${miss[1].trim()}" chưa có dòng nào — thêm ít nhất một dòng rồi lưu lại.`

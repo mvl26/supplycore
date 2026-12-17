@@ -161,7 +161,9 @@ export const ACTIONS = {
   ],
   // === F28: quản lý kho xử lý phần thiếu khi chuyển kho ===
   'SC Transfer Receipt': [
+    // UX-V33-05: chỉ Trưởng phòng VT / quản trị xử lý chênh lệch (máy chủ cũng chặn)
     { method: 'resolve_shortage', label: 'Xử lý phần thiếu', icon: 'alert-triangle', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.shortage_action && (d.items || []).some(i => i.qty_short > 0),
       args: [{ key: 'action', label: 'Cách xử lý', type: 'select', options: ['Trả về kho xuất', 'Ghi giảm'], required: true }] },
   ],
@@ -409,17 +411,17 @@ export const ACTIONS = {
 
   // === M10 Recall Notice — UC-30 ===
   'SC Recall Notice': [
-    { method: 'populate_affected_items', label: 'Tự tìm items ảnh hưởng', icon: 'search', variant: 'primary',
+    { method: 'populate_affected_items', label: 'Tìm vật tư, lô bị ảnh hưởng', icon: 'search', variant: 'primary',
       when: (d) => d.docstatus === 0 },
     { method: 'notify_departments',  label: 'Gửi phiếu cho khoa',  icon: 'mail', variant: 'primary',
       when: (d) => d.docstatus === 1 },
     { method: 'notify_clinical_staff', label: 'Báo BS điều trị',   icon: 'user', variant: 'warning',
       when: (d) => d.docstatus === 1 && !d.clinical_notified_at },
-    { method: 'create_return_to_supplier', label: 'Tạo Return PR', icon: 'package', variant: 'primary',
+    { method: 'create_return_to_supplier', label: 'Lập phiếu trả NCC', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && !d.return_pr },
     { method: 'create_write_off',    label: 'Tạo Phiếu hủy',       icon: 'trash', variant: 'danger',
       when: (d) => d.docstatus === 1 && !d.write_off_entry },
-    { method: 'audit_dispensings_in_period', label: 'Audit cấp phát', icon: 'clipboard-list', variant: 'secondary',
+    { method: 'audit_dispensings_in_period', label: 'Rà soát cấp phát trong kỳ', icon: 'clipboard-list', variant: 'secondary',
       when: () => true,
       args: [
         { key: 'start_date', label: 'Từ ngày', type: 'date' },

@@ -334,11 +334,27 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Pharmacy Officer",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 14:34:22.276773",
+ "modified": "2026-12-17 19:39:33.215079",
  "module": "M7 Dispensing",
  "name": "SC Dispensing Request",
  "search_fields": "department,patient,status",

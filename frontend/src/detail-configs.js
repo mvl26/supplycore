@@ -765,22 +765,22 @@ export const DETAIL_CONFIGS = {
       })
     },
     tiles: [
-      { icon: 'list', label: 'Tổng items', value: (d) => d.total_items, fmt: 'number' },
+      { icon: 'list', label: 'Tổng số dòng', value: (d) => d.total_items, fmt: 'number' },
       { icon: 'alert-triangle', label: 'Lệch', value: (d) => d.mismatched_items, fmt: 'number',
         sublabel: (d) => {
           const t = Number(d.total_items) || 0
-          return t > 0 ? `${((Number(d.mismatched_items || 0) / t) * 100).toFixed(1)}% items` : null
+          return t > 0 ? `${((Number(d.mismatched_items || 0) / t) * 100).toFixed(1)}% số dòng` : null
         },
         accent: (d) => Number(d.mismatched_items) > 0 ? 'amber' : 'emerald' },
-      { icon: 'trending-down', label: 'Δ SL', value: (d) => d.total_variance_qty, fmt: 'number',
+      { icon: 'trending-down', label: 'Chênh lệch SL', value: (d) => d.total_variance_qty, fmt: 'number',
         accent: (d) => Number(d.total_variance_qty) < 0 ? 'critical' :
                        Number(d.total_variance_qty) > 0 ? 'amber' : 'default' },
-      { icon: 'wallet', label: 'Δ giá trị', value: (d) => d.total_variance_value, fmt: 'moneyShort' },
+      { icon: 'wallet', label: 'Chênh lệch giá trị', value: (d) => d.total_variance_value, fmt: 'moneyShort' },
     ],
     sections: [
       { title: 'Phạm vi kiểm kê', icon: 'crosshair', fields: [
         { label: 'Kho', value: (d) => d.warehouse },
-        { label: 'Phạm vi', value: (d) => d.count_scope },
+        { label: 'Phạm vi', value: (d) => ({ 'All Items': 'Toàn bộ vật tư', 'By Item Group': 'Theo nhóm vật tư', 'By Zone': 'Theo khu' })[d.count_scope] || d.count_scope },
         { label: 'Nhóm vật tư', value: (d) => d.item_group },
         { label: 'Vị trí khu', value: (d) => d.bin_zone },
         { label: 'Ngưỡng đếm lại', value: (d) => d.recount_threshold_pct ? `${d.recount_threshold_pct}%` : '—' },
@@ -788,8 +788,8 @@ export const DETAIL_CONFIGS = {
       { title: 'Quá trình & điều chỉnh', icon: 'shield-check', fields: [
         { label: 'Lập kế hoạch', value: (d) => d.planned_by },
         { label: 'Thủ kho đếm', value: (d) => d.counted_by },
-        { label: 'Manager chứng kiến', value: (d) => d.manager_witness },
-        { label: 'SR đã tạo', value: (d) => d.stock_reconciliation,
+        { label: 'Quản lý chứng kiến', value: (d) => d.manager_witness },
+        { label: 'Phiếu điều chỉnh tồn', value: (d) => d.stock_reconciliation,
           link: (d) => d.stock_reconciliation ? `/doc/SC Stock Reconciliation/${d.stock_reconciliation}` : null },
       ]},
     ],
@@ -802,7 +802,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Tên', accessor: 'item_name', max: true },
         { label: 'ĐVT', accessor: 'uom', align: 'center', anchor: 'muted' },
         { label: 'Lô', accessor: 'batch', mono: true },
-        { label: 'Bin', accessor: 'bin_location', mono: true },
+        { label: 'Vị trí', accessor: 'bin_location', mono: true },
         { label: 'Hệ thống', accessor: 'system_qty', align: 'right', fmt: 'number' },
         { label: 'Thực', accessor: 'actual_qty', align: 'right', fmt: 'number' },
         { label: 'Δ', accessor: 'difference', align: 'right', fmt: 'number', anchor: 'navy' },

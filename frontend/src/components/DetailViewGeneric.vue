@@ -38,6 +38,11 @@ function fmt(value, kind) {
   if (kind === 'date') return fmtDate(value)
   if (kind === 'datetime') return fmtDateTime(value)
   if (kind === 'check') return value ? 'Có' : '—'
+  // UX-V33-07: giá trị lựa chọn tiếng Anh (Voluntary, Class II (High), Pending…) → nhãn tiếng Việt nếu có
+  if (typeof value === 'string' && /^[A-Z][A-Za-z ()-]+$/.test(value)) {
+    const t = statusLabel(value)
+    if (t && t !== value) return t
+  }
   return value
 }
 

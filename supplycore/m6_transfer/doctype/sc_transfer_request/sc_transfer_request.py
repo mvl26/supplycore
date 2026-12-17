@@ -55,7 +55,7 @@ class SCTransferRequest(Document):
         if self.stock_entry and frappe.db.exists("SC Stock Entry", self.stock_entry):
             se_doc = frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus")
             if se_doc == 1:
-                frappe.throw(_("Phải cancel SC Stock Entry {0} trước").format(self.stock_entry))
+                frappe.throw(_("Hủy phiếu kho {0} trước, sau đó mới hủy yêu cầu chuyển kho").format(self.stock_entry))
 
     # ------------------------------------------------------------------
     def _validate_warehouses(self):

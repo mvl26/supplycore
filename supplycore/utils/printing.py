@@ -311,3 +311,16 @@ def sc_forecast_matrix(doc):
             qty.setdefault(r.item, {})[f.forecast] = qty.get(r.item, {}).get(f.forecast, 0) + (q or 0)
     used = {f for per in qty.values() for f, q in per.items() if q}
     return {"depts": [d for d in depts if d[0] in used], "qty": qty}  # chỉ in khoa có dự trù
+
+
+def sc_pr_inspection(doc):
+    """UX-V33-04: kết quả biên bản kiểm nhập đã ký cho từng dòng phiếu nhập → {receipt_item: (đạt, không đạt)}; {} nếu chưa ký."""
+    rec = doc.get("inspection_record")
+    if not rec or frappe.db.get_value("SC Receiving Inspection Record", rec, "docstatus") != 1:
+        return {}
+    out = {}
+    for r in frappe.get_all("SC Inspection Record Item", filters={"parent": rec, "purchase_receipt": doc.name},
+                            fields=["receipt_item", "qty_accepted", "qty_rejected"]):
+        a, j = out.get(r.receipt_item, (0, 0))
+        out[r.receipt_item] = (a + flt(r.qty_accepted), j + flt(r.qty_rejected))
+    return out

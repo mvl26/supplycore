@@ -146,7 +146,7 @@ def _managers():
 def resolve_shortage(doc, action):
     """E1: QL kho trả phần thiếu về kho xuất hoặc ghi giảm (xuất khỏi kho Đang chuyển)."""
     if "SupplyCore Manager" not in frappe.get_roles() and frappe.session.user != "Administrator":
-        frappe.throw(_("Chỉ quản lý kho xử lý chênh lệch"), frappe.PermissionError)
+        frappe.throw(_("Chỉ Trưởng phòng VT / Trưởng khoa Dược xử lý chênh lệch nhận hàng"), frappe.PermissionError)
     if doc.docstatus != 1 or doc.shortage_action:
         frappe.throw(_("Phiếu chưa xác nhận hoặc đã xử lý phần thiếu"))
     if action not in ("Trả về kho xuất", "Ghi giảm"):

@@ -446,3 +446,28 @@ class TestUxV32(FrappeTestCase):
         d.save()
         self.assertEqual(d.mismatched_items, 0)
         self.assertRaisesRegex(frappe.ValidationError, "chưa đếm", d.submit)
+
+
+class TestUxV33(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v33_06_cancel_impact_reports_block(self):
+        rc = frappe.db.get_value("SC Transfer Receipt", {"docstatus": 1}, "name")
+        if not rc:
+            self.skipTest("Không có phiếu nhận")
+        self.assertTrue(frontend.cancel_impact("SC Transfer Receipt", rc)[0].startswith("⛔"))
+
+    def test_v33_09_owner_can_delete_own_draft(self):
+        from supplycore.api.access import menu
+        frappe.set_user("test.ward@sc.local")
+        self.assertEqual(menu()["doctypes"]["SC Dispensing Request"]["delete_own"], 1)
+
+    def test_v33_04_pf01_uses_inspection(self):
+        from supplycore.utils.printing import sc_pr_inspection
+        pr = frappe.db.get_value("SC Purchase Receipt", {"docstatus": 1, "inspection_record": ["is", "set"]}, "name")
+        if not pr:
+            self.skipTest("Không có phiếu nhập đã kiểm nhập")
+        res = sc_pr_inspection(frappe.get_doc("SC Purchase Receipt", pr))
+        self.assertIsInstance(res, dict)

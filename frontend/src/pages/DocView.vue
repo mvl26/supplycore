@@ -629,6 +629,8 @@ const NO_MANUAL_SUBMIT = ['SC Department Forecast', 'SC Item Request']  // UX-V1
 async function doCancel() {
   let details = []
   try { details = await call('supplycore.api.frontend.cancel_impact', { doctype: doctype.value, name: name.value }) } catch (e) {}
+  // UX-V33-06: bị chặn hủy theo thiết kế → báo ngay, không mở hộp nhập lý do
+  if (details?.length && String(details[0]).startsWith('⛔')) { toast.error(String(details[0]).slice(2)); return }
   const ok = await askConfirm({ title: `Hủy ${cfg.value?.label || ''} ${name.value}?`, details, danger: true,
     confirmText: 'Hủy chứng từ', cancelText: 'Không hủy', reasonLabel: 'Lý do hủy', reasonPlaceholder: 'Ví dụ: nhập sai số lượng, NCC không giao…' })
   if (!ok) return
@@ -822,7 +824,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         </template>
         <template v-else-if="editing">
           <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
-          <button v-if="doc.docstatus === 0 && can('delete') && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
             class="sc-btn-secondary text-sm danger-outline"
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
