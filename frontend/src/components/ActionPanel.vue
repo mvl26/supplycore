@@ -91,10 +91,12 @@ function openAction(a) {
     if (r) router.push(r)
     return
   }
-  if ((a.args && a.args.length) || a.note) {  // UX-S01/S04: hành động có lời báo trước → mở hộp xác nhận
-    selected.value = a
+  // UX-V24-02: args có thể là hàm theo chứng từ (vd mỗi dòng một ô SL duyệt)
+  const argList = typeof a.args === 'function' ? a.args(props.doc || {}) : a.args
+  if ((argList && argList.length) || a.note) {  // UX-S01/S04: hành động có lời báo trước → mở hộp xác nhận
+    selected.value = { ...a, args: argList }
     args.value = {}
-    ;(a.args || []).forEach(f => { args.value[f.key] = (typeof f.default === 'function' ? f.default(props.doc || {}) : f.default) ?? '' })
+    ;(argList || []).forEach(f => { args.value[f.key] = (typeof f.default === 'function' ? f.default(props.doc || {}) : f.default) ?? '' })
   } else {
     runAction(a, {})
   }

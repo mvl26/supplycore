@@ -330,6 +330,20 @@ ROLE_GUIDE: dict[str, dict] = {
         "modules": ["M0", "M4"],
         "danger_level": "low",
     },
+    "SupplyCore Item Master": {  # UX-V24-03: vai trò có trong hệ thống nhưng trước đây không gán được ở màn này
+        "vn_name": "Chuyên viên chuẩn hóa danh mục",
+        "scope": "Danh mục vật tư, hóa chất (F08, F09)",
+        "duties": [
+            "Chuẩn hóa đề nghị mã vật tư mới, kiểm tra trùng",
+            "Cập nhật thông tin danh mục: quy cách, đơn vị tính, nhóm, mã BHYT",
+        ],
+        "limits": [
+            "Không duyệt mã mới (hội đồng quyết định)",
+            "Không lập chứng từ mua, nhập, xuất",
+        ],
+        "modules": ["M0"],
+        "danger_level": "low",
+    },
     "SupplyCore Integration": {
         "vn_name": "Tài khoản kỹ thuật tích hợp (TH)",
         "scope": "API cho HIS, cảm biến nhiệt độ (F31, F25)",
@@ -507,11 +521,12 @@ def list_users(search: str = "", limit: int = 100, only_supplycore: int = 1) -> 
         params["q"] = f"%{search}%"
     if cint(only_supplycore):
         # Chỉ user có ít nhất 1 role thuộc ROLE_GUIDE (hoặc Administrator)
-        sc_roles_in = ", ".join(["%s"] * len(ROLE_GUIDE))
-        conds.append(f"""(u.name = 'Administrator' OR EXISTS (
+        # UX-V24-03: tham số đặt tên (trước đây trộn %s với %(q)s → "format requires a mapping" khi tìm)
+        params["sc_roles"] = tuple(ROLE_GUIDE.keys())
+        conds.append("""(u.name = 'Administrator' OR EXISTS (
             SELECT 1 FROM `tabHas Role` hr
             WHERE hr.parent = u.name AND hr.parenttype = 'User'
-              AND hr.role IN ({sc_roles_in})))""")
+              AND hr.role IN %(sc_roles)s))""")
 
     sql = f"""
         SELECT u.name, u.email, u.full_name, u.enabled, u.user_type,
@@ -521,10 +536,7 @@ def list_users(search: str = "", limit: int = 100, only_supplycore: int = 1) -> 
         ORDER BY u.enabled DESC, u.creation DESC
         LIMIT {cint(limit) or 100}
     """
-    if cint(only_supplycore):
-        rows = frappe.db.sql(sql, tuple(ROLE_GUIDE.keys()) + tuple(params.values()) if params else tuple(ROLE_GUIDE.keys()), as_dict=True)
-    else:
-        rows = frappe.db.sql(sql, params, as_dict=True)
+    rows = frappe.db.sql(sql, params, as_dict=True)
     return [_user_to_row(r) for r in rows]
 
 

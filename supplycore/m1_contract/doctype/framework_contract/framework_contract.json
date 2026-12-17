@@ -667,28 +667,7 @@
    "permlevel": 0
   },
   {
-   "role": "SupplyCore Ward Staff",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
-  },
-  {
    "role": "QC Officer",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
-  },
-  {
-   "role": "BHYT Officer",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
-  },
-  {
-   "role": "Department Requester",
    "read": 1,
    "select": 1,
    "report": 1,
@@ -697,7 +676,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 15:11:18.846216",
+ "modified": "2026-12-17 15:33:29.981274",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

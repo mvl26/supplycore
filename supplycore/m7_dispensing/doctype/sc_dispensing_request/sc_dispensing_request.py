@@ -146,6 +146,39 @@ class SCDispensingRequest(Document):
         self.db_set("status", "Cancelled")
 
     @frappe.whitelist()
+    def set_approved_qty(self, reason=None, **kwargs):
+        """UX-V24-02: người duyệt bậc hiện tại điều chỉnh SL duyệt (0 ≤ SL duyệt ≤ SL yêu cầu) trước khi bấm Duyệt."""
+        from supplycore.utils import approval as eng
+
+        ok, _b, why = eng.check_can_approve(self)
+        if not ok:
+            frappe.throw(why or _("Anh/chị không phải người duyệt bậc hiện tại"), frappe.PermissionError)
+        changed = []
+        for r in self.items:
+            key = f"q_{r.idx}"
+            if key not in kwargs or kwargs[key] in (None, ""):
+                continue
+            v = flt(kwargs[key])
+            if v < 0 or v > flt(r.requested_qty):
+                frappe.throw(_("Dòng {0} ({1}): SL duyệt phải từ 0 đến SL yêu cầu {2}").format(
+                    r.idx, r.item_name or r.item, _n(r.requested_qty)))
+            if v != flt(r.approved_qty):
+                changed.append(_("dòng {0}: {1} → {2}").format(r.idx, _n(r.approved_qty), _n(v)))
+                r.approved_qty = v
+                if v < flt(r.requested_qty):
+                    r.shortage_note = (reason or "").strip() or _("Người duyệt giảm SL")
+        if not changed:
+            return {"changed": 0}
+        if not (reason or "").strip():
+            frappe.throw(_("Nhập lý do điều chỉnh SL duyệt"))
+        self._compute_estimated_value()
+        self.flags.in_approval = True
+        self.flags.keep_approved_qty = True
+        self.save(ignore_permissions=True)
+        self.add_comment("Comment", _("Điều chỉnh SL duyệt ({0}): {1}").format(reason.strip(), "; ".join(changed)))
+        return {"changed": len(changed)}
+
+    @frappe.whitelist()
     def make_stock_entry(self):
         """Tạo SC Stock Entry Material Issue từ DR Approved (UC-21)."""
         if self.docstatus != 1:

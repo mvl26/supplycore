@@ -136,6 +136,11 @@ def get_doc(doctype, name):
         if out.get("docstatus") == 0 and out.get("council"):  # UX-S01: hội đồng đã bị thay thế
             from supplycore.utils.council import current_of
             out["council_replaced_by"] = current_of(out["council"])
+    if doctype == "SC Dispensing Request" and out.get("from_warehouse"):  # UX-V24-02: tồn kho cấp cạnh từng dòng
+        from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+        for r in out.get("items") or []:
+            if r.get("item"):
+                r["available_at_source"] = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
     return out
 
 
@@ -1174,6 +1179,14 @@ def _table_schema(df):
         s = _field_schema(c)
         if s and s["type"] != "MultiLink":
             s.pop("hint", None)  # mô tả dài không hợp ô bảng
+            # UX-V24-03: chọn vật tư thì tự điền các ô fetch_from (tên) và ĐVT như form khai báo tay
+            src = (c.fetch_from or "").split(".")
+            if len(src) == 2 and child.get_field(src[0]) and child.get_field(src[0]).fieldtype == "Link":
+                s["fetchFrom"] = {"source": src[0], "target_doctype": child.get_field(src[0]).options, "target_field": src[1]}
+            elif c.fieldname == "uom" and c.fieldtype == "Link" and child.get_field("item") \
+                    and child.get_field("item").options == "SC Item":
+                s["fetchFrom"] = {"source": "item", "target_doctype": "SC Item", "target_field": "uom"}
+                s["scope"] = {"itemField": "item"}
             cols.append(s)
     listed = [c for c in cols if child.get_field(c["name"]).in_list_view] or cols[:6]
     return {"field": df.fieldname, "label": _(df.label or df.fieldname), "columns": listed,

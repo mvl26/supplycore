@@ -133,3 +133,52 @@ class TestUxV23Dispensing(FrappeTestCase):
         se.cancel()
         d.reload()
         self.assertEqual((d.status, d.stock_entry, d.items[0].issued_qty), ("Approved", None, 0))
+
+
+class TestUxV24(FrappeTestCase):
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v24_01_rejected_mr_amend_and_resubmit(self):
+        mr = frappe.get_doc({"doctype": "SC Material Request", "request_type": "Purchase",
+                             "transaction_date": frappe.utils.today(), "schedule_date": frappe.utils.add_days(frappe.utils.today(), 5),
+                             "items": [{"item": _mr_item()[0], "qty": 5, "estimated_unit_cost": 1000}]}).insert()
+        mr.submit()
+        mr.reload()
+        if mr.approval_status != "Chờ duyệt":
+            self.skipTest("Không có quy tắc duyệt khớp")
+        frappe.db.set_value("SC Material Request", mr.name, "owner", "test.ward@sc.local")
+        mr.reload()
+        eng.reject(mr, "sai số lượng")
+        mr.reload()
+        self.assertEqual(mr.approval_status, "Từ chối")
+        self.assertTrue(eng.summary(mr)["can_withdraw"])
+        new = eng.withdraw(mr)
+        self.assertEqual(frappe.db.get_value("SC Material Request", new, "amended_from"), mr.name)
+
+    def test_v24_02_approver_sets_approved_qty(self):
+        from supplycore.tests.test_ux_v20 import _dr
+
+        dr = _dr(qty=5)
+        dr.insert()
+        eng.start(dr)
+        dr.reload()
+        # Administrator là người lập trong test → không phải người duyệt hợp lệ
+        self.assertRaises(frappe.PermissionError, dr.set_approved_qty, reason="x", q_1=3)
+        frappe.db.set_value("SC Dispensing Request", dr.name, "owner", "test.ward@sc.local")
+        dr.reload()
+        self.assertRaisesRegex(frappe.ValidationError, "từ 0 đến SL yêu cầu", dr.set_approved_qty, reason="x", q_1=9)
+        dr.set_approved_qty(reason="kho thiếu", q_1=3)
+        dr.reload()
+        self.assertEqual((dr.items[0].approved_qty, dr.items[0].requested_qty, dr.approval_status), (3, 5, "Chờ duyệt"))
+
+    def test_v24_03_user_search(self):
+        from supplycore.api import users
+
+        rows = users.list_users("test.", 50, 1)
+        self.assertTrue(all("test." in r["name"] for r in rows))
+        self.assertIn("SupplyCore Item Master", [r["role"] for r in users.list_roles()])

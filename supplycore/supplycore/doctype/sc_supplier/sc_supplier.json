@@ -577,13 +577,6 @@
    "permlevel": 0
   },
   {
-   "role": "SupplyCore Ward Staff",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
-  },
-  {
    "role": "QC Officer",
    "read": 1,
    "select": 1,
@@ -596,32 +589,11 @@
    "select": 1,
    "report": 1,
    "permlevel": 0
-  },
-  {
-   "role": "Pharmacy Officer",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
-  },
-  {
-   "role": "BHYT Officer",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
-  },
-  {
-   "role": "Department Requester",
-   "read": 1,
-   "select": 1,
-   "report": 1,
-   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 15:11:18.781410",
+ "modified": "2026-12-17 15:33:29.964176",
  "module": "Supplycore",
  "name": "SC Supplier",
  "title_field": "supplier_name",

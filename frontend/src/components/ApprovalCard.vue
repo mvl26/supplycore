@@ -73,7 +73,7 @@ async function run(fn, okMsg) {
 const submitForApproval = () => run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
 async function withdraw() {
   const sent = info.value?.post_submit
-  if (!await askConfirm({ title: 'Rút lại để sửa?', message: sent
+  if (!await askConfirm({ title: info.value?.status === 'Từ chối' ? 'Sửa để trình lại?' : 'Rút lại để sửa?', message: sent
       ? 'Bản đã trình được hủy và hệ thống lập bản sửa đổi nháp để sửa; sửa xong trình duyệt lại từ bậc 1.'
       : 'Chứng từ về Nháp; các lượt duyệt đã có không còn hiệu lực, sửa xong phải trình duyệt lại từ bậc 1.', confirmText: 'Rút lại' })) return
   await run(() => api.withdraw(props.doctype, props.name), sent ? 'Đã rút lại — mở bản sửa đổi nháp' : 'Đã rút lại — chứng từ về Nháp')
@@ -109,7 +109,7 @@ const lastLogs = computed(() => {
         </button>
         <!-- UX-V15-02: người lập rút lại để sửa (khóa nội dung khi đang duyệt) -->
         <button v-if="info.can_withdraw && !info.can_approve" class="sc-btn-secondary text-sm" :disabled="busy" @click="withdraw">
-          <Icon name="rotate-cw" :size="14" /> Rút lại để sửa
+          <Icon name="rotate-cw" :size="14" /> {{ info.status === 'Từ chối' ? 'Sửa để trình lại' : 'Rút lại để sửa' }}
         </button>
         <!-- UX-V10-01: đã duyệt nhưng chưa ghi sổ được → trả về người lập sửa hoặc xóa -->
         <button v-if="info.can_return" class="sc-btn-secondary text-sm danger" :disabled="busy" @click="dialog = 'return'">

@@ -281,6 +281,16 @@ export const ACTIONS = {
 
   // === M7 Yêu cầu cấp phát — UX-V20-03: duyệt xong thì thủ kho lập phiếu xuất (lô điền sẵn theo hạn dùng) ===
   'SC Dispensing Request': [
+    // UX-V24-02: người duyệt sửa SL duyệt (≤ SL yêu cầu), thấy tồn kho cấp ngay cạnh; xong bấm Duyệt ở khối Phê duyệt
+    { method: 'set_approved_qty', label: 'Điều chỉnh SL duyệt', icon: 'edit', variant: 'secondary', selfApproval: true,
+      when: (d) => d.docstatus === 0 && d.approval_status === 'Chờ duyệt',
+      args: (d) => [
+        ...(d.items || []).map(r => ({
+          key: `q_${r.idx}`, type: 'number', default: r.approved_qty,
+          label: `Dòng ${r.idx} — ${r.item_name || r.item}: SL yêu cầu ${Number(r.requested_qty || 0).toLocaleString('vi-VN')}`,
+          hint: r.available_at_source != null ? `Kho cấp còn ${Number(r.available_at_source).toLocaleString('vi-VN')}` : '' })),
+        { key: 'reason', label: 'Lý do điều chỉnh', type: 'text', required: true },
+      ] },
     { method: 'make_stock_entry', label: 'Lập / mở phiếu xuất kho', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' && !d.stock_entry,
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'stock_entry' } },

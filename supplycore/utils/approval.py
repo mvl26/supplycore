@@ -580,11 +580,12 @@ def withdraw(doc):
 def _withdraw_submitted(doc, user):
     """UX-V23-04: chứng từ duyệt sau khi gửi (Yêu cầu mua) đang chờ duyệt — rút lại = hủy bản đã gửi, lập bản sửa đổi
     nháp (amended_from) để người lập sửa rồi trình lại. Trả tên bản nháp mới."""
-    if doc.get("approval_status") != PENDING:
-        frappe.throw(_("Chỉ rút lại chứng từ đang chờ duyệt"))
+    if doc.get("approval_status") not in (PENDING, REJECTED):  # UX-V24-01: bị từ chối thì sửa để trình lại
+        frappe.throw(_("Chỉ rút lại chứng từ đang chờ duyệt hoặc bị từ chối"))
     if user != doc.owner and "System Manager" not in frappe.get_roles(user):
         frappe.throw(_("Chỉ người lập được rút lại chứng từ"), frappe.PermissionError)
-    _log(doc, LOG_RESET, _("Người lập rút lại để sửa — lập bản sửa đổi, trình lại từ bậc 1"), step=current_step(doc) or {})
+    if doc.approval_status == PENDING:
+        _log(doc, LOG_RESET, _("Người lập rút lại để sửa — lập bản sửa đổi, trình lại từ bậc 1"), step=current_step(doc) or {})
     doc.reload()
     doc.flags.in_approval = True
     doc.cancel()
@@ -789,7 +790,7 @@ def summary(doc, user=None) -> dict:
                   and (user == doc.owner or user == "Administrator" or _approved_by(doc, user)
                        or "System Manager" in frappe.get_roles(user)))
     can_withdraw = (((status in (PENDING, APPROVED) and doc.docstatus == 0 and not c.get("post_submit"))
-                     or (status == PENDING and doc.docstatus == 1 and c.get("post_submit")))  # UX-V23-04
+                     or (status in (PENDING, REJECTED) and doc.docstatus == 1 and c.get("post_submit")))  # UX-V23-04, V24-01
                     and (user == doc.owner or "System Manager" in frappe.get_roles(user)))
     return {
         "warnings": approval_warnings(doc), "can_return": bool(can_return), "can_withdraw": bool(can_withdraw),

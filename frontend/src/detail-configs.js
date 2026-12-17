@@ -466,6 +466,9 @@ export const DETAIL_CONFIGS = {
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      // UX-V24-03: nháp đang trong quy trình duyệt — không ghi "Bản nháp"
+      if (d.docstatus === 0 && d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
+      if (d.docstatus === 0 && d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
       return statusByField(d, {
         'Draft': { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' },
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-info', icon: 'check' },
@@ -510,9 +513,10 @@ export const DETAIL_CONFIGS = {
         { label: 'SL YC', accessor: 'requested_qty', align: 'right', fmt: 'number' },
         { label: 'Duyệt', accessor: 'approved_qty', align: 'right', fmt: 'number' },
         { label: 'Đã cấp', accessor: 'issued_qty', align: 'right', fmt: 'number', anchor: 'navy' },
+        { label: 'Kho cấp còn', accessor: 'available_at_source', align: 'right', fmt: 'number', anchor: 'muted' },  // UX-V24-02
         { label: 'Lô', accessor: 'batch', mono: true },
       ],
-      totals: [null, null, null, 'requested_qty', 'approved_qty', 'issued_qty', null],
+      totals: [null, null, null, 'requested_qty', 'approved_qty', 'issued_qty', null, null],
     },
   },
 
