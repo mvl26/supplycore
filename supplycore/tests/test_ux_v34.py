@@ -475,3 +475,34 @@ class TestUxV49(TestUxV48):
         # tổng hóa đơn vượt đơn mua quá trần → chặn
         with self.assertRaises(frappe.ValidationError):
             self._match_pr(60000, 60000, billed_other=150000)
+
+
+class TestUxV50(FrappeTestCase):
+    def _pe(self, refs, amount):
+        pe = frappe.new_doc("SC Payment Entry")
+        pe.sc_payment_request, pe.amount = "REQ-X", amount
+        for pi, a in refs:
+            pe.append("references", {"purchase_invoice": pi, "allocated_amount": a})
+        pe.allocated_total = sum(a for _p, a in refs)
+        return pe
+
+    def _run(self, pe, settled=0):
+        from unittest.mock import patch
+        import supplycore.m8_accounting.doctype.sc_payment_entry.sc_payment_entry as m
+        rows = [frappe._dict(purchase_invoice="PI-A", amount_to_pay=60000, advance_deduct=0),
+                frappe._dict(purchase_invoice="PI-B", amount_to_pay=60000, advance_deduct=0)]
+        with patch.object(m.frappe, "get_all", return_value=rows), \
+             patch("supplycore.utils.payment_request._settled", return_value=settled), \
+             patch.object(pe, "_is_advance", return_value=False):
+            pe._validate_against_request()
+
+    def test_v50_01_payment_limited_to_request(self):
+        self._run(self._pe([("PI-A", 60000), ("PI-B", 60000)], 120000))          # đúng đề nghị
+        with self.assertRaises(frappe.ValidationError):
+            self._run(self._pe([("PI-A", 60000), ("PI-Z", 16500)], 76500))       # hóa đơn ngoài đề nghị
+        with self.assertRaises(frappe.ValidationError):
+            self._run(self._pe([("PI-A", 70000)], 70000))                        # vượt số đã duyệt
+        with self.assertRaises(frappe.ValidationError):
+            self._run(self._pe([("PI-A", 60000)], 76500))                        # số tiền khác phân bổ
+        with self.assertRaises(frappe.ValidationError):
+            self._run(self._pe([("PI-A", 60000)], 60000), settled=60000)         # đã chi hết

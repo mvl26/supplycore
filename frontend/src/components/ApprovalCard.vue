@@ -16,6 +16,7 @@ const props = defineProps({
   name: { type: String, required: true },
   compact: { type: Boolean, default: false },   // mobile: ẩn lịch sử dài
   reloadKey: { type: [String, Number], default: '' },
+  dirty: { type: Boolean, default: false },   // UX-V50-02: biểu mẫu còn thay đổi chưa lưu
 })
 const emit = defineEmits(['changed'])
 const toast = useToastStore()
@@ -71,7 +72,11 @@ async function run(fn, okMsg) {
     toast.error(e.message)
   } finally { busy.value = false }
 }
-const submitForApproval = () => run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
+const submitForApproval = () => {
+  // UX-V50-02: không trình bản đã lưu trước đó khi màn hình đang hiện số khác
+  if (props.dirty) { toast.error('Còn thay đổi chưa lưu — bấm Lưu (và sửa lỗi nếu có) trước khi trình duyệt.'); return }
+  return run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
+}
 async function withdraw() {
   const sent = info.value?.post_submit
   if (!await askConfirm({ title: info.value?.status === 'Từ chối' ? 'Sửa để trình lại?' : 'Rút lại để sửa?', message: sent

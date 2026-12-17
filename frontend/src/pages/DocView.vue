@@ -681,7 +681,7 @@ async function doCancel() {
   // UX-V33-06: bị chặn hủy theo thiết kế → báo ngay, không mở hộp nhập lý do
   if (details?.length && String(details[0]).startsWith('⛔')) { toast.error(String(details[0]).slice(2)); return }
   const ok = await askConfirm({ title: `Hủy ${cfg.value?.label || ''} ${name.value}?`, details, danger: true,
-    confirmText: 'Hủy chứng từ', cancelText: 'Không hủy', reasonLabel: 'Lý do hủy', reasonPlaceholder: 'Ví dụ: nhập sai số lượng, NCC không giao…' })
+    confirmText: 'Hủy chứng từ', cancelText: 'Quay lại', reasonLabel: 'Lý do hủy', reasonPlaceholder: 'Ví dụ: nhập sai số lượng, NCC không giao…' })
   if (!ok) return
   saving.value = true
   try {
@@ -935,7 +935,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
     <!-- F03: khối Phê duyệt dùng chung -->
     <ApprovalCard v-if="usesApproval && !isNew && doc?.name" :doctype="doctype" :name="doc.name"
-      :reload-key="doc.modified" @changed="load" />
+      :reload-key="doc.modified" :dirty="dirty" @changed="load" />
 
     <!-- Mã vạch quét được — SC Batch / Bin Location -->
     <BarcodeDisplay v-if="barcodeInfo" :value="barcodeInfo.value"

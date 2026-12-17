@@ -264,7 +264,11 @@ def cancel_impact(doctype, name):
         out.insert(0, _("Đã xuất kho theo phiếu {0} — hủy phiếu xuất trước, yêu cầu sẽ về Đã duyệt").format(doc.stock_entry))
     if doctype == "SC Stock Entry" and (doc.get("purpose") or "").startswith("Dispensing Request "):
         out.append(_("Yêu cầu cấp phát {0} quay về Đã duyệt để xuất lại").format(doc.purpose[19:]))
-    out.append(_("Chứng từ chuyển sang Đã hủy, không sửa lại được — muốn làm lại bấm \"Tạo bản sửa đổi\" trên chứng từ đã hủy"))
+    # UX-V50-07: chỉ gợi ý "Tạo bản sửa đổi" khi người dùng có nút đó (quyền lập mới)
+    if doctype != "SC Inventory Count Sheet" and frappe.has_permission(doctype, "create"):
+        out.append(_("Chứng từ chuyển sang Đã hủy, không sửa lại được — muốn làm lại bấm \"Tạo bản sửa đổi\" trên chứng từ đã hủy"))
+    else:
+        out.append(_("Chứng từ chuyển sang Đã hủy, không sửa lại được"))
     return out
 
 

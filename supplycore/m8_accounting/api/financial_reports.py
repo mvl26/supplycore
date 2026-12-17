@@ -176,10 +176,14 @@ def period_cost_report(from_date: str, to_date: str,
     """, params, as_dict=True)
 
     fin = check_period_finalized(from_date, to_date)
+    # UX-V50-03: tiêu đề và các dòng cùng cơ sở tiền hàng chưa VAT; VAT và tổng gồm VAT ghi riêng
+    net = sum(flt(r.subtotal) for r in breakdown)
     return {
         "from_date": from_date,
         "to_date": to_date,
         "total_cost": total,
+        "net_total": net,
+        "vat_total": total - net if not item_group else None,
         "by_item_group": breakdown,
         "period_finalized": fin["finalized"],
         "pending_drafts": fin["pending"],

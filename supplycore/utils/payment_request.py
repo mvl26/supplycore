@@ -422,6 +422,8 @@ def export_unc(names):
             v = i if field == "idx" else d.get(field)
             if field == "remarks" and not v:
                 v = _("Thanh toán HĐ {0} theo đề nghị {1}").format(", ".join(filter(None, (r.invoice_no for r in d.invoices))), d.name)
+            if isinstance(v, float):  # UX-V50-05: số tiền VND không phần lẻ ("181500", không "181500.0")
+                v = int(round(v)) if abs(v - round(v)) < 1e-6 else v
             row.append(v if v is not None else "")
         w.writerow(row)
     frappe.response["filename"] = f"uy_nhiem_chi_{nowdate()}.csv"

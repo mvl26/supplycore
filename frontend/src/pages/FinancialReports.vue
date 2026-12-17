@@ -137,7 +137,7 @@ const CSV_LABELS = {
   total_patient_pays: 'BN trả', patient_pays: 'BN trả', over_ceiling: 'Vượt trần', total_over_ceiling: 'Vượt trần',
   uom: 'ĐVT', status: 'Trạng thái',
 }
-const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '0–30 ngày', '31_60': '31–60 ngày', '61_90': '61–90 ngày', over_90: '> 90 ngày' }
+const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '1–30 ngày', '31_60': '31–60 ngày', '61_90': '61–90 ngày', over_90: '> 90 ngày' }
 function csvValue(k, v) {
   if (k === 'bucket') return BUCKET_LABELS[v] || v
   if (k === 'bhyt_group' && v === 'NoBHYT') return 'Không BHYT'
@@ -176,7 +176,7 @@ const apBuckets = computed(() => {
   const b = data.value.buckets || {}
   const labels = {
     current: 'Chưa đến hạn',
-    '0_30':  '0–30 ngày',
+    '0_30':  '1–30 ngày',
     '31_60': '31–60 ngày',
     '61_90': '61–90 ngày',
     over_90: '> 90 ngày',
@@ -441,7 +441,8 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
   <div v-else-if="active === 'period'" class="space-y-4">
     <div class="sc-card p-4">
       <div class="text-xs text-sc-text-muted">Chi phí vật tư kỳ {{ fmtDate(data.from_date) }} → {{ fmtDate(data.to_date) }}</div>
-      <div class="text-3xl font-bold font-mono text-sc-navy mt-2">{{ fmtVND(data.total_cost) }}</div>
+      <div class="text-3xl font-bold font-mono text-sc-navy mt-2">{{ fmtVND(data.net_total ?? data.total_cost) }}</div>
+      <div class="text-xs text-sc-text-muted mt-1">Tiền hàng chưa VAT<template v-if="data.vat_total != null"> · VAT {{ fmtVND(data.vat_total) }} · Tổng gồm VAT {{ fmtVND(data.total_cost) }}</template></div>
     </div>
     <div class="sc-card overflow-hidden">
       <div class="overflow-x-auto">
@@ -451,7 +452,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
               <th>Nhóm vật tư</th>
               <th class="text-right">Số PI</th>
               <th class="text-right">Tổng SL</th>
-              <th class="text-right">Thành tiền</th>
+              <th class="text-right">Thành tiền (chưa VAT)</th>
               <th class="text-right">% tổng</th>
             </tr>
           </thead>
@@ -462,7 +463,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
               <td class="text-right font-mono">{{ fmtNumber(r.total_qty) }}</td>
               <td class="text-right font-mono font-semibold">{{ fmtVND(r.subtotal) }}</td>
               <td class="text-right font-mono">
-                {{ data.total_cost > 0 ? ((r.subtotal / data.total_cost) * 100).toFixed(1) : '0' }}%
+                {{ (data.net_total ?? data.total_cost) > 0 ? ((r.subtotal / (data.net_total ?? data.total_cost)) * 100).toFixed(1).replace('.', ',') : '0' }}%
               </td>
             </tr>
           </tbody>
@@ -476,19 +477,19 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       <div class="sc-card p-4">
         <div class="text-xs text-sc-text-muted">Tổng chi phí</div>
-        <div class="text-xl font-bold font-mono text-sc-navy">{{ fmtVNDShort(data.summary.total_cost) }}</div>
+        <div class="text-xl font-bold font-mono text-sc-navy">{{ fmtVND(data.summary.total_cost) }}</div>
       </div>
       <div class="sc-card p-4 bg-green-50">
         <div class="text-xs text-sc-text-muted">BHYT chi trả</div>
-        <div class="text-xl font-bold font-mono text-green-700">{{ fmtVNDShort(data.summary.total_bhyt_covered) }}</div>
+        <div class="text-xl font-bold font-mono text-green-700">{{ fmtVND(data.summary.total_bhyt_covered) }}</div>
       </div>
       <div class="sc-card p-4 bg-amber-50">
         <div class="text-xs text-sc-text-muted">BN tự trả</div>
-        <div class="text-xl font-bold font-mono text-amber-700">{{ fmtVNDShort(data.summary.total_patient_pays) }}</div>
+        <div class="text-xl font-bold font-mono text-amber-700">{{ fmtVND(data.summary.total_patient_pays) }}</div>
       </div>
       <div class="sc-card p-4 bg-red-50">
         <div class="text-xs text-sc-text-muted">Vượt trần</div>
-        <div class="text-xl font-bold font-mono text-red-700">{{ fmtVNDShort(data.summary.total_ceiling_overage) }}</div>
+        <div class="text-xl font-bold font-mono text-red-700">{{ fmtVND(data.summary.total_ceiling_overage) }}</div>
       </div>
     </div>
     <div class="sc-card overflow-hidden">

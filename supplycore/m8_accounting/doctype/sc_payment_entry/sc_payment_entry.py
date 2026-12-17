@@ -9,6 +9,10 @@ from frappe.utils import flt, now
 EXEC_THRESHOLD_DEFAULT = 50_000_000
 
 
+def _vnd(v):
+    return f"{flt(v):,.0f}".replace(",", ".") + " ₫"
+
+
 class SCPaymentEntry(Document):
 
     def validate(self):
@@ -17,6 +21,7 @@ class SCPaymentEntry(Document):
         self._lock_bank_account()
         self._compute_allocated_total()
         self._validate_references()
+        self._validate_against_request()
         self._determine_approval_level()
         if self.docstatus == 0:
             self.status = "Draft"
@@ -91,6 +96,32 @@ class SCPaymentEntry(Document):
         return bool(self.get("sc_payment_request")) and not self.references and frappe.db.get_value(
             "SC Payment Request", self.sc_payment_request, "request_type") == "Tạm ứng"
 
+    def _validate_against_request(self):
+        """UX-V50-01: phiếu chi theo đề nghị đã duyệt chỉ được chi đúng các hóa đơn và số tiền của đề nghị
+        (thêm hóa đơn / vượt số thì không còn được miễn duyệt — phải lập đề nghị mới)."""
+        req = self.get("sc_payment_request")
+        if not req or self._is_advance():
+            return
+        from supplycore.utils.payment_request import _settled, DEDUCT
+        rows = {r.purchase_invoice: r for r in frappe.get_all("SC Payment Request Invoice", filters={"parent": req},
+                fields=["purchase_invoice", "amount_to_pay", "advance_deduct"])}
+        deduct = self.get("payment_method") == DEDUCT
+        for ref in self.references:
+            r = rows.get(ref.purchase_invoice)
+            if not r:
+                frappe.throw(_("Hóa đơn {0} không có trong đề nghị thanh toán {1} — phiếu chi theo đề nghị chỉ chi các hóa đơn "
+                               "đã được duyệt. Hóa đơn khác cần lập đề nghị thanh toán riêng.").format(ref.purchase_invoice, req),
+                             title=_("Ngoài đề nghị thanh toán"))
+            approved = flt(r.advance_deduct) if deduct else flt(r.amount_to_pay) - flt(r.advance_deduct)
+            left = approved - _settled(req, ref.purchase_invoice, DEDUCT if deduct else "cash")
+            if flt(ref.allocated_amount) > left + 0.5:
+                frappe.throw(_("Hóa đơn {0}: chi {1} vượt số đề nghị {2} còn được chi {3}.").format(
+                    ref.purchase_invoice, _vnd(ref.allocated_amount), req, _vnd(max(left, 0))),
+                             title=_("Vượt số đã duyệt"))
+        if abs(flt(self.amount) - flt(self.allocated_total)) > 0.5:
+            frappe.throw(_("Số tiền chi {0} phải bằng tổng phân bổ cho các hóa đơn {1}.").format(
+                _vnd(self.amount), _vnd(self.allocated_total)), title=_("Số tiền không khớp"))
+
     def _validate_references(self):
         """Verify mỗi PI thuộc đúng supplier + outstanding ≥ allocated + không hold."""
         for ref in self.references:
@@ -102,16 +133,17 @@ class SCPaymentEntry(Document):
             if pi.supplier != self.supplier:
                 frappe.throw(_("PI {0} thuộc NCC khác: {1}").format(ref.purchase_invoice, pi.supplier))
             # UC-25 carry from UC-24: PI hold → block
-            if pi.payment_hold:
-                frappe.throw(_(
-                    "SC-E-PE-PAYMENT-HOLD: PI {0} đang hold thanh toán "
-                    "(3-way mismatch chưa release)"
-                ).format(ref.purchase_invoice))
+            # UX-V50-01: cùng điều kiện với Lịch thanh toán / đề nghị thanh toán (giữ thanh toán, chênh lệch, thiếu chứng từ nhận hàng)
+            from supplycore.utils.payment_request import blockers
+            why = blockers(ref.purchase_invoice)
+            if why and not self.get("is_return"):
+                frappe.throw(_("Hóa đơn {0} chưa được chi: {1}.").format(ref.purchase_invoice, "; ".join(why)),
+                             title=_("Chưa được thanh toán"))
             ref.invoice_total = flt(pi.grand_total)
             ref.outstanding_before = flt(pi.outstanding_amount)
             if flt(ref.allocated_amount) > flt(pi.outstanding_amount) + 0.01:
-                frappe.throw(_("Phân bổ {0} cho PI {1} > còn phải trả {2}").format(
-                    ref.allocated_amount, ref.purchase_invoice, pi.outstanding_amount))
+                frappe.throw(_("Dòng {0} – hóa đơn {1}: phân bổ {2} vượt số còn nợ {3}").format(
+                    ref.idx, ref.purchase_invoice, _vnd(ref.allocated_amount), _vnd(pi.outstanding_amount)))
             ref.outstanding_after = flt(pi.outstanding_amount) - flt(ref.allocated_amount)
 
     def _check_bank_balance(self):
