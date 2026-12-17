@@ -326,8 +326,9 @@ def update_outstanding(invoice_name: str):
         new_status = "Paid"
     elif paid > 0:
         new_status = "Partly Paid"
-    elif pi.status == "Approved" and pi.due_date and getdate(pi.due_date) < getdate(today()):
-        new_status = "Overdue"
+    elif pi.docstatus == 1:
+        # UX-V29-01: hủy hết phiếu chi → hóa đơn về chưa thanh toán (Quá hạn nếu đã qua hạn), không giữ "Đã thanh toán"
+        new_status = "Overdue" if pi.due_date and getdate(pi.due_date) < getdate(today()) else "Approved"
     frappe.db.set_value("SC Purchase Invoice", invoice_name, {
         "paid_amount": paid,
         "outstanding_amount": outstanding,

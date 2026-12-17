@@ -322,7 +322,9 @@ export const ACTIONS = {
   'SC Purchase Receipt': [
     // U-08: bước tiếp theo sau khi ghi nhập kho
     { route: (d) => `/inspection-pending?pr=${encodeURIComponent(d.name)}`, label: 'Lập biên bản kiểm nhập', icon: 'clipboard-check', variant: 'primary',
-      when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && d.qc_status !== 'Accepted' && d.qc_status !== 'Rejected' },
+      // UX-V29-02: đã có biên bản ký (qc_status Pass / Fail / Partial Pass) thì không còn bước này
+      when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && !d.inspection_record
+        && !['Accepted', 'Rejected', 'Pass', 'Fail', 'Partial Pass'].includes(d.qc_status) },
     { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
       when: (d) => d.docstatus === 1 && !d.is_return && d.sc_doc_complete !== 'Đủ' },  // UX-T05: trước đây chỉ khi trống
     // UC-24 step 1: Tạo Hoá đơn mua từ PR

@@ -21,7 +21,7 @@ async function load() {
 }
 onMounted(load)
 
-const list = computed(() => (st.value?.candidates || []).filter(c =>
+const list = computed(() => (st.value?.candidates || []).filter(c => c.user !== st.value?.user).filter(c =>
   !q.value || (c.user + ' ' + (c.full_name || '') + ' ' + c.roles.map(roleLabel).join(' ')).toLowerCase().includes(q.value.toLowerCase())))
 
 async function start() {
@@ -47,6 +47,9 @@ async function stop() {
     <Icon name="alert-triangle" :size="16" />
     <span><b>Môi trường thử:</b> {{ st.impersonated_by }} đang thao tác thay cho <b>{{ st.user }}</b>.
       Mọi quy tắc tách vai áp như tài khoản thật; lịch sử duyệt ghi "thao tác thay".</span>
+    <button v-if="st.candidates?.length" class="sc-btn-secondary text-xs" :disabled="busy" @click="open = true">
+      <Icon name="users" :size="13" /> Đổi tài khoản
+    </button>
     <button class="sc-btn-secondary text-xs" :disabled="busy" @click="stop">
       <Icon name="rotate-cw" :size="13" /> Trở lại Administrator
     </button>

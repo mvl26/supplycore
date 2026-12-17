@@ -227,7 +227,14 @@ watch(() => {
     if (!f.sumOf) continue
     const rows = d[f.sumOf.table] || []
     if (!rows.length) continue  // vd đề nghị Tạm ứng không có dòng hóa đơn — giữ số server tính
-    out[f.name] = rows.reduce((a, r) => a + Number(r[f.sumOf.field] || 0) - (f.sumOf.minus ? Number(r[f.sumOf.minus] || 0) : 0), 0)
+    out[f.name] = rows.reduce((a, r) => a + Number(r[f.sumOf.field] || 0) * (f.sumOf.mul ? Number(r[f.sumOf.mul] || 0) : 1)
+      - (f.sumOf.minus ? Number(r[f.sumOf.minus] || 0) : 0), 0)
+  }
+  // UX-V29-03: trường tính từ trường khác ở đầu phiếu (vd tiền thuế = tiền hàng × thuế suất) — tính ngay, không chờ Lưu
+  for (const sec of s.sections || []) for (const f of sec.fields || []) {
+    if (typeof f.calc !== 'function') continue
+    const v = f.calc({ ...d, ...out })
+    if (v != null && !Number.isNaN(v)) out[f.name] = Math.round(v * 100) / 100
   }
   return JSON.stringify(out)
 }, (j) => {

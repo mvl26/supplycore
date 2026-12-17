@@ -373,3 +373,19 @@ class TestTestModeImpersonation(FrappeTestCase):
             self.assertRaises(frappe.ValidationError, test_mode.stop)
         finally:
             frappe.local.conf["sc_test_impersonation"] = old
+
+
+class TestUxV29(FrappeTestCase):
+    def tearDown(self):
+        frappe.db.rollback()
+
+    def test_v29_01_invoice_status_back_to_unpaid(self):
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding
+
+        pi = frappe.get_all("SC Purchase Invoice", filters={"docstatus": 1, "paid_amount": 0, "grand_total": [">", 0]},
+                            pluck="name", limit=1)
+        if not pi:
+            self.skipTest("Không có hóa đơn chưa thanh toán")
+        frappe.db.set_value("SC Purchase Invoice", pi[0], "status", "Paid")
+        update_outstanding(pi[0])
+        self.assertIn(frappe.db.get_value("SC Purchase Invoice", pi[0], "status"), ("Approved", "Overdue"))

@@ -239,9 +239,14 @@ def _check_groups(doc):
     if not allowed:
         return
     groups = _with_ancestors(allowed)
+    # UX-V29-03: vật tư đã có trong hợp đồng khung / báo giá đã duyệt của chính NCC này thì không cảnh báo nhóm hàng
+    contracted = set(frappe.db.sql_list("""SELECT DISTINCT fi.item_code FROM `tabFC Item` fi
+        JOIN `tabFramework Contract` fc ON fc.name = fi.parent WHERE fc.supplier = %s AND fc.docstatus = 1""", doc.supplier))
     bad = []
     for r in doc.items:
         code = r.get("item") or r.get("item_code")
+        if code in contracted or r.get("sc_framework_contract") or (doc.doctype != "Framework Contract" and doc.get("framework_contract")):
+            continue
         g = code and frappe.get_cached_value("SC Item", code, "item_group")
         if g and g not in groups:
             bad.append(f"{code} ({g})")

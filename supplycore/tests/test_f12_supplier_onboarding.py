@@ -87,6 +87,12 @@ class TestF12SupplierOnboarding(FrappeTestCase):
 
     def test_br02_group_check(self):
         po = self._po(frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1}).supplier)
+        # UX-V29-03: vật tư trong hợp đồng của chính NCC được miễn — dùng vật tư ngoài hợp đồng
+        contracted = frappe.db.sql_list("""SELECT fi.item_code FROM `tabFC Item` fi JOIN `tabFramework Contract` fc
+            ON fc.name = fi.parent WHERE fc.supplier = %s AND fc.docstatus = 1""", po.supplier)
+        po.items[0].item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not in", contracted or [""]]})
+        po.framework_contract = None
+        po.items[0].sc_framework_contract = None
         other = frappe.db.get_value("SC Item Group", {"is_group": 0, "name": ["!=", frappe.get_cached_value(
             "SC Item", po.items[0].item, "item_group")]})
         frappe.db.delete("SC Supplier Item Group", {"parent": po.supplier})

@@ -77,3 +77,4 @@ supplycore.patches.v0_7.ux14_print_cancelled
 supplycore.patches.v0_7.ux20_dispensing_request_approval
 supplycore.patches.v0_7.ux21_roles_desk_access
 supplycore.patches.v0_7.ux20_resolve_cancelled_alerts
+supplycore.patches.v0_7.ux29_invoice_paid_status

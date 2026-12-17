@@ -34,7 +34,7 @@ def _log(subject, user):
 def status():
     by = impersonator()
     out = {"enabled": enabled(), "impersonated_by": by, "user": frappe.session.user, "candidates": []}
-    if enabled() and frappe.session.user == ADMIN and not by:
+    if enabled() and (frappe.session.user == ADMIN and not by or by == ADMIN):  # UX-V29-03: đổi thẳng khi đang thao tác thay
         rows = frappe.db.sql("""SELECT u.name, u.full_name FROM `tabUser` u
             WHERE u.enabled = 1 AND u.user_type = 'System User' AND u.name NOT IN ('Administrator', 'Guest')
               AND EXISTS (SELECT 1 FROM `tabHas Role` r WHERE r.parent = u.name AND r.parenttype = 'User'
@@ -50,11 +50,16 @@ def status():
 def start(user, reason=None):
     if not enabled():
         frappe.throw(_("Chức năng thao tác thay chỉ có trên môi trường thử"), frappe.PermissionError)
-    if frappe.session.user != ADMIN or impersonator():
+    by = impersonator()
+    if not (frappe.session.user == ADMIN and not by) and by != ADMIN:
         frappe.throw(_("Chỉ Administrator bắt đầu thao tác thay"), frappe.PermissionError)
     if user in (ADMIN, "Guest") or not frappe.db.get_value("User", user, "enabled"):
         frappe.throw(_("Tài khoản {0} không dùng được").format(user))
     from frappe.core.doctype.user.user import impersonate
+
+    if by == ADMIN:  # UX-V29-03: đang thay tài khoản khác → trở lại Administrator rồi thay ngay tài khoản mới
+        _log(_("Administrator kết thúc thao tác thay cho {0}").format(frappe.session.user), frappe.session.user)
+        frappe.local.login_manager.login_as(ADMIN)
 
     impersonate(user, (reason or "").strip() or _("Kiểm thử luồng nghiệp vụ"))
     return {"user": user}

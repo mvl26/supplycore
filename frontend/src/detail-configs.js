@@ -227,7 +227,7 @@ export const DETAIL_CONFIGS = {
       return { label: 'Chờ thanh toán', cls: 'sc-badge-info', icon: 'hourglass' }
     },
     tiles: [
-      { icon: 'wallet', label: 'Tổng cộng', value: (d) => d.grand_total, fmt: 'moneyShort' },
+      { icon: 'wallet', label: 'Tổng cộng', value: (d) => d.grand_total, fmt: 'moneyShort', sublabel: (d) => fmtVND(d.grand_total) },  // UX-V29-03: kèm số chính xác
       { icon: 'check', label: 'Đã trả', value: (d) => d.paid_amount, fmt: 'moneyShort',
         sublabel: (d) => {
           const g = Number(d.grand_total) || 0, p = Number(d.paid_amount) || 0
@@ -236,7 +236,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'hourglass', label: 'Còn phải trả', value: (d) => d.outstanding_amount, fmt: 'moneyShort',
         accent: (d) => Number(d.outstanding_amount) > 0 ? 'amber' : 'emerald' },
       { icon: 'scale', label: 'Đối chiếu 3 chiều',
-        value: (d) => d.three_way_match_status || '—',
+        value: (d) => d.three_way_match_status ? statusLabel(d.three_way_match_status, 'three_way_match_status') : '—',
         sublabel: (d) => d.match_variance_amount ? `Lệch ${fmtVND(d.match_variance_amount)}` : null,
         accent: (d) => d.three_way_match_status === 'Mismatch' ? 'critical' :
                        d.three_way_match_status === 'Match' ? 'emerald' : 'default' },

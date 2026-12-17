@@ -418,6 +418,7 @@ def on_submit(doc):
             else:
                 bs.refresh(i.batch_no, reason)
     doc.db_set("stock_entries", json.dumps([e for e in entries if e]))
+    _sync_qi(doc, signed=True)
     for r in doc.receipts:
         rows = [i for i in doc.items if i.purchase_receipt == r.purchase_receipt]
         acc, rej = sum(flt(i.qty_accepted) for i in rows), sum(flt(i.qty_rejected) for i in rows)
@@ -484,7 +485,20 @@ def on_cancel(doc):
             if frappe.db.get_value("SC Batch", i.batch_no, "sc_batch_status") not in bs.LOCK_STATUSES:
                 frappe.db.set_value("SC Batch", i.batch_no, "sc_batch_status", bs.PENDING)
             bs.refresh(i.batch_no, _("Hủy biên bản {0}").format(doc.name))
+    _sync_qi(doc, signed=False)
     doc.db_set("status", CANCELLED)
+
+
+def _sync_qi(doc, signed):
+    """UX-V29-02: phiếu kiểm tra QC tự sinh lúc nhập kho theo kết quả biên bản (ký → Đạt / Không đạt; hủy biên bản → chờ)."""
+    for i in doc.items:
+        flt_ = {"purchase_receipt": i.purchase_receipt}
+        if i.batch_no:
+            flt_["batch"] = i.batch_no
+        st = (("Accepted" if i.result == PASS and not flt(i.qty_rejected) else "Rejected" if i.result == FAIL else "Conditional")
+              if signed else "Pending")
+        for qi in frappe.get_all("SC Quality Inspection", filters=flt_, pluck="name"):
+            frappe.db.set_value("SC Quality Inspection", qi, "overall_status", st, update_modified=False)
 
 
 @frappe.whitelist()
