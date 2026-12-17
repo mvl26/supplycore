@@ -383,8 +383,11 @@ const statusBadge = computed(() => {
     if (a === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
     return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
   }
+  // UX-V39-05: đề nghị hủy — tránh trùng chữ "Đã hủy" giữa tiêu hủy hàng và hủy chứng từ
+  if (doctype.value === 'SC Disposal Request' && ds === 1)
+    return { text: doc.value.status === 'Đã hủy' ? 'Đã tiêu hủy' : (doc.value.status || 'Đã ghi sổ'), cls: 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
-  if (ds === 2) return { text: 'Đã hủy', cls: 'sc-badge-critical' }
+  if (ds === 2) return { text: doctype.value === 'SC Disposal Request' ? 'Hủy chứng từ' : 'Đã hủy', cls: 'sc-badge-critical' }
   // UX-V34-15: đợt kiểm kê đang chạy — hiện giai đoạn (Đang đếm, Đếm lại, Chờ ký biên bản…) thay cho "Nháp"
   if (doctype.value === 'SC Stock Count Campaign' && doc.value.status && doc.value.status !== 'Lập kế hoạch'
       && (doc.value.approval_status || 'Nháp') === 'Nháp')
@@ -638,7 +641,7 @@ async function doSubmit() {
   }
 }
 
-const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign']  // UX-V37-03: đợt kiểm kê hoàn tất không hủy
+const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign', 'SC Batch Status Change']  // UX-V37-03, V39-07: không hủy theo thiết kế
 // UX-Q07: chứng từ ghi sổ qua luồng riêng (dự trù khoa: qua bảng tổng hợp hoặc Duyệt dự trù bổ sung) — không có nút Ghi sổ
 const NO_MANUAL_SUBMIT = ['SC Department Forecast', 'SC Item Request']  // UX-V12-04: đề nghị mã đóng qua các bước (hội đồng / dùng mã hiện có)
 async function doCancel() {

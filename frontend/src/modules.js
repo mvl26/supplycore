@@ -820,7 +820,9 @@ DT['SC Disposal Request'] = {
     { key: 'warehouse', label: 'Kho' },
     { key: 'reason_type', label: 'Lý do' },
     { key: 'total_amount', label: 'Giá trị', type: 'currency', align: 'right' },
-    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+    // UX-V39-05: "Đã hủy" (đã ghi sổ tiêu hủy) hiển thị "Đã tiêu hủy"; chứng từ bị hủy hiện "Hủy chứng từ"
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
+      value: (r) => r.docstatus === 2 ? 'Hủy chứng từ' : r.status, labels: { 'Đã hủy': 'Đã tiêu hủy' } },
   ],
   listFields: ['name', 'request_date', 'warehouse', 'reason_type', 'total_amount', 'status', 'docstatus', 'approval_status'],
 }

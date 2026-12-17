@@ -82,6 +82,15 @@ class SCMaterialRequest(Document):
         # Thông báo người duyệt do bộ máy duyệt gửi (thay _notify_managers).
         approval.start(self)
 
+    def before_cancel(self):
+        # UX-V39-02: còn đơn mua (nháp / đã phát hành) lập từ đề nghị này → xử lý đơn mua trước
+        pos = set(frappe.get_all("SC Purchase Order", filters={"material_request": self.name, "docstatus": ["<", 2]}, pluck="name"))
+        pos |= {r[0] for r in frappe.db.sql("""SELECT DISTINCT l.parent FROM `tabSC PO Request Link` l
+            JOIN `tabSC Purchase Order` po ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", self.name)}
+        if pos:
+            frappe.throw(_("Đề nghị mua đã có đơn mua {0} — xóa đơn mua nháp (hoặc hủy đơn đã phát hành) trước.").format(
+                ", ".join(sorted(pos))), title=_("Không hủy được"))
+
     def on_cancel(self):
         self.db_set("status", "Cancelled")
 

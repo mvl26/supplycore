@@ -375,10 +375,10 @@ export const DETAIL_CONFIGS = {
     ],
     sections: [
       { title: 'Lộ trình', icon: 'route', fields: [
-        { label: 'Loại GD', value: (d) => d.entry_type },
+        { label: 'Loại GD', value: (d) => ({ 'Material Issue': 'Xuất kho', 'Material Receipt': 'Nhập kho', 'Material Transfer': 'Chuyển kho' })[d.entry_type] || d.entry_type },  // UX-V39-06
         { label: 'Kho nguồn', value: (d) => d.from_warehouse || '—' },
         { label: 'Kho đích', value: (d) => d.to_warehouse || '—' },
-        { label: 'Mục đích', value: (d) => d.purpose ? statusLabel(d.purpose) : '—' },
+        { label: 'Mục đích', value: (d) => !d.purpose ? '—' : d.purpose.startsWith('Dispensing Request ') ? `Yêu cầu cấp phát ${d.purpose.slice(19)}` : statusLabel(d.purpose) },
         { label: 'Phiên PDA', value: (d) => d.pda_session_id },
       ]},
     ],

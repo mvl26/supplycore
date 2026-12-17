@@ -325,7 +325,18 @@ def make_request(rows, reason_type=None, store=None):
             recall = recall or frappe.db.get_value("SC Recall Notice", {"batch_no": r["batch_no"], "docstatus": 1})
         items.append({"item": r["item"], "batch_no": r.get("batch_no"), "qty": qty, "source_warehouse": r["warehouse"],
                       "reason_detail": r.get("reason_detail")})
-    reason = reason_type or ("Thu hồi" if recall else "Hết hạn")
+    # UX-V39-04: lý do theo thực trạng lô — chỉ ghi "Hết hạn" khi có lô đã quá hạn; KCS không đạt → "Kém chất lượng"
+    def _auto_reason():
+        if recall:
+            return "Thu hồi"
+        lots = [r.get("batch_no") for r in rows if r.get("batch_no")]
+        info = frappe.get_all("SC Batch", filters={"name": ["in", lots or [""]]}, fields=["expiry_date", "qc_status"])
+        if any(b.expiry_date and getdate(b.expiry_date) <= getdate(nowdate()) for b in info):
+            return "Hết hạn"
+        if any(b.qc_status == "Rejected" for b in info):
+            return "Kém chất lượng"
+        return "Khác"
+    reason = reason_type or _auto_reason()
     doc = frappe.get_doc({"doctype": "SC Disposal Request", "request_date": nowdate(), "warehouse": target,
                           "reason_type": reason, "recall_notice": recall if reason == "Thu hồi" else None, "items": items})
     doc.insert()

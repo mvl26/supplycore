@@ -376,7 +376,7 @@ const btnClass = {
                 </button>
                 <span v-else class="font-mono text-sc-text-muted">(chưa tạo)</span>
                 <span class="text-xs text-sc-text-muted ml-2">
-                  NCC {{ g.supplier }} · HĐK {{ g.framework_contract }}
+                  NCC {{ g.supplier_name || g.supplier }} · HĐK {{ g.framework_contract }}
                 </span>
               </div>
               <span class="text-xs font-mono">

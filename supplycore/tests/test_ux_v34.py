@@ -228,3 +228,24 @@ class TestUxV38(FrappeTestCase):
             self.skipTest("Không có quy tắc duyệt PO")
         steps = approval.applicable_steps(frappe.get_doc("SC Approval Rule", rule[0]), 0)
         self.assertTrue(all("forced" in s for s in steps))
+
+
+class TestUxV39(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v39_01_storekeeper_cannot_create_po_from_mr(self):
+        from supplycore.m2_planning.api.po_suggest import suggest_po_from_mr
+        mr = frappe.db.get_value("SC Material Request", {"docstatus": 1}, "name")
+        u = _user_with("SupplyCore Storekeeper")
+        if not mr or not u or frappe.has_permission("SC Purchase Order", "create", user=u):
+            self.skipTest("Thiếu dữ liệu")
+        frappe.set_user(u)
+        if not frappe.has_permission("SC Material Request", "read", doc=mr):
+            self.skipTest("Thủ kho không đọc được đề nghị")
+        self.assertRaises(frappe.PermissionError, suggest_po_from_mr, mr, 1)
+
+    def test_v39_03_disposal_attach_private(self):
+        from supplycore.hooks import doc_events
+        self.assertIn("supplycore.utils.private_files.privatize", doc_events["SC Disposal Request"]["validate"])

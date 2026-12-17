@@ -81,3 +81,4 @@ supplycore.patches.v0_7.ux29_invoice_paid_status
 supplycore.patches.v0_7.ux31_mapping_note
 supplycore.patches.v0_7.ux33_cabinet_tr_approval
 supplycore.patches.v0_7.ux34_transfer_receipt_status
+supplycore.patches.v0_7.ux39_private_attachments

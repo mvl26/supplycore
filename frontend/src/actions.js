@@ -272,6 +272,7 @@ export const ACTIONS = {
   'SC Purchase Order': [
     // U-11: mở form phiếu nhập chưa lưu (bấm nhầm không để lại phiếu nháp)
     { route: (d) => `/doc/SC Purchase Receipt/new?from_po=${encodeURIComponent(d.name)}`, label: 'Tạo phiếu nhập', icon: 'package', variant: 'primary',
+      roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],  // UX-V39-10
       when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled' },
     // F19: gửi lại (token mới — link cũ vô hiệu), MH nhập phản hồi thay NCC, đóng phần NCC không giao
     // UX-V23-05: đơn chưa gửi lần nào thì là "Gửi", đã gửi mới là "Gửi lại"
@@ -280,12 +281,14 @@ export const ACTIONS = {
     { method: 'resend_to_supplier', label: 'Gửi lại đơn cho NCC', icon: 'send', roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'], variant: 'secondary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && !!d.sent_to_supplier_at },
     { method: 'record_supplier_ack', label: 'Ghi nhận NCC xác nhận đủ (thay NCC)', icon: 'check', variant: 'secondary',
+      roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'],  // UX-V39-10
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && (d.sc_supplier_ack || 'Chưa phản hồi') === 'Chưa phản hồi',
       args: [
         { key: 'source', label: 'Nguồn', type: 'select', options: ['Điện thoại', 'Email', 'Khác'], default: 'Điện thoại', required: true },
         { key: 'note', label: 'Ghi chú', type: 'textarea' },
       ] },
     { method: 'close_remaining', label: 'Đóng phần NCC không giao', icon: 'x', variant: 'danger',
+      roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 1 && ['Xác nhận một phần', 'Từ chối'].includes(d.sc_supplier_ack),
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
   ],
@@ -294,6 +297,7 @@ export const ACTIONS = {
   'SC Dispensing Request': [
     // UX-V24-02: người duyệt sửa SL duyệt (≤ SL yêu cầu), thấy tồn kho cấp ngay cạnh; xong bấm Duyệt ở khối Phê duyệt
     { method: 'set_approved_qty', label: 'Điều chỉnh SL duyệt', icon: 'edit', variant: 'secondary', selfApproval: true,
+      roles: ['SupplyCore Manager', 'System Manager'],  // UX-V39-10: chỉ người duyệt
       when: (d) => d.docstatus === 0 && d.approval_status === 'Chờ duyệt',
       args: (d) => [
         ...(d.items || []).map(r => ({
@@ -313,11 +317,14 @@ export const ACTIONS = {
   'SC Material Request': [
     // UX-V38-04: báo trước hệ thống tự chọn NCC / hợp đồng khung; muốn chọn NCC khác dùng "Gộp nhiều đề nghị"
     { method: 'create_purchase_orders', label: 'Tạo Đơn mua (PO)', icon: 'shopping-cart', variant: 'primary',
+      roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V39-01
       when: (d) => d.docstatus === 1 && d.status === 'Approved',
       note: 'Hệ thống tạo đơn mua nháp theo hợp đồng khung còn hiệu lực, giá tốt nhất cho từng vật tư (NCC và giá theo hợp đồng). Muốn tự chọn NCC / nguồn, dùng "Gộp nhiều đề nghị thành PO". Đơn nháp tạo nhầm có thể xóa — đề nghị sẽ về Đã duyệt.' },
     { route: () => '/po-consolidation', label: 'Gộp nhiều đề nghị thành PO', icon: 'layers', variant: 'secondary',
+      roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V39-01
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },
     { method: 'get_po_suggestion', label: 'Gợi ý PO', icon: 'star', variant: 'secondary',
+      roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V39-01
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },
   ],
 
@@ -355,6 +362,7 @@ export const ACTIONS = {
     // Xếp hàng lên kệ — chỉ hiện khi QC đã xong (hoặc không cần QC)
     { route: (d) => `/putaway?warehouse=${encodeURIComponent(d.to_warehouse || '')}`,
       label: 'Xếp hàng lên kệ', icon: 'package-plus', variant: 'success',
+      roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],  // UX-V39-10
       when: (d) => d.docstatus === 1 && d.is_return === 0
         && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)) },  // UX-V38-02
     { method: 'make_debit_note',     label: 'Lập giấy báo nợ NCC',          icon: 'file-text', variant: 'primary',

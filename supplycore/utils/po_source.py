@@ -215,7 +215,7 @@ def before_submit_po(doc, method=None):
         frappe.throw("<br>".join(_("Dòng {0} {1}: chưa có nguồn ({2})").format(
             r.idx, r.item, _("không tìm thấy dòng hợp đồng còn hiệu lực, còn số lượng")
             if r.sc_source_type == CONTRACT else r.sc_source_type) for r in bad)
-            + "<br>" + _("Chọn hợp đồng / báo giá cho dòng, hoặc đổi nguồn sang \"Khẩn cấp\" kèm lý do."),
+            + ". <br>" + _("Chọn hợp đồng / báo giá cho dòng, hoặc đổi nguồn sang \"Khẩn cấp\" kèm lý do."),  # UX-V39-08
             title=_("Dòng PO thiếu nguồn (F17-BR01)"))
 
 

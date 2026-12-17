@@ -36,6 +36,11 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
         }
     """
     mr = frappe.get_doc("SC Material Request", mr_name)
+    mr.check_permission("read")
+    # UX-V39-01: tạo đơn mua cần quyền tạo SC Purchase Order (thủ kho, khoa… chỉ xem gợi ý)
+    if int(auto_create or 0) == 1 and not frappe.has_permission("SC Purchase Order", "create"):
+        frappe.throw(_("Vai trò của anh/chị không được lập đơn mua — chuyển đề nghị cho bộ phận mua sắm."),
+                     frappe.PermissionError, title=_("Không có quyền"))
     if mr.docstatus != 1:
         frappe.throw(_("MR {0} chưa submit").format(mr_name), title="SC-E-MR")
 
@@ -175,7 +180,8 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
             "all_accounted": grouped_total + unmatched_total == mr_total,
         },
         "groups": [
-            {"supplier": k[0], "framework_contract": k[1], **v}
+            {"supplier": k[0], "framework_contract": k[1],
+             "supplier_name": frappe.db.get_value("SC Supplier", k[0], "supplier_name") if k[0] else None, **v}  # UX-V39-09
             for k, v in groups.items()
         ],
         "unmatched_items": unmatched,
