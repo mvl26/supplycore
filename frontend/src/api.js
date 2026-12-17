@@ -106,6 +106,9 @@ const ERROR_MAP = [
   { re: /MandatoryError|Value missing for/i,
     code: 'SC-E103',
     msg: 'Thiếu trường bắt buộc. Vui lòng kiểm tra các ô có dấu * trên form.' },
+  // UX-V19-01: trùng tên tệp trên máy chủ — nói rõ là tệp, không phải "bản ghi"
+  { re: /FileExistsError|A file with same name/i, code: 'SC-E104',
+    msg: 'Máy chủ đã có một tệp khác cùng tên — đổi tên tệp rồi tải lên lại.' },
   { re: /DuplicateEntryError|already exists|Duplicate entry/i,
     code: 'SC-E104',
     msg: 'Bản ghi đã tồn tại (mã hoặc khoá duy nhất bị trùng).' },

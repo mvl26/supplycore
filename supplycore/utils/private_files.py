@@ -1,0 +1,61 @@
+"""UX-V19-01/02: tệp đính kèm nhạy cảm (giấy tờ NCC, quyết định trúng thầu, hợp đồng, phụ lục) để ở thư mục riêng tư.
+
+Frappe chuyển tệp công khai sang /private bằng cách đổi tên; nếu đã có tệp cùng tên ở /private (ví dụ tải lại tệp cũ)
+thì báo FileExistsError — giao diện hiện "Bản ghi đã tồn tại". Ở đây: cùng nội dung → dùng lại tệp riêng tư sẵn có;
+khác nội dung → tạo bản riêng tư mới (Frappe tự thêm hậu tố tên). Luôn trả đường dẫn mới để cập nhật vào chứng từ,
+và gắn tệp vào chứng từ để người có quyền đọc chứng từ mở được."""
+
+import frappe
+from frappe import _
+
+PRIVATE_DOCTYPES = ("SC Supplier", "SC Award Decision", "Framework Contract", "SC Contract Amendment")
+
+
+def make_private(url, doc=None, fieldname=None):
+    if not url or not url.startswith("/files/"):
+        return url
+    pub = frappe.db.get_value("File", {"file_url": url, "is_private": 0}, ["name", "content_hash", "file_name"], as_dict=True)
+    if not pub:
+        return url
+    attach = {"attached_to_doctype": doc.doctype, "attached_to_name": doc.name, "attached_to_field": fieldname} \
+        if doc is not None and doc.name and not doc.is_new() else {}
+    same = pub.content_hash and frappe.db.get_value("File", {"content_hash": pub.content_hash, "is_private": 1}, "file_url")
+    if same:
+        new_url = same
+    else:
+        f = frappe.get_doc("File", pub.name)
+        try:
+            f.is_private = 1
+            f.update(attach)
+            f.save(ignore_permissions=True)
+            return f.file_url
+        except FileExistsError:
+            frappe.clear_last_message()
+            content = frappe.get_doc("File", pub.name).get_content()
+            nf = frappe.get_doc({"doctype": "File", "file_name": pub.file_name, "is_private": 1, "content": content, **attach})
+            nf.flags.ignore_permissions = True
+            nf.insert()
+            new_url = nf.file_url
+    # bản công khai không còn dùng ở đâu (chưa gắn chứng từ nào) → xóa để không mở được khi chưa đăng nhập.
+    # Xóa sau khi commit: xóa File xóa luôn tệp trên đĩa, không hoàn tác được nếu giao dịch bị rollback.
+    if not frappe.db.get_value("File", pub.name, "attached_to_name"):
+        def _drop(name=pub.name):
+            if frappe.db.exists("File", name) and not frappe.db.get_value("File", name, "attached_to_name"):
+                frappe.delete_doc("File", name, ignore_permissions=True, force=True)
+                frappe.db.commit()
+        frappe.db.after_commit.add(_drop)
+    return new_url
+
+
+def privatize(doc, method=None):
+    """validate: mọi trường Attach (kể cả bảng con) của các chứng từ nhạy cảm → tệp riêng tư, cập nhật đường dẫn."""
+    for df in doc.meta.get("fields", {"fieldtype": ["in", ["Attach", "Attach Image"]]}):
+        v = doc.get(df.fieldname)
+        if v and v.startswith("/files/"):
+            doc.set(df.fieldname, make_private(v, doc, df.fieldname))
+    for tf in doc.meta.get_table_fields():
+        for row in doc.get(tf.fieldname) or []:
+            for df in frappe.get_meta(tf.options).get("fields", {"fieldtype": ["in", ["Attach", "Attach Image"]]}):
+                v = row.get(df.fieldname)
+                if v and v.startswith("/files/"):
+                    row.set(df.fieldname, make_private(v, doc))

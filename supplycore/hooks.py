@@ -141,6 +141,12 @@ if isinstance(doc_events["Framework Contract"]["validate"], str):
     doc_events["Framework Contract"]["validate"] = [doc_events["Framework Contract"]["validate"]]
 doc_events["Framework Contract"]["validate"].append("supplycore.utils.po_source.validate_fc")
 
+# UX-V19-01/02: tệp đính kèm của quyết định trúng thầu, hợp đồng, phụ lục để riêng tư (giấy tờ NCC xử lý trong supplier_docs)
+for _dt in ("SC Award Decision", "Framework Contract", "SC Contract Amendment"):
+    _ev = doc_events.setdefault(_dt, {})
+    _cur = _ev.get("validate")
+    _ev["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.private_files.privatize"]
+
 # F27: khóa kỳ — chặn tạo / sửa / hủy chứng từ kho, kế toán thuộc kỳ đã khóa (BR04 gồm SC GL Entry)
 for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", "SC Patient Dispensing",
             "SC Disposal Request", "SC Purchase Invoice", "SC Payment Entry"):

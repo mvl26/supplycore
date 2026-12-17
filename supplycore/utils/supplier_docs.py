@@ -89,7 +89,7 @@ def validate_supplier(doc, method=None):
             r.verify_status, r.verified_by, r.verified_on = old.verify_status, old.verified_by, old.verified_on
             if any((old.get(f) or None) != (r.get(f) or None) for f in ("doc_type", "doc_no", "issue_date", "expiry_date", "attachment")):
                 r.verify_status, r.verified_by, r.verified_on, r.uploaded_by = PENDING, None, None, me
-        _make_private(r.attachment)
+        r.attachment = _make_private(r.attachment, doc)
     _notify_new_rows(doc, [r for r in doc.get("supplier_documents") or [] if r.name not in old_rows])
     # BR03: đổi tài khoản ngân hàng → chờ KT xác nhận
     if before and any((before.get(f) or "") != (doc.get(f) or "") for f in ("bank_name", "bank_account_no", "bank_account_holder")):
@@ -106,15 +106,10 @@ def _refresh(doc):
     doc.sc_doc_status, doc.sc_is_blocked, doc.sc_doc_missing = status, blocked, ", ".join(missing)
 
 
-def _make_private(url):
-    """BR04: tệp giấy tờ NCC là riêng tư."""
-    if not url or url.startswith("/private/"):
-        return
-    name = frappe.db.get_value("File", {"file_url": url, "is_private": 0})
-    if name:
-        f = frappe.get_doc("File", name)
-        f.is_private = 1
-        f.save(ignore_permissions=True)
+def _make_private(url, doc=None):
+    """BR04: tệp giấy tờ NCC là riêng tư. UX-V19-01/02: trả đường dẫn riêng tư để cập nhật dòng giấy tờ."""
+    from supplycore.utils.private_files import make_private
+    return make_private(url, doc, "supplier_documents")
 
 
 def _notify_new_rows(doc, rows):
@@ -146,7 +141,7 @@ def verify_document(supplier, row, status, reason=None):
         frappe.throw(_("Không tìm thấy giấy tờ"))
     # UX-V11-02: kể cả Administrator — người tải lên không tự xác minh (BA không có ngoại lệ)
     if r.uploaded_by == frappe.session.user:
-        frappe.throw(_("Người tải giấy tờ lên không được tự xác minh (F11-BR02)"), frappe.PermissionError)
+        frappe.throw(_("Người tải giấy tờ lên không được tự xác minh"), frappe.PermissionError)
     if status == VERIFIED and not r.attachment:  # UX-V11-07: không có bản chụp thì không xác minh được
         frappe.throw(_("Giấy tờ chưa có tệp đính kèm — yêu cầu NCC bổ sung bản chụp trước khi xác minh"))
     if status == REJECTED and not (reason or "").strip():
@@ -329,5 +324,8 @@ def expiring_report(days=60, doc_type=None, include_pending=1, include_all=0):
         s = sup.get(r.parent) or {}
         out.append({**r, "supplier_name": s.get("supplier_name"), "sc_doc_status": s.get("sc_doc_status"),
                     # UX-V11-02/07: người tải lên (kể cả quản trị) không tự xác minh; chưa có tệp thì không xác minh
-                    "days_left": left, "can_verify": (admin or is_approver) and r.uploaded_by != frappe.session.user})
+                    "days_left": left, "can_verify": (admin or is_approver) and r.uploaded_by != frappe.session.user,
+                    # UX-V19 (V11-02): nói rõ vì sao không có nút Xác minh
+                    "verify_block": (_("Bạn đã tải lên — người khác xác minh") if r.uploaded_by == frappe.session.user
+                                     else None if (admin or is_approver) else _("Cần vai trò Quản lý kho"))})
     return out

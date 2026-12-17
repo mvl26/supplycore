@@ -219,6 +219,17 @@ def sync_plan(plan_name):
                         sum(flt(p.package_value) for p in pk if p.status != CANCELLED), update_modified=False)
 
 
+def plan_not_approved(pkg):
+    """UX-V19 (V14-02): gói không phải mua sắm tập trung phải thuộc kế hoạch đã phê duyệt (đã ghi nhận).
+    Trả mô tả trạng thái kế hoạch nếu CHƯA duyệt, None nếu được."""
+    if pkg.selection_method == CENTRAL or not pkg.tender_plan:
+        return None
+    p = frappe.db.get_value("SC Tender Plan", pkg.tender_plan, ["docstatus", "status", "approval_status"], as_dict=True)
+    if p and p.docstatus == 1:
+        return None
+    return (p.approval_status if p and p.approval_status in ("Từ chối", "Chờ duyệt") else (p.status if p else _("không tồn tại")))
+
+
 def advance(pkg, status, egp_ref=None):
     """(5) Cập nhật tiến độ gói: phát hành hồ sơ → đang đánh giá. E3: mua sắm tập trung bỏ bước nội bộ."""
     _require_law()
@@ -231,6 +242,10 @@ def advance(pkg, status, egp_ref=None):
             frappe.throw(_("Nhập số TBMT trên mạng đấu thầu"))
         if not frappe.db.get_value("SC Tender Plan", pkg.tender_plan, "decision_no"):
             frappe.throw(_("Kế hoạch chưa có số quyết định phê duyệt"))
+        st = plan_not_approved(pkg)
+        if st:
+            frappe.throw(_("Kế hoạch {0} đang \"{1}\" — chỉ phát hành hồ sơ khi kế hoạch đã được phê duyệt").format(pkg.tender_plan, st),
+                         title=_("Kế hoạch chưa duyệt"))
     if egp_ref:
         pkg.egp_ref = egp_ref
     pkg.status = status

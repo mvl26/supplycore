@@ -24,14 +24,17 @@ def make_from_package(package):
     pkg = frappe.get_doc("SC Tender Package", package)
     if pkg.status not in (t.EVALUATING,) and not (pkg.selection_method == t.CENTRAL and pkg.status != t.CANCELLED):
         frappe.throw(_("Gói {0} chưa ở bước Đang đánh giá").format(pkg.name))
+    _check_plan(pkg)
     existing = frappe.db.get_value("SC Award Decision", {"tender_package": pkg.name, "docstatus": ["<", 2]})
     if existing:
         return existing
-    doc = frappe.get_doc({"doctype": "SC Award Decision", "tender_package": pkg.name, "decision_no": _("(nhập số QĐ)"),
+    # UX-V19-03: không điền sẵn chữ "(nhập số QĐ)" làm giá trị thật — ô để trống, bắt nhập khi ghi nhận
+    doc = frappe.get_doc({"doctype": "SC Award Decision", "tender_package": pkg.name,
                           "decision_date": nowdate(), "is_central": cint(pkg.selection_method == t.CENTRAL),
                           "awards": [{"lot_no": l.lot_no, "item": l.item, "uom": l.uom, "qty": l.qty, "lot_qty": l.qty,
                                       "est_rate": l.est_rate, "awarded_name": l.item_name or l.lot_name}
                                      for l in pkg.lots if l.lot_status not in ("Hủy",)]})
+    doc.flags.ignore_mandatory = True  # số QĐ nhập trên form trước khi lưu lại / ghi nhận
     doc.insert()
     return doc.name
 
@@ -49,6 +52,13 @@ def package_defaults(package):
                        for l in pkg.lots if l.lot_status not in ("Hủy",)]}
 
 
+def _check_plan(pkg):
+    st = t.plan_not_approved(pkg)
+    if st:
+        frappe.throw(_("Gói {0} thuộc kế hoạch {1} đang \"{2}\" — chỉ nhập kết quả khi kế hoạch lựa chọn nhà thầu đã được phê duyệt")
+                     .format(pkg.package_code or pkg.name, pkg.tender_plan, st), title=_("Kế hoạch chưa duyệt"))
+
+
 def validate(doc):
     pkg = _package(doc)
     if _law() and not pkg and not doc.is_migrated:
@@ -58,6 +68,8 @@ def validate(doc):
             and not (pkg.selection_method == t.CENTRAL and pkg.status not in (t.CANCELLED, t.AWARDED)):
         frappe.throw(_("Gói {0} đang ở bước \"{1}\" — chỉ nhập kết quả cho gói Đang đánh giá (phát hành hồ sơ, đánh giá xong ở F14)")
                      .format(pkg.package_code or pkg.name, pkg.status), title=_("Gói chưa tới bước có kết quả"))
+    if pkg and doc.docstatus < 2 and not doc.is_migrated:
+        _check_plan(pkg)
     lots = {l.lot_no: l for l in pkg.lots if l.lot_status != "Hủy"} if pkg else {}
     doc.package_value = pkg.package_value if pkg else 0
     per_lot = {}

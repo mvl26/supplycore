@@ -48,7 +48,7 @@ function dueClass(r) {
 <template>
   <div>
     <PageHeader title="Hồ sơ nhà cung cấp" icon="shield"
-      subtitle="Giấy tờ chờ xác minh và sắp hết hạn. Người tải giấy tờ lên không tự xác minh được (F11-BR02).">
+      subtitle="Giấy tờ chờ xác minh và sắp hết hạn. Người tải giấy tờ lên không tự xác minh được.">
       <template #actions>
         <label class="text-sm flex items-center gap-2">Báo trước
           <input v-model.number="days" type="number" min="0" class="sc-input w-20" @change="load" /> ngày</label>
@@ -82,6 +82,7 @@ function dueClass(r) {
                 <span v-else class="text-xs text-sc-text-muted mr-2" title="Không xác minh được khi chưa có bản chụp giấy tờ">Chưa có tệp</span>
                 <button class="sc-btn-danger text-xs" @click="rejecting = r">Từ chối</button>
               </template>
+              <span v-else-if="r.verify_status === 'Chờ xác minh' && r.verify_block" class="text-xs text-sc-text-muted">{{ r.verify_block }}</span>
             </td>
           </tr>
         </tbody>
