@@ -4,7 +4,7 @@
 //
 // Field accessor `(d) => ...` runs against the loaded doc.
 
-import { fmtDate, fmtDateTime, fmtVND } from './utils'
+import { fmtDate, fmtDateTime, fmtVND, userFullName } from './utils'
 import { statusLabel } from './modules'
 
 const today = () => new Date()
@@ -89,7 +89,7 @@ export const DETAIL_CONFIGS = {
         sublabel: (d) => {
           const total = Number(d.total_qty) || 0
           const got = (d.items || []).reduce((s, r) => s + (Number(r.received_qty) || 0), 0)
-          return total > 0 ? `${((got / total) * 100).toFixed(1)}% tổng SL` : null
+          return total > 0 ? `${((got / total) * 100).toFixed(1).replace('.', ',')}% tổng SL` : null
         },
         accent: (d) => {
           const total = Number(d.total_qty) || 0
@@ -237,7 +237,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'check', label: 'Đã trả', value: (d) => d.paid_amount, fmt: 'moneyShort',
         sublabel: (d) => {
           const g = Number(d.grand_total) || 0, p = Number(d.paid_amount) || 0
-          return g > 0 ? `${((p / g) * 100).toFixed(1)}% tổng` : null
+          return g > 0 ? `${((p / g) * 100).toFixed(1).replace('.', ',')}% tổng` : null
         } },
       { icon: 'hourglass', label: 'Còn phải trả', value: (d) => d.outstanding_amount, fmt: 'moneyShort',
         accent: (d) => Number(d.outstanding_amount) > 0 ? 'amber' : 'emerald' },
@@ -434,7 +434,7 @@ export const DETAIL_CONFIGS = {
         sublabel: (d) => {
           const t = Number(d.total_qty) || 0
           const got = (d.items || []).reduce((s, r) => s + (Number(r.transferred_qty) || 0), 0)
-          return t > 0 ? `${((got / t) * 100).toFixed(1)}%` : null
+          return t > 0 ? `${((got / t) * 100).toFixed(1).replace('.', ',')}%` : null
         },
         accent: (d) => {
           const t = Number(d.total_qty) || 0
@@ -645,7 +645,7 @@ export const DETAIL_CONFIGS = {
     tiles: [
       { icon: 'package', label: 'SL ảnh hưởng', value: (d) => d.total_affected_qty, fmt: 'number' },
       { icon: 'undo-2', label: 'Đã thu hồi', value: (d) => d.recovered_qty, fmt: 'number',
-        sublabel: (d) => d.recall_resolution_pct ? `${d.recall_resolution_pct.toFixed(1)}% giải quyết` : null,
+        sublabel: (d) => d.recall_resolution_pct ? `${d.recall_resolution_pct.toFixed(1).replace('.', ',')}% giải quyết` : null,
         accent: 'emerald' },
       { icon: 'trash-2', label: 'Đã hủy', value: (d) => d.destroyed_qty, fmt: 'number' },
       { icon: 'hourglass', label: 'Còn ngoài', value: (d) => d.outstanding_qty, fmt: 'number',
@@ -666,7 +666,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Phiếu hủy', value: (d) => d.write_off_entry,
           link: (d) => d.write_off_entry ? `/doc/SC Stock Entry/${d.write_off_entry}` : null },
         { label: 'Báo BS điều trị', value: (d) => d.clinical_notified_at ? fmtDateTime(d.clinical_notified_at) : '—' },
-        { label: 'Người duyệt', value: (d) => d.approved_by },
+        { label: 'Người duyệt', value: (d) => userFullName(d.approved_by) },
         { label: 'Duyệt lúc', value: (d) => d.approved_at ? fmtDateTime(d.approved_at) : '—' },
       ]},
     ],
@@ -735,7 +735,7 @@ export const DETAIL_CONFIGS = {
       { title: 'Kết luận & khắc phục', icon: 'gavel', fields: [
         { label: 'Khuyến nghị', value: (d) => d.recommendation, pre: true },
         { label: 'Kết luận', value: (d) => d.conclusion, pre: true },
-        { label: 'Người duyệt', value: (d) => d.approved_by },
+        { label: 'Người duyệt', value: (d) => userFullName(d.approved_by) },
         { label: 'Duyệt lúc', value: (d) => d.approved_at ? fmtDateTime(d.approved_at) : '—' },
         { label: 'Phiếu điều chỉnh', value: (d) => d.system_error_adjustment,
           link: (d) => d.system_error_adjustment ? `/doc/SC Stock Reconciliation/${d.system_error_adjustment}` : null },
@@ -783,7 +783,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'alert-triangle', label: 'Lệch', value: (d) => d.mismatched_items, fmt: 'number',
         sublabel: (d) => {
           const t = Number(d.total_items) || 0
-          return t > 0 ? `${((Number(d.mismatched_items || 0) / t) * 100).toFixed(1)}% số dòng` : null
+          return t > 0 ? `${((Number(d.mismatched_items || 0) / t) * 100).toFixed(1).replace('.', ',')}% số dòng` : null
         },
         accent: (d) => Number(d.mismatched_items) > 0 ? 'amber' : 'emerald' },
       { icon: 'trending-down', label: 'Chênh lệch SL', value: (d) => d.total_variance_qty, fmt: 'number',

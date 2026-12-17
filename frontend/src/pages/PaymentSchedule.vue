@@ -87,13 +87,15 @@ onMounted(load)
         <tbody>
           <tr v-for="r in g.rows" :key="r.name" class="border-t border-sc-border" :class="r.blockers.length ? 'opacity-70' : ''">
             <td class="p-2"><input type="checkbox" v-model="picked[r.name]" :disabled="!!r.blockers.length || r.available <= 0" :aria-label="`Chọn ${r.name}`"
-              :title="r.blockers.length ? r.blockers.join('; ') : r.available <= 0 ? `Đã nằm trên ${(r.open_requests || []).join(', ')}` : ''" /></td>
+              :title="r.blockers.length ? r.blockers.join('; ') : r.available <= 0 ? (r.credit_applied ? `Đã cấn trừ hết bằng giấy báo nợ ${(r.credit_notes || []).join(', ')}` : `Đã nằm trên ${(r.open_requests || []).join(', ')}`) : ''" /></td>
             <td><a class="text-sc-royal hover:underline" @click="router.push(`/doc/SC Purchase Invoice/${r.name}`)">{{ r.supplier_invoice_no || r.name }}</a></td>
             <td>{{ fmtDate(r.invoice_date) }}</td>
             <td :class="bucketOf(r).cls">{{ fmtDate(r.due_date) }} <span class="text-[11px]">({{ r.days_left < 0 ? `quá ${-r.days_left} ngày` : `còn ${r.days_left} ngày` }})</span></td>
             <td class="text-right font-mono">{{ fmtNumber(Math.round(r.outstanding_amount)) }}</td>
             <td class="text-right font-mono text-sc-text-muted">{{ r.requested ? fmtNumber(Math.round(r.requested)) : '—' }}</td>
-            <td class="text-right font-mono pr-3">{{ fmtNumber(Math.round(r.available)) }}</td>
+            <td class="text-right font-mono pr-3">{{ fmtNumber(Math.round(r.available)) }}
+              <div v-if="r.credit_applied" class="text-[11px] text-sc-text-muted font-sans" :title="(r.credit_notes || []).join(', ')">
+                đã trừ giấy báo nợ {{ fmtNumber(Math.round(r.credit_applied)) }}</div></td>
             <td class="text-xs">
               <span v-if="r.blockers.length" class="text-red-700">{{ r.blockers.join('; ') }}</span>
               <!-- UX-P04: vì sao ô chọn bị khóa -->

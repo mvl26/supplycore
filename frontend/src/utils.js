@@ -108,3 +108,21 @@ export const todayISO = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+// UX-V52-12: hiện họ tên thay email người dùng (cache theo phiên)
+import { reactive } from 'vue'
+const _userNames = reactive({})
+const _pendingUsers = new Set()
+export function userFullName(email) {
+  if (!email || typeof email !== 'string' || !email.includes('@')) return email
+  if (_userNames[email]) return _userNames[email]
+  if (!_pendingUsers.has(email)) {
+    _pendingUsers.add(email)
+    fetch(`/api/method/frappe.client.get_value?doctype=User&filters=${encodeURIComponent(JSON.stringify({ name: email }))}&fieldname=full_name`,
+      { credentials: 'include', headers: { Accept: 'application/json' } })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { const n = j?.message?.full_name; if (n) _userNames[email] = n })
+      .catch(() => {})
+  }
+  return email
+}

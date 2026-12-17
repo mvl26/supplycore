@@ -124,6 +124,11 @@ def stock_by_wh(batch):
         WHERE batch = %s AND is_cancelled = 0 GROUP BY warehouse HAVING qty > 0.0000001""", batch, as_dict=True)
 
 
+def usable_qty(batch):
+    """Tồn của lô ở các kho dùng được (không phải kho tạm)."""
+    return sum(flt(s.qty) for s in stock_by_wh(batch) if is_usable(s.warehouse))
+
+
 def computed_status(batch):
     b = frappe.db.get_value("SC Batch", batch, ["sc_batch_status", "qc_status"], as_dict=True)
     if b and b.sc_batch_status in LOCK_STATUSES:
@@ -158,7 +163,12 @@ def refresh(batch, reason=None):
         return cur
     st = computed_status(batch)
     if st != cur:
-        set_status(batch, st, reason)
+        if st in LOCK_STATUSES and usable_qty(batch) > 1e-9:
+            # UX-V52-04: trạng thái theo vị trí (một phần ở kho Chờ hủy) — không khóa phần còn dùng được
+            frappe.db.set_value("SC Batch", batch, {"sc_batch_status": st, "sc_status_since": now(),
+                                                    "sc_status_reason": (reason or "")[:500]})
+        else:
+            set_status(batch, st, reason)
     return st
 
 
@@ -294,7 +304,14 @@ def validate_change(doc):
     if doc.to_status in (RECALLED, DESTROYED):
         frappe.throw(_("{0} chỉ đặt từ lệnh thu hồi / biên bản hủy").format(doc.to_status))
     if key not in TRANSITIONS:
-        frappe.throw(_("Không được chuyển {0} → {1}").format(doc.from_status, doc.to_status))
+        # UX-V52-07: chỉ cách làm — các trạng thái được chuyển từ trạng thái hiện tại
+        allowed = [t for (f, t) in TRANSITIONS if f == doc.from_status]
+        hint = (_("Từ {0} chỉ chuyển được sang: {1}.").format(doc.from_status, ", ".join(allowed)) if allowed
+                else _("Lô đang {0} — không chuyển trạng thái bằng phiếu này.").format(doc.from_status))
+        if doc.to_status == TO_DESTROY:
+            hint += " " + _("Muốn hủy hàng còn dùng được: chuyển sang Biệt trữ (hoặc Tạm khóa) trước, hoặc dùng Kho → \"Hủy vật tư\" → Lập đề nghị hủy.")
+        frappe.throw(_("Không được chuyển {0} → {1}. {2}").format(doc.from_status, doc.to_status, hint),
+                     title=_("Chuyển trạng thái không hợp lệ"))
     have = next((flt(s.qty) for s in stock_by_wh(doc.batch) if s.warehouse == doc.warehouse), 0)
     if have <= 0 and TRANSITIONS[key][1]:
         frappe.throw(_("Lô {0} không có tồn tại {1}").format(doc.batch, doc.warehouse))
@@ -325,7 +342,12 @@ def apply_change(doc):
     if doc.target_warehouse:
         se = transfer(doc.batch, doc.warehouse, doc.target_warehouse, doc.qty, reason)
         doc.db_set("stock_entry", se)
-    if doc.to_status in LOCK_STATUSES:
+    if doc.to_status == TO_DESTROY and doc.target_warehouse and usable_qty(doc.batch) > 1e-9:
+        # UX-V52-04: chỉ một phần lô sang kho Chờ hủy — phần còn ở kho dùng được không bị khóa
+        # (phần đã chuyển nằm ở kho Chờ hủy, kho không khả dụng nên tự loại khỏi tồn khả dụng)
+        frappe.db.set_value("SC Batch", doc.batch, {"sc_batch_status": TO_DESTROY, "sc_status_since": now(),
+                                                    "sc_status_reason": reason[:500], "blocked": 0, "block_reason": None})
+    elif doc.to_status in LOCK_STATUSES:
         set_status(doc.batch, doc.to_status, reason)
     else:
         if frappe.db.get_value("SC Batch", doc.batch, "sc_batch_status") in LOCK_STATUSES:

@@ -110,6 +110,10 @@ def advance_available(fc, exclude=None):
 # ---------------------------------------------------------------------------
 # Đề nghị
 # ---------------------------------------------------------------------------
+def _vnd(v):
+    return f"{flt(v):,.0f}".replace(",", ".") + " ₫"
+
+
 def validate_request(doc):
     from supplycore.utils.supplier_docs import check_payment
     check_payment(doc)  # E3 / F11-BR03
@@ -120,6 +124,16 @@ def validate_request(doc):
     doc.total = flt(doc.advance_amount) if doc.request_type == "Tạm ứng" else sum(flt(r.amount_to_pay) for r in doc.invoices)
     doc.advance_deducted = 0 if doc.request_type == "Tạm ứng" else sum(flt(r.advance_deduct) for r in doc.invoices)
     doc.net_total = flt(doc.total) - flt(doc.advance_deducted)
+    if doc.request_type != "Tạm ứng" and doc.supplier and doc.docstatus == 0:
+        # UX-V52-05: không đề nghị trả vượt công nợ ròng của NCC (đã trừ giấy báo nợ chưa cấn trừ)
+        net = flt(frappe.db.sql("""SELECT COALESCE(SUM(outstanding_amount), 0) FROM `tabSC Purchase Invoice`
+            WHERE docstatus = 1 AND supplier = %s""", doc.supplier)[0][0])
+        other = sum(requested_open(r.purchase_invoice, exclude=doc.name) for r in doc.invoices)
+        cred = supplier_credits([doc.supplier]).get(doc.supplier)
+        if cred and flt(doc.total) > net - other + 0.5:
+            frappe.throw(_("Đề nghị trả {0} vượt công nợ ròng của NCC {1} (đã trừ giấy báo nợ {2}: {3}). Giảm số đề nghị.").format(
+                _vnd(doc.total), _vnd(max(net - other, 0)), ", ".join(cred["names"]), _vnd(cred["left"])),
+                title=_("Còn giấy báo nợ chưa cấn trừ"))
     if doc.docstatus == 0 and not doc.docs_checklist:
         fill_docs(doc)
     if doc.docstatus == 0:
@@ -374,14 +388,37 @@ def schedule(supplier=None, until=None):
         FROM `tabSC Purchase Invoice` pi JOIN `tabSC Supplier` s ON s.name = pi.supplier
         WHERE pi.docstatus = 1 AND pi.outstanding_amount > 0.5{cond}
         ORDER BY pi.due_date, pi.supplier""", args, as_dict=True)
+    credit = supplier_credits([r.supplier for r in rows])
     for r in rows:
         r.requested = requested_open(r.name)
         r.available = max(0, flt(r.outstanding_amount) - r.requested)
+        # UX-V52-05: giấy báo nợ (trả hàng) chưa cấn trừ của NCC → giảm số còn đề nghị được, hóa đơn đến hạn trước trừ trước
+        c = credit.get(r.supplier)
+        if c and c["left"] > 0.5 and r.available > 0:
+            take = min(c["left"], r.available)
+            r.available -= take
+            c["left"] -= take
+            r.credit_applied = take
+            r.credit_notes = c["names"]
         r.open_requests = open_request_names(r.name) if r.requested else []
         r.blockers = blockers(r.name)
         if r.has_bank and not cint(r.bank_verified):
             r.blockers.append(_("TK ngân hàng NCC chưa được KT xác nhận"))
     return rows
+
+
+def supplier_credits(suppliers):
+    """Giấy báo nợ đã ghi sổ còn số âm (chưa cấn trừ) theo NCC."""
+    out = {}
+    if not suppliers:
+        return out
+    for d in frappe.db.sql("""SELECT supplier, name, -outstanding_amount amt FROM `tabSC Purchase Invoice`
+            WHERE docstatus = 1 AND COALESCE(is_debit_note, 0) = 1 AND outstanding_amount < -0.5 AND supplier IN %s""",
+                           (tuple(set(suppliers)),), as_dict=True):
+        c = out.setdefault(d.supplier, {"left": 0.0, "names": []})
+        c["left"] += flt(d.amt)
+        c["names"].append(d.name)
+    return out
 
 
 @frappe.whitelist(methods=["POST"])
@@ -390,10 +427,10 @@ def create_request(supplier, invoices, funding_source=None):
     if not frappe.has_permission("SC Payment Request", "create"):
         frappe.throw(_("Không có quyền lập đề nghị thanh toán"), frappe.PermissionError)
     invs = json.loads(invoices) if isinstance(invoices, str) else invoices
+    _avail = {r.name: r.available for r in schedule(supplier)}  # UX-V52-05: đã trừ giấy báo nợ
     doc = frappe.get_doc({"doctype": "SC Payment Request", "supplier": supplier, "request_type": "Thanh toán",
                           "funding_source": funding_source or "Nguồn thu sự nghiệp",
-                          "invoices": [{"purchase_invoice": i, "amount_to_pay": max(0, flt(frappe.db.get_value(
-                              "SC Purchase Invoice", i, "outstanding_amount")) - requested_open(i))} for i in invs]})
+                          "invoices": [{"purchase_invoice": i, "amount_to_pay": _avail.get(i, 0)} for i in invs]})
     fcs = {contract_of_pi(frappe.get_doc("SC Purchase Invoice", i)) for i in invs} - {None}
     if len(fcs) == 1:
         doc.framework_contract = fcs.pop()

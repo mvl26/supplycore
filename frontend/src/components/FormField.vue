@@ -8,7 +8,7 @@ import { call, friendlyError } from '../api'
 import { QUICK_CREATE } from '../schemas'
 import { statusLabel } from '../modules'
 import { useAccessStore } from '../stores/access'
-import { fmtNumber } from '../utils'
+import { fmtNumber, userFullName } from '../utils'
 import { useToastStore } from '../stores/toast'
 const toast = useToastStore()
 
@@ -43,7 +43,9 @@ const isPastDateWarn = computed(() => {
 // field.scope = { itemField: 'item' } → SC Batch: [['item','=',ctx.item]]; SC UOM: [['name','in',[uoms...]]]
 const extraFilters = ref([])
 // field.filters: { fieldname: value } — lọc cố định cho ô Link (vd chỉ kho dùng được, NCC đã duyệt)
-const staticFilters = computed(() => Object.entries(props.field.filters || {}).map(([k, v]) => [k, '=', v]))
+// UX-V52-01: giá trị dạng [toán tử, giá trị] (vd ['>', 0]) giữ nguyên toán tử
+const staticFilters = computed(() => Object.entries(props.field.filters || {}).map(([k, v]) =>
+  Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' ? [k, v[0], v[1]] : [k, '=', v]))
 async function resolveScope() {
   const scope = props.field.scope
   if (!scope) { extraFilters.value = []; return }
@@ -305,8 +307,11 @@ function removeAttachAt(idx) {
       <span v-if="field.required" class="text-sc-danger">*</span>
     </label>
 
+    <!-- UX-V52-12: người dùng chỉ đọc → họ tên (email ở chú thích) -->
+    <div v-if="field.type === 'Link' && field.linkTo === 'User' && isReadonly() && modelValue"
+      class="sc-input bg-sc-bg" :title="modelValue">{{ userFullName(modelValue) }}</div>
     <!-- Link → autocomplete -->
-    <LinkAutocomplete v-if="field.type === 'Link'"
+    <LinkAutocomplete v-else-if="field.type === 'Link'"
       :model-value="modelValue" :link-to="field.linkTo" :required="field.required"
       :size="size" :allow-create="canQuickCreate(field)" :readonly="isReadonly()"
       :extra-filters="[...staticFilters, ...extraFilters]"

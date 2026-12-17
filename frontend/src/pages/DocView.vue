@@ -397,6 +397,9 @@ const statusBadge = computed(() => {
     return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-info' }
   }
   // UX-V45-06: báo giá / so sánh báo giá đã duyệt — không phải "ghi sổ"
+  // UX-V52-06: giấy báo nợ (trả hàng NCC) là khoản giảm công nợ, không phải "Đã thanh toán"
+  if (doctype.value === 'SC Purchase Invoice' && doc.value.is_debit_note && doc.value.docstatus === 1)
+    return { text: 'Giảm công nợ', cls: 'sc-badge-info' }
   if (ds === 1 && doctype.value === 'SC Supplier Quotation') return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-success' }
   if (ds === 1 && doctype.value === 'SC Quotation Comparison') return { text: 'Đã chọn báo giá', cls: 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }

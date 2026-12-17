@@ -92,7 +92,7 @@ export const STATUS_LABEL = {
   'Stock Loss': 'Mất hàng', Discrepancy: 'Chênh lệch',
   Fraud: 'Gian lận', 'System Error': 'Lỗi hệ thống',
   // Payment methods
-  'Bank Transfer': 'Chuyển khoản', Cash: 'Tiền mặt', Cheque: 'Séc',
+  'Bank Transfer': 'Chuyển khoản', Cash: 'Tiền mặt', Cheque: 'Séc', Check: 'Séc', 'Credit Card': 'Thẻ tín dụng',
   // Variance reason
   'Counting Error': 'Sai lệch kiểm đếm', Damage: 'Hư hỏng',
   // UX-Q09: phiếu kiểm kê

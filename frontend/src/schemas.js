@@ -2105,7 +2105,7 @@ export const FORM_SCHEMAS = {
       columns: [
         // UX-V51-01: chỉ hóa đơn đã ghi sổ, còn nợ, của NCC trên phiếu chi
         { name: 'purchase_invoice', label: 'Hóa đơn', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '50%',
-          filters: { docstatus: 1, outstanding_amount: ['>', 0] }, scope: { supplierFromParent: 'supplier' } },
+          filters: { docstatus: 1 }, scope: { supplierFromParent: 'supplier' } },
         { name: 'allocated_amount', label: 'Số tiền phân bổ', type: 'Currency', required: true, width: '50%' },
       ],
     },

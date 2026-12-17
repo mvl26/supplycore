@@ -150,11 +150,11 @@ def period_cost_report(from_date: str, to_date: str,
 
     # Total cost
     total = flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(grand_total), 0)
+        SELECT COALESCE(SUM(CASE WHEN COALESCE(is_debit_note, 0) = 1 THEN -ABS(grand_total) ELSE grand_total END), 0)
         FROM `tabSC Purchase Invoice`
         WHERE invoice_date BETWEEN %s AND %s
           AND docstatus = 1 AND status != 'Cancelled'
-    """, (from_date, to_date))[0][0])
+    """, (from_date, to_date))[0][0])  # UX-V52-03: giấy báo nợ (trả hàng) trừ chi phí
 
     # Breakdown by item_group via PI Item
     where = ["pi.invoice_date BETWEEN %(fd)s AND %(td)s",
@@ -164,9 +164,9 @@ def period_cost_report(from_date: str, to_date: str,
         where.append("i.item_group = %(ig)s"); params["ig"] = item_group
 
     breakdown = frappe.db.sql(f"""
-        SELECT i.item_group, COUNT(DISTINCT pi.name) AS pi_count,
-               SUM(pii.qty) AS total_qty,
-               SUM(pii.amount) AS subtotal
+        SELECT i.item_group, COUNT(DISTINCT CASE WHEN COALESCE(pi.is_debit_note, 0) = 0 THEN pi.name END) AS pi_count,
+               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 THEN -ABS(pii.qty) ELSE pii.qty END) AS total_qty,
+               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END) AS subtotal
         FROM `tabSC PI Item` pii
         JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
         JOIN `tabSC Item` i ON i.name = pii.item

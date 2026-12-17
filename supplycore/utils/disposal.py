@@ -154,6 +154,10 @@ def on_submit(doc):
         for b in {r.batch_no for r in destroy if r.batch_no}:
             if not bs.stock_by_wh(b):
                 bs.set_status(b, bs.DESTROYED, reason)
+            elif bs.usable_qty(b) > 1e-9 and not frappe.db.get_value("SC Batch", b, "blocked"):
+                # UX-V52-04: chỉ hủy phần ở kho Chờ hủy — phần còn lại trả về trạng thái theo vị trí
+                frappe.db.set_value("SC Batch", b, "sc_batch_status", bs.AVAILABLE)
+                bs.refresh(b, reason)
     if ret:
         _make_return(doc, ret)
     doc.db_set("status", posted_status(doc))
@@ -277,7 +281,8 @@ def suggestions(warehouse=None):
             DATEDIFF(CURDATE(), b.expiry_date) days_expired
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Batch` b ON b.name = sle.batch
         JOIN `tabSC Item` i ON i.name = sle.item JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
-        WHERE sle.is_cancelled = 0 AND (b.expiry_date < CURDATE() OR b.sc_batch_status IN ('Chờ hủy', 'Thu hồi'))
+        WHERE sle.is_cancelled = 0 AND (b.expiry_date < CURDATE() OR b.sc_batch_status = 'Thu hồi'
+            OR (b.sc_batch_status = 'Chờ hủy' AND (b.blocked = 1 OR w.sc_warehouse_role = 'Chờ hủy')))
         {cond}{warehouse_condition('sle.warehouse')}
         GROUP BY sle.item, sle.batch, sle.warehouse HAVING qty > 0 ORDER BY b.expiry_date""", params, as_dict=True)
     open_rows = set(frappe.db.sql("""SELECT CONCAT(i.batch_no, '|', d.warehouse) FROM `tabSC Disposal Request Item` i
@@ -321,7 +326,10 @@ def make_request(rows, reason_type=None, store=None):
                 bs.transfer(r["batch_no"], r["warehouse"], target, qty, _("Chuyển chờ hủy"))
         if r.get("batch_no"):
             if frappe.db.get_value("SC Batch", r["batch_no"], "sc_batch_status") != bs.RECALLED:
-                bs.set_status(r["batch_no"], bs.TO_DESTROY, _("Đề nghị hủy"))
+                if bs.usable_qty(r["batch_no"]) > 1e-9:  # UX-V52-04: phần còn lại vẫn dùng được
+                    bs.refresh(r["batch_no"], _("Đề nghị hủy"))
+                else:
+                    bs.set_status(r["batch_no"], bs.TO_DESTROY, _("Đề nghị hủy"))
             recall = recall or frappe.db.get_value("SC Recall Notice", {"batch_no": r["batch_no"], "docstatus": 1})
         items.append({"item": r["item"], "batch_no": r.get("batch_no"), "qty": qty, "source_warehouse": r["warehouse"],
                       "reason_detail": r.get("reason_detail")})
@@ -373,7 +381,8 @@ def value_report(from_date=None, to_date=None):
         cond.append("d.disposal_date >= %(f)s"); params["f"] = from_date
     if to_date:
         cond.append("d.disposal_date <= %(t)s"); params["t"] = to_date
-    return frappe.db.sql(f"""SELECT DATE_FORMAT(d.disposal_date, '%%Y-%%m') period, IFNULL(w.sc_parent_store, d.warehouse) store,
+    # UX-V52-11: đề nghị không có ngày hủy (trả NCC) → kỳ theo ngày ghi sổ
+    return frappe.db.sql(f"""SELECT DATE_FORMAT(IFNULL(d.disposal_date, DATE(d.modified)), '%%Y-%%m') period, IFNULL(w.sc_parent_store, d.warehouse) store,
             d.reason_type, COUNT(DISTINCT d.name) requests, SUM(d.total_amount) amount
         FROM `tabSC Disposal Request` d LEFT JOIN `tabSC Warehouse` w ON w.name = d.warehouse
         WHERE {' AND '.join(cond)} GROUP BY period, store, d.reason_type ORDER BY period DESC, amount DESC""", params, as_dict=True)

@@ -9,6 +9,9 @@ from frappe.utils import flt, now
 EXEC_THRESHOLD_DEFAULT = 50_000_000
 
 
+BANK_METHODS = ("Bank Transfer", "Check")
+
+
 def _vnd(v):
     return f"{flt(v):,.0f}".replace(",", ".") + " ₫"
 
@@ -148,7 +151,7 @@ class SCPaymentEntry(Document):
 
     def _check_bank_balance(self):
         """UC-25 ngoại lệ: msgprint warn nếu bank balance < amount (KHÔNG block)."""
-        if self.payment_method != "Bank Transfer":
+        if self.payment_method not in BANK_METHODS:
             return
         acc = _resolve_account("1121")
         if not acc:
@@ -183,7 +186,8 @@ class SCPaymentEntry(Document):
         if self.payment_method == "Khấu trừ tạm ứng":  # F34-E2: bù trừ công nợ với khoản đã tạm ứng, không chi tiền
             return
         acc_payable = _resolve_account("331")
-        acc_bank = _resolve_account("1121") if self.payment_method == "Bank Transfer" else _resolve_account("1111")
+        # UX-V52-02: séc chi từ tài khoản ngân hàng → 1121 như chuyển khoản; chỉ tiền mặt ghi 1111
+        acc_bank = _resolve_account("1121") if self.payment_method in BANK_METHODS else _resolve_account("1111")
 
         if not (acc_payable and acc_bank):
             frappe.msgprint(_("Chưa cấu hình SC GL Account 331 và 1111/1121 — bỏ qua GL post"),

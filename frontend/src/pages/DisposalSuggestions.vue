@@ -5,6 +5,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { call, getList } from '../api'
 import { useToastStore } from '../stores/toast'
+import { askConfirm } from '../stores/confirm'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import { fmtDate, fmtNumber, fmtVND } from '../utils'
@@ -42,6 +43,12 @@ async function make() {
     const sel = rows.value.filter(r => picked.value.includes(key(r)))
       .map(r => ({ item: r.item, batch_no: r.batch_no, warehouse: r.warehouse, qty: r.qty }))
     if (needStore.value && !chosenStore.value) { toast.error('Lô đang ở kho dùng chung — chọn "Kho chính đích" trước'); return }
+    // UX-V52-04: nêu rõ số lượng / kho sẽ chuyển sang Chờ hủy trước khi làm (không trả về được bằng nút Hủy)
+    const pickedRows = rows.value.filter(r => picked.value.includes(key(r)))
+    const ok = await askConfirm({ title: `Chuyển ${pickedRows.length} lô sang kho Chờ hủy và lập đề nghị hủy?`,
+      details: pickedRows.map(r => `${r.batch_no || r.item} tại ${r.warehouse}: ${fmtNumber(r.qty)} ${r.uom || ''} (${r.reason})`),
+      confirmText: 'Chuyển và lập đề nghị', cancelText: 'Quay lại', danger: true })
+    if (!ok) return
     const name = await call('supplycore.utils.disposal.make_request', { rows: JSON.stringify(sel), store: needStore.value ? chosenStore.value : undefined })
     router.push(`/doc/SC Disposal Request/${name}`)
   } catch (e) { toast.error(e.message) } finally { making.value = false }
