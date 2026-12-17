@@ -26,3 +26,18 @@ class SCSupplierQuotation(Document):
 
     def on_cancel(self):
         self.db_set("status", "Hủy")
+
+    def on_trash(self):
+        """UX-V45-02: báo giá nháp chỉ còn bị phiếu so sánh ĐÃ HỦY tham chiếu → gỡ tham chiếu (ghi chú lại) để xóa được."""
+        live = frappe.db.sql("""SELECT DISTINCT c.name FROM `tabSC Quotation Comparison` c
+            LEFT JOIN `tabSC Quotation Comparison Row` r ON r.parent = c.name
+            WHERE c.docstatus < 2 AND (r.supplier_quotation = %(q)s OR c.selected_quotation = %(q)s)""", {"q": self.name})
+        if live:
+            return  # còn phiếu so sánh hiệu lực / nháp → để kiểm tra liên kết chuẩn chặn
+        for (c,) in frappe.db.sql("""SELECT DISTINCT c.name FROM `tabSC Quotation Comparison` c
+                LEFT JOIN `tabSC Quotation Comparison Row` r ON r.parent = c.name
+                WHERE c.docstatus = 2 AND (r.supplier_quotation = %(q)s OR c.selected_quotation = %(q)s)""", {"q": self.name}):
+            frappe.db.sql("UPDATE `tabSC Quotation Comparison Row` SET supplier_quotation = NULL, note = CONCAT(IFNULL(note, ''), %s) "
+                          "WHERE parent = %s AND supplier_quotation = %s", (f" [báo giá nháp {self.name} đã xóa]", c, self.name))
+            frappe.db.sql("UPDATE `tabSC Quotation Comparison` SET selected_quotation = NULL WHERE name = %s AND selected_quotation = %s",
+                          (c, self.name))

@@ -333,3 +333,28 @@ class TestUxV44(FrappeTestCase):
         if not am:
             self.skipTest("Không có phụ lục")
         self.assertTrue(_cancel_block("SC Contract Amendment", frappe.get_doc("SC Contract Amendment", am)))
+
+
+class TestUxV45(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v45_01_comparison_requires_approved_quote(self):
+        from supplycore.utils.po_source import validate_comparison
+        q = frappe.db.get_value("SC Supplier Quotation", {"docstatus": 0}, ["name", "supplier"], as_dict=True)
+        if not q:
+            self.skipTest("Không có báo giá nháp")
+        d = frappe.new_doc("SC Quotation Comparison")
+        d.append("quotations", {"supplier_quotation": q.name, "supplier": q.supplier, "grand_total": 1, "selected": 1})
+        d._action = "submit"
+        self.assertRaises(frappe.ValidationError, validate_comparison, d)
+
+    def test_v45_02_draft_quote_deletable_after_comparison_cancelled(self):
+        q = "SC-BG-2026-01828"
+        if not frappe.db.exists("SC Supplier Quotation", q) or frappe.db.get_value("SC Supplier Quotation", q, "docstatus") != 0:
+            self.skipTest("Không có dữ liệu thử")
+        frappe.get_doc("SC Supplier Quotation", q).on_trash()  # chỉ gỡ tham chiếu từ phiếu so sánh đã hủy (rollback ở tearDown)
+        from frappe.model.delete_doc import get_linked_docs
+        self.assertFalse([l for l in get_linked_docs(frappe.get_doc("SC Supplier Quotation", q), "Delete")
+                          if l["reference_doctype"] == "SC Quotation Comparison"])

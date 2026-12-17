@@ -9,6 +9,8 @@ import { QUICK_CREATE } from '../schemas'
 import { statusLabel } from '../modules'
 import { useAccessStore } from '../stores/access'
 import { fmtNumber } from '../utils'
+import { useToastStore } from '../stores/toast'
+const toast = useToastStore()
 
 // CR-03: bật "+ Tạo mới" cho mọi Link field có linkTo nằm trong registry
 // quick-create (hoặc field tự khai báo canCreateNew).
@@ -68,6 +70,12 @@ async function resolveScope() {
     } catch (e) { extraFilters.value = [] }
     return
   }
+  // UX-V45-05: báo giá đã duyệt của NCC ở đầu phiếu
+  if (scope.approvedQuotationOf) {
+    const sup = props.parentDoc?.[scope.approvedQuotationOf]
+    extraFilters.value = [['docstatus', '=', 1], ['status', '=', 'Đã duyệt'], ...(sup ? [['supplier', '=', sup]] : [])]
+    return
+  }
   // UX-V27-07: hóa đơn của NCC ở đầu phiếu, còn nợ
   if (scope.supplierFromParent) {
     const sup = props.parentDoc?.[scope.supplierFromParent]
@@ -121,6 +129,7 @@ watch(() => {
     s?.contractField ? props.parentDoc?.[s.contractField] : null,
     s?.itemsTable ? (props.context?.[s.itemsTable] || []).map(r => r[s.itemKey || 'item']).join('|') : null,
     s?.supplierFromParent ? props.parentDoc?.[s.supplierFromParent] : null,
+    s?.approvedQuotationOf ? props.parentDoc?.[s.approvedQuotationOf] : null,
   ]
 }, resolveScope, { immediate: true })
 
@@ -182,11 +191,17 @@ watch(() => props.modelValue, (v) => {
 function onCurrencyInput(e) {
   if (isReadonly()) return
   // Đang gõ: giữ nguyên chuỗi người dùng (chỉ bỏ ký tự lạ); định dạng lại khi rời ô
-  const raw = String(e.target.value).replace(/[^\d.,\-]/g, '')
+  // UX-V45-03: không nhận số âm (trừ trường cho phép); quá 2 chữ số thập phân thì báo
+  let raw = String(e.target.value).replace(props.field.allowNegative ? /[^\d.,\-]/g : /[^\d.,]/g, '')
   if (raw !== e.target.value) e.target.value = raw
   currencyTyping.value = raw
+  const m = raw.match(/,(\d+)$/)
+  if (m && m[1].length > 2 && !/^\d{1,3}(,\d{3})+$/.test(raw)) {
+    if (!currencyWarned) { toast.warning('Tiền nhập tối đa 2 chữ số thập phân — phần lẻ được làm tròn.'); currencyWarned = true }
+  } else currencyWarned = false
   emit('update:modelValue', parseVnMoney(raw).n)
 }
+let currencyWarned = false
 
 // UX-V12-03: lời nhắc lấy từ máy chủ (vd quy tắc định dạng mã đang bật hay chưa)
 const dynHint = ref('')

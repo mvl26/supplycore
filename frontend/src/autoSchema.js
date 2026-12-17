@@ -18,9 +18,24 @@ export function ensureSchema(doctype) {
   }
   if (!doctype || FORM_SCHEMAS[doctype] || AUTO_SCHEMAS[doctype] || pending[doctype]) return
   pending[doctype] = call('supplycore.api.frontend.form_schema', { doctype })
-    .then((s) => { if (s) { registerLabels(s); AUTO_SCHEMAS[doctype] = s } })
+    .then((s) => { if (s) { registerLabels(s); addComputes(s); AUTO_SCHEMAS[doctype] = s } })
     .catch(() => {})
     .finally(() => { delete pending[doctype] })
+}
+
+// UX-V45-04: bảng con có SL × Đơn giá → Thành tiền tự tính khi đang nhập (như đơn mua, hóa đơn)
+function addComputes(s) {
+  const tables = [...(s.items ? [s.items] : []), ...(s.tables || [])]
+  for (const t of tables) {
+    const cols = t.columns || []
+    const has = (n) => cols.some(c => c.name === n)
+    const amt = cols.find(c => c.name === 'amount')
+    const rateF = has('rate') ? 'rate' : (has('unit_price') ? 'unit_price' : null)
+    if (amt && has('qty') && rateF && !amt.compute) {
+      amt.compute = { from: ['qty', rateF], op: 'mul' }
+      amt.readonly = true
+    }
+  }
 }
 
 export function schemaFor(doctype) {

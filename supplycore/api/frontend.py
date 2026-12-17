@@ -306,6 +306,15 @@ def _cancel_block(doctype, doc):
         camp = frappe.db.get_value("SC Inventory Count Sheet", doc.count_sheet, "campaign")
         if camp and frappe.db.get_value("SC Stock Count Campaign", camp, "docstatus") == 1:
             return _("Phiếu điều chỉnh theo biên bản đợt kiểm kê {0} đã hoàn tất — không hủy riêng.").format(camp)
+    # UX-V45-06: báo giá còn phiếu so sánh / đơn mua hiệu lực tham chiếu
+    if doctype == "SC Supplier Quotation":
+        cmp_ = frappe.db.sql("""SELECT DISTINCT c.name FROM `tabSC Quotation Comparison` c LEFT JOIN `tabSC Quotation Comparison Row` r
+            ON r.parent = c.name WHERE c.docstatus = 1 AND (r.supplier_quotation = %(q)s OR c.selected_quotation = %(q)s)""", {"q": doc.name})
+        po = frappe.db.sql("""SELECT DISTINCT i.parent FROM `tabSC Purchase Order Item` i JOIN `tabSC Purchase Order` p ON p.name = i.parent
+            WHERE p.docstatus = 1 AND i.sc_supplier_quotation = %s""", doc.name)
+        if cmp_ or po:
+            refs = ", ".join([r[0] for r in cmp_] + [r[0] for r in po])
+            return _("Báo giá đang được dùng ở {0} — hủy các chứng từ đó trước (đơn mua, phiếu so sánh).").format(refs)
     # UX-V44-04: phụ lục đã hiệu lực không hủy; hợp đồng có phụ lục hiệu lực → thanh lý bằng phụ lục loại Thanh lý
     if doctype == "SC Contract Amendment":
         return _("Phụ lục đã có hiệu lực không hủy được — lập phụ lục khác để điều chỉnh (hoặc phụ lục Thanh lý để chấm dứt hợp đồng).")

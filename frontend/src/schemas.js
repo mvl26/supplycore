@@ -1114,6 +1114,7 @@ export const FORM_SCHEMAS = {
           options: ['Hợp đồng', 'Báo giá', 'Khẩn cấp'] },
         { name: 'sc_framework_contract', label: 'Hợp đồng', type: 'Link', linkTo: 'Framework Contract', readonly: true, detail: true },
         { name: 'sc_supplier_quotation', label: 'Báo giá', type: 'Link', linkTo: 'SC Supplier Quotation', detail: true,
+          scope: { approvedQuotationOf: 'supplier' },  // UX-V45-05
           readonly: (r) => r.sc_source_type !== 'Báo giá' },
         { name: 'sc_use_option', label: 'Mua thêm theo tùy chọn HĐ', type: 'Check', detail: true },
         { name: 'sc_emergency_reason', label: 'Lý do khẩn cấp', type: 'Data', detail: true,

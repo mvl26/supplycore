@@ -396,6 +396,9 @@ const statusBadge = computed(() => {
     if (rs && rs !== 'Chờ nhận') return { text: rs, cls: rs === 'Đã nhận đủ' ? 'sc-badge-success' : 'sc-badge-warning' }
     return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-info' }
   }
+  // UX-V45-06: báo giá / so sánh báo giá đã duyệt — không phải "ghi sổ"
+  if (ds === 1 && doctype.value === 'SC Supplier Quotation') return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-success' }
+  if (ds === 1 && doctype.value === 'SC Quotation Comparison') return { text: 'Đã chọn báo giá', cls: 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: doctype.value === 'SC Disposal Request' ? 'Hủy chứng từ' : 'Đã hủy', cls: 'sc-badge-critical' }
   // UX-V34-15: đợt kiểm kê đang chạy — hiện giai đoạn (Đang đếm, Đếm lại, Chờ ký biên bản…) thay cho "Nháp"
