@@ -425,7 +425,7 @@ function removeAttachAt(idx) {
 
     <!-- Default: text/data -->
     <input v-else type="text"
-      :value="(isReadonly() && (/(^|_)status$/.test(field.name) || ['alert_type', 'reference_doctype', 'action_doctype'].includes(field.name)) && modelValue) ? statusLabel(modelValue, field.name) : (modelValue ?? '')"
+      :value="(isReadonly() && (/(^|_)status$/.test(field.name) || ['alert_type', 'reference_doctype', 'action_doctype', 'approval_level', 'approval_required_by'].includes(field.name)) && modelValue) ? statusLabel(modelValue, field.name) : (modelValue ?? '')"
       :required="field.required" :readonly="isReadonly()"
       @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
 

@@ -33,7 +33,7 @@ function fmt(value, kind) {
   }
   if (kind === 'pct') {
     const n = Number(value); if (!Number.isFinite(n)) return value
-    return n.toFixed(1) + '%'
+    return n.toFixed(1).replace('.', ',') + '%'  // UX-V51-05
   }
   if (kind === 'date') return fmtDate(value)
   if (kind === 'datetime') return fmtDateTime(value)

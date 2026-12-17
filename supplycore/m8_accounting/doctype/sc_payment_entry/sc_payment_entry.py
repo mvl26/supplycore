@@ -166,8 +166,7 @@ class SCPaymentEntry(Document):
                 _("Số dư tài khoản {0} hiện là {1}, thấp hơn số tiền phiếu chi ({2}). "
                   "Vẫn ghi sổ được nhưng cần kiểm tra dòng tiền.").format(
                     acc,
-                    frappe.format(balance, {"fieldtype": "Currency"}),
-                    frappe.format(self.amount, {"fieldtype": "Currency"})),
+                    _vnd(balance), _vnd(self.amount)),  # UX-V51-05
                 indicator="orange", alert=True,
             )
 

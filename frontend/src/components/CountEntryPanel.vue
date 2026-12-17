@@ -263,7 +263,7 @@ function reloadDoc() {
             </td>
             <td class="text-right font-mono"
               :class="Math.abs(variancePct(r)) > threshold ? 'text-red-700 font-bold' : (Math.abs(variancePct(r)) > 0 ? 'text-amber-700' : 'text-sc-text-muted')">
-              {{ Number(r.is_counted) === 1 && !hideSys ? variancePct(r).toFixed(1) + '%' : '—' }}
+              {{ Number(r.is_counted) === 1 && !hideSys ? variancePct(r).toFixed(1).replace('.', ',') + '%' : '—' }}
             </td>
             <td>
               <span v-if="r.needs_recount" class="sc-badge sc-badge-warning text-xs">Đếm lại</span>

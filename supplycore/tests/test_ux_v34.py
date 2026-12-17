@@ -506,3 +506,11 @@ class TestUxV50(FrappeTestCase):
             self._run(self._pe([("PI-A", 60000)], 76500))                        # số tiền khác phân bổ
         with self.assertRaises(frappe.ValidationError):
             self._run(self._pe([("PI-A", 60000)], 60000), settled=60000)         # đã chi hết
+
+
+class TestUxV51(FrappeTestCase):
+    def test_v51_02_check_is_valid_method(self):
+        opts = frappe.get_meta("SC Payment Entry").get_field("payment_method").options.split("\n")
+        self.assertIn("Check", opts)
+        src = open(frappe.get_app_path("supplycore", "..", "frontend", "src", "schemas.js")).read()
+        self.assertNotIn("value: 'Cheque'", src)

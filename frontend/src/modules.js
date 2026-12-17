@@ -139,6 +139,9 @@ const FIELD_STATUS_LABEL = {
   approval_stage: { Pending: 'Chờ phê duyệt' },
   return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },
   // UX-P08: đối chiếu 3 bên (đơn mua – phiếu nhập – hóa đơn)
+  // UX-V51-04: cấp duyệt (phiếu chi, hóa đơn)
+  approval_level: { Manager: 'Trưởng phòng', Executive: 'Giám đốc' },
+  approval_required_by: { Manager: 'Trưởng phòng', Executive: 'Giám đốc' },
   // UX-V8-03: loại cảnh báo hiện tiếng Việt thay mã kỹ thuật
   alert_type: {
     low_stock: 'Dưới tồn an toàn', expiring_batch: 'Lô sắp hết hạn', contract_expiring: 'HĐ sắp hết hạn', contract_expiry: 'HĐ sắp hết hạn',

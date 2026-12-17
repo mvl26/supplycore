@@ -141,9 +141,13 @@ def _validate_advance(doc):
         WHERE framework_contract = %s AND request_type = 'Tạm ứng' AND docstatus < 2 AND status NOT IN %s AND name != %s""",
                                 (doc.framework_contract, OPEN_EXCLUDE, doc.name or ""))[0][0])
     cap = flt(fc.total_value) * flt(fc.sc_advance_pct) / 100 - flt(fc.sc_advance_paid) - pending
+    _v = lambda x: f"{flt(x):,.0f}".replace(",", ".") + " ₫"
+    if flt(fc.sc_advance_pct) <= 0:  # UX-V51-06
+        frappe.throw(_("Hợp đồng {0} không quy định tạm ứng — không lập được đề nghị tạm ứng theo hợp đồng này.").format(
+            doc.framework_contract), title=_("Không có điều khoản tạm ứng"))
     if flt(doc.advance_amount) > cap + 0.5:
-        frappe.throw(_("Tạm ứng vượt mức cho phép của hợp đồng ({0}% giá trị; còn {1})").format(
-            flt(fc.sc_advance_pct), frappe.format(max(cap, 0), {"fieldtype": "Currency"})), title=_("F34-E2"))
+        frappe.throw(_("Tạm ứng vượt mức cho phép của hợp đồng ({0}% giá trị; còn được tạm ứng {1})").format(
+            f"{flt(fc.sc_advance_pct):g}".replace(".", ","), _v(max(cap, 0))), title=_("Vượt mức tạm ứng"))
 
 
 def _validate_invoices(doc):

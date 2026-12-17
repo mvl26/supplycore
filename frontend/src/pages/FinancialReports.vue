@@ -137,6 +137,17 @@ const CSV_LABELS = {
   total_patient_pays: 'BN trả', patient_pays: 'BN trả', over_ceiling: 'Vượt trần', total_over_ceiling: 'Vượt trần',
   uom: 'ĐVT', status: 'Trạng thái',
 }
+// UX-V51-03: % theo nhóm làm tròn 0,1 mà vẫn cộng đủ 100 (phần dư dồn cho dòng có phần lẻ lớn nhất)
+const pctRows = computed(() => {
+  const rows = data.value?.by_item_group || []
+  const tot = rows.reduce((a, r) => a + Number(r.subtotal || 0), 0)
+  if (!tot) return rows.map(() => 0)
+  const raw = rows.map(r => Number(r.subtotal || 0) / tot * 1000)
+  const fl = raw.map(Math.floor)
+  let left = 1000 - fl.reduce((a, b) => a + b, 0)
+  raw.map((v, i) => [v - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left-- } })
+  return fl.map(v => v / 10)
+})
 const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '1–30 ngày', '31_60': '31–60 ngày', '61_90': '61–90 ngày', over_90: '> 90 ngày' }
 function csvValue(k, v) {
   if (k === 'bucket') return BUCKET_LABELS[v] || v
@@ -463,10 +474,17 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
               <td class="text-right font-mono">{{ fmtNumber(r.total_qty) }}</td>
               <td class="text-right font-mono font-semibold">{{ fmtVND(r.subtotal) }}</td>
               <td class="text-right font-mono">
-                {{ (data.net_total ?? data.total_cost) > 0 ? ((r.subtotal / (data.net_total ?? data.total_cost)) * 100).toFixed(1).replace('.', ',') : '0' }}%
+                {{ (pctRows[idx] ?? 0).toFixed(1).replace('.', ',') }}%
               </td>
             </tr>
           </tbody>
+          <tfoot v-if="data.by_item_group?.length">
+            <tr class="font-semibold">
+              <td>Tổng</td><td></td><td></td>
+              <td class="text-right font-mono">{{ fmtVND(data.net_total ?? 0) }}</td>
+              <td class="text-right font-mono">100,0%</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>

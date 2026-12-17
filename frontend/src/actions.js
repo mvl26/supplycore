@@ -391,7 +391,7 @@ export const ACTIONS = {
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_payment_entry.sc_payment_entry.auto_load_outstanding_invoices',
       apiNameArg: null,  // không inject doc.name
       label: 'Lấy hóa đơn chưa thanh toán của NCC', icon: 'clipboard-list', variant: 'primary',
-      when: (d) => d.docstatus === 0 && d.supplier,
+      when: (d) => d.docstatus === 0 && d.supplier && !d.sc_payment_request,  // UX-V51-07
       args: [
         { key: 'supplier', label: 'NCC', type: 'text', required: true },
         { key: 'limit', label: 'Số hóa đơn tối đa', type: 'number', default: 50 },

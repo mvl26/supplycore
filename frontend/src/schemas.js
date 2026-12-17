@@ -2091,7 +2091,7 @@ export const FORM_SCHEMAS = {
           options: [
             { value: 'Bank Transfer', label: 'Chuyển khoản' },
             { value: 'Cash', label: 'Tiền mặt' },
-            { value: 'Cheque', label: 'Séc' },
+            { value: 'Check', label: 'Séc' },  // UX-V51-02: giá trị đúng của DocType
           ], default: 'Bank Transfer' },
         // UX-V27-01: phiếu chi theo đề nghị đã duyệt — tài khoản thụ hưởng lấy từ đề nghị, không sửa
         { name: 'bank_account', label: 'Tài khoản thụ hưởng', type: 'Data', readonlyWhenSet: 'sc_payment_request',
@@ -2103,7 +2103,9 @@ export const FORM_SCHEMAS = {
     items: {
       field: 'references', label: 'Hóa đơn thanh toán',
       columns: [
-        { name: 'purchase_invoice', label: 'PI', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '50%' },
+        // UX-V51-01: chỉ hóa đơn đã ghi sổ, còn nợ, của NCC trên phiếu chi
+        { name: 'purchase_invoice', label: 'Hóa đơn', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '50%',
+          filters: { docstatus: 1, outstanding_amount: ['>', 0] }, scope: { supplierFromParent: 'supplier' } },
         { name: 'allocated_amount', label: 'Số tiền phân bổ', type: 'Currency', required: true, width: '50%' },
       ],
     },

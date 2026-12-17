@@ -91,6 +91,9 @@ async function request(path, options = {}) {
 // (AttributeError, TimestampMismatch, MandatoryError, Permission…) được dịch
 // sang câu tiếng Việt + error code SC-Exxx ngắn gọn cho người dùng cuối.
 const ERROR_MAP = [
+  // UX-V51-01: liên kết tới chứng từ đã hủy
+  { re: /Cannot link cancelled document:?\s*(?:Row #(\d+):\s*)?[^:]*:\s*(\S+)/i,
+    code: 'SC-E104', msg: (m) => `${m[1] ? 'Dòng ' + m[1] + ': ' : ''}${m[2]} đã hủy — không chọn được; chọn chứng từ còn hiệu lực.` },
   { re: /['"]?\w+['"]?\s+object has no attribute ['"](lft|rgt|old_parent|parent_group|parent_warehouse)['"]/i,
     code: 'SC-E101',
     msg: 'Lỗi cấu trúc dữ liệu phân cấp. Vui lòng liên hệ quản trị viên để chạy lại migration.' },
@@ -161,7 +164,7 @@ export function friendlyError(rawMsg) {
       if (!rule.msg) return stripBaCodes(txt)
       // Log raw để dev debug ở console
       try { console.warn(`[${rule.code}] ${txt}`) } catch (e) {}
-      return `${rule.msg} (Mã: ${rule.code})`
+      return `${typeof rule.msg === 'function' ? rule.msg(txt.match(rule.re)) : rule.msg} (Mã: ${rule.code})`
     }
   }
   return vnNumbers(humanizeDoctypes(txt))
