@@ -222,8 +222,10 @@ export const DETAIL_CONFIGS = {
       if (d.docstatus === 0) return approvalDraft(d)
       const out = Number(d.outstanding_amount) || 0
       if (out <= 0) return { label: 'Đã thanh toán', cls: 'sc-badge-success', icon: 'check-circle-2' }
-      if (d.payment_hold) return { label: 'Tạm hold', cls: 'sc-badge-warning', icon: 'pause-circle' }
+      if (d.payment_hold) return { label: 'Tạm giữ thanh toán', cls: 'sc-badge-warning', icon: 'pause-circle' }
       if (d.due_date && new Date(d.due_date) < today()) return { label: 'Quá hạn', cls: 'sc-badge-critical', icon: 'alert-circle' }
+      // UX-V32-04: đã trả một phần — cùng nhãn với danh sách
+      if (Number(d.paid_amount) > 0) return { label: 'Thanh toán một phần', cls: 'sc-badge-info', icon: 'hourglass' }
       return { label: 'Chờ thanh toán', cls: 'sc-badge-info', icon: 'hourglass' }
     },
     tiles: [
@@ -430,7 +432,7 @@ export const DETAIL_CONFIGS = {
           const got = (d.items || []).reduce((s, r) => s + (Number(r.transferred_qty) || 0), 0)
           return t > 0 && got >= t ? 'emerald' : 'default'
         } },
-      { icon: 'shield-check', label: 'Cần Manager',
+      { icon: 'shield-check', label: 'Cần Trưởng phòng VT duyệt',
         value: (d) => d.requires_manager_approval ? 'Có' : '—',
         accent: (d) => d.requires_manager_approval ? 'amber' : 'default' },
     ],
@@ -446,7 +448,7 @@ export const DETAIL_CONFIGS = {
     ],
     approval: (d) => d.approved_by || d.approved_at ? [
       { title: 'Duyệt chuyển kho', by: d.approved_by, at: d.approved_at, done: !!d.approved_at },
-      { title: 'Tạo Stock Entry', by: null, at: null, done: !!d.stock_entry, comment: d.stock_entry ? d.stock_entry : null },
+      { title: 'Lập phiếu xuất chuyển', by: null, at: null, done: !!d.stock_entry, comment: d.stock_entry ? d.stock_entry : null },
     ] : [],
     items: {
       field: 'items',

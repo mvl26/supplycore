@@ -34,6 +34,12 @@ class SCInventoryCountSheet(Document):
             self.status = "Draft"
 
     def before_submit(self):
+        # UX-V32-03: không ghi sổ khi còn dòng chưa đếm (dòng chưa đếm sẽ bị coi như tồn bằng 0)
+        uncounted = [str(r.idx) for r in self.items
+                     if not r.is_counted and not r.third_count_qty and not r.recount_actual_qty and not flt(r.actual_qty)]
+        if uncounted and not self.flags.from_campaign:
+            frappe.throw(_("Còn {0} dòng chưa đếm (dòng {1}). Nhập số đếm — kể cả 0 nếu thực tế không còn — rồi mới ghi sổ.").format(
+                len(uncounted), ", ".join(uncounted[:20])), title=_("Chưa đếm xong"))
         if self.get("campaign") and not self.flags.from_campaign:  # F26: chốt qua đợt kiểm kê
             frappe.throw(_("Phiếu thuộc đợt kiểm kê {0} — chốt bằng nút \"Chốt đếm\" trên đợt").format(self.campaign))
         """UC-27 6a: third_count_qty yêu cầu manager_witness."""
@@ -98,6 +104,11 @@ class SCInventoryCountSheet(Document):
             return
         threshold = flt(self.recount_threshold_pct or 5)
         for row in self.items:
+            # UX-V32-03: dòng chưa đếm không tính lệch (trước đây coi như đếm 0 → lệch 100%, cờ Đếm lại)
+            if not row.is_counted and not row.third_count_qty and not row.recount_actual_qty and not flt(row.actual_qty):
+                row.difference = row.variance_pct = row.variance_value = 0
+                row.needs_recount = 0
+                continue
             # UC-27 6a priority: third_count > recount > actual
             if row.third_count_qty:
                 actual = flt(row.third_count_qty)

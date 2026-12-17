@@ -31,7 +31,8 @@ class SCJournalExport(Document):
                          "total_credit": res["credit"]})
         # UX-V31-02: báo kết quả bằng thông báo đúng mức (trước đây luôn hiện "Đã thực hiện" màu xanh)
         if res["messages"]:
-            frappe.msgprint("<br>".join(frappe.utils.escape_html(m) for m in res["messages"]),
+            # UX-V32-12: thông điệp do hệ thống sinh — không mã hóa dấu nháy (trước đây hiện &quot;)
+            frappe.msgprint("\n".join(m.replace("<", "‹").replace(">", "›") for m in res["messages"]),
                             title=_("Chưa xuất được") if not res["ok"] else _("Lưu ý khi xuất"),
                             indicator="red" if not res["ok"] else "orange")
         return res

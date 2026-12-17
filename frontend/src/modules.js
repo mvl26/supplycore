@@ -492,9 +492,11 @@ export const DT = {
       { key: 'from_warehouse', label: 'Kho' },
       { key: 'purpose', label: 'Mục đích', translate: true },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
-        labels: { Issued: 'Đã xuất kho', Approved: 'Đã duyệt', Draft: 'Nháp' } },  // UX-V30-07: cùng tên với trang chi tiết
+        labels: { Issued: 'Đã xuất kho', Approved: 'Đã duyệt', Draft: 'Nháp', 'Chờ duyệt': 'Chờ duyệt', 'Từ chối': 'Bị từ chối' },
+        // UX-V32-05: nháp đang trong quy trình duyệt hiện theo bước duyệt
+        value: (r) => (r.docstatus === 0 && ['Chờ duyệt', 'Từ chối'].includes(r.approval_status)) ? r.approval_status : r.status },  // UX-V30-07
     ],
-    listFields: ['name', 'request_date', 'department', 'from_warehouse', 'purpose', 'status', 'docstatus'],
+    listFields: ['name', 'request_date', 'department', 'from_warehouse', 'purpose', 'status', 'docstatus', 'approval_status'],
   },
   'SC Patient Dispensing': {
     module: 'm7', label: 'Cấp phát BN', icon: 'syringe',

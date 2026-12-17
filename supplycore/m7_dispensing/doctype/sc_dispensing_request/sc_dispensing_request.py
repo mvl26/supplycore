@@ -135,7 +135,7 @@ class SCDispensingRequest(Document):
             frappe.throw(_(
                 "SC-E-DR-QUOTA-EXCEEDED: Khoa {0} vượt hạn mức cấp phát tháng "
                 "(đã dùng {1}, DR này {2}, quota {3}). "
-                "Cần Manager tick 'Xác nhận vượt hạn mức' để submit."
+                "Cần Trưởng phòng VT / Trưởng khoa Dược tích 'Xác nhận vượt hạn mức' để ghi sổ."
             ).format(
                 self.department,
                 frappe.format(consumed, {"fieldtype": "Currency"}),
@@ -354,7 +354,7 @@ class SCDispensingRequest(Document):
         if self.patient_dispensing:
             frappe.throw(_("DR đã có Patient Dispensing: {0}").format(self.patient_dispensing))
         if not self.stock_entry:
-            frappe.throw(_("Tạo Stock Entry trước"))
+            frappe.throw(_("Lập phiếu xuất kho trước"))
 
         pd = frappe.new_doc("SC Patient Dispensing")
         pd.encounter_id = self.encounter_id

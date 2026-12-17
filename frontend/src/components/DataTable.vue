@@ -94,14 +94,14 @@ function onHeaderClick(c) {
 :class="[c.align === 'right' ? 'text-right' : '', c.mono ? 'font-mono text-xs' : '',
                 (c.mono || c.key === 'name' || ['date', 'datetime', 'int', 'float', 'currency', 'badge'].includes(c.type)) ? 'whitespace-nowrap' : 'min-w-[10rem]']">
               <template v-if="c.type === 'badge'">
-                <span v-html="fmt(r[c.key], c).__html"></span>
+                <span v-html="fmt(c.value ? c.value(r) : r[c.key], c).__html"></span>
               </template>
               <template v-else-if="c.type === 'check'">
                 <Icon v-if="r[c.key]" name="check" :size="16" class="text-sc-success" />
                 <span v-else class="text-sc-border-strong">—</span>
               </template>
               <template v-else>
-                {{ fmt(r[c.key], c) }}
+                {{ fmt(c.value ? c.value(r) : r[c.key], c) }}
               </template>
             </td>
           </tr>

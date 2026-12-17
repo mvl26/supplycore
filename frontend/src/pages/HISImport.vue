@@ -84,7 +84,7 @@ function openTR() {
       <label class="flex items-center gap-2 cursor-pointer text-[13px] mt-3">
         <input type="checkbox" v-model="overwrite" />
         <span>Ghi đè nếu phiếu nháp cùng số đã tồn tại
-          <span class="text-sc-text-muted">(quét lại sau khi sửa dữ liệu; không ảnh hưởng phiếu đã submit)</span></span>
+          <span class="text-sc-text-muted">(quét lại sau khi sửa dữ liệu; không ảnh hưởng phiếu đã ghi sổ)</span></span>
       </label>
 
       <div class="mt-4">

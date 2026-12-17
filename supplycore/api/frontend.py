@@ -1098,7 +1098,7 @@ GLOBAL_SEARCH_DOCTYPES = [
     # UX-V30-07: tìm được biên bản kiểm nhập, đề nghị thanh toán, phiếu chi, yêu cầu cấp phát
     ("SC Receiving Inspection Record", "supplier_name", ["supplier", "supplier_name"]),
     ("SC Payment Request", "supplier_name", ["supplier", "supplier_name"]),
-    ("SC Payment Entry", "supplier", ["supplier", "reference_no"]),
+    ("SC Payment Entry", "supplier_name", ["supplier", "supplier_name", "reference_no"]),
     ("SC Dispensing Request", "department", ["department"]),
 ]
 
@@ -1134,7 +1134,34 @@ def global_search(q, limit_per_doctype=5):
             continue
         for r in rows:
             out.append({"doctype": dt, "name": r.name, "label": r.label if r.label != r.name else ""})
+    # UX-V32-07: gõ tên loại chứng từ (kể cả tên quen gọi) → mở danh sách loại đó
+    import unicodedata
+
+    def _nd(x):
+        return "".join(c for c in unicodedata.normalize("NFD", (x or "").lower()) if unicodedata.category(c) != "Mn").replace("đ", "d")
+    nq = _nd(q)
+    for dt, names in DOCTYPE_SEARCH_NAMES.items():
+        if any(nq in _nd(n) for n in names) and frappe.has_permission(dt, "read"):
+            out.insert(0, {"doctype": dt, "name": "", "label": names[0], "to": f"/list/{dt}"})
     return out
+
+
+# UX-V32-07: tên loại chứng từ người dùng hay gõ khi tìm
+DOCTYPE_SEARCH_NAMES = {
+    "SC Payment Entry": ["Phiếu thanh toán", "Phiếu chi"],
+    "SC Payment Request": ["Đề nghị thanh toán", "DNTT"],
+    "SC Purchase Invoice": ["Hóa đơn mua", "Hóa đơn"],
+    "SC Purchase Order": ["Đơn mua hàng", "Đơn đặt hàng", "PO"],
+    "SC Purchase Receipt": ["Phiếu nhập", "Nhận hàng"],
+    "SC Receiving Inspection Record": ["Biên bản kiểm nhập", "BBKN"],
+    "SC Dispensing Request": ["Yêu cầu cấp phát", "Phiếu lĩnh"],
+    "SC Transfer Request": ["Yêu cầu chuyển kho", "Chuyển kho"],
+    "SC Stock Entry": ["Phiếu kho", "Phiếu xuất kho"],
+    "SC Material Request": ["Yêu cầu mua"],
+    "Framework Contract": ["Hợp đồng khung", "Hợp đồng"],
+    "SC Inventory Count Sheet": ["Phiếu kiểm kê", "Kiểm kê"],
+    "SC Disposal Request": ["Đề nghị hủy", "Hủy vật tư"],
+}
 
 
 # ---------------------------------------------------------------------------

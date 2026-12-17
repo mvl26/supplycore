@@ -76,7 +76,7 @@ function rowCls(row) {
 
 async function saveRow(row, key, val) {
   if (props.doc.docstatus !== 0) {
-    toast.warning('Phiếu đã submit — không sửa được')
+    toast.warning('Phiếu đã ghi sổ — không sửa được')
     return
   }
   saving.value = true

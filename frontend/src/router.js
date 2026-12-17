@@ -119,7 +119,8 @@ router.beforeEach(async (to, from, next) => {
   // Access store load lần đầu (auth.boot đã load nhưng phòng race)
   const access = useAccessStore()
   if (!access.loaded) {
-    try { await access.load() } catch (e) {}
+    // UX-V32-06: chỉ thử một lần ở đây; lỗi thì sang màn "Đang tải quyền" (tự thử lại, báo lỗi rõ) thay vì trang trắng
+    try { await access.load(false, 1) } catch (e) {}
   }
 
   // Allow Forbidden / Dashboard / Login

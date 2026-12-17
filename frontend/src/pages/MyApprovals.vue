@@ -4,6 +4,7 @@ import { roleLabel } from '../i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { approval as api } from '../api'
+import { useAccessStore } from '../stores/access'
 import { useToastStore } from '../stores/toast'
 import { useApprovalStore } from '../stores/approval'
 import PageHeader from '../components/PageHeader.vue'
@@ -40,13 +41,16 @@ const shown = computed(() => rows.value.filter(r =>
   (!fOverdue.value || r.overdue)))
 
 const open = (r) => router.push(`/doc/${encodeURIComponent(r.doctype)}/${encodeURIComponent(r.name)}`)
+// UX-V32-09: chỉ hiện khi xem được danh sách ủy quyền
+const _acc = useAccessStore()
+const canDelegate = computed(() => _acc.canDoctype('SC Approval Delegation', 'read'))
 </script>
 
 <template>
   <div>
     <PageHeader title="Chờ tôi duyệt" subtitle="Chứng từ đang chờ anh/chị duyệt ở bậc hiện tại">
       <template #actions>
-        <router-link to="/list/SC%20Approval%20Delegation" class="sc-btn-secondary text-sm">
+        <router-link v-if="canDelegate" to="/list/SC%20Approval%20Delegation" class="sc-btn-secondary text-sm">
           <Icon name="users" :size="14" /> Ủy quyền duyệt
         </router-link>
         <button class="sc-btn-secondary text-sm" @click="load"><Icon name="refresh-ccw" :size="14" /> Tải lại</button>

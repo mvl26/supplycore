@@ -134,6 +134,15 @@ class SCStockEntry(Document):
                 frappe.db.set_value("SC Dispensing Request", dr, {"status": "Approved", "stock_entry": None})
 
     def before_cancel(self):
+        # UX-V32-01: phiếu kho do chứng từ khác sinh ra (xác nhận nhận chuyển kho, biên bản kiểm nhập) chỉ đảo qua chứng từ đó
+        if not self.flags.sc_status_change:
+            for dt, label in (("SC Transfer Receipt", _("phiếu xác nhận nhận hàng")),
+                              ("SC Receiving Inspection Record", _("biên bản kiểm nhập"))):
+                owner = frappe.db.get_value(dt, {"docstatus": 1, "stock_entries": ["like", f'%"{self.name}"%']}, "name")
+                if owner:
+                    frappe.throw(_("Phiếu kho {0} do {1} {2} sinh ra — không hủy riêng. Xử lý chênh lệch bằng chứng từ đó "
+                                   "(hủy {1} nếu được phép, hoặc lập phiếu điều chỉnh).").format(self.name, label, owner),
+                                 title=_("Không hủy được"))
         # UX-V23-03: yêu cầu cấp phát trỏ tới phiếu này không chặn hủy — on_cancel trả yêu cầu về Đã duyệt
         self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Dispensing Request"})
         # UX-R07: báo bằng tiếng Việt TRƯỚC kiểm tra liên kết của Frappe (trước đây nối thêm câu tiếng Anh

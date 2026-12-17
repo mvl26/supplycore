@@ -144,6 +144,10 @@ def r07(from_month, to_month=None, department=None):
 @frappe.whitelist()
 def dashboard_card():
     """Thẻ dashboard: chi phí tháng này so ngân sách của các khoa người dùng phụ trách."""
+    from supplycore.api.kpi import allowed_widgets
+    allowed = allowed_widgets()
+    if allowed is not None and "monthly_cost" not in allowed:  # UX-V32-02: vai không xem chi phí (vd Khoa) → không có thẻ
+        return None
     depts = _dept_filter()
     f = get_first_day(nowdate())
     rows = cost_rows(f, getdate(nowdate()), depts, group_by=("department",))

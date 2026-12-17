@@ -16,10 +16,13 @@ const target = computed(() => route.query.from || '')
 // UX-V30-01: chưa tải được quyền (máy chủ chậm) → không phải thiếu quyền: tự thử lại rồi quay về trang cần mở
 const loading = computed(() => route.query.loading === '1')
 const busy = ref(false)
+const failed = ref(false)
 async function retry() {
   busy.value = true
+  failed.value = false
   try { await access.load(true) } finally { busy.value = false }
   if (access.loaded && target.value) router.replace(target.value)
+  else failed.value = true
 }
 onMounted(() => { if (loading.value) retry() })
 </script>
@@ -27,8 +30,8 @@ onMounted(() => { if (loading.value) retry() })
 <template>
   <div class="sc-card p-10 text-center max-w-lg mx-auto mt-10">
     <div class="text-6xl mb-3"><Icon name="shield-alert" :size="64" /></div>
-    <h2 class="text-xl font-bold text-sc-navy mb-2">{{ loading ? 'Đang tải quyền của tài khoản…' : 'Không có quyền truy cập' }}</h2>
-    <p class="text-sm text-sc-text-muted mb-4">{{ reason }}</p>
+    <h2 class="text-xl font-bold text-sc-navy mb-2">{{ loading ? (failed ? 'Không tải được quyền của tài khoản' : 'Đang tải quyền của tài khoản…') : 'Không có quyền truy cập' }}</h2>
+    <p class="text-sm text-sc-text-muted mb-4">{{ loading && failed ? 'Máy chủ không phản hồi hoặc mất kết nối. Kiểm tra mạng rồi bấm Thử lại; nếu vẫn lỗi, báo quản trị hệ thống.' : reason }}</p>
     <p v-if="target" class="text-xs text-sc-text-muted mb-4 font-mono">
       Đường dẫn: {{ target }}
     </p>

@@ -220,6 +220,10 @@ def r15(name_a, name_b):
 @frappe.whitelist()
 def dashboard_card():
     """Thẻ dashboard cho GĐ: phân tích đã chốt gần nhất."""
+    from supplycore.api.kpi import allowed_widgets
+    allowed = allowed_widgets()
+    if allowed is not None and "monthly_cost" not in allowed:  # UX-V32-02: vai không xem chi phí (vd Khoa) → không có thẻ
+        return None
     last = frappe.get_all("SC ABC Analysis", filters={"docstatus": 1}, fields=["name", "from_date", "to_date", "basis", "total_value",
                                                                                 "count_a", "count_b", "count_c", "unused_count",
                                                                                 "unclassified_ven_pct", "matrix_json"],

@@ -353,7 +353,8 @@ function exportTrend() {
     <AbcCard />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">
-      <div class="lg:col-span-2 sc-card p-5">
+      <!-- UX-V32-02: vai không xem chi phí thì máy chủ trả rỗng — ẩn cả khung -->
+      <div v-if="!dashboard?.kpis || 'monthly_cost' in dashboard.kpis" class="lg:col-span-2 sc-card p-5">
         <div class="flex items-center justify-between mb-3">
           <h3 class="font-semibold text-sc-text">Xu hướng chi phí 12 tháng</h3>
           <button v-if="trend.length" @click="exportTrend"
@@ -400,7 +401,7 @@ function exportTrend() {
             class="text-xs text-sc-royal hover:underline" title="Xuất bảng sang CSV">
             ⬇ CSV
           </button>
-          <router-link to="/m4" class="text-xs text-sc-royal hover:underline">Xem kho →</router-link>
+          <router-link v-if="access.canModule ? access.canModule('m4') : true" to="/m4" class="text-xs text-sc-royal hover:underline">Xem kho →</router-link>
         </div>
       </div>
       <!-- UX-V20-07: bảng rộng cuộn ngang trong khung, không làm tràn trang trên điện thoại -->

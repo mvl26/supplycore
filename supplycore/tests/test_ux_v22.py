@@ -415,3 +415,34 @@ class TestUxV30(FrappeTestCase):
         dts = [x[0] for x in GLOBAL_SEARCH_DOCTYPES]
         self.assertIn("SC Receiving Inspection Record", dts)
         self.assertIn("SC Payment Request", dts)
+
+
+class TestUxV32(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v32_01_cannot_cancel_receipt_generated_stock_entry(self):
+        rc = frappe.db.get_value("SC Transfer Receipt", {"docstatus": 1, "stock_entries": ["like", '%"SC-SE-%']},
+                                 ["name", "stock_entries"], as_dict=True)
+        if not rc:
+            self.skipTest("Không có phiếu nhận chuyển kho")
+        import json
+        se_name = next((x for x in json.loads(rc.stock_entries) if frappe.db.get_value("SC Stock Entry", x, "docstatus") == 1), None)
+        if not se_name:
+            self.skipTest("Không có phiếu kho còn hiệu lực")
+        se = frappe.get_doc("SC Stock Entry", se_name)
+        self.assertRaisesRegex(frappe.ValidationError, "không hủy riêng", se.cancel)
+
+    def test_v32_03_uncounted_rows_no_variance_and_block_submit(self):
+        wh = frappe.db.sql("""SELECT warehouse FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0
+            GROUP BY warehouse, item HAVING SUM(qty_change) > 0 LIMIT 1""")[0][0]
+        d = frappe.get_doc({"doctype": "SC Inventory Count Sheet", "warehouse": wh, "count_date": frappe.utils.today(),
+                            "count_scope": "All Items"}).insert()
+        d.auto_load_items()
+        d.reload()
+        if not d.items:
+            self.skipTest("Kho không có tồn")
+        d.save()
+        self.assertEqual(d.mismatched_items, 0)
+        self.assertRaisesRegex(frappe.ValidationError, "chưa đếm", d.submit)

@@ -1631,7 +1631,7 @@ export const FORM_SCHEMAS = {
       ]},
     ],
     items: {
-      field: 'items', label: 'Hàng nhận',
+      field: 'items', label: 'Hàng nhận', noAdd: true,  // UX-V32-15: chỉ nhận đúng các dòng đã gửi
       columns: [
         { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '20%' },
         { name: 'batch_no', label: 'Lô', type: 'Data', readonly: true, width: '18%' },
@@ -1919,7 +1919,7 @@ export const FORM_SCHEMAS = {
         { name: 'purpose', label: 'Mục đích', type: 'Data' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
         { name: 'sc_chem_purpose', label: 'Mục đích dùng hóa chất kiểm soát đặc biệt', type: 'Small Text', dependsOn: 'from_warehouse',
-          hint: 'Bắt buộc khi xuất hóa chất kiểm soát đặc biệt (F37)' },
+          hint: 'Bắt buộc khi xuất hóa chất kiểm soát đặc biệt' },
         { name: 'sc_chem_receiver', label: 'Người nhận hóa chất kiểm soát đặc biệt', type: 'Data', dependsOn: 'from_warehouse' },
       ]},
     ],

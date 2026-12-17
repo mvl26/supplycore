@@ -375,13 +375,14 @@ export const ACTIONS = {
     { method: 'make_stock_entry', scopeWarehouse: 'from_warehouse', label: 'Xuất kho (tạo phiếu chuyển)', icon: 'truck', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' && !d.stock_entry,
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'result' } },
+    // UX-V32-15: chỉ khi đã có phiếu xuất chuyển
     { method: 'get_transfer_slip_data', label: 'Xem phiếu chuyển', icon: 'file', variant: 'secondary',
-      when: (d) => d.docstatus === 1 },
+      when: (d) => d.docstatus === 1 && !!d.stock_entry },
   ],
 
   // === M9 Inventory Count Sheet — UC-27 ===
   'SC Inventory Count Sheet': [
-    { method: 'auto_load_items', label: 'Tự nạp items theo phạm vi', icon: 'clipboard-list', variant: 'primary',
+    { method: 'auto_load_items', label: 'Nạp vật tư theo phạm vi', icon: 'clipboard-list', variant: 'primary',
       when: (d) => d.docstatus === 0 && (d.status === 'Draft' || !d.status) },
     { method: 'start_counting', label: 'Bắt đầu đếm', icon: 'play', variant: 'primary',
       when: (d) => d.docstatus === 0 && d.status === 'Draft' },
@@ -389,9 +390,10 @@ export const ACTIONS = {
       icon: 'printer', variant: 'secondary',
       when: (d) => d.docstatus === 0,
       args: [{ key: 'hide_system_qty', label: 'Ẩn SL hệ thống (0/1)', type: 'number', default: 1 }] },
-    { method: 'make_stock_reconciliation', label: 'Tạo SR đối soát',
+    { method: 'make_stock_reconciliation', label: 'Tạo phiếu điều chỉnh tồn',
       icon: 'settings', variant: 'success',
-      when: (d) => d.docstatus === 1 && d.status === 'Counted' && !d.stock_reconciliation,
+      // UX-V32-11: chỉ khi có chênh lệch
+      when: (d) => d.docstatus === 1 && d.status === 'Counted' && !d.stock_reconciliation && Number(d.mismatched_items || 0) > 0,
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Reconciliation', from: 'result' } },
   ],
 

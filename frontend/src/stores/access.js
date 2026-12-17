@@ -42,13 +42,13 @@ export const useAccessStore = defineStore('access', {
     // UX-V30-01: nhiều nơi gọi cùng lúc (router guard, AppShell) phải chờ CHUNG một lần tải — trước đây lần gọi thứ hai
     // thoát ngay khi lần đầu chưa xong, guard kiểm quyền trên dữ liệu rỗng → 403 giả. Lỗi mạng / máy chủ chậm: thử lại,
     // không đánh dấu "đã tải" với quyền rỗng (trước đây kẹt 403 tới khi tải lại trang).
-    async load(force = false) {
+    async load(force = false, attempts = 4) {
       if (this.loaded && !force) return
       if (_pending) return _pending
       this.loading = true
       _pending = (async () => {
         let lastErr = null
-        for (let attempt = 0; attempt < 4; attempt++) {
+        for (let attempt = 0; attempt < attempts; attempt++) {
           try {
             const data = await call('supplycore.api.access.menu')
             this.user = data.user
@@ -64,7 +64,7 @@ export const useAccessStore = defineStore('access', {
           } catch (e) {
             lastErr = e
             if (e?.status === 401 || e?.status === 403) break  // chưa đăng nhập / hết phiên: không thử lại
-            await new Promise(r => setTimeout(r, 800 * (attempt + 1)))
+            if (attempt + 1 < attempts) await new Promise(r => setTimeout(r, 800 * (attempt + 1)))
           }
         }
         Object.assign(this, EMPTY)

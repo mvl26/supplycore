@@ -156,7 +156,7 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
     <div v-if="doc.docstatus === 0" class="mt-4 text-sm">
       <div v-if="stats.counted === 0"
         class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
-        <Icon name="info" :size="16" /> <strong>Bước 1:</strong> Bấm <em>"Tự nạp items"</em> để load danh sách vật tư trong phạm vi, rồi nhập SL đếm vào bảng dưới.
+        <Icon name="info" :size="16" /> <strong>Bước 1:</strong> Bấm <em>"Nạp vật tư theo phạm vi"</em> để tải danh sách vật tư, rồi nhập SL đếm vào bảng dưới.
       </div>
       <div v-else-if="!isReady"
         class="bg-amber-50 border-l-4 border-amber-400 p-3 rounded">
@@ -170,12 +170,12 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
       </div>
       <div v-else class="bg-green-50 border-l-4 border-green-400 p-3 rounded">
         <template v-if="doc.campaign"><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — quản lý kho bấm <em>"Chốt đếm"</em> trên đợt kiểm kê {{ doc.campaign }}.</template>
-        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Ghi sổ phiếu rồi bấm <em>"Tạo SR đối soát"</em> để tạo phiếu điều chỉnh kho.</template>
+        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Ghi sổ phiếu rồi bấm <em>"Tạo phiếu điều chỉnh tồn"</em> nếu có chênh lệch.</template>
       </div>
     </div>
     <div v-else-if="doc.docstatus === 1 && doc.status === 'Counted' && !doc.stock_reconciliation"
       class="mt-4 bg-green-50 border-l-4 border-green-400 p-3 rounded text-sm">
-      <Icon name="check" :size="16" /> <strong>Phiếu đã submit</strong> — Bấm <em>"Tạo SR đối soát"</em> để điều chỉnh tồn kho theo kết quả đếm.
+      <Icon name="check" :size="16" /> <strong>Phiếu đã ghi sổ</strong> — có chênh lệch thì bấm <em>"Tạo phiếu điều chỉnh tồn"</em> để điều chỉnh tồn kho theo kết quả đếm.
     </div>
     <div v-else-if="doc.stock_reconciliation"
       class="mt-4 bg-blue-50 border-l-4 border-blue-400 p-3 rounded text-sm">

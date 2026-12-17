@@ -7,9 +7,13 @@ import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import { fmtDateTime } from '../utils'
+import { useAccessStore } from '../stores/access'
 
 const router = useRouter()
 const toast = useToastStore()
+// UX-V32-08: nút Bù tủ chỉ cho vai trò lập được phiếu bù
+const _acc = useAccessStore()
+const canReplenish = computed(() => !_acc.doctypes?.['SC Cabinet Replenishment'] || _acc.canDoctype('SC Cabinet Replenishment', 'create'))
 const cabs = ref([])
 const loading = ref(true)
 const q = ref('')
@@ -81,7 +85,7 @@ onMounted(load)
           <button v-for="o in c.open" :key="o.name" class="sc-btn-secondary text-xs" @click="router.push(`/doc/SC Cabinet Replenishment/${o.name}`)">
             {{ o.name }} · {{ o.status }}
           </button>
-          <button v-if="c.par_level" class="sc-btn-primary text-sm" @click="replenish(c)"><Icon name="plus" :size="14" /> Bù tủ</button>
+          <button v-if="c.par_level && canReplenish" class="sc-btn-primary text-sm" @click="replenish(c)"><Icon name="plus" :size="14" /> Bù tủ</button>
         </div>
       </div>
       <table v-if="c.lines.length" class="w-full text-sm">
