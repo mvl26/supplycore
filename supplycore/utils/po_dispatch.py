@@ -285,9 +285,16 @@ def send_po(po, resend=False):
     return token
 
 
+SEND_ROLES = ("SupplyCore Purchaser", "SupplyCore Manager", "System Manager")
+
+
 def resend(po):
     if po.docstatus != 1 or po.status in CLOSED_PO:
         frappe.throw(_("Đơn hàng đã đóng"))
+    # UX-V26-05: chỉ Mua hàng / Quản lý gửi đơn cho NCC (gửi email ra ngoài)
+    if frappe.session.user != "Administrator" and not set(SEND_ROLES) & set(frappe.get_roles()):
+        frappe.throw(_("Chỉ Nhân viên cung ứng hoặc Trưởng phòng VT / Trưởng khoa Dược được gửi đơn cho NCC"),
+                     frappe.PermissionError)
     send_po(po, resend=True)
     return po.sc_sent_to
 

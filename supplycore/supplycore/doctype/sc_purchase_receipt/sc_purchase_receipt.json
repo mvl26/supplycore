@@ -263,7 +263,7 @@
   {
    "fieldname": "over_receipt_acknowledged",
    "fieldtype": "Check",
-   "label": "Xác nhận over-receipt (Manager)",
+   "label": "Xác nhận nhận vượt số lượng đơn",
    "default": "0",
    "depends_on": "eval:doc.has_over_receipt"
   },
@@ -415,7 +415,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 15:11:52.704882",
+ "modified": "2026-12-17 16:27:58.449043",
  "module": "Supplycore",
  "name": "SC Purchase Receipt",
  "sort_field": "modified",

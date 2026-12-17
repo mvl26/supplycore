@@ -7,6 +7,7 @@ const props = defineProps({
   subtitle: String,
   icon:     String,
   code:     String,
+  sticky:   Boolean,  // UX-V26-03: ghim thanh tiêu đề + nút khi cuộn form dài
 })
 // U-04: không hiện mã kỹ thuật (SC PURCHASE ORDER, SCR-13, UC-26, M10…) — chỉ nhãn tiếng Việt
 // U-07: tiêu đề xuống dòng theo từ nhưng không cắt ngang số chứng từ (SC-PR-2026-01363)
@@ -16,7 +17,8 @@ const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code))
 </script>
 
 <template>
-  <div class="sc-rise flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-3 sm:gap-4 mb-6 pb-5 border-b border-sc-border">
+  <div class="sc-rise flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-3 sm:gap-4 mb-6 pb-5 border-b border-sc-border"
+    :class="{ 'sc-head-sticky': sticky }">
     <!-- UX-T03: tiêu đề giữ tối thiểu ~22rem; không đủ chỗ thì nhóm nút xuống dòng thay vì bóp tiêu đề -->
     <div class="flex items-start gap-3 sm:gap-4 flex-1 min-w-0 sm:min-w-[22rem]">
       <div v-if="icon"
@@ -41,3 +43,8 @@ const shownCode = computed(() => (props.code && /[^\x00-\x7F]/.test(props.code))
     </div>
   </div>
 </template>
+
+<style scoped>
+.sc-head-sticky { position: sticky; top: 52px; z-index: 20; background: rgb(var(--c-bg, 255 255 255)); padding-top: 10px; }
+@media print { .sc-head-sticky { position: static; } }
+</style>

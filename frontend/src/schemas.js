@@ -1138,6 +1138,9 @@ export const FORM_SCHEMAS = {
         { name: 'is_return', label: 'Phiếu trả NCC', type: 'Check' },
         { name: 'return_reason', label: 'Lý do trả', type: 'Small Text', dependOn: 'is_return' },
         { name: 'qc_required', label: 'Cần KCS', type: 'Check', default: 1 },
+        // UX-V26-04: ô được nhắc trong thông báo nhận vượt
+        { name: 'over_receipt_acknowledged', label: 'Xác nhận nhận vượt số lượng đơn', type: 'Check', dependsOn: 'eval:doc.has_over_receipt',
+          hint: 'Chỉ Trưởng phòng VT / Trưởng khoa Dược' },
       ]},
       { title: 'Tài liệu đính kèm', fields: [
         { name: 'attachments', label: 'Tệp đính kèm (1 hoặc nhiều)', type: 'AttachMultiple',
@@ -1152,10 +1155,11 @@ export const FORM_SCHEMAS = {
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
         { name: 'qty', label: 'SL nhận', returnLabel: 'SL trả', type: 'Float', required: true, width: '12%' },
-        { name: 'rate', label: 'Đơn giá', type: 'Currency', width: '15%' },
+        // UX-V26-01: phiếu theo đơn mua — đơn giá lấy từ đơn, không sửa
+        { name: 'rate', label: 'Đơn giá', type: 'Currency', width: '15%', readonly: (r, d) => !!d?.purchase_order && !d?.is_return },
         { name: 'warehouse', label: 'Kho', returnLabel: 'Kho xuất', type: 'Link', linkTo: 'SC Warehouse', width: '15%', filters: { sc_is_usable: 1, is_group: 0 } },
         { name: 'supplier_batch_no', label: 'Số lô NCC', type: 'Data', width: '13%' },
-        { name: 'expiry_date', label: 'Hạn dùng', type: 'Date', width: '15%' },
+        { name: 'expiry_date', label: 'Hạn dùng *', type: 'Date', width: '15%' },  // UX-V26-05
       ],
     },
   },
@@ -1718,13 +1722,13 @@ export const FORM_SCHEMAS = {
       field: 'items', label: 'Kết quả theo dòng', noAdd: true,
       // UX-T04: lưới 7 cột chính; các ô kiểm và lý do nằm trong phần chi tiết dòng (▸) — trước đây 14 cột phải cuộn ngang.
       // Tự mở chi tiết khi dòng cần lý do (Không đạt / Có điều kiện) hoặc hạn dùng chưa đủ.
-      detailOpen: (r) => ['Không đạt', 'Đạt có điều kiện'].includes(r.result) || (r.item && !r.check_expiry_min),
+      detailOpen: (r) => ['Không đạt', 'Đạt có điều kiện'].includes(r.result) || (r.item && !r.check_expiry_min) || Number(r.qty_rejected) > 0,  // UX-V26-05
       columns: [
         { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '20%' },
         { name: 'batch_no', label: 'Lô', type: 'Data', readonly: true, width: '15%' },
         { name: 'expiry_date', label: 'Hạn dùng', type: 'Date', readonly: true, width: '12%' },
         { name: 'qty_received', label: 'SL nhận', type: 'Float', readonly: true, width: '10%' },
-        { name: 'qty_accepted', label: 'SL đạt', type: 'Float', width: '10%' },
+        { name: 'qty_accepted', label: 'SL đạt', type: 'Float', width: '10%', hint: 'Không đạt tự tính khi lưu' },
         { name: 'qty_rejected', label: 'Không đạt', type: 'Float', width: '10%' },
         { name: 'result', label: 'Kết quả', type: 'Select', options: ['', 'Đạt', 'Đạt có điều kiện', 'Không đạt'], width: '15%' },
         { name: 'check_packaging', label: 'Bao bì nguyên vẹn', type: 'Check', detail: true },

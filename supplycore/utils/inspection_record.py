@@ -87,6 +87,7 @@ def sync_items(doc):
             doc.append("items", {"purchase_receipt": pr.name, "receipt_item": r.name, "item": r.item, "batch_no": r.batch_no,
                                  "expiry_date": r.expiry_date, "warehouse": _current_wh(r, pr),
                                  "uom": frappe.db.get_value("SC Item", r.item, "uom"), "qty_received": stock_qty(r),
+                                 "qty_accepted": stock_qty(r),  # UX-V26-05: mặc định đạt đủ, sửa phần không đạt
                                  "quality_inspection": qi, "check_packaging": 1, "check_label_vn": 1, "check_quality": 1})
 
 
@@ -190,17 +191,24 @@ def _validate_items(doc):
         i.check_docs = _docs_ok(i.purchase_receipt, i.batch_no)
         if not i.result:
             continue
+        if i.result == FAIL and flt(i.qty_accepted) == flt(i.qty_received) and not flt(i.qty_rejected):
+            i.qty_accepted = 0  # UX-V26-05: SL đạt mặc định = SL nhận; chọn Không đạt cả dòng thì chuyển hết sang không đạt
         if i.result == FAIL and not flt(i.qty_accepted) and not flt(i.qty_rejected):
             i.qty_rejected = i.qty_received
         if i.result in (PASS, COND) and not flt(i.qty_accepted) and not flt(i.qty_rejected):
             i.qty_accepted = i.qty_received
+        # UX-V26-05: nhập SL đạt thì Không đạt tự tính = SL nhận − SL đạt (và ngược lại)
+        if flt(i.qty_accepted) and not flt(i.qty_rejected) and flt(i.qty_accepted) < flt(i.qty_received):
+            i.qty_rejected = flt(i.qty_received) - flt(i.qty_accepted)
+        elif flt(i.qty_rejected) and not flt(i.qty_accepted) and i.result != FAIL and flt(i.qty_rejected) < flt(i.qty_received):
+            i.qty_accepted = flt(i.qty_received) - flt(i.qty_rejected)
         if i.result == FAIL and flt(i.qty_accepted):
             frappe.throw(_("Dòng {0}: Không đạt thì SL đạt = 0").format(i.idx))
         if abs(flt(i.qty_accepted) + flt(i.qty_rejected) - flt(i.qty_received)) > 1e-6:  # E3
             frappe.throw(_("Dòng {0}: SL đạt + không đạt phải bằng SL nhận ({1:g})").format(i.idx, flt(i.qty_received)),
                          title=_("F21-E3"))
         if flt(i.qty_rejected) and not i.reject_reason:
-            frappe.throw(_("Dòng {0}: chọn lý do không đạt").format(i.idx))
+            frappe.throw(_("Dòng {0}: chọn Lý do không đạt (bấm ▸ ở đầu dòng để mở phần chi tiết)").format(i.idx))
         if i.result == PASS and not i.check_expiry_min and flt(i.qty_accepted):  # AC03
             frappe.throw(_("Dòng {0}: hạn dùng còn dưới {1} ngày. Chọn \"Đạt có điều kiện\", ghi lý do và xin Trưởng phòng VT duyệt "
                            "(F21-E4)").format(i.idx, min_days), title=_("Hạn dùng ngắn"))

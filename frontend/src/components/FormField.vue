@@ -122,7 +122,7 @@ function update(v) {
 
 // field.readonly có thể là hàm (dòng) → chỉ đọc theo điều kiện, vd đơn giá khóa khi dòng lấy theo hợp đồng (F17-AC03)
 const isReadonly = () => props.readonly ||
-  (typeof props.field.readonly === 'function' ? !!props.field.readonly(props.context || {}) : !!props.field.readonly)
+  (typeof props.field.readonly === 'function' ? !!props.field.readonly(props.context || {}, props.parentDoc || {}) : !!props.field.readonly)
 const inputClass = props.size === 'sm' ? 'sc-input py-1.5 text-sm' : 'sc-input'
 
 // Currency (VND, precision 0) → hiển thị dấu '.' ngăn hàng nghìn cho dễ đọc.

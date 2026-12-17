@@ -1,6 +1,7 @@
 """UX vòng 22–23. bench --site <site> run-tests --module supplycore.tests.test_ux_v22"""
 
 import frappe
+from frappe.utils import flt
 from frappe.tests.utils import FrappeTestCase
 
 from supplycore.api import frontend
@@ -204,3 +205,37 @@ class TestUxV25(FrappeTestCase):
         opts = [o for sec in (s.get("sections") or []) for f in sec.get("fields", []) for o in (f.get("options") or [])
                 if isinstance(o, dict)]
         self.assertIn("Mã dùng chung", [o["label"] for o in opts])
+
+
+class TestUxV26(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v26_01_receipt_rate_follows_po(self):
+        row = frappe.db.sql("""SELECT i.parent, i.name, i.item, i.rate, i.uom FROM `tabSC Purchase Order Item` i
+            JOIN `tabSC Purchase Order` p ON p.name = i.parent WHERE p.docstatus = 1 AND i.rate > 0 LIMIT 1""", as_dict=True)
+        if not row:
+            self.skipTest("Không có đơn mua")
+        r = row[0]
+        pr = frappe.new_doc("SC Purchase Receipt")
+        pr.purchase_order = r.parent
+        pr.append("items", {"item": r.item, "uom": r.uom, "qty": 1, "rate": flt(r.rate) + 61000, "po_item_ref": r.name})
+        pr._lock_po_rates()
+        self.assertEqual(flt(pr.items[0].rate), flt(r.rate))
+
+    def test_v26_04_over_receipt_message(self):
+        pr = frappe.new_doc("SC Purchase Receipt")
+        pr.has_over_receipt = 1
+        pr.append("items", {"item": "X", "qty": 6, "po_qty": 5, "over_received_qty": 1})
+        self.assertRaisesRegex(frappe.ValidationError, "Xác nhận nhận vượt số lượng đơn", pr.before_submit)
+
+    def test_v26_05_storekeeper_cannot_send_po(self):
+        from supplycore.utils import po_dispatch
+
+        po = frappe.get_all("SC Purchase Order", filters={"docstatus": 1, "status": ["in", ["Approved", "Sent to Supplier"]]},
+                            pluck="name", limit=1)
+        if not po:
+            self.skipTest("Không có đơn đã duyệt")
+        frappe.set_user("test.storekeeper@sc.local")
+        self.assertRaises(frappe.PermissionError, po_dispatch.resend, frappe.get_doc("SC Purchase Order", po[0]))

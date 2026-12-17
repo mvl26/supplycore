@@ -782,7 +782,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     {{ loadError || 'Không tìm thấy chứng từ này.' }}
   </div>
   <div v-else>
-    <PageHeader
+    <PageHeader sticky
       :title="isNew ? `Tạo ${docLabel}` : `${docLabel} ${doc.name || ''}`"
       :icon="cfg.icon" :code="cfg.moduleLabel || MODULES.find(m => m.id === cfg.module)?.name || ''"
       :subtitle="isNew ? 'Bản ghi mới — điền form và lưu' :

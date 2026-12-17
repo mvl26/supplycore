@@ -264,9 +264,9 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled' },
     // F19: gửi lại (token mới — link cũ vô hiệu), MH nhập phản hồi thay NCC, đóng phần NCC không giao
     // UX-V23-05: đơn chưa gửi lần nào thì là "Gửi", đã gửi mới là "Gửi lại"
-    { method: 'resend_to_supplier', label: 'Gửi đơn cho NCC', icon: 'send', variant: 'primary',
+    { method: 'resend_to_supplier', label: 'Gửi đơn cho NCC', icon: 'send', roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'], variant: 'primary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && !d.sent_to_supplier_at },
-    { method: 'resend_to_supplier', label: 'Gửi lại đơn cho NCC', icon: 'send', variant: 'secondary',
+    { method: 'resend_to_supplier', label: 'Gửi lại đơn cho NCC', icon: 'send', roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'], variant: 'secondary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && !!d.sent_to_supplier_at },
     { method: 'record_supplier_ack', label: 'Ghi nhận NCC xác nhận đủ (thay NCC)', icon: 'check', variant: 'secondary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && (d.sc_supplier_ack || 'Chưa phản hồi') === 'Chưa phản hồi',

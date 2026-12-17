@@ -29,12 +29,53 @@ class SCPurchaseReceipt(Document):
         from supplycore.utils.validators import validate_supplier, validate_warehouse
         validate_supplier(self.supplier)
         validate_warehouse(self.to_warehouse, label=_("Kho đích"))
+        self._lock_po_rates()
         self._compute_totals()
         self._validate_expiry()
         self._compute_over_receipt()
+        self._check_over_receipt_ack()
         self._warn_no_po()
         if self.docstatus == 0 and not self.qc_status:
             self.qc_status = "Pending"
+
+    def _check_over_receipt_ack(self):
+        """UX-V26-04: chỉ Trưởng phòng VT / Trưởng khoa Dược (Quản lý) xác nhận nhận vượt."""
+        if not self.over_receipt_acknowledged or not getattr(frappe.local, "request", None):
+            return
+        before = self.get_doc_before_save()
+        if before and before.over_receipt_acknowledged:
+            return
+        if not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())):
+            frappe.throw(_("Chỉ Trưởng phòng VT / Trưởng khoa Dược được xác nhận nhận vượt số lượng đơn"),
+                         frappe.PermissionError)
+
+    def _lock_po_rates(self):
+        """UX-V26-01 (F17-BR02): đơn giá phiếu nhập theo đơn mua (giá hợp đồng / báo giá đã duyệt) — thủ kho không sửa giá.
+        Dòng gắn dòng đơn (po_item_ref) lấy đúng dòng đó; không có thì lấy dòng cùng vật tư của đơn tham chiếu."""
+        if self.is_return or self.docstatus != 0 or not self.purchase_order:
+            return
+        po_rows = frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
+                                 fields=["name", "item", "rate", "uom"])
+        by_name = {r.name: r for r in po_rows}
+        by_item = {}
+        for r in po_rows:
+            by_item.setdefault(r.item, r)
+        fixed = []
+        for r in self.items:
+            src = by_name.get(r.get("po_item_ref")) or by_item.get(r.item)
+            if not src:
+                continue
+            if src.uom and r.uom and src.uom != r.uom:
+                continue  # khác đơn vị: để quy đổi xử lý, không ghi đè
+            if flt(r.rate) != flt(src.rate):
+                if flt(r.rate):
+                    fixed.append(_("dòng {0}: {1} → {2}").format(r.idx, frappe.format(r.rate, {"fieldtype": "Currency"}),
+                                                                  frappe.format(src.rate, {"fieldtype": "Currency"})))
+                r.rate = flt(src.rate)
+        if fixed and getattr(frappe.local, "request", None):
+            frappe.msgprint(_("Đơn giá phiếu nhập lấy theo đơn mua {0}, không sửa trên phiếu nhập ({1}). "
+                              "Giá khác đơn mua xử lý ở hóa đơn / đối chiếu ba chiều.").format(self.purchase_order, "; ".join(fixed)),
+                            title=_("Đơn giá theo đơn mua"), indicator="orange", alert=True)
 
     def _warn_no_po(self):
         """QAv3-BUG-M3-11: cảnh báo (không block) khi tạo PR không có PO.
@@ -57,10 +98,12 @@ class SCPurchaseReceipt(Document):
 
     def before_submit(self):
         if self.has_over_receipt and not self.over_receipt_acknowledged:
-            frappe.throw(_(
-                "SC-E-OVER-RECEIPT: Một số item nhận vượt SL PO. "
-                "Tick 'Xác nhận over-receipt' (cần Manager) để tiếp tục."
-            ))
+            # UX-V26-04: nêu dòng vượt và đúng tên ô cần tích
+            rows = "; ".join(_("dòng {0}: nhận {1}, đơn {2}").format(r.idx, flt(r.qty), flt(r.po_qty))
+                             for r in self.items if flt(r.over_received_qty) > 0)
+            frappe.throw(_("Nhận vượt số lượng đơn mua ({0}). Trưởng phòng VT / Trưởng khoa Dược tích ô "
+                           "\"Xác nhận nhận vượt số lượng đơn\" rồi ghi nhập kho, hoặc sửa SL nhận về đúng đơn.").format(rows),
+                         title=_("Nhận vượt đơn mua"))
         if not self.purchase_order and not self.is_return:
             if not (self.no_po_reason and str(self.no_po_reason).strip()):
                 frappe.throw(_(
@@ -154,7 +197,7 @@ class SCPurchaseReceipt(Document):
         self.has_over_receipt = 1 if has_any else 0
         if has_any and self.docstatus == 0:
             frappe.msgprint(
-                _("⚠ Một số item nhận vượt SL PO — cần Manager xác nhận trước khi submit"),
+                _("Có dòng nhận vượt số lượng đơn mua — cần Trưởng phòng VT / Trưởng khoa Dược xác nhận trước khi ghi nhập kho"),
                 indicator="orange", alert=True,
             )
 
@@ -354,10 +397,10 @@ class SCPurchaseReceipt(Document):
             if r.expiry_date:
                 days = date_diff(r.expiry_date, today())
                 if days < 0:
-                    frappe.throw(_("Row {0}: hạn dùng đã qua ({1})").format(r.idx, r.expiry_date),
+                    frappe.throw(_("Dòng {0}: hạn dùng đã qua ({1})").format(r.idx, r.expiry_date),
                                  title="SC-E003 EXPIRY_TOO_CLOSE")
                 if days < min_shelf:
-                    frappe.msgprint(_("Row {0}: hạn dùng còn {1} ngày (< {2}). Cần xác nhận.")
+                    frappe.msgprint(_("Dòng {0}: hạn dùng còn {1} ngày (dưới {2}). Cần xác nhận.")
                                      .format(r.idx, days, min_shelf), indicator="orange", alert=True)
 
     @frappe.whitelist()
