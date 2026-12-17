@@ -123,6 +123,19 @@ function fmtMoneyShort(v) {
 const pct = (v) => fmtPct(v)
 
 const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s.by))
+
+const fcFiles = computed(() => {
+  const out = []
+  const d = props.doc || {}
+  if (d.attachment) out.push({ url: d.attachment, name: decodeURIComponent(String(d.attachment).split('/').pop()) })
+  try {
+    for (const x of JSON.parse(d.attachments || '[]') || []) {
+      const url = typeof x === 'string' ? x : x?.url
+      if (url) out.push({ url, name: x?.name || decodeURIComponent(url.split('/').pop()) })
+    }
+  } catch (e) {}
+  return out
+})
 </script>
 
 <template>
@@ -313,11 +326,12 @@ const hasApprovalData = computed(() => approvalSteps.value.some(s => s.done || s
           <div class="flex gap-3">
             <dt class="w-32 text-sc-text-muted flex-shrink-0">Tệp đính kèm</dt>
             <dd>
-              <a v-if="doc.attachment" :href="doc.attachment" target="_blank"
-                class="inline-flex items-center gap-1.5 text-sc-royal hover:text-sc-navy hover:underline">
-                <Icon name="paperclip" :size="14" /> Mở PDF
+              <!-- UX-V43-03: tệp đơn (attachment) và danh sách tệp (attachments — bản scan hợp đồng) -->
+              <a v-for="(fl, k) in fcFiles" :key="k" :href="fl.url" target="_blank" rel="noopener"
+                class="flex items-center gap-1.5 text-sc-royal hover:text-sc-navy hover:underline">
+                <Icon name="paperclip" :size="14" /> {{ fl.name }}
               </a>
-              <span v-else class="text-sc-text-muted">—</span>
+              <span v-if="!fcFiles.length" class="text-sc-text-muted">—</span>
             </dd>
           </div>
           <div class="flex gap-3">

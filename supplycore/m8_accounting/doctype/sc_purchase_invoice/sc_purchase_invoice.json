@@ -475,11 +475,35 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "SupplyCore Accountant",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Chief Accountant",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Manager",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-18 01:22:08.244905",
  "module": "M8 Accounting",
  "name": "SC Purchase Invoice",
  "search_fields": "supplier,supplier_invoice_no,purchase_order",

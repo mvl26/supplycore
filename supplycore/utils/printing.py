@@ -56,7 +56,16 @@ def number_in_words_vi(n) -> str:
 
 def money_in_words_vi(amount, currency="đồng") -> str:
     """F04-BR01: 1234567 → 'Một triệu hai trăm ba mươi tư nghìn năm trăm sáu mươi bảy đồng'."""
-    s = f"{number_in_words_vi(amount)} {currency}".strip()
+    v = flt(amount)
+    whole = int(abs(v) + 1e-9) * (1 if v >= 0 else -1)
+    frac = round(abs(v) - abs(whole), 2)
+    words = number_in_words_vi(whole)
+    if frac >= 0.005:  # UX-V43-05: 37,5 → "Ba mươi bảy phẩy năm đồng" (khớp số in trên phiếu)
+        digits = f"{frac:.2f}"[2:].rstrip("0")
+        names = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
+        words = f"{words} phẩy " + (number_in_words_vi(int(digits)) if len(digits) == 2 and digits[0] != "0"
+                                    else " ".join(names[int(c)] for c in digits))
+    s = f"{words} {currency}".strip()
     return s[:1].upper() + s[1:]
 
 

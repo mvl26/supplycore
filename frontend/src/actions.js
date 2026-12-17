@@ -141,7 +141,8 @@ export const ACTIONS = {
       navigateOnSuccess: { type: 'doc', dt: 'SC Tender Package', from: 'result' } },
     { method: 'set_decision', label: 'Nhập quyết định phê duyệt', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 1,
       args: [{ key: 'decision_no', label: 'Số quyết định', type: 'text', required: true },
-             { key: 'decision_date', label: 'Ngày quyết định', type: 'date', required: true }] },
+             { key: 'decision_date', label: 'Ngày quyết định', type: 'date', required: true },
+             { key: 'decision_file', label: 'Bản scan quyết định', type: 'attach' }] },  // UX-V43-04
   ],
   // === F09: đề nghị mã — gửi chuẩn hóa → chuyên viên chuẩn hóa → hội đồng quyết định ===
   'SC Item Request': [

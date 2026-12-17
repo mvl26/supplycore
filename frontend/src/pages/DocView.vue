@@ -429,6 +429,8 @@ function lockedForReviewer(d) {
   if (doctype.value === 'SC Receiving Inspection Record' && d.status === 'Chờ xác nhận hội đồng') return true
   // UX-V31-03: gói thầu đã qua bước Dự kiến — căn cứ chấm thầu khóa, không xóa (tiến độ cập nhật bằng các nút hành động)
   if (doctype.value === 'SC Tender Package' && d.status && d.status !== 'Dự kiến') return true
+  // UX-V43-09: gói thuộc kế hoạch đã hủy — chỉ xem (lập kế hoạch mới / bản sửa đổi để dùng lại)
+  if (doctype.value === 'SC Tender Package' && d.sc_plan_cancelled) return true
   if (!APPROVAL_DOCTYPES.includes(doctype.value)) return false
   if (['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)) return true
   // UX-V28-01: bị từ chối — chỉ người lập sửa / xóa / trình lại
@@ -748,6 +750,17 @@ function fieldTypeOf(key) {
   for (const c of sc.items?.columns || []) if (c.name === key) return c.type
   return null
 }
+function fileLinks(v) {
+  if (!v || typeof v !== 'string') return null
+  if (/^\/(private\/)?files\//.test(v)) return [{ url: v, name: decodeURIComponent(v.split('/').pop()) }]
+  if (v.trim().startsWith('[') && v.includes('/files/')) {
+    try {
+      const a = JSON.parse(v).map(x => typeof x === 'string' ? { url: x } : x).filter(x => x && x.url)
+      return a.length ? a.map(x => ({ url: x.url, name: x.name || decodeURIComponent(x.url.split('/').pop()) })) : null
+    } catch (e) { return null }
+  }
+  return null
+}
 function displayField(value, key, type = null) {
   type = type || fieldTypeOf(key)
   // UX-V35-11: ô đánh dấu (has_… / is_…) không có trong form — hiện Có / Không
@@ -972,7 +985,11 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         Khoa chưa phát sinh sử dụng vật tư trong kỳ tham chiếu ({{ doc.period_type === 'Năm' ? '12 tháng' : '3 tháng' }} gần nhất)
         nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
       </div>
-      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="isNew && !can('create')" @submit="save" @create-new="onCreateNewLink" />
+      <!-- UX-V43-02: vai không có quyền sửa loại chứng từ này — form chỉ đọc, nói rõ ai hoàn thiện -->
+      <div v-if="!isNew && !can('write') && doc?.docstatus === 0" class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">
+        Vai trò của anh/chị chỉ xem {{ docLabel }} này. {{ doctype === 'Framework Contract' ? 'Trưởng phòng VT / Quản lý hợp đồng hoàn thiện số hợp đồng, bản scan, bảo đảm rồi trình duyệt.' : 'Người có quyền sửa sẽ hoàn thiện và trình duyệt.' }}
+      </div>
+      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="(isNew && !can('create')) || (!isNew && !can('write'))" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
         :warehouse="doc.from_warehouse" selectable
@@ -1001,7 +1018,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <div v-for="f in fieldGroups.main.slice(0, 12)" :key="f.key"
               class="grid grid-cols-[140px_1fr] gap-2">
               <dt class="text-sc-text-muted truncate">{{ fieldLabel(f.key) }}</dt>
-              <dd class="text-sc-text font-medium break-all">{{ displayField(f.value, f.key) }}</dd>
+              <dd class="text-sc-text font-medium break-all">
+                <!-- UX-V43-03: tệp đính kèm hiện thành liên kết mở được (người có quyền xem chứng từ) -->
+                <template v-if="fileLinks(f.value)"><a v-for="(fl, k) in fileLinks(f.value)" :key="k" :href="fl.url" target="_blank" rel="noopener"
+                  class="text-sc-royal hover:underline block"><Icon name="paperclip" :size="12" /> {{ fl.name }}</a></template>
+                <template v-else>{{ displayField(f.value, f.key) }}</template>
+              </dd>
             </div>
           </dl>
         </div>
@@ -1011,7 +1033,12 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <div v-for="f in fieldGroups.main.slice(12)" :key="f.key"
               class="grid grid-cols-[140px_1fr] gap-2">
               <dt class="text-sc-text-muted truncate">{{ fieldLabel(f.key) }}</dt>
-              <dd class="text-sc-text font-medium break-all">{{ displayField(f.value, f.key) }}</dd>
+              <dd class="text-sc-text font-medium break-all">
+                <!-- UX-V43-03: tệp đính kèm hiện thành liên kết mở được (người có quyền xem chứng từ) -->
+                <template v-if="fileLinks(f.value)"><a v-for="(fl, k) in fileLinks(f.value)" :key="k" :href="fl.url" target="_blank" rel="noopener"
+                  class="text-sc-royal hover:underline block"><Icon name="paperclip" :size="12" /> {{ fl.name }}</a></template>
+                <template v-else>{{ displayField(f.value, f.key) }}</template>
+              </dd>
             </div>
           </dl>
         </div>

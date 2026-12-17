@@ -141,6 +141,9 @@ def get_doc(doctype, name):
         for r in out.get("items") or []:
             if r.get("item"):
                 r["available_at_source"] = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
+    # UX-V43-09: gói thầu thuộc kế hoạch đã hủy → giao diện khóa sửa
+    if doctype == "SC Tender Package" and out.get("tender_plan"):
+        out["sc_plan_cancelled"] = 1 if frappe.db.get_value("SC Tender Plan", out["tender_plan"], "docstatus") == 2 else 0
     # UX-V36-08: phiếu nhập gốc liệt kê các phiếu trả NCC đã lập từ nó
     if doctype == "SC Purchase Receipt" and not out.get("is_return"):
         out["sc_returns"] = frappe.get_all("SC Purchase Receipt", filters={"return_against": name, "docstatus": ["<", 2]},

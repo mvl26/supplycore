@@ -297,3 +297,18 @@ class TestUxV42(FrappeTestCase):
         d = frappe.new_doc("SC Disposal Request")
         d.append("items", {"photo": "/private/files/x.pdf"})
         self.assertRaises(frappe.ValidationError, check_image_fields, d)
+
+
+class TestUxV43(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v43_05_money_words_decimal(self):
+        from supplycore.utils.printing import money_in_words_vi
+        self.assertEqual(money_in_words_vi(37.5), "Ba mươi bảy phẩy năm đồng")
+
+    def test_v43_06_accountant_deletes_own_pi(self):
+        from supplycore.api.access import menu
+        frappe.set_user(_user_with("SupplyCore Accountant"))
+        self.assertEqual(menu()["doctypes"]["SC Purchase Invoice"]["delete_own"], 1)

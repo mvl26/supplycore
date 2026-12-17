@@ -8,6 +8,7 @@ import { useAccessStore } from '../stores/access'
 import { useAuthStore } from '../stores/auth'
 import Modal from './Modal.vue'
 import FieldInput from './FieldInput.vue'
+import FormField from './FormField.vue'
 import Icon from './Icon.vue'
 import { fmtVND } from '../utils'
 
@@ -213,10 +214,14 @@ const btnClass = {
     <div class="space-y-3">
       <div v-if="selected?.note" class="text-sm text-sc-text bg-amber-50 border border-amber-200 rounded-md p-3 whitespace-pre-line">{{
         typeof selected.note === 'function' ? selected.note(doc || {}) : selected.note }}</div>
-      <FieldInput v-for="f in selected?.args || []" :key="f.key"
-        v-model="args[f.key]"
-        :label="f.label" :type="f.type || 'text'"
-        :options="typeof f.options === 'function' ? f.options(doc || {}) : f.options" :required="f.required" :hint="f.hint" />
+      <template v-for="f in selected?.args || []" :key="f.key">
+        <!-- UX-V43-04: tham số tệp (bản scan) dùng ô đính kèm riêng tư -->
+        <FormField v-if="f.type === 'attach'" :field="{ name: f.key, label: f.label, type: 'Attach', required: f.required }"
+          :model-value="args[f.key]" @update:model-value="v => args[f.key] = v" />
+        <FieldInput v-else v-model="args[f.key]"
+          :label="f.label" :type="f.type || 'text'"
+          :options="typeof f.options === 'function' ? f.options(doc || {}) : f.options" :required="f.required" :hint="f.hint" />
+      </template>
     </div>
     <template #footer>
       <button @click="selected = null" class="sc-btn-secondary text-sm">Hủy</button>

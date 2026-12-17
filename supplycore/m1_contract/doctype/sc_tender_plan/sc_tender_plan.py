@@ -48,7 +48,16 @@ class SCTenderPlan(Document):
         return add_package(self, package_name, selection_method)
 
     @frappe.whitelist()
-    def set_decision(self, decision_no, decision_date=None):
+    def set_decision(self, decision_no, decision_date=None, decision_file=None):
         self.check_permission("write")
-        self.db_set({"decision_no": decision_no, "decision_date": decision_date})
+        vals = {"decision_no": decision_no, "decision_date": decision_date}
+        if decision_file:  # UX-V43-04: bản scan quyết định phê duyệt — riêng tư, gắn vào kế hoạch
+            from supplycore.utils.private_files import make_private
+            url = make_private(decision_file, self, "decision_file") if decision_file.startswith("/files/") else decision_file
+            vals["decision_file"] = url
+            f = frappe.db.get_value("File", {"file_url": url, "attached_to_name": ["is", "not set"]}, "name")
+            if f:
+                frappe.db.set_value("File", f, {"attached_to_doctype": self.doctype, "attached_to_name": self.name,
+                                                "attached_to_field": "decision_file"})
+        self.db_set(vals)
         return decision_no

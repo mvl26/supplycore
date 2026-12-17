@@ -119,8 +119,9 @@ class FrameworkContract(Document):
         if not self.valid_from:
             self.valid_from = self.contract_date
         if not self.valid_to:
-            from frappe.utils import add_years
-            self.valid_to = add_years(getdate(self.contract_date), 1)
+            from frappe.utils import add_days, add_years
+            # UX-V43-07: 12 tháng tính trọn — ký 18/12/2026 hết hạn 17/12/2027 (cùng quy tắc với hợp đồng tạo từ kết quả)
+            self.valid_to = add_days(add_years(getdate(self.contract_date), 1), -1)
 
     def _validate_dates(self):
         if getdate(self.valid_to) <= getdate(self.valid_from):

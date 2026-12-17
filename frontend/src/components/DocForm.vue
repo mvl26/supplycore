@@ -188,6 +188,7 @@ function addYears(ymd, n) {
   if (!y) return ymd
   const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1))
   dt.setUTCFullYear(dt.getUTCFullYear() + n)
+  dt.setUTCDate(dt.getUTCDate() - 1)  // UX-V43-07: trọn 12 tháng — 18/12/2026 → 17/12/2027 (khớp máy chủ)
   return dt.toISOString().slice(0, 10)
 }
 

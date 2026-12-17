@@ -142,19 +142,44 @@ const inputClass = props.size === 'sm' ? 'sc-input py-1.5 text-sm' : 'sc-input'
 
 // Currency (VND, precision 0) → hiển thị dấu '.' ngăn hàng nghìn cho dễ đọc.
 // Nhập = text + inputmode numeric; chỉ giữ chữ số, parse về số nguyên.
+// UX-V43-01: nhận phần lẻ theo kiểu Việt Nam — dấu phẩy là thập phân (tối đa 2 chữ số), dấu chấm ngăn nghìn.
+// Gõ phím "." khi chưa có phần lẻ được hiểu là dấu thập phân; dán "12.5" / "1.234,5" / "12.500" theo quy tắc nhập Excel.
+// Đang gõ: giữ nguyên chuỗi người dùng nhập (vd "12," chưa có phần lẻ) — bảng con vẽ lại không ghi đè
+const currencyTyping = ref(null)
 const currencyDisplay = computed(() => {
+  if (currencyTyping.value !== null) return currencyTyping.value
   const v = props.modelValue
   if (v === '' || v == null) return ''
   const n = Number(v)
   return isNaN(n) ? '' : fmtNumber(n)
 })
+function parseVnMoney(raw, typedDot) {
+  let s = String(raw).replace(/[\s₫đ]/g, '')
+  const neg = s.startsWith('-')
+  if (typedDot && !s.includes(',')) {          // vừa gõ phím "." → coi là dấu thập phân
+    const i = s.lastIndexOf('.'); s = s.slice(0, i).replace(/\./g, '') + ',' + s.slice(i + 1)
+  } else if (!s.includes(',') && /\.\d{1,2}$/.test(s) && !/^-?\d{1,3}(\.\d{3})+$/.test(s) && (s.match(/\./g) || []).length === 1) {
+    s = s.replace('.', ',')                     // dán "12.5" → 12,5
+  }
+  s = s.replace(/[^\d,]/g, '')
+  const [ip, ...rest] = s.split(',')
+  const hasComma = s.includes(',')
+  const dec = rest.join('').slice(0, 2)
+  if (ip === '' && !hasComma) return { n: null, text: '' }
+  const n = Number((ip || '0') + (dec ? '.' + dec : '')) * (neg ? -1 : 1)
+  const text = (neg ? '-' : '') + fmtNumber(Number(ip || '0')) + (hasComma ? ',' + dec : '')
+  return { n, text }
+}
+// Giá trị bị đổi từ nơi khác (tự điền, nạp Excel) khi đang gõ → bỏ chuỗi tạm, hiện theo giá trị mới
+watch(() => props.modelValue, (v) => {
+  if (currencyTyping.value !== null && parseVnMoney(currencyTyping.value, false).n !== (v == null ? null : Number(v))) currencyTyping.value = null
+})
 function onCurrencyInput(e) {
   if (isReadonly()) return
-  const digits = String(e.target.value).replace(/\D/g, '')
-  if (digits === '') { e.target.value = ''; emit('update:modelValue', null); return }
-  const n = Number(digits)
-  // Buộc đồng bộ DOM ngay cả khi n === modelValue (tránh kẹt '00' / ký tự lạ).
-  e.target.value = fmtNumber(n)
+  const { n, text } = parseVnMoney(e.target.value, e.data === '.')
+  // Buộc đồng bộ DOM ngay cả khi n === modelValue (tránh kẹt '00' / ký tự lạ); giữ dấu phẩy đang gõ dở.
+  e.target.value = text
+  currencyTyping.value = text
   emit('update:modelValue', n)
 }
 
@@ -319,10 +344,10 @@ function removeAttachAt(idx) {
       @input="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'bg-gray-50']" />
 
     <!-- Currency (VND) → text + phân tách hàng nghìn '.' cho dễ đọc -->
-    <input v-else-if="field.type === 'Currency'" type="text" inputmode="numeric"
+    <input v-else-if="field.type === 'Currency'" type="text" inputmode="decimal"
       :value="currencyDisplay" :required="field.required" :readonly="isReadonly()"
       placeholder="0"
-      @input="onCurrencyInput" :class="[inputClass, 'text-right font-mono', isReadonly() && 'bg-gray-50']" />
+      @input="onCurrencyInput" @blur="currencyTyping = null" :class="[inputClass, 'text-right font-mono', isReadonly() && 'bg-gray-50']" />
 
     <!-- Number-like: "." ngăn nghìn, không ".0" (U-05); Year/Năm hiện thô -->
     <input v-else-if="field.type === 'Int' && /year|năm/i.test(field.name + ' ' + (field.label || ''))" type="text" inputmode="numeric"

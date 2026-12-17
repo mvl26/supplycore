@@ -372,7 +372,7 @@ function loadIntoGrid() {
     </div>
 
     <div v-if="rows.length === 0" class="border border-dashed border-sc-border rounded-md p-6 text-center text-sm text-sc-text-muted">
-      {{ schema.noAdd ? (schema.emptyText || 'Chưa có dòng — chọn chứng từ nguồn để hệ thống điền sẵn') : 'Chưa có dòng nào — click "+ Thêm dòng" để bắt đầu' }}
+      {{ schema.emptyText || (schema.noAdd ? 'Chưa có dòng — chọn chứng từ nguồn để hệ thống điền sẵn' : 'Chưa có dòng nào — bấm "+ Thêm dòng" để bắt đầu') }}
     </div>
 
     <div v-else class="overflow-x-auto">

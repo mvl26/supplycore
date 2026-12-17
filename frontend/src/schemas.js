@@ -1476,6 +1476,7 @@ export const FORM_SCHEMAS = {
     ],
     tables: [
       { field: 'packages', label: 'Gói thầu (thêm bằng nút "Thêm gói thầu" hoặc mở gói để sửa phần lô)', readonly: true,
+        emptyText: 'Chưa có gói thầu — lưu kế hoạch rồi bấm "Thêm gói thầu" ở khung hành động.',  // UX-V43-08
         columns: [
           { name: 'package', label: 'Gói', type: 'Link', linkTo: 'SC Tender Package', readonly: true, width: '18%' },
           { name: 'package_name', label: 'Tên gói', type: 'Data', readonly: true, width: '32%' },
