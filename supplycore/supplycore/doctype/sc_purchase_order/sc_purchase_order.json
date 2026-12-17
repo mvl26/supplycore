@@ -547,11 +547,27 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Manager",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 22:49:23.334329",
  "module": "Supplycore",
  "name": "SC Purchase Order",
  "sort_field": "modified",

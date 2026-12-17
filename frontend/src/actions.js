@@ -311,8 +311,10 @@ export const ACTIONS = {
 
   // === M2 Material Request — UC-07 ===
   'SC Material Request': [
+    // UX-V38-04: báo trước hệ thống tự chọn NCC / hợp đồng khung; muốn chọn NCC khác dùng "Gộp nhiều đề nghị"
     { method: 'create_purchase_orders', label: 'Tạo Đơn mua (PO)', icon: 'shopping-cart', variant: 'primary',
-      when: (d) => d.docstatus === 1 && d.status === 'Approved' },
+      when: (d) => d.docstatus === 1 && d.status === 'Approved',
+      note: 'Hệ thống tạo đơn mua nháp theo hợp đồng khung còn hiệu lực, giá tốt nhất cho từng vật tư (NCC và giá theo hợp đồng). Muốn tự chọn NCC / nguồn, dùng "Gộp nhiều đề nghị thành PO". Đơn nháp tạo nhầm có thể xóa — đề nghị sẽ về Đã duyệt.' },
     { route: () => '/po-consolidation', label: 'Gộp nhiều đề nghị thành PO', icon: 'layers', variant: 'secondary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },
     { method: 'get_po_suggestion', label: 'Gợi ý PO', icon: 'star', variant: 'secondary',
@@ -342,7 +344,7 @@ export const ACTIONS = {
       apiNameArg: 'pr_name',
       label: 'Tạo Hoá đơn mua (PI)', icon: 'receipt', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.is_return === 0
-        && (!d.qc_required || d.qc_status === 'Accepted'),
+        && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)),  // UX-V38-02
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },
     // UX-V35-01: phiếu trả NCC lập từ phiếu nhập gốc — tự điền vật tư, lô, nơi đang tồn, đơn giá gốc
     { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
@@ -354,7 +356,7 @@ export const ACTIONS = {
     { route: (d) => `/putaway?warehouse=${encodeURIComponent(d.to_warehouse || '')}`,
       label: 'Xếp hàng lên kệ', icon: 'package-plus', variant: 'success',
       when: (d) => d.docstatus === 1 && d.is_return === 0
-        && (!d.qc_required || d.qc_status === 'Accepted') },
+        && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)) },  // UX-V38-02
     { method: 'make_debit_note',     label: 'Lập giấy báo nợ NCC',          icon: 'file-text', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note },
     { method: 'make_credit_note',    label: 'Ghi nhận NCC hoàn tiền',         icon: 'banknote', variant: 'success',
@@ -530,7 +532,7 @@ export const ACTIONS = {
         d.reference_doctype === 'SC Batch' },
     // AP outstanding → tạo phiếu thanh toán
     { method: 'action_create_payment',
-      label: 'Tạo Phiếu thanh toán', icon: 'credit-card', variant: 'primary',
+      label: 'Lập phiếu chi', icon: 'credit-card', variant: 'primary',
       when: (d) => !d.resolved && ['ap_overdue', 'payment_due'].includes(d.alert_type) &&
         d.reference_doctype === 'SC Purchase Invoice',
       navigateOnSuccess: { type: 'doc', dt: 'SC Payment Entry', from: 'pe' } },

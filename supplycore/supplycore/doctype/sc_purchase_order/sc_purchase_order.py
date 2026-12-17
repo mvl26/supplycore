@@ -23,6 +23,8 @@ class SCPurchaseOrder(Document):
     # UX-V10-01: giấy tờ NCC kiểm ngay khi trình duyệt và hiện trong khung Phê duyệt cho người duyệt
     def before_approval_start(self):
         from supplycore.utils.supplier_docs import check_po_before_approval
+        from supplycore.utils.po_source import before_submit_po
+        before_submit_po(self)  # UX-V38-03: dòng thiếu nguồn chặn ngay khi trình, không đợi duyệt xong mới báo
         check_po_before_approval(self)
 
     def approval_warnings(self):

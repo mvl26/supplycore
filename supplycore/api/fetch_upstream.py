@@ -145,6 +145,11 @@ MAPPINGS: dict[tuple[str, str], dict] = {
                 "item": "item",
                 "uom": "uom",
                 "rate": "rate",
+                # UX-V38-08: giống nút "Tạo Hoá đơn mua" — kho, lô, tham chiếu dòng phiếu nhập / đơn mua
+                "warehouse": "warehouse",
+                "batch_no": "batch_no",
+                "name": "pr_item_ref",
+                "po_item_ref": "po_item_ref",
             },
             "qty_logic": lambda r: flt(r.get("qty")),
             "qty_target": "qty",

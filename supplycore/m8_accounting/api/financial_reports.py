@@ -110,6 +110,8 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}
     for r in rows:
         d = r.get("days_overdue") or 0
+        if r.get("is_debit_note"):
+            d = 0  # UX-V38-08: giấy báo nợ là khoản giảm trừ — không có tuổi quá hạn
         amt = flt(r["outstanding_amount"])
         if d <= 0:
             r["bucket"] = "current"; buckets["current"] += amt

@@ -217,9 +217,12 @@ def applicable_steps(rule, amount, doc=None) -> list:
     out = []
     for s in sorted(rule.steps or [], key=lambda x: cint(x.step_no)):
         lo, hi = flt(s.amount_from), flt(s.amount_to)
-        if (amount < lo or (hi and amount >= hi)) and not _forced(s, doc):
+        in_range = not (amount < lo or (hi and amount >= hi))
+        if not in_range and not _forced(s, doc):
             continue
         out.append({"step_no": cint(s.step_no), "role": s.role, "amount_from": lo, "amount_to": hi,
+                    # UX-V38-07: bậc bật vì điều kiện bắt buộc (vd đơn khẩn cấp), không vì số tiền
+                    "forced": 0 if in_range else 1,
                     "use_item_group_scope": cint(s.use_item_group_scope),
                     "require_comment_on_reject": cint(s.require_comment_on_reject),
                     "sla_hours": cint(s.sla_hours) or 24})

@@ -168,7 +168,7 @@ const DOCTYPE_LABEL = {
   'SC Patient': 'Bệnh nhân', 'SC Material Request': 'Yêu cầu mua',
   'SC Purchase Order': 'Đơn mua hàng', 'SC Purchase Receipt': 'Phiếu nhập',
   'SC Quality Inspection': 'Phiếu KCS', 'SC Purchase Invoice': 'Hoá đơn mua',
-  'SC Payment Entry': 'Phiếu thanh toán', 'Procurement Plan': 'Kế hoạch mua sắm',
+  'SC Payment Entry': 'Phiếu chi', 'Procurement Plan': 'Kế hoạch mua sắm',
   'Release Order': 'Lệnh xuất', 'SC GL Account': 'Tài khoản', 'User': 'Người dùng',
   'SC Council': 'Hội đồng', 'SC Approval Rule': 'Quy tắc duyệt', 'SC Approval Delegation': 'Ủy quyền duyệt',
 }

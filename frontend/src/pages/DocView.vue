@@ -866,7 +866,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
           </button>
           <!-- Đã duyệt 3-tier nhưng chưa Submit → cho Submit kích hoạt -->
-          <button v-if="approvalLocked" @click="doSubmit"
+          <button v-if="approvalLocked && can('submit')" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             <template v-if="saving">Đang gửi...</template>
             <template v-else><Icon name="upload" :size="14" /> {{ usesApproval ? submitLabel(doctype) : 'Kích hoạt' }}</template>

@@ -14,7 +14,7 @@
 -->
 <template>
   <MPullRefresh :refreshing="current ? opening : loading" @refresh="onRefresh">
-    <MTopBar title="Tiếp nhận" sub="Phiếu nhận hàng nháp và phiếu trả NCC chờ ghi sổ" />
+    <MTopBar title="Tiếp nhận" sub="Phiếu nhận hàng NCC chờ xác nhận nhập kho" />
 
     <div class="m-page">
 

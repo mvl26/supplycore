@@ -196,7 +196,7 @@ export const PERSONAS = {
       { group: 'Thanh toán' },
       { to: '/m8',                          icon: 'wallet',     label: 'M8 · Kế toán',         requireModule: 'm8' },
       { to: '/list/SC Purchase Invoice',    icon: 'receipt',    label: 'Hóa đơn NCC',          requireDoctype: 'SC Purchase Invoice' },
-      { to: '/list/SC Payment Entry',       icon: 'credit-card', label: 'Phiếu thanh toán',     requireDoctype: 'SC Payment Entry' },
+      { to: '/list/SC Payment Entry',       icon: 'credit-card', label: 'Phiếu chi',     requireDoctype: 'SC Payment Entry' },
       { to: '/list/SC GL Entry',            icon: 'book',       label: 'Bút toán GL',          requireDoctype: 'SC GL Entry' },
       { group: 'Báo cáo' },
       { to: '/financial-reports', icon: 'wallet', label: 'Báo cáo tài chính', requireFeature: 'financial_reports' },
@@ -294,7 +294,7 @@ export const PERSONA_QUICK_ACTIONS = {
   ],
   phong: [
     { to: '/list/SC Purchase Invoice', icon: 'receipt',     label: 'Hóa đơn mới',     variant: 'primary' },
-    { to: '/list/SC Payment Entry',    icon: 'credit-card', label: 'Phiếu thanh toán', variant: 'success' },
+    { to: '/list/SC Payment Entry',    icon: 'credit-card', label: 'Phiếu chi', variant: 'success' },
     { to: '/financial-reports',        icon: 'wallet',      label: 'Báo cáo tài chính', variant: 'ghost' },
   ],
   quynh: [

@@ -538,7 +538,7 @@ export const DT = {
                   'status', 'docstatus', 'approval_status'],
   },
   'SC Payment Entry': {
-    module: 'm8', label: 'Phiếu thanh toán', icon: 'credit-card',
+    module: 'm8', label: 'Phiếu chi', icon: 'credit-card',
     listColumns: [
       { key: 'name', label: 'Mã PE', mono: true },
       { key: 'payment_date', label: 'Ngày', type: 'date' },

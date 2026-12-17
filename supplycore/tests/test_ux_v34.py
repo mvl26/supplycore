@@ -206,3 +206,25 @@ class TestUxV37Return(TestF24Disposal):
         ret.cancel()
         src.reload()
         src.cancel()
+
+
+class TestUxV38(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v38_01_mr_back_to_approved_when_po_links_gone(self):
+        from supplycore.utils import po_dispatch
+        mr = frappe.db.get_value("SC Material Request", {"docstatus": 1, "status": "Approved"}, "name")
+        if not mr:
+            self.skipTest("Không có đề nghị mua đã duyệt")
+        frappe.db.set_value("SC Material Request", mr, "status", "Ordered")
+        po_dispatch._sync_mr_status(mr)
+        self.assertEqual(frappe.db.get_value("SC Material Request", mr, "status"), "Approved")
+
+    def test_v38_07_forced_step_flag(self):
+        rule = frappe.get_all("SC Approval Rule", filters={"document_type": "SC Purchase Order", "enabled": 1}, pluck="name")
+        if not rule:
+            self.skipTest("Không có quy tắc duyệt PO")
+        steps = approval.applicable_steps(frappe.get_doc("SC Approval Rule", rule[0]), 0)
+        self.assertTrue(all("forced" in s for s in steps))

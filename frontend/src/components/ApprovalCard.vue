@@ -52,6 +52,7 @@ function stepState(s) {
   return ''
 }
 const fmtAmount = (s) => {
+  if (s.forced) return 'bắt buộc theo loại đơn (khẩn cấp / ngoài hợp đồng), không theo số tiền'  // UX-V38-07
   if (!s.amount_from && !s.amount_to) return ''
   if (s.amount_from && s.amount_to) return `${fmtVND(s.amount_from)} – dưới ${fmtVND(s.amount_to)}`
   return s.amount_from ? `từ ${fmtVND(s.amount_from)}` : `dưới ${fmtVND(s.amount_to)}`

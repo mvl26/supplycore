@@ -223,12 +223,13 @@ def _sync_mr_status(mr):
     full = all(flt(linked.get(i.name)) >= flt(i.qty) - 1e-9 for i in items)
     if full and status == "Approved":
         frappe.db.set_value("SC Material Request", mr, "status", "Ordered")
-    elif not full and status == "Ordered" and frappe.db.exists("SC PO Request Link", {"material_request": mr}):
+    elif not full and status == "Ordered":
+        # UX-V38-01: đơn mua (nháp) bị xóa / hủy hết liên kết → đề nghị về Đã duyệt để đặt lại
         frappe.db.set_value("SC Material Request", mr, "status", "Approved")
 
 
 def on_po_cancel(doc, method=None):
-    for mr in {l.material_request for l in doc.get("sc_mr_links") or []}:
+    for mr in {l.material_request for l in doc.get("sc_mr_links") or []} | ({doc.material_request} if doc.get("material_request") else set()):
         _sync_mr_status(mr)
     # UX-V10-07: đơn đã hủy → cảnh báo gửi đơn / NCC chưa phản hồi / trễ giao của đơn không còn ý nghĩa
     for a in frappe.get_all("SC Alert", filters={"reference_doctype": "SC Purchase Order", "reference_name": doc.name, "resolved": 0},
@@ -239,7 +240,7 @@ def on_po_cancel(doc, method=None):
 
 
 def on_po_trash(doc, method=None):
-    mrs = {l.material_request for l in doc.get("sc_mr_links") or []}
+    mrs = {l.material_request for l in doc.get("sc_mr_links") or []} | ({doc.material_request} if doc.get("material_request") else set())
     frappe.db.delete("SC PO Request Link", {"parent": doc.name})
     for mr in mrs:
         _sync_mr_status(mr)
