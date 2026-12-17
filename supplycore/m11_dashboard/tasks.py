@@ -24,7 +24,7 @@ def send_daily_kpi():
             <tr><td>Công nợ NCC</td><td>{frappe.format(kpis['ap_outstanding'], {'fieldtype': 'Currency'})}</td></tr>
             <tr><td>PO chờ duyệt/giao</td><td>{kpis['pending_pos']}</td></tr>
             <tr><td>Lô sắp hết hạn (≤30 ngày)</td><td>{kpis['expiring_soon']}</td></tr>
-            <tr><td>Items tồn dưới safety stock</td><td>{kpis['low_stock_items']}</td></tr>
+            <tr><td>Vật tư dưới tồn an toàn</td><td>{kpis['low_stock_items']}</td></tr>
         </table>
         <p>Cảnh báo open: <b>{snapshot['open_alerts_total']}</b>
            ({', '.join(f'{k}={v}' for k, v in snapshot['open_alerts'].items())})</p>
@@ -94,7 +94,7 @@ def _scan_expiring_batch(rule) -> int:
     """, threshold, as_dict=True)
     return _create_alerts_dedup(rule, rows, lambda r:
         f"Batch {r.batch} sắp hết hạn",
-        lambda r: f"Item {r.item} batch {r.batch} còn {r.days_left} ngày (hết hạn {r.expiry_date})",
+        lambda r: f"Vật tư {r.item} lô {r.batch} còn {r.days_left} ngày (hết hạn {frappe.utils.formatdate(r.expiry_date, 'dd/MM/yyyy')})",
         lambda r: ("SC Batch", r.batch))
 
 
@@ -111,7 +111,7 @@ def _scan_contract_expiring(rule) -> int:
     """, threshold, as_dict=True)
     return _create_alerts_dedup(rule, rows, lambda r:
         f"Hợp đồng khung {r.fc} sắp hết hạn",
-        lambda r: f"NCC {r.supplier}, hết hạn {r.valid_to} (còn {r.days_left} ngày)",
+        lambda r: f"NCC {r.supplier}, hết hạn {frappe.utils.formatdate(r.valid_to, 'dd/MM/yyyy')} (còn {r.days_left} ngày)",
         lambda r: ("Framework Contract", r.fc))
 
 
@@ -275,7 +275,7 @@ def auto_resolve_alerts():
                     "resolution_action": "Acknowledged",
                     "resolved_by": "Administrator",
                     "resolved_at": now(),
-                    "remarks": "Auto-resolved: condition không còn áp dụng",
+                    "remarks": "Tự đóng: điều kiện cảnh báo không còn",
                 })
                 resolved_count += 1
         except Exception as e:

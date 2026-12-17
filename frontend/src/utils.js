@@ -102,3 +102,9 @@ export const LINK_NAME_FIELD = {
   'SC Tender Plan': 'plan_name', 'SC Tender Package': 'package_name',  // UX-Q10: chọn kế hoạch thấy tên
   'SC Medical Service': 'service_name',  // UX-V14-09
 }
+
+// UX-V48-09: ngày hôm nay theo giờ máy (toISOString là giờ UTC — trước 7h sáng ở VN ra ngày hôm qua)
+export const todayISO = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

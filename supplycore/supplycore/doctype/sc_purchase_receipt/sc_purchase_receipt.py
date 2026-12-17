@@ -255,6 +255,13 @@ class SCPurchaseReceipt(Document):
             if rets:
                 frappe.throw(_("Phiếu nhập đã có phiếu trả NCC {0} — hủy phiếu trả trước.").format(", ".join(rets)),
                              title=_("Không hủy được"))
+            # UX-V48-07: biên bản kiểm nhập còn hiệu lực đã chuyển hàng khỏi kho chờ → nêu tên, hủy biên bản trước
+            rir = (frappe.db.sql("""SELECT r.name FROM `tabSC Receiving Inspection Record` r
+                JOIN `tabSC Inspection Record Receipt` x ON x.parent = r.name
+                WHERE x.purchase_receipt = %s AND r.docstatus = 1 LIMIT 1""", self.name) or [[None]])[0][0]
+            if rir:
+                frappe.throw(_("Phiếu nhập đã có biên bản kiểm nhập {0} (hàng đã chuyển vào kho sử dụng) — hủy biên bản {0} trước, "
+                               "rồi mới hủy phiếu nhập.").format(rir), title=_("Không hủy được"))
             short = []
             for s in frappe.db.sql("""SELECT item, warehouse, batch, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
                     WHERE voucher_type = 'SC Purchase Receipt' AND voucher_no = %s AND is_cancelled = 0

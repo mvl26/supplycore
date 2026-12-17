@@ -170,7 +170,7 @@
   {
    "fieldname": "snooze_reason",
    "fieldtype": "Small Text",
-   "label": "Lý do snooze",
+   "label": "Lý do tạm ẩn",
    "depends_on": "snooze_until"
   },
   {
@@ -411,7 +411,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-18 03:34:48.387852",
+ "modified": "2026-12-18 04:13:58.830331",
  "module": "M11 Dashboard",
  "name": "SC Alert",
  "title_field": "title",

@@ -216,6 +216,15 @@ def cancel_impact(doctype, name):
     blocked = _cancel_block(doctype, doc)
     if blocked:
         return ["⛔ " + blocked]
+    if doctype == "SC Receiving Inspection Record":
+        # UX-V48-07: báo trước phiếu kho sẽ bị đảo
+        import json as _json
+        for se in _json.loads(doc.get("stock_entries") or "[]"):
+            sd = frappe.db.get_value("SC Stock Entry", se, ["docstatus", "from_warehouse", "to_warehouse"], as_dict=True)
+            if sd and sd.docstatus == 1:
+                q = flt(frappe.db.sql("SELECT COALESCE(SUM(qty), 0) FROM `tabSC Stock Entry Item` WHERE parent = %s", se)[0][0])
+                out.append(_("Đảo phiếu kho {0}: trả {1} từ {2} về {3}").format(se, fmt(q), sd.to_warehouse or "—", sd.from_warehouse or "—"))
+        out.append(_("Lô quay về trạng thái Chờ KCS / khóa; phiếu nhập về Chờ kiểm nhập"))
     if doctype == "SC Purchase Order":
         by_fc = {}
         for r in doc.items:

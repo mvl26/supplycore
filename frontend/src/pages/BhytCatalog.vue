@@ -7,12 +7,12 @@ import { call } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
-import { fmtVND } from '../utils'
+import { fmtVND , todayISO } from '../utils'
 
 const router = useRouter()
 const toast = useToastStore()
 const listType = ref('04')
-const onDate = ref(new Date().toISOString().slice(0, 10))
+const onDate = ref(todayISO())
 const result = ref(null)
 const busy = ref(false)
 

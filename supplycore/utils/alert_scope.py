@@ -49,6 +49,13 @@ def query(user=None):
 def has_permission(doc, ptype=None, user=None):
     user = user or frappe.session.user
     dts = _doctypes(user)
+    # UX-V48-02: cảnh báo không sửa tay — xử lý / tạm ẩn / phân công qua nút (chỉ cần quyền đọc);
+    # cảnh báo đã xử lý thì khóa với mọi người trừ quản trị
+    if ptype in ("write", "delete", "submit", "cancel", "amend"):
+        if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+            return True
+        if doc.get("resolved") or dts is not None:
+            return False
     if dts is None:
         return True
     if doc.get("assigned_to") == user or user in (doc.get("sc_recipients") or ""):

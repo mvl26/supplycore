@@ -41,7 +41,7 @@ function buildFilters() {
 // UX-V46-08: tiêu đề cảnh báo cũ còn chữ tiếng Anh / lặp "HIS HIS"
 function cleanTitle(t) {
   return String(t || '').replace(/^Item (\S+) dưới safety stock(?: @ (.+))?$/, (_m, it, wh) => `Vật tư ${it} dưới tồn an toàn${wh ? ' tại ' + wh : ''}`)
-    .replace(/\bHIS HIS\b/g, 'HIS').replace(/safety stock/gi, 'tồn an toàn')
+    .replace(/\bHIS HIS\b/g, 'HIS').replace(/safety stock/gi, 'tồn an toàn').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1')
 }
 const recipients = (a) => (a.sc_recipients || '').split(',').map(x => x.trim()).filter(Boolean)
 

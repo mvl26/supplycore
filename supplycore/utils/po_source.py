@@ -327,6 +327,12 @@ def validate_comparison(doc):
         if bad:
             frappe.throw(_("Chỉ so sánh báo giá đã duyệt, còn hiệu lực. Bỏ khỏi phiếu: {0}.").format("; ".join(bad)),
                          title=_("Báo giá không hợp lệ"))
+    else:
+        # UX-V48-05: báo ngay khi lưu nháp — báo giá chưa duyệt / hết hiệu lực sẽ chặn lúc gửi
+        bad = [f"{r.supplier_quotation} ({st})" for r in rows for st in [_quote_state(r.supplier_quotation)] if st]
+        if bad:
+            frappe.msgprint(_("Phiếu có báo giá chưa dùng được để so sánh: {0}. Duyệt báo giá hoặc bỏ khỏi phiếu trước khi gửi.").format(
+                "; ".join(bad)), indicator="orange", alert=True)
     # UX-V45-01: báo giá được chọn không phải giá thấp nhất → bắt buộc lý do chọn, có cảnh báo
     valid_rows = [r for r in rows if not _quote_state(r.supplier_quotation)]  # UX-V46-02: mốc giá chỉ từ báo giá hợp lệ
     if sel and valid_rows:

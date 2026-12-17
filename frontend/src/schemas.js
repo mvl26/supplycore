@@ -1194,9 +1194,10 @@ export const FORM_SCHEMAS = {
         { name: 'counted_lines', label: 'Đã đếm', type: 'Int', readonly: true },
         { name: 'total_lines', label: 'Tổng dòng', type: 'Int', readonly: true },
         { name: 'recount_lines', label: 'Dòng chờ đếm lại', type: 'Int', readonly: true },
-        { name: 'diff_lines', label: 'Dòng chênh lệch', type: 'Int', readonly: true },
-        { name: 'surplus_value', label: 'Giá trị thừa', type: 'Currency', readonly: true },
-        { name: 'shortage_value', label: 'Giá trị thiếu', type: 'Currency', readonly: true },
+        // UX-V48-03: chênh lệch chỉ có sau khi chốt đếm — trước đó (nhất là đếm mù) ẩn, khỏi hiểu nhầm "0 chênh lệch"
+        { name: 'diff_lines', label: 'Dòng chênh lệch', type: 'Int', readonly: true, dependsOn: "eval:['Chờ ký biên bản', 'Chờ duyệt xử lý', 'Hoàn tất'].includes(doc.status)" },
+        { name: 'surplus_value', label: 'Giá trị thừa', type: 'Currency', readonly: true, dependsOn: "eval:['Chờ ký biên bản', 'Chờ duyệt xử lý', 'Hoàn tất'].includes(doc.status)" },
+        { name: 'shortage_value', label: 'Giá trị thiếu', type: 'Currency', readonly: true, dependsOn: "eval:['Chờ ký biên bản', 'Chờ duyệt xử lý', 'Hoàn tất'].includes(doc.status)" },
         { name: 'signed_by', label: 'Ký biên bản', type: 'Link', linkTo: 'User', readonly: true },
       ]},
     ],

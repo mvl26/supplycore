@@ -167,7 +167,7 @@ Object.assign(STATUS_LABEL, { Notified: 'Đã thông báo', Recovered: 'Đã thu
 Object.assign(STATUS_LABEL, { Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân', Replenishment: 'Bổ sung',
   'Return to Main': 'Trả về kho chính' })
 
-const DOCTYPE_KEYS = new Set(['document_type', 'reference_doctype', 'ref_doctype', 'voucher_type'])
+const DOCTYPE_KEYS = new Set(['document_type', 'reference_doctype', 'ref_doctype', 'voucher_type', 'action_doctype'])
 export function statusLabel(value, fieldKey) {
   if (value == null || value === '') return ''
   if (DOCTYPE_KEYS.has(fieldKey)) return doctypeLabel(value)   // UX-V8-03
@@ -1009,9 +1009,10 @@ DT['SC Stock Count Campaign'] = {
   listColumns: [
     { key: 'name', label: 'Mã', mono: true }, { key: 'title', label: 'Đợt' }, { key: 'campaign_type', label: 'Loại' },
     { key: 'cutoff_time', label: 'Chốt sổ', type: 'datetime' }, { key: 'counted_lines', label: 'Đã đếm' }, { key: 'total_lines', label: 'Tổng' },
+    { key: 'recount_lines', label: 'Chờ đếm lại' },  // UX-V48-03
     { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
   ],
-  listFields: ['name', 'title', 'campaign_type', 'cutoff_time', 'counted_lines', 'total_lines', 'status', 'docstatus'],
+  listFields: ['name', 'title', 'campaign_type', 'cutoff_time', 'counted_lines', 'total_lines', 'recount_lines', 'status', 'docstatus'],
 }
 Object.assign(STATUS_BADGE, { 'Lập kế hoạch': 'sc-badge-neutral', 'Đang đếm': 'sc-badge-info', 'Đếm lại': 'sc-badge-warning',
   'Chờ ký biên bản': 'sc-badge-warning', 'Chờ duyệt xử lý': 'sc-badge-warning', 'Hoàn tất': 'sc-badge-success' })

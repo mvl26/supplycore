@@ -178,7 +178,7 @@ const tileCardClass = {
         <div :class="['font-mono text-xl font-semibold leading-none', tileAccentClass[t.accent]]">
           {{ fmt(t.value, t.fmt) }}
         </div>
-        <div v-if="t.sublabel" class="text-xs text-sc-text-muted mt-1">{{ t.sublabel }}</div>
+        <div v-if="t.sublabel && t.sublabel !== fmt(t.value, t.fmt)" class="text-xs text-sc-text-muted mt-1">{{ t.sublabel }}</div>
       </div>
     </div>
 

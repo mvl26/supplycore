@@ -122,6 +122,9 @@ def refresh_status(c):
     if c.status in ACTIVE:
         c.status = RECOUNT if c.recount_lines else COUNTING
     c.db_update()
+    for s in c.sheets:  # UX-V48-03: dòng phiếu đếm trong bảng của đợt cũng cập nhật
+        if s.name:
+            s.db_update()
 
 
 # ---------------------------------------------------------------------------

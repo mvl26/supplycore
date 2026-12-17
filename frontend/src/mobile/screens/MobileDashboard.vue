@@ -74,10 +74,10 @@
           :style="{ animationDelay: i * 28 + 'ms' }"
         >
           <div class="m-card__row">
-            <span class="m-card__title">{{ a.title }}</span>
+            <span class="m-card__title">{{ viDates(a.title) }}</span>
             <MBadge :status="a.severity" />
           </div>
-          <p v-if="a.message" class="m-alert-msg">{{ a.message }}</p>
+          <p v-if="a.message" class="m-alert-msg">{{ viDates(a.message) }}</p>
           <div v-if="a.alert_date" class="m-alert-date">{{ fmtDate(a.alert_date) }}</div>
         </li>
       </ul>
@@ -108,6 +108,8 @@ const kpiLoading = ref(false)
 const kpiLoaded = ref(false)
 
 const alerts = ref([])
+// UX-V48-08: ngày trong tiêu đề cảnh báo (yyyy-mm-dd) → dd/mm/yyyy
+const viDates = (t) => String(t || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1')
 const alertsLoading = ref(false)
 const alertsError = ref(false)
 

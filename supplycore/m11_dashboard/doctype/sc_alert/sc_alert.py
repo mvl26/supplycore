@@ -72,7 +72,7 @@ class SCAlert(Document):
     def mark_resolved(self, action: str = "Acknowledged", remarks: str = None):
         """Đánh dấu alert đã xử lý kèm ghi chú hành động."""
         if self.resolved:
-            frappe.throw(_("SC-E-ALERT-RESOLVED: Alert đã được xử lý"))
+            frappe.throw(_("Cảnh báo đã được xử lý"))
         if action not in ("Acknowledged", "Acted Upon", "Dismissed", "Escalated"):
             action = "Acknowledged"
         new_remarks = self.remarks or ""
@@ -95,7 +95,7 @@ class SCAlert(Document):
     def snooze_alert(self, hours, reason: str = None):
         """Tạm ẩn alert X giờ kèm lý do."""
         if self.resolved:
-            frappe.throw(_("SC-E-ALERT-RESOLVED: Không thể snooze alert đã resolved"))
+            frappe.throw(_("Cảnh báo đã xử lý — không tạm ẩn được"))
         try:
             hrs = int(hours)
         except (TypeError, ValueError):
@@ -119,7 +119,7 @@ class SCAlert(Document):
                 "SC-E-ALERT-NO-USER: User {0} không tồn tại"
             ).format(user))
         if self.resolved:
-            frappe.throw(_("SC-E-ALERT-RESOLVED: Alert đã resolved"))
+            frappe.throw(_("Cảnh báo đã được xử lý"))
         self.db_set("assigned_to", user)
         # Tạo Frappe ToDo (built-in assignment)
         try:
@@ -196,7 +196,7 @@ class SCAlert(Document):
         if self.alert_type != "expiring_batch":
             frappe.throw(_("Action chỉ áp dụng cho expiring_batch"))
         if self.resolved:
-            frappe.throw(_("SC-E-ALERT-RESOLVED"))
+            frappe.throw(_("Cảnh báo đã được xử lý"))
         remark = f"Đã đánh dấu ưu tiên cấp phát batch {self.reference_name}"
         if note:
             remark += f": {note}"
@@ -349,7 +349,7 @@ class SCAlert(Document):
         mr.transaction_date = today()
         mr.schedule_date = add_days(today(), 7)
         mr.warehouse = wh
-        mr.remarks = f"Auto từ Alert {self.name}: refill {item.item_name} dưới safety stock"
+        mr.remarks = f"Tự lập từ cảnh báo {self.name}: bổ sung {item.item_name} dưới tồn an toàn"
         mr.append("items", {
             "item": self.reference_name,
             "qty": suggested_qty,

@@ -158,14 +158,24 @@ class SCPurchaseInvoice(Document):
         """, self.purchase_order)[0][0])
 
         tolerance = _get_tolerance_pct()
-        po_var_pct = abs(pi_total - po_total) / po_total * 100 if po_total else 0
-        pr_var_pct = abs(pi_total - pr_total) / pr_total * 100 if pr_total else 0
+        # UX-V48-01: giao / lập hóa đơn từng phần — so hóa đơn với phần đã nhận mà chưa lập hóa đơn
+        # (đơn mua chỉ còn là trần: tổng các hóa đơn không vượt đơn mua)
+        billed_other = flt(frappe.db.sql("""
+            SELECT COALESCE(SUM(subtotal), 0) FROM `tabSC Purchase Invoice`
+            WHERE purchase_order = %s AND docstatus = 1 AND name != %s AND COALESCE(is_debit_note, 0) = 0
+        """, (self.purchase_order, self.name or ""))[0][0])
+        po_base, pr_base = po_total, pr_total
+        if billed_other or (pr_total and pr_total < po_total * (1 - tolerance / 100)):
+            pr_base = max(pr_total - billed_other, 0)
+            po_base = pr_base if pr_total < po_total * (1 - tolerance / 100) else max(po_total - billed_other, 0)
+        po_var_pct = abs(pi_total - po_base) / po_base * 100 if po_base else 0
+        pr_var_pct = abs(pi_total - pr_base) / pr_base * 100 if pr_base else 0
 
-        self.match_variance_amount = round(max(abs(pi_total - po_total),
-                                                 abs(pi_total - pr_total)), 2)
+        self.match_variance_amount = round(max(abs(pi_total - po_base),
+                                                 abs(pi_total - pr_base) if pr_total else 0), 2)
 
         # Hard cap: PI > PO + 5% → throw
-        if pi_total > po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100):
+        if pi_total + billed_other > po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100):
             frappe.throw(
                 _("Tiền hàng hóa đơn {0} vượt đơn mua {1} quá {2}%. {3}")
                 .format(frappe.format(pi_total, {"fieldtype": "Currency"}),
@@ -181,9 +191,9 @@ class SCPurchaseInvoice(Document):
                 _("Đối chiếu ba chiều lệch: hóa đơn {0}, đơn mua {1} (lệch {2}%), phiếu nhập {3} (lệch {4}%). {5} "
                   "Nhập \"Giải trình chênh lệch\" trước khi trình duyệt.").format(
                     frappe.format(pi_total, {"fieldtype": "Currency"}),
-                    frappe.format(po_total, {"fieldtype": "Currency"}),
+                    frappe.format(po_base, {"fieldtype": "Currency"}),
                     round(po_var_pct, 2),
-                    frappe.format(pr_total, {"fieldtype": "Currency"}),
+                    frappe.format(pr_base, {"fieldtype": "Currency"}),
                     round(pr_var_pct, 2), self._line_diffs(),
                 ), indicator="orange", alert=True)
 

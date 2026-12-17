@@ -416,3 +416,35 @@ class TestUxV47(FrappeTestCase):
         from supplycore.utils.po_source import quotation_status
         q = frappe._dict(docstatus=0, valid_till="2020-01-01", approval_status=None, get=lambda k: None)
         self.assertEqual(quotation_status(q), "Hết hạn")
+
+
+class TestUxV48(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def _match(self, po_total, pr_total, billed_other, pi_sub):
+        from unittest.mock import patch
+        import supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice as m
+        pi = frappe.new_doc("SC Purchase Invoice")
+        pi.purchase_order, pi.supplier, pi.subtotal = "PO-X", "SUP-X", pi_sub
+        seq = iter([[[pr_total]], [[billed_other]]])
+        with patch.object(m.frappe.db, "get_value", return_value=frappe._dict(grand_total=po_total, supplier="SUP-X", docstatus=1)), \
+             patch.object(m.frappe.db, "sql", side_effect=lambda *a, **k: next(seq)), \
+             patch.object(m, "_get_tolerance_pct", return_value=2), \
+             patch.object(m.frappe, "msgprint"), patch.object(pi, "_line_diffs", return_value=""):
+            pi._three_way_match()
+        return pi.three_way_match_status
+
+    def test_v48_01_partial_receipt_invoice_matches(self):
+        self.assertEqual(self._match(90000, 30000, 0, 30000), "Match")        # giao 1/3, hóa đơn đúng phần nhận
+        self.assertEqual(self._match(90000, 60000, 30000, 30000), "Match")    # lần 2
+        self.assertEqual(self._match(90000, 30000, 0, 45000), "Mismatch")     # hóa đơn vượt phần nhận
+        self.assertEqual(self._match(90000, 90000, 0, 90000), "Match")        # giao đủ
+
+    def test_v48_02_alert_write_locked(self):
+        from supplycore.utils.alert_scope import has_permission
+        d = frappe._dict(resolved=0, assigned_to=_user_with("SupplyCore Storekeeper"), sc_recipients="", reference_doctype="SC Item")
+        self.assertTrue(has_permission(d, "read", d.assigned_to))
+        self.assertFalse(has_permission(d, "write", d.assigned_to))
+        self.assertTrue(has_permission(frappe._dict(resolved=1), "write", "Administrator"))

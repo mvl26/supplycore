@@ -7,12 +7,12 @@ import { call, getList } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
-import { fmtDate, fmtNumber, fmtVND } from '../utils'
+import { fmtDate, fmtNumber, fmtVND , todayISO } from '../utils'
 
 const toast = useToastStore()
 const tab = ref('movement')
 const TABS = [['card', 'R-01 Thẻ kho'], ['movement', 'R-02 Nhập xuất tồn'], ['dept', 'R-03 Sử dụng theo khoa'], ['expiry', 'R-04 Tồn theo hạn dùng']]
-const today = new Date().toISOString().slice(0, 10)
+const today = todayISO()
 const first = today.slice(0, 8) + '01'
 const f = reactive({ from_date: first, to_date: today, warehouse: '', item: '', batch: '', item_group: '', by_batch: false,
   merge_temp: false, department: '', days: 180 })

@@ -1,3 +1,4 @@
+import { useAuthStore } from '../stores/auth'
 // frontend/src/mobile/mobileRoutes.js
 export const mobileRoutes = [
   {
@@ -11,7 +12,16 @@ export const mobileRoutes = [
     component: () => import('./MobileShell.vue'),
     meta: { mobile: true },
     children: [
-      { path: '', redirect: '/m/lookup' },
+      // UX-V48-09: kế toán / mua sắm / lãnh đạo mở vào Duyệt; vai kho / khoa mở vào Tra cứu
+      { path: '', redirect: () => {
+        try {
+          const roles = (useAuthStore().user?.roles || []).map(r => r.role || r)
+          const office = ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Purchaser', 'SupplyCore Executive']
+          const floor = ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Ward Staff', 'Pharmacy Officer', 'QC Officer']
+          if (roles.some(r => office.includes(r)) && !roles.some(r => floor.includes(r))) return '/m/approve'
+        } catch (e) {}
+        return '/m/lookup'
+      } },
       {
         path: 'lookup',
         name: 'mLookup',

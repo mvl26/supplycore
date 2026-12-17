@@ -30,7 +30,8 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { useAuthStore } from '../stores/auth'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import ScanOverlay from './ui/ScanOverlay.vue'
@@ -46,12 +47,19 @@ const route = useRoute()
 const { online } = useNetwork()
 const toast = useToastStore()
 
-const tabs = [
+const ALL_TABS = [
   { to: '/m/lookup',    icon: 'layers',          label: 'Tra cứu'   },
   { to: '/m/approve',   icon: 'clipboard-check', label: 'Duyệt'     },
   { to: '/m/receiving', icon: 'truck',           label: 'Tiếp nhận', also: ['/m/transfer-in', '/m/temperature'] },
   { to: '/m/dashboard', icon: 'bar-chart',       label: 'Bảng tin'  },
 ]
+// UX-V48-09: tab Tiếp nhận chỉ cho vai nhận hàng (kho, khoa, dược, QC…); kế toán / mua sắm / lãnh đạo không thấy
+const _auth = useAuthStore()
+const RECEIVER_ROLES = ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Ward Staff', 'Pharmacy Officer', 'QC Officer',
+  'SupplyCore Chemical Safety', 'SupplyCore Manager', 'System Manager']
+const myRoles = computed(() => (_auth.user?.roles || []).map(r => r.role || r))
+const isReceiver = computed(() => _auth.user?.name === 'Administrator' || myRoles.value.some(r => RECEIVER_ROLES.includes(r)))
+const tabs = computed(() => ALL_TABS.filter(t => t.to !== '/m/receiving' || isReceiver.value))
 
 // Hết phiên (api.js bắn 'sc:unauth' khi 401) → toast nhẹ rồi về màn đăng nhập.
 async function onUnauth() {

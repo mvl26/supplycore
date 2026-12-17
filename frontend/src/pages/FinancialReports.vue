@@ -9,7 +9,7 @@ import Icon from '../components/Icon.vue'
 import { useToastStore } from '../stores/toast'
 import { useAccessStore } from '../stores/access'
 import { bhytOn } from '../features'
-import { fmtNumber, fmtVNDShort, fmtDate, fmtVND } from '../utils'
+import { fmtNumber, fmtVNDShort, fmtDate, fmtVND , todayISO } from '../utils'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -29,7 +29,7 @@ const TABS = computed(() => ALL_TABS.filter(t => (t.id !== 'bhyt' || bhytOn(_acc
 const active = ref(_access.canFeature('financial_reports') && useRoute().query.tab !== 'bhyt' ? 'inventory' : 'bhyt')
 
 // === Common filters ===
-const today = new Date().toISOString().slice(0, 10)
+const today = todayISO()
 const firstDayMonth = `${today.slice(0, 7)}-01`
 const filters = ref({
   warehouse: '',

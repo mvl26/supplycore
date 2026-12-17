@@ -405,6 +405,8 @@ const statusBadge = computed(() => {
   if (doctype.value === 'SC Stock Count Campaign' && doc.value.status && doc.value.status !== 'Lập kế hoạch'
       && (doc.value.approval_status || 'Nháp') === 'Nháp')
     return { text: doc.value.status, cls: doc.value.status === 'Đã hủy' ? 'sc-badge-critical' : 'sc-badge-info' }
+  // UX-V48-04: báo giá nháp quá hạn hiệu lực
+  if (doctype.value === 'SC Supplier Quotation' && doc.value.status === 'Hết hạn') return { text: 'Hết hạn', cls: 'sc-badge-critical' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
   if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase()}`, cls: 'sc-badge-info' }
@@ -434,6 +436,13 @@ function lockedForReviewer(d) {
   if (doctype.value === 'SC Tender Package' && d.status && d.status !== 'Dự kiến') return true
   // UX-V43-09: gói thuộc kế hoạch đã hủy — chỉ xem (lập kế hoạch mới / bản sửa đổi để dùng lại)
   if (doctype.value === 'SC Tender Package' && d.sc_plan_cancelled) return true
+  // UX-V48-02: cảnh báo không sửa tay — thao tác qua nút; chỉ quản trị sửa được cảnh báo chưa xử lý
+  if (doctype.value === 'SC Alert') {
+    const rs = (auth.user?.roles || []).map(x => x.role || x)
+    if (d.resolved || !(auth.user?.name === 'Administrator' || rs.includes('System Manager'))) return true
+  }
+  // UX-V48-06: đợt / phiếu kiểm kê đã hủy — chỉ xem
+  if (['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype.value) && ['Đã hủy', 'Cancelled'].includes(d.status)) return true
   if (!APPROVAL_DOCTYPES.includes(doctype.value)) return false
   if (['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status)) return true
   // UX-V28-01: bị từ chối — chỉ người lập sửa / xóa / trình lại
@@ -885,7 +894,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <button v-if="can('write') || isNew" @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>  <!-- UX-V44-10 -->
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
-          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
+          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && !(['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype) && ['Đã hủy', 'Cancelled'].includes(doc.status)) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}

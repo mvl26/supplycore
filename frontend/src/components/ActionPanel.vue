@@ -157,6 +157,14 @@ async function runAction(a, argsObj) {
         }, 600)
       }
     }
+    // UX-V48-09: tạo đơn mua từ đề nghị — mở đơn vừa tạo (nhiều đơn: danh sách đơn mua)
+    else if (Array.isArray(result.value?.created_pos) && result.value.created_pos.length) {
+      const pos = result.value.created_pos.map(x => x?.name || x)
+      setTimeout(() => {
+        router.push(pos.length === 1 ? `/doc/SC%20Purchase%20Order/${encodeURIComponent(pos[0])}`
+          : `/list/SC%20Purchase%20Order?f=${encodeURIComponent(JSON.stringify([['name', 'in', pos]]))}&fl=${encodeURIComponent('Đơn mua vừa tạo')}`)
+      }, 600)
+    }
     // Auto-navigate cho các method có URL field trả về
     else if (result.value?.url) {
       const url = result.value.url
