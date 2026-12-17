@@ -390,6 +390,8 @@ function loadIntoGrid() {
                 @update:model-value="v => updateCell(idx, c.name, v)"
                 @selected="(linked) => handleLinkSelected(idx, c, linked)"
                 @create-new="(p) => emit('createNew', { ...(p || {}), field: c, childField: schema.field, rowIdx: idx })" />
+              <!-- UX-V22-03: cảnh báo ngay tại ô (vd vượt số lượng còn lại của hợp đồng) -->
+              <div v-if="c.warnWhen && c.warnWhen(r, parentDoc)" class="text-[11px] leading-tight text-amber-700 mt-0.5">{{ c.warnWhen(r, parentDoc) }}</div>
             </td>
             <td v-if="!readonly" class="px-2 py-1 align-top">
               <button @click="removeRow(idx)" type="button" :aria-label="`Xóa dòng ${idx + 1}`"

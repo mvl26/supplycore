@@ -1,0 +1,135 @@
+"""UX vòng 22–23. bench --site <site> run-tests --module supplycore.tests.test_ux_v22"""
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+
+from supplycore.api import frontend
+from supplycore.tests.test_ux_v20 import _mr_item
+from supplycore.utils import approval as eng
+
+ROLES = ["SupplyCore Accountant", "SupplyCore Auditor", "SupplyCore Chemical Safety", "SupplyCore Chief Accountant",
+         "SupplyCore Council Member", "SupplyCore Executive", "SupplyCore Item Master", "SupplyCore Manager",
+         "SupplyCore Purchaser", "SupplyCore Storekeeper", "SupplyCore Tender Officer", "SupplyCore User",
+         "SupplyCore Ward Staff", "QC Officer", "Warehouse Officer", "Pharmacy Officer", "BHYT Officer", "Department Requester"]
+CORE = {"DocType", "Role", "User"}  # danh mục của Frappe core — không cấp từ app
+
+
+def _std_can(role, dt, ptype):
+    return any(p.get(ptype) or (ptype == "read" and p.get("select"))
+               for p in frappe.get_all("DocPerm", filters={"parent": dt, "permlevel": 0, "role": ["in", [role, "All", "Desk User"]]},
+                                       fields=["read", "select", "create", "write"]))
+
+
+class TestUxV22(FrappeTestCase):
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v23_01_roles_read_required_link_targets(self):
+        """Vai trò được tạo / sửa một chứng từ thì đọc được mọi danh mục mà ô liên kết bắt buộc trỏ tới (quyền chuẩn của app)."""
+        mods = frappe.get_all("Module Def", filters={"app_name": "supplycore"}, pluck="name")
+        dts = frappe.get_all("DocType", filters={"module": ["in", mods], "istable": 0}, pluck="name") + ["Framework Contract"]
+        missing = []
+        for dt in set(dts):
+            meta = frappe.get_meta(dt)
+            links = {f.options for f in meta.fields if f.fieldtype == "Link" and f.reqd}
+            for f in meta.fields:
+                if f.fieldtype == "Table" and f.options:
+                    links |= {c.options for c in frappe.get_meta(f.options).fields if c.fieldtype == "Link" and c.reqd}
+            links -= CORE
+            for r in ROLES:
+                if not (_std_can(r, dt, "create") or _std_can(r, dt, "write")):
+                    continue
+                missing += [f"{r} → {t} ({dt})" for t in links if t and not _std_can(r, t, "read")]
+        self.assertFalse(missing, "\n".join(sorted(missing)[:40]))
+
+    def test_v22_02_fc_search_excludes_terminated_and_filters_item(self):
+        rows = frontend.search_framework_contract("", 50)
+        st = {r.name: frappe.db.get_value("Framework Contract", r.name, ["status", "docstatus"]) for r in rows}
+        self.assertFalse([n for n, (s, d) in st.items() if d == 2 or s == "Terminated"])
+        fc = frappe.get_all("Framework Contract", filters={"docstatus": 1, "status": "Active"}, pluck="name", limit=1)
+        if fc:
+            item = frappe.get_all("FC Item", filters={"parent": fc[0]}, pluck="item_code", limit=1)[0]
+            got = frontend.search_framework_contract("", 50, [["item", "in", [item]]])
+            self.assertIn(fc[0], [r.name for r in got])
+            for r in got:
+                self.assertTrue(frappe.db.exists("FC Item", {"parent": r.name, "item_code": item}))
+
+    def test_v23_04_mr_withdraw_after_submit_creates_amendment(self):
+        mr = frappe.get_doc({"doctype": "SC Material Request", "request_type": "Purchase",
+                             "transaction_date": frappe.utils.today(), "schedule_date": frappe.utils.add_days(frappe.utils.today(), 5),
+                             "items": [{"item": _mr_item()[0], "qty": 5, "estimated_unit_cost": 1000}]}).insert()
+        mr.submit()
+        mr.reload()
+        if mr.approval_status != "Chờ duyệt":
+            self.skipTest("Không có quy tắc duyệt khớp cho yêu cầu mua thử")
+        self.assertTrue(eng.summary(mr)["can_withdraw"])
+        new = eng.withdraw(mr)
+        self.assertEqual(frappe.db.get_value("SC Material Request", mr.name, "docstatus"), 2)
+        d = frappe.get_doc("SC Material Request", new)
+        self.assertEqual((d.docstatus, d.amended_from, d.approval_status), (0, mr.name, "Nháp"))
+
+    def test_v23_04_mr_missing_price_message(self):
+        mr = frappe.get_doc({"doctype": "SC Material Request", "request_type": "Purchase",
+                             "transaction_date": frappe.utils.today(), "schedule_date": frappe.utils.add_days(frappe.utils.today(), 5),
+                             "items": [{"item": _mr_item()[0], "qty": 5}]}).insert()
+        self.assertRaisesRegex(frappe.ValidationError, "Dòng 1.*Đơn giá ước tính", mr.submit)
+
+    def test_v23_05_amend_cancelled(self):
+        mr = frappe.get_doc({"doctype": "SC Material Request", "request_type": "Purchase",
+                             "transaction_date": frappe.utils.today(), "schedule_date": frappe.utils.add_days(frappe.utils.today(), 5),
+                             "items": [{"item": _mr_item()[0], "qty": 5, "estimated_unit_cost": 1000}]}).insert()
+        mr.submit()
+        mr.reload()
+        mr.flags.in_approval = True
+        mr.cancel()
+        r = frontend.amend_doc("SC Material Request", mr.name)
+        self.assertEqual(frappe.db.get_value("SC Material Request", r["name"], "amended_from"), mr.name)
+        self.assertEqual(frontend.amend_doc("SC Material Request", mr.name)["name"], r["name"])  # không lập trùng
+
+
+class TestUxV23Dispensing(FrappeTestCase):
+    """V23-02/03: phiếu xuất từ yêu cầu cấp phát cập nhật Đã cấp; hủy phiếu xuất trả yêu cầu về Đã duyệt."""
+
+    def setUp(self):
+        frappe.set_user("Administrator")
+
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_issue_and_cancel_sync(self):
+        from supplycore.api.fefo import get_suggested_batches
+        from supplycore.tests.test_ux_v20 import _dr
+
+        # kho + vật tư có tồn theo lô
+        row = frappe.db.sql("""SELECT sle.item, sle.warehouse FROM `tabSC Stock Ledger Entry` sle
+            JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+            WHERE sle.is_cancelled = 0 AND sle.batch IS NOT NULL AND w.sc_is_usable = 1
+            GROUP BY sle.item, sle.warehouse HAVING SUM(sle.qty_change) >= 5 LIMIT 20""", as_dict=True)
+        row = next((r for r in row if get_suggested_batches(r.item, r.warehouse, 2)["fully_satisfied"]), None)
+        if not row:
+            self.skipTest("Không có tồn theo lô để thử")
+        dr = _dr(qty=2)
+        dr.from_warehouse = row.warehouse
+        dr.items[0].item = row.item
+        dr.items[0].uom = frappe.db.get_value("SC Item", row.item, "uom")
+        dr.insert()
+        dr.flags.ignore_approval = True
+        dr.submit()
+        se_name = dr.make_stock_entry()["stock_entry"]
+        self.assertFalse(frappe.db.get_value("SC Dispensing Request", dr.name, "stock_entry"))
+        self.assertEqual(dr.make_stock_entry()["stock_entry"], se_name)  # mở lại phiếu nháp
+        se = frappe.get_doc("SC Stock Entry", se_name)
+        se.submit()
+        d = frappe.get_doc("SC Dispensing Request", dr.name)
+        self.assertEqual((d.status, d.stock_entry, d.items[0].issued_qty), ("Issued", se_name, 2))
+        self.assertTrue(d.items[0].batch)
+        self.assertRaisesRegex(frappe.ValidationError, "Hủy phiếu xuất trước", d.cancel)
+        se.reload()
+        se.cancel()
+        d.reload()
+        self.assertEqual((d.status, d.stock_entry, d.items[0].issued_qty), ("Approved", None, 0))

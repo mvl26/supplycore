@@ -170,7 +170,7 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
       </div>
       <div v-else class="bg-green-50 border-l-4 border-green-400 p-3 rounded">
         <template v-if="doc.campaign"><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — quản lý kho bấm <em>"Chốt đếm"</em> trên đợt kiểm kê {{ doc.campaign }}.</template>
-        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Submit phiếu rồi bấm <em>"Tạo SR đối soát"</em> để tạo phiếu điều chỉnh kho.</template>
+        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Ghi sổ phiếu rồi bấm <em>"Tạo SR đối soát"</em> để tạo phiếu điều chỉnh kho.</template>
       </div>
     </div>
     <div v-else-if="doc.docstatus === 1 && doc.status === 'Counted' && !doc.stock_reconciliation"

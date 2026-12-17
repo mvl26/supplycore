@@ -50,7 +50,7 @@ class SCDispensingRequest(Document):
             if need > avail:
                 short.append(_("{0}: yêu cầu {1}, kho còn {2}").format(label, _n(need), _n(avail)))
         if short:
-            frappe.msgprint(_("Kho {0} không đủ tồn — giảm số lượng hoặc chọn kho khác: {1}").format(
+            frappe.msgprint(_("{0} không đủ tồn — giảm số lượng hoặc chọn kho khác: {1}").format(
                 self.from_warehouse, "; ".join(short)), title=_("Thiếu tồn"), indicator="orange", alert=True)
 
     def before_submit(self):
@@ -77,7 +77,7 @@ class SCDispensingRequest(Document):
             avail = SCStockLedgerEntry.get_available_qty(item, self.from_warehouse)
             if need > avail:
                 frappe.throw(_(
-                    "Không đủ tồn khả dụng cho {0} tại kho {1}: "
+                    "Không đủ tồn khả dụng cho {0} tại {1}: "
                     "cần {2}, còn {3} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa). "
                     "Giảm số lượng hoặc chọn kho khác."
                 ).format(frappe.db.get_value("SC Item", item, "item_name") or item, self.from_warehouse, _n(need), _n(avail)),
@@ -135,6 +135,13 @@ class SCDispensingRequest(Document):
                 frappe.format(quota, {"fieldtype": "Currency"}),
             ))
 
+    def before_cancel(self):
+        # UX-V23-03: hàng đã ra khỏi kho theo phiếu xuất — hủy phiếu xuất trước (yêu cầu tự về Đã duyệt)
+        if self.stock_entry and frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus") == 1:
+            frappe.throw(_("Yêu cầu {0} đã xuất kho theo phiếu {1}. Hủy phiếu xuất trước — yêu cầu sẽ tự về \"Đã duyệt\" "
+                           "để xuất lại; sau đó mới hủy yêu cầu nếu cần.").format(self.name, self.stock_entry),
+                         title=_("Đã xuất kho"))
+
     def on_cancel(self):
         self.db_set("status", "Cancelled")
 
@@ -144,7 +151,11 @@ class SCDispensingRequest(Document):
         if self.docstatus != 1:
             frappe.throw(_("DR phải submit trước"))
         if self.stock_entry:
-            frappe.throw(_("DR đã có Stock Entry: {0}").format(self.stock_entry))
+            frappe.throw(_("Yêu cầu đã có phiếu xuất kho {0}").format(self.stock_entry))
+        # UX-V23-02: phiếu xuất nháp đã lập → mở lại phiếu đó, không lập trùng. Yêu cầu chỉ gắn phiếu khi phiếu được ghi sổ.
+        draft = frappe.db.get_value("SC Stock Entry", {"purpose": f"Dispensing Request {self.name}", "docstatus": 0}, "name")
+        if draft:
+            return {"stock_entry": draft}
 
         # UC-21 ngoại lệ: block khi tồn hệ thống ≠ thực
         check = self.check_stock_match_for_dr()
@@ -185,9 +196,6 @@ class SCDispensingRequest(Document):
                 se.append("items", dict(base, qty=flt(b["suggested_qty"]), batch=b["batch_no"]))
         se.flags.ignore_permissions = True
         se.insert()
-        self.db_set("stock_entry", se.name)
-        self.db_set("status", "Issued")
-        self._notify_department()
         return {"stock_entry": se.name}
 
     @frappe.whitelist()

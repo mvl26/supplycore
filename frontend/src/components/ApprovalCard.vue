@@ -9,6 +9,7 @@ import Modal from './Modal.vue'
 import { fmtVND, fmtDateTime } from '../utils'
 import { askConfirm } from '../stores/confirm'
 import { useApprovalStore } from '../stores/approval'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -18,6 +19,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['changed'])
 const toast = useToastStore()
+const router = useRouter()
 
 const info = ref(null)
 const busy = ref(false)
@@ -70,8 +72,13 @@ async function run(fn, okMsg) {
 }
 const submitForApproval = () => run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
 async function withdraw() {
-  if (!await askConfirm({ title: 'Rút lại để sửa?', message: 'Chứng từ về Nháp; các lượt duyệt đã có không còn hiệu lực, sửa xong phải trình duyệt lại từ bậc 1.', confirmText: 'Rút lại' })) return
-  return run(() => api.withdraw(props.doctype, props.name), 'Đã rút lại — chứng từ về Nháp')
+  const sent = info.value?.post_submit
+  if (!await askConfirm({ title: 'Rút lại để sửa?', message: sent
+      ? 'Bản đã trình được hủy và hệ thống lập bản sửa đổi nháp để sửa; sửa xong trình duyệt lại từ bậc 1.'
+      : 'Chứng từ về Nháp; các lượt duyệt đã có không còn hiệu lực, sửa xong phải trình duyệt lại từ bậc 1.', confirmText: 'Rút lại' })) return
+  await run(() => api.withdraw(props.doctype, props.name), sent ? 'Đã rút lại — mở bản sửa đổi nháp' : 'Đã rút lại — chứng từ về Nháp')
+  // UX-V23-04: chứng từ duyệt sau khi gửi → mở bản sửa đổi nháp
+  if (info.value?.amended_to) router.push(`/doc/${encodeURIComponent(props.doctype)}/${encodeURIComponent(info.value.amended_to)}`)
 }
 function confirmDialog() {
   if (dialog.value === 'return') {
@@ -138,7 +145,7 @@ const lastLogs = computed(() => {
     </ol>
     <p v-else-if="info.status === 'Nháp'" class="muted">Không có quy tắc duyệt áp dụng — chứng từ được duyệt ngay khi trình.</p>
     <p v-if="info.status === 'Nháp' && info.auto_submit && info.steps?.length" class="muted small">
-      Duyệt xong bậc cuối, hệ thống tự Submit.
+      Duyệt xong bậc cuối, hệ thống tự ghi sổ.
     </p>
 
     <div v-if="lastLogs.length" class="log">

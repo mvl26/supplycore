@@ -61,7 +61,7 @@
    "label": "Mô tả"
   }
  ],
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 15:11:18.828408",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Storage Condition",
@@ -189,6 +189,55 @@
    "report": 1,
    "role": "SupplyCore Executive",
    "share": 1
+  },
+  {
+   "role": "SupplyCore Chemical Safety",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Council Member",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Item Master",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Tender Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "BHYT Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Department Requester",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
   }
  ],
  "sort_field": "modified",

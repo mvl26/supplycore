@@ -216,7 +216,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 15:11:18.855699",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Council",
@@ -342,6 +342,13 @@
    "report": 1,
    "role": "Warehouse Officer",
    "share": 1
+  },
+  {
+   "role": "SupplyCore Council Member",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
   }
  ],
  "search_fields": "council_type,decision_no",

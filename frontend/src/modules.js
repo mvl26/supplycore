@@ -469,9 +469,9 @@ export const DT = {
     listFields: ['name', 'request_date', 'from_warehouse', 'to_warehouse', 'status', 'sc_receive_status', 'docstatus'],
   },
   'SC Stock Entry': {
-    module: 'm6', label: 'Phiếu chuyển kho', icon: 'arrow-left-right',
+    module: 'm6', label: 'Phiếu kho', icon: 'arrow-left-right',  // UX-V23-05: gồm xuất, nhập, chuyển kho
     listColumns: [
-      { key: 'name', label: 'Mã SE', mono: true },
+      { key: 'name', label: 'Số phiếu', mono: true },
       { key: 'posting_date', label: 'Ngày', type: 'date' },
       { key: 'entry_type', label: 'Loại', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'from_warehouse', label: 'Từ' },

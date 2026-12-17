@@ -99,8 +99,43 @@ class SCStockEntry(Document):
         self._post_stock_ledger()
         self._notify_linked_transfer_request("submit")
         self._log_fefo_override_audit()
+        self._sync_dispensing_request("submit")
+
+    def _dispensing_request(self):
+        p = self.get("purpose") or ""
+        name = p[len("Dispensing Request "):].strip() if p.startswith("Dispensing Request ") else None
+        return name if name and frappe.db.exists("SC Dispensing Request", name) else None
+
+    def _sync_dispensing_request(self, event):
+        """UX-V23-02/03: phiếu xuất từ Yêu cầu cấp phát — ghi sổ thì cập nhật Đã cấp, Lô; hủy thì yêu cầu về Đã duyệt
+        để xuất lại."""
+        dr = self._dispensing_request()
+        if not dr:
+            return
+        rows = frappe.get_all("SC DR Item", filters={"parent": dr}, fields=["name", "item", "approved_qty"], order_by="idx")
+        if event == "submit":
+            qty, lots = {}, {}
+            for r in self.items:
+                qty[r.item] = qty.get(r.item, 0) + flt(r.qty)
+                if r.batch:
+                    lots.setdefault(r.item, []).append(r.batch)
+            for row in rows:
+                take = min(flt(row.approved_qty), qty.get(row.item, 0))
+                qty[row.item] = qty.get(row.item, 0) - take
+                b = lots.get(row.item) or []
+                frappe.db.set_value("SC DR Item", row.name, {"issued_qty": take, "batch": b[0] if len(set(b)) == 1 else None},
+                                    update_modified=False)
+            frappe.db.set_value("SC Dispensing Request", dr, {"status": "Issued", "stock_entry": self.name})
+            frappe.get_doc("SC Dispensing Request", dr)._notify_department()
+        else:
+            for row in rows:
+                frappe.db.set_value("SC DR Item", row.name, "issued_qty", 0, update_modified=False)
+            if frappe.db.get_value("SC Dispensing Request", dr, "stock_entry") == self.name:
+                frappe.db.set_value("SC Dispensing Request", dr, {"status": "Approved", "stock_entry": None})
 
     def before_cancel(self):
+        # UX-V23-03: yêu cầu cấp phát trỏ tới phiếu này không chặn hủy — on_cancel trả yêu cầu về Đã duyệt
+        self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Dispensing Request"})
         # UX-R07: báo bằng tiếng Việt TRƯỚC kiểm tra liên kết của Frappe (trước đây nối thêm câu tiếng Anh
         # "Cannot delete or cancel because … is linked with …")
         if self.get("transfer_request"):
@@ -113,6 +148,7 @@ class SCStockEntry(Document):
     def on_cancel(self):
         self._reverse_stock_ledger()
         self._notify_linked_transfer_request("cancel")
+        self._sync_dispensing_request("cancel")
 
     def _notify_linked_transfer_request(self, event: str):
         """Update linked SC Transfer Request status (M6 luân chuyển nội bộ)."""

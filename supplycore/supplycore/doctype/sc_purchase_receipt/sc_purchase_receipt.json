@@ -383,11 +383,39 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "SupplyCore Council Member",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Executive",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Tender Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 15:11:52.704882",
  "module": "Supplycore",
  "name": "SC Purchase Receipt",
  "sort_field": "modified",

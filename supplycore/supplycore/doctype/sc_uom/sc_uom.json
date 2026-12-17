@@ -1,20 +1,178 @@
 {
- "actions": [], "creation": "2026-05-07 00:00:00", "doctype": "DocType", "engine": "InnoDB",
- "autoname": "field:uom_name", "track_changes": 1,
- "field_order": ["uom_name", "abbreviation", "must_be_whole_number", "disabled"],
+ "actions": [],
+ "creation": "2026-05-07 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "autoname": "field:uom_name",
+ "track_changes": 1,
+ "field_order": [
+  "uom_name",
+  "abbreviation",
+  "must_be_whole_number",
+  "disabled"
+ ],
  "fields": [
-  {"fieldname": "uom_name", "fieldtype": "Data", "label": "UOM Name", "reqd": 1, "unique": 1, "in_list_view": 1},
-  {"fieldname": "abbreviation", "fieldtype": "Data", "label": "Viết tắt", "in_list_view": 1},
-  {"fieldname": "must_be_whole_number", "fieldtype": "Check", "label": "Phải là số nguyên", "default": "0"},
-  {"fieldname": "disabled", "fieldtype": "Check", "label": "Disabled", "default": "0"}
+  {
+   "fieldname": "uom_name",
+   "fieldtype": "Data",
+   "label": "UOM Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "abbreviation",
+   "fieldtype": "Data",
+   "label": "Viết tắt",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "must_be_whole_number",
+   "fieldtype": "Check",
+   "label": "Phải là số nguyên",
+   "default": "0"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled",
+   "default": "0"
+  }
  ],
  "permissions": [
-  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1},
-  {"role": "SupplyCore Manager", "read": 1, "write": 1, "create": 1},
-  {"role": "SupplyCore Storekeeper", "read": 1},
-  {"role": "Warehouse Officer", "read": 1}
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "SupplyCore Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "SupplyCore Storekeeper",
+   "read": 1
+  },
+  {
+   "role": "Warehouse Officer",
+   "read": 1
+  },
+  {
+   "role": "SupplyCore Accountant",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Auditor",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Chemical Safety",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Chief Accountant",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Council Member",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Executive",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Item Master",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Tender Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore User",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "QC Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Pharmacy Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "BHYT Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Department Requester",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  }
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-05-07 00:00:00",
- "module": "Supplycore", "name": "SC UOM", "title_field": "uom_name",
- "sort_field": "modified", "sort_order": "DESC"
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "modified": "2026-12-17 15:11:18.743738",
+ "module": "Supplycore",
+ "name": "SC UOM",
+ "title_field": "uom_name",
+ "sort_field": "modified",
+ "sort_order": "DESC"
 }

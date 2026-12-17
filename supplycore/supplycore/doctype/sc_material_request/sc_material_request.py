@@ -30,6 +30,11 @@ class SCMaterialRequest(Document):
             if getdate(self.schedule_date) < getdate(self.transaction_date):
                 frappe.throw(_("SC-E-DATE: Ngày cần phải ≥ ngày yêu cầu"))
         self._sync_line_dates()
+        if self.request_type in ("Purchase", "Urgent") and getattr(frappe.local, "request", None):
+            gaps = self._price_gaps()
+            if gaps:
+                frappe.msgprint(_("Trước khi trình duyệt cần bổ sung: {0}").format("; ".join(gaps)),
+                                title=_("Thiếu đơn giá ước tính"), indicator="orange", alert=True)
 
         if self.request_type in ("Purchase", "Urgent"):
             self._validate_suppliers()
@@ -57,13 +62,16 @@ class SCMaterialRequest(Document):
         chấp nhận duyệt MR 'không có cơ sở giá'. Material Transfer Request
         nội bộ không cần price → exempt.
         """
-        if self.request_type in ("Purchase", "Urgent") and flt(self.total_estimated_cost) <= 0:
-            frappe.throw(_(
-                "SC-E023 ZERO_MR_COST: MR {0} có tổng ước tính = {1}. "
-                "MR loại {2} phải có đơn giá > 0 ở mọi dòng. "
-                "Kiểm tra HĐ khung hoặc nhập 'Đơn giá ước tính' từng dòng."
-            ).format(self.name, self.total_estimated_cost, self.request_type),
-                title="SC-E023 ZERO_MR_COST")
+        if self.request_type in ("Purchase", "Urgent"):
+            gaps = self._price_gaps()
+            if gaps or flt(self.total_estimated_cost) <= 0:
+                frappe.throw(_("Chưa trình được — {0}").format("; ".join(gaps) or _("tổng ước tính bằng 0")),
+                             title=_("Thiếu đơn giá ước tính"))
+
+    def _price_gaps(self):
+        """UX-V23-04: dòng chưa có giá — nêu đúng dòng và cách bổ sung."""
+        return [_("Dòng {0} ({1}): nhập Đơn giá ước tính hoặc chọn hợp đồng khung").format(r.idx, r.item_name or r.item)
+                for r in self.items if flt(r.estimated_unit_cost) <= 0]
 
     def on_submit(self):
         """UC-07: submit → Pending (chờ duyệt). KHÔNG auto-approve."""

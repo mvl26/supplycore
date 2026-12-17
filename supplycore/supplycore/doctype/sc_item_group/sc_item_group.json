@@ -112,11 +112,109 @@
   {
    "role": "SupplyCore Chief Accountant",
    "read": 1
+  },
+  {
+   "role": "SupplyCore Auditor",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Chemical Safety",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Council Member",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Executive",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Item Master",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Tender Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore User",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "QC Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Warehouse Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Pharmacy Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "BHYT Officer",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Department Requester",
+   "read": 1,
+   "select": 1,
+   "report": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 15:11:18.752473",
  "module": "Supplycore",
  "name": "SC Item Group",
  "title_field": "group_name",

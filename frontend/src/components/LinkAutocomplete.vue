@@ -41,6 +41,7 @@ const typing = ref(false)         // user đang gõ để tìm (không phải hi
 const results = ref([])
 // UX-V19-03: bản ghi khớp tên nhưng bị bộ lọc loại (vd NCC đang "Đề nghị") — báo thay vì mời tạo trùng
 const hidden = ref([])
+const denied = ref(false)  // UX-V22-01: máy chủ từ chối đọc danh mục
 const loading = ref(false)
 const inputEl = ref(null)
 const dropdownStyle = ref({})
@@ -135,6 +136,7 @@ async function doSearch(q) {
     if (or_filters.length) args.or_filters = or_filters
     const rows = await getList(props.linkTo, args)
     if (my !== _seq) return        // đã có lần tìm mới hơn → bỏ kết quả cũ
+    denied.value = false
     results.value = rankExact(rows, q)
     hidden.value = []
     if (!rows.length && q && extra.length && props.linkTo === 'SC Supplier') {
@@ -142,7 +144,10 @@ async function doSearch(q) {
       if (my === _seq) hidden.value = h || []
     }
   } catch (e) {
-    if (my === _seq) results.value = []
+    if (my === _seq) {
+      results.value = []
+      denied.value = /403|PermissionError|quyền|not permitted|does not have/i.test(String(e?.message || '') + (e?.status || ''))
+    }
   } finally {
     if (my === _seq) loading.value = false
   }
@@ -268,14 +273,17 @@ const hasName = (r) => {
         class="bg-white border border-sc-border rounded-md shadow-lg max-h-72 overflow-y-auto">
         <div v-if="loading" class="px-3 py-2 text-sm text-sc-text-muted">Đang tìm...</div>
         <template v-else-if="results.length === 0">
-          <div class="px-3 py-2 text-sm text-sc-text-muted">
+          <div v-if="denied" class="px-3 py-2 text-sm text-amber-800 bg-amber-50">
+            Tài khoản chưa được đọc danh mục {{ newLabel(linkTo) }} — báo quản trị hệ thống cấp quyền.
+          </div>
+          <div v-else class="px-3 py-2 text-sm text-sc-text-muted">
             Không có kết quả{{ typing && search ? ` cho "${search}"` : '' }}
           </div>
           <div v-for="h in hidden" :key="h.name" class="px-3 py-2 text-xs text-amber-800 bg-amber-50 border-t border-sc-border">
             Đã có {{ h.supplier_name || h.name }} ({{ h.name }}) — {{ h.disabled ? 'đang ngừng' : `trạng thái "${h.sc_supplier_status || 'chưa duyệt'}"` }}, chưa chọn được. Hoàn tất thẩm định NCC trước.
           </div>
           <!-- UX-004: gợi ý "Tạo mới" inline khi không tìm thấy + user đã gõ search -->
-          <button v-if="typing && search && !allowCreate && !hidden.length" type="button"
+          <button v-if="typing && search && !allowCreate && !hidden.length && !denied" type="button"
             @mousedown.prevent="emit('createNew', { search }); open = false"
             class="w-full text-left px-3 py-2 text-sm font-medium text-sc-royal hover:bg-sc-bg border-t border-sc-border bg-blue-50">
             + Tạo {{ newLabel(linkTo) }} mới "{{ search }}"
@@ -295,7 +303,7 @@ const hasName = (r) => {
           <div v-if="subLabel(r)" class="text-xs text-sc-text-muted truncate">{{ subLabel(r) }}</div>
         </button>
         <!-- UX-Q05: "Tạo mới" xuống cuối, ẩn khi đã có kết quả khớp đúng -->
-        <button v-if="allowCreate && !loading && !hasExact && !hidden.length" type="button"
+        <button v-if="allowCreate && !loading && !hasExact && !hidden.length && !denied" type="button"
           @mousedown.prevent="emit('createNew', { search }); open = false"
           class="w-full text-left px-3 py-2 text-sm font-semibold text-sc-royal hover:bg-sc-bg border-t border-sc-border bg-blue-50">
           + Tạo {{ newLabel(linkTo) }} mới{{ typing && search ? ` "${search}"` : '' }}

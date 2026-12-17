@@ -56,7 +56,12 @@ def withdraw(doctype, name):
     """UX-V15-02: người lập rút lại để sửa."""
     doc = _doc(doctype, name)
     doc.flags.in_approval = True
-    eng.withdraw(doc)
+    res = eng.withdraw(doc)
+    if eng.cfg(doctype).get("post_submit") and res and res != eng.DRAFT:
+        # UX-V23-04: bản sửa đổi nháp mới — giao diện mở bản này
+        out = eng.summary(frappe.get_doc(doctype, res))
+        out["amended_to"] = res
+        return out
     return eng.summary(frappe.get_doc(doctype, name))
 
 

@@ -171,7 +171,7 @@ watch(schema, (s) => {
   for (const sec of s.sections || []) {
     for (const f of sec.fields) {
       if (next[f.name] == null && f.default !== undefined) {
-        next[f.name] = f.default === 'today' ? today() : f.default
+        next[f.name] = f.default === 'today' ? today() : f.default === 'nextYear' ? new Date().getFullYear() + 1 : f.default
       }
     }
   }

@@ -35,14 +35,16 @@ async function load() {
   } catch (e) { toast.error(e.message) } finally { loading.value = false }
 }
 onMounted(async () => {
-  try {
-    ;[warehouses.value, groups.value, suppliers.value] = await Promise.all([
-      // UX-V7-02: chỉ kho dùng được (bỏ kho con Biệt trữ / Chờ hủy / Chờ kiểm nhập / Đang chuyển)
-      getList('SC Warehouse', { fields: ['name'], filters: [['is_group', '=', 0], ['sc_is_usable', '=', 1]], limit: 200 }),
-      getList('SC Item Group', { fields: ['name'], limit: 200 }),
-      getList('SC Supplier', { fields: ['name', 'supplier_name'], filters: [['sc_supplier_status', '=', 'Đã duyệt']], limit: 500 }),
-    ])
-  } catch (e) { /* bộ lọc không bắt buộc */ }
+  // UX-V22-01: một danh mục bị từ chối không làm trống các bộ lọc khác; báo rõ danh mục nào không đọc được
+  const res = await Promise.allSettled([
+    // UX-V7-02: chỉ kho dùng được (bỏ kho con Biệt trữ / Chờ hủy / Chờ kiểm nhập / Đang chuyển)
+    getList('SC Warehouse', { fields: ['name'], filters: [['is_group', '=', 0], ['sc_is_usable', '=', 1]], limit: 200 }),
+    getList('SC Item Group', { fields: ['name'], limit: 200 }),
+    getList('SC Supplier', { fields: ['name', 'supplier_name'], filters: [['sc_supplier_status', '=', 'Đã duyệt']], limit: 500 }),
+  ])
+  ;[warehouses.value, groups.value, suppliers.value] = res.map(r => (r.status === 'fulfilled' ? r.value : []))
+  const denied = ['Kho', 'Nhóm vật tư', 'Nhà cung cấp'].filter((_, i) => res[i].status === 'rejected')
+  if (denied.length) toast.error(`Tài khoản chưa được đọc danh mục: ${denied.join(', ')} — báo quản trị hệ thống.`)
   load()
 })
 watch(tab, () => { router.replace({ query: tab.value === 'late' ? { tab: 'late' } : {} }); load() })

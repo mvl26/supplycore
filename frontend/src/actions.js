@@ -263,8 +263,11 @@ export const ACTIONS = {
     { route: (d) => `/doc/SC Purchase Receipt/new?from_po=${encodeURIComponent(d.name)}`, label: 'Tạo phiếu nhập', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status !== 'Received' && d.status !== 'Cancelled' },
     // F19: gửi lại (token mới — link cũ vô hiệu), MH nhập phản hồi thay NCC, đóng phần NCC không giao
+    // UX-V23-05: đơn chưa gửi lần nào thì là "Gửi", đã gửi mới là "Gửi lại"
+    { method: 'resend_to_supplier', label: 'Gửi đơn cho NCC', icon: 'send', variant: 'primary',
+      when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && !d.sent_to_supplier_at },
     { method: 'resend_to_supplier', label: 'Gửi lại đơn cho NCC', icon: 'send', variant: 'secondary',
-      when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) },
+      when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && !!d.sent_to_supplier_at },
     { method: 'record_supplier_ack', label: 'Ghi nhận NCC xác nhận đủ (thay NCC)', icon: 'check', variant: 'secondary',
       when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && (d.sc_supplier_ack || 'Chưa phản hồi') === 'Chưa phản hồi',
       args: [
@@ -278,7 +281,7 @@ export const ACTIONS = {
 
   // === M7 Yêu cầu cấp phát — UX-V20-03: duyệt xong thì thủ kho lập phiếu xuất (lô điền sẵn theo hạn dùng) ===
   'SC Dispensing Request': [
-    { method: 'make_stock_entry', label: 'Tạo phiếu xuất kho', icon: 'package', variant: 'primary',
+    { method: 'make_stock_entry', label: 'Lập / mở phiếu xuất kho', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.status === 'Approved' && !d.stock_entry,
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'stock_entry' } },
     { route: (d) => `/doc/SC Stock Entry/${encodeURIComponent(d.stock_entry)}`, label: 'Mở phiếu xuất kho', icon: 'external-link', variant: 'secondary',

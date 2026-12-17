@@ -5,6 +5,7 @@
 // Field accessor `(d) => ...` runs against the loaded doc.
 
 import { fmtDate, fmtDateTime, fmtVND } from './utils'
+import { statusLabel } from './modules'
 
 const today = () => new Date()
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000)
@@ -285,7 +286,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'list', label: 'Số dòng', value: (d) => (d.items || []).length, fmt: 'number' },
       { icon: 'boxes', label: 'Tổng SL', value: (d) => d.total_qty, fmt: 'number' },
       { icon: 'wallet', label: 'Ước tính giá trị', value: (d) => d.total_estimated_cost, fmt: 'moneyShort' },
-      { icon: 'tag', label: 'Loại', value: (d) => d.request_type || '—' },
+      { icon: 'tag', label: 'Loại', value: (d) => d.request_type ? statusLabel(d.request_type) : '—' },
     ],
     sections: [
       { title: 'Bối cảnh', icon: 'info', fields: [
@@ -322,18 +323,20 @@ export const DETAIL_CONFIGS = {
   'SC Stock Entry': {
     icon: 'arrow-right-left',
     accentLabel: 'Giao dịch kho',
-    title: (d) => d.entry_type || d.name,
+    // UX-V23-05: tiêu đề tiếng Việt theo loại phiếu
+    title: (d) => ({ 'Material Issue': 'Phiếu xuất kho', 'Material Receipt': 'Phiếu nhập kho', 'Material Transfer': 'Phiếu chuyển kho' })[d.entry_type] || d.entry_type || d.name,
     subtitleMono: (d) => d.name,
     meta: [
-      { icon: 'calendar', text: (d) => d.posting_date ? `Posting ${fmtDate(d.posting_date)}` : null },
+      { icon: 'calendar', text: (d) => d.posting_date ? `Ngày ghi sổ ${fmtDate(d.posting_date)}` : null },
+      { icon: 'clipboard', text: (d) => (d.purpose || '').startsWith('Dispensing Request ') ? `Theo yêu cầu cấp phát ${d.purpose.slice(19)}` : null },
       { icon: 'warehouse', text: (d) => {
         if (d.entry_type === 'Material Transfer') return `${d.from_warehouse || '?'} → ${d.to_warehouse || '?'}`
         if (d.entry_type === 'Material Receipt') return `Nhận về ${d.to_warehouse || '?'}`
         if (d.entry_type === 'Material Issue') return `Xuất từ ${d.from_warehouse || '?'}`
         return null
       } },
-      { icon: 'link', text: (d) => d.transfer_request ? `TR ${d.transfer_request}` : null },
-      { icon: 'alert-circle', text: (d) => d.recall_notice ? `Recall ${d.recall_notice}` : null },
+      { icon: 'link', text: (d) => d.transfer_request ? `Yêu cầu chuyển ${d.transfer_request}` : null },
+      { icon: 'alert-circle', text: (d) => d.recall_notice ? `Thu hồi ${d.recall_notice}` : null },
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
@@ -355,7 +358,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Loại GD', value: (d) => d.entry_type },
         { label: 'Kho nguồn', value: (d) => d.from_warehouse || '—' },
         { label: 'Kho đích', value: (d) => d.to_warehouse || '—' },
-        { label: 'Mục đích', value: (d) => d.purpose },
+        { label: 'Mục đích', value: (d) => d.purpose ? statusLabel(d.purpose) : '—' },
         { label: 'Phiên PDA', value: (d) => d.pda_session_id },
       ]},
     ],
@@ -459,7 +462,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'clock', text: (d) => d.required_by ? `Cần ${fmtDate(d.required_by)}` : null },
       { icon: 'user', text: (d) => d.patient ? `BN ${d.patient}` : null },
       { icon: 'warehouse', text: (d) => d.from_warehouse ? `Kho cấp ${d.from_warehouse}` : null },
-      { icon: 'tag', text: (d) => d.purpose },
+      { icon: 'tag', text: (d) => d.purpose ? statusLabel(d.purpose) : null },
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
@@ -484,7 +487,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Khoa', value: (d) => d.department },
         { label: 'Bệnh nhân', value: (d) => d.patient,
           link: (d) => d.patient ? `/doc/SC Patient/${d.patient}` : null },
-        { label: 'Mục đích', value: (d) => d.purpose },
+        { label: 'Mục đích', value: (d) => d.purpose ? statusLabel(d.purpose) : '—' },
         { label: 'Kho cấp', value: (d) => d.from_warehouse },
         { label: 'Người YC', value: (d) => d.requested_by },
         { label: 'Lý do', value: (d) => d.reason, pre: true },

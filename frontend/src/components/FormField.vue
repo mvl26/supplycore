@@ -68,6 +68,13 @@ async function resolveScope() {
     } catch (e) { extraFilters.value = [] }
     return
   }
+  // UX-V22-02: HĐ khung chỉ gợi ý hợp đồng có vật tư của đơn (bảng dòng ở đầu phiếu, hoặc vật tư của chính dòng)
+  if (props.field.linkTo === 'Framework Contract' && (scope.itemsTable || scope.itemField)) {
+    const src = scope.itemsTable ? (props.context?.[scope.itemsTable] || []).map(r => r[scope.itemKey || 'item']) : [props.context?.[scope.itemField]]
+    const items = [...new Set(src.filter(Boolean))]
+    extraFilters.value = items.length ? [['item', 'in', items]] : []
+    return
+  }
   if (!scope?.itemField) { extraFilters.value = []; return }
   const itemVal = props.context?.[scope.itemField]
   if (!itemVal) { extraFilters.value = []; return }
@@ -98,6 +105,7 @@ watch(() => {
       ? (s.warehouseFromParent ? props.parentDoc?.[s.warehouseField] : props.context?.[s.warehouseField])
       : null,
     s?.contractField ? props.parentDoc?.[s.contractField] : null,
+    s?.itemsTable ? (props.context?.[s.itemsTable] || []).map(r => r[s.itemKey || 'item']).join('|') : null,
   ]
 }, resolveScope, { immediate: true })
 

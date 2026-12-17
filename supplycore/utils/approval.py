@@ -499,7 +499,7 @@ def _finish(doc):
             frappe.db.rollback(save_point="f03_autosubmit")
             frappe.clear_last_message()
             msg = frappe.utils.strip_html(str(e))[:300]
-            frappe.msgprint(_("Đã duyệt nhưng chưa submit được: {0}. Sửa lỗi rồi bấm Submit.").format(msg),
+            frappe.msgprint(_("Đã duyệt nhưng chưa ghi sổ được: {0}. Sửa lỗi rồi bấm Ghi sổ.").format(msg),
                             indicator="orange", alert=True)
 
 
@@ -564,6 +564,8 @@ def _content_changed(before, doc) -> bool:
 def withdraw(doc):
     """UX-V15-02: người lập rút chứng từ đang chờ duyệt / đã duyệt chưa ghi sổ về Nháp để sửa; các lượt duyệt cũ hết hiệu lực."""
     user = frappe.session.user
+    if cfg(doc.doctype).get("post_submit") and doc.docstatus == 1:
+        return _withdraw_submitted(doc, user)
     if doc.docstatus != 0 or (doc.get("approval_status") or DRAFT) not in (PENDING, APPROVED):
         frappe.throw(_("Chỉ rút lại chứng từ đang chờ duyệt hoặc đã duyệt chưa ghi sổ"))
     if user != doc.owner and "System Manager" not in frappe.get_roles(user):
@@ -573,6 +575,25 @@ def withdraw(doc):
     _set(doc, {"approval_status": DRAFT, "current_step": 0, "step_started_at": None})
     _sync_legacy(doc)
     return DRAFT
+
+
+def _withdraw_submitted(doc, user):
+    """UX-V23-04: chứng từ duyệt sau khi gửi (Yêu cầu mua) đang chờ duyệt — rút lại = hủy bản đã gửi, lập bản sửa đổi
+    nháp (amended_from) để người lập sửa rồi trình lại. Trả tên bản nháp mới."""
+    if doc.get("approval_status") != PENDING:
+        frappe.throw(_("Chỉ rút lại chứng từ đang chờ duyệt"))
+    if user != doc.owner and "System Manager" not in frappe.get_roles(user):
+        frappe.throw(_("Chỉ người lập được rút lại chứng từ"), frappe.PermissionError)
+    _log(doc, LOG_RESET, _("Người lập rút lại để sửa — lập bản sửa đổi, trình lại từ bậc 1"), step=current_step(doc) or {})
+    doc.reload()
+    doc.flags.in_approval = True
+    doc.cancel()
+    new = frappe.copy_doc(doc)
+    new.amended_from = doc.name
+    new.docstatus = 0
+    new.flags.in_approval = False
+    new.insert()
+    return new.name
 
 
 def _guard_reviewer_edit(doc):
@@ -767,7 +788,8 @@ def summary(doc, user=None) -> dict:
     can_return = (status == APPROVED and doc.docstatus == 0 and not c.get("post_submit")
                   and (user == doc.owner or user == "Administrator" or _approved_by(doc, user)
                        or "System Manager" in frappe.get_roles(user)))
-    can_withdraw = (status in (PENDING, APPROVED) and doc.docstatus == 0 and not c.get("post_submit")
+    can_withdraw = (((status in (PENDING, APPROVED) and doc.docstatus == 0 and not c.get("post_submit"))
+                     or (status == PENDING and doc.docstatus == 1 and c.get("post_submit")))  # UX-V23-04
                     and (user == doc.owner or "System Manager" in frappe.get_roles(user)))
     return {
         "warnings": approval_warnings(doc), "can_return": bool(can_return), "can_withdraw": bool(can_withdraw),

@@ -1052,7 +1052,7 @@ export const FORM_SCHEMAS = {
         { name: 'to_warehouse', label: 'Kho nhận', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 },
           hint: 'Áp cho mọi dòng chưa chọn kho; sửa riêng từng dòng nếu cần' },
         { name: 'framework_contract', label: 'HĐ khung', type: 'Link', linkTo: 'Framework Contract',
-          readonlyWhenSet: 'framework_contract',
+          readonlyWhenSet: 'framework_contract', scope: { itemsTable: 'items', itemKey: 'item' },  // UX-V22-02
           fetchFrom: { target_doctype: 'Framework Contract', target_field: 'supplier' },
           hint: 'Chọn HĐ khung sẽ tự điền & khoá NCC. Bấm "Đặt lại" để chọn HĐ khung khác' },
         { name: 'delivery_terms', label: 'Điều khoản giao', type: 'Small Text' },
@@ -1092,7 +1092,9 @@ export const FORM_SCHEMAS = {
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '9%', minWidth: '7rem',
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
-        { name: 'qty', label: 'SL', type: 'Float', required: true, width: '9%', minWidth: '6.5rem' },
+        { name: 'qty', label: 'SL', type: 'Float', required: true, width: '9%', minWidth: '6.5rem',
+          warnWhen: (r) => (r.sc_remaining_before != null && r.sc_remaining_before !== '' && Number(r.qty) > Number(r.sc_remaining_before)
+            ? `Vượt còn lại HĐ (${Number(r.sc_remaining_before).toLocaleString('vi-VN')})` : '') },
         { name: 'sc_remaining_before', label: 'Còn lại HĐ', type: 'Float', width: '8%', readonly: true },
         // F17: đơn giá khóa theo hợp đồng / báo giá (AC03)
         // UX-V14-09: đơn theo hợp đồng / báo giá — máy chủ điền giá nguồn, không bắt nhập
@@ -1272,7 +1274,7 @@ export const FORM_SCHEMAS = {
       { title: 'Phiếu dự trù', fields: [
         { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department', required: true },
         { name: 'period_type', label: 'Loại dự trù', type: 'Select', options: ['Năm', 'Quý', 'Bổ sung'], required: true, default: 'Năm' },
-        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true },
+        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true, default: 'nextYear' },
         { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm' },
         { name: 'deadline', label: 'Hạn nộp', type: 'Date', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
@@ -1316,7 +1318,7 @@ export const FORM_SCHEMAS = {
       { title: 'Đợt dự trù', fields: [
         { name: 'title', label: 'Tên đợt', type: 'Data', required: true },
         { name: 'period_type', label: 'Loại', type: 'Select', options: ['Năm', 'Quý'], required: true, default: 'Năm' },
-        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true },
+        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true, default: 'nextYear' },
         { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm' },
         { name: 'deadline', label: 'Hạn nộp', type: 'Date', required: true },
         { name: 'budget_limit', label: 'Hạn mức kinh phí', type: 'Currency' },
@@ -1445,7 +1447,7 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Kế hoạch', fields: [
         { name: 'plan_name', label: 'Tên kế hoạch', type: 'Data', required: true },
-        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true },
+        { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true, default: 'nextYear' },
         { name: 'funding_source', label: 'Nguồn vốn', type: 'Select', options: ['NSNN', 'Quỹ BHYT', 'Nguồn thu sự nghiệp', 'Khác'], required: true, noDefault: true },  // UX-Q10
         { name: 'total_value', label: 'Tổng giá trị kế hoạch', type: 'Currency', required: true },
         { name: 'packages_value', label: 'Tổng giá các gói', type: 'Currency', readonly: true },

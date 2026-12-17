@@ -84,10 +84,20 @@ def search_framework_contract(q=None, limit=20, filters=None):
     if isinstance(filters, str):
         filters = json.loads(filters or "[]")
     extra = []
+    explicit_status = False
     for i, f in enumerate(filters or []):
         if isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] in ("docstatus", "status", "supplier") and f[1] == "=":
             params[f"f{i}"] = f[2]
             extra.append(f"fc.`{f[0]}` = %(f{i})s")
+            explicit_status = explicit_status or f[0] in ("docstatus", "status")
+        # UX-V22-02: chỉ hợp đồng có vật tư của đơn
+        elif isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] == "item" and f[1] in ("=", "in") and f[2]:
+            vals = f[2] if isinstance(f[2], (list, tuple)) else [f[2]]
+            params[f"items{i}"] = tuple(vals)
+            extra.append(f"EXISTS (SELECT 1 FROM `tabFC Item` x WHERE x.parent = fc.name AND x.item_code IN %(items{i})s)")
+    if not explicit_status:
+        # UX-V22-02: mặc định không gợi ý hợp đồng đã hủy / đã kết thúc
+        extra.append("fc.docstatus < 2 AND IFNULL(fc.status, '') NOT IN ('Expired', 'Terminated', 'Cancelled', 'Kết thúc', 'Hết hạn', 'Đã hủy', 'Closed')")
     if q:
         params["like"] = f"%{q}%"
         cond = """WHERE (fc.name LIKE %(like)s
@@ -105,7 +115,7 @@ def search_framework_contract(q=None, limit=20, filters=None):
         SELECT fc.name, fc.contract_number, fc.supplier_name
         FROM `tabFramework Contract` fc
         {cond}
-        ORDER BY fc.modified DESC
+        ORDER BY (fc.status = 'Active') DESC, fc.modified DESC
         LIMIT %(lim)s
     """, params, as_dict=True)
 
@@ -216,8 +226,34 @@ def cancel_impact(doctype, name):
             out.append(_("Đảo sổ kho {0}: {1}{2} đơn vị").format(r.warehouse, "−" if flt(r.q) > 0 else "+", fmt(abs(flt(r.q)))))
     if frappe.db.exists("SC GL Entry", {"voucher_type": doctype, "voucher_no": name}) if frappe.db.table_exists("SC GL Entry") else False:
         out.append(_("Đảo bút toán kế toán của chứng từ"))
-    out.append(_("Chứng từ chuyển sang Đã hủy, không sửa lại được — muốn làm lại phải tạo bản sửa đổi"))
+    # UX-V23-03: yêu cầu cấp phát đã xuất kho — nói rõ hàng đã ra khỏi kho
+    if doctype == "SC Dispensing Request" and doc.get("stock_entry"):
+        out.insert(0, _("Đã xuất kho theo phiếu {0} — hủy phiếu xuất trước, yêu cầu sẽ về Đã duyệt").format(doc.stock_entry))
+    if doctype == "SC Stock Entry" and (doc.get("purpose") or "").startswith("Dispensing Request "):
+        out.append(_("Yêu cầu cấp phát {0} quay về Đã duyệt để xuất lại").format(doc.purpose[19:]))
+    out.append(_("Chứng từ chuyển sang Đã hủy, không sửa lại được — muốn làm lại bấm \"Tạo bản sửa đổi\" trên chứng từ đã hủy"))
     return out
+
+
+@frappe.whitelist(methods=["POST"])
+def amend_doc(doctype, name):
+    """UX-V23-05: lập bản sửa đổi nháp từ chứng từ đã hủy (amended_from)."""
+    src = frappe.get_doc(doctype, name)
+    src.check_permission("read")
+    if src.docstatus != 2:
+        frappe.throw(_("Chỉ tạo bản sửa đổi từ chứng từ đã hủy"))
+    if not frappe.has_permission(doctype, "create"):
+        frappe.throw(_("Không có quyền tạo {0}").format(_(doctype)), frappe.PermissionError)
+    if frappe.get_meta(doctype).has_field("amended_from"):
+        existing = frappe.db.get_value(doctype, {"amended_from": name, "docstatus": ["<", 2]}, "name")
+        if existing:
+            return {"name": existing}
+    new = frappe.copy_doc(src)
+    if new.meta.has_field("amended_from"):
+        new.amended_from = name
+    new.docstatus = 0
+    new.insert()
+    return {"name": new.name}
 
 
 @frappe.whitelist()

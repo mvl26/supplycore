@@ -165,7 +165,7 @@ async function resetForm() {
   if (schema.value?.items) fresh[schema.value.items.field] = []
   for (const sec of (schema.value?.sections || [])) {
     for (const f of (sec.fields || [])) {
-      if (f.default !== undefined) fresh[f.name] = f.default === 'today' ? today() : f.default
+      if (f.default !== undefined) fresh[f.name] = f.default === 'today' ? today() : f.default === 'nextYear' ? new Date().getFullYear() + 1 : f.default
     }
   }
   doc.value = fresh
@@ -374,6 +374,13 @@ const statusBadge = computed(() => {
   // UX-V14-09: chứng từ có trạng thái nghiệp vụ riêng (Đã ghi nhận, Đang hiệu lực, Hiệu lực…) — dùng luôn, không "Đã ghi sổ"
   if (ds === 1 && doctype.value === 'Framework Contract' && doc.value.status === 'Active') return { text: 'Đang hiệu lực', cls: 'sc-badge-success' }
   if (ds === 1 && BUSINESS_STATUS_DT.has(doctype.value) && doc.value.status) return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
+  // UX-V23-04: Yêu cầu mua duyệt sau khi gửi — hiện trạng thái duyệt, không "Đã ghi sổ"
+  if (ds === 1 && doctype.value === 'SC Material Request') {
+    const a = doc.value.approval_status
+    if (a === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
+    if (a === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
+    return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
+  }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: 'Đã hủy', cls: 'sc-badge-critical' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
@@ -617,6 +624,15 @@ async function doCancel() {
   }
 }
 
+async function doAmend() {
+  saving.value = true
+  try {
+    const r = await call('supplycore.api.frontend.amend_doc', { doctype: doctype.value, name: name.value })
+    toast.success(`Đã lập bản sửa đổi ${r.name}`)
+    router.push(`/doc/${encodeURIComponent(doctype.value)}/${encodeURIComponent(r.name)}`)
+  } catch (e) { toast.error(e.message) } finally { saving.value = false }
+}
+
 async function doDeleteDraft() {
   const sub = isSubmittable(doctype.value)
   if (!(await askConfirm({ title: sub ? `Xóa bản nháp ${name.value}?` : `Xóa ${name.value}?`, message: 'Thao tác không thể hoàn tác.', confirmText: sub ? 'Xóa nháp' : 'Xóa', danger: true }))) return
@@ -680,6 +696,7 @@ function displayField(value, key, type = null) {
   if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
   // UX-V12-04: độ giống (0–1) hiện phần trăm
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
+  if (typeof value === 'string' && value.startsWith('Dispensing Request ')) return `Theo yêu cầu cấp phát ${value.slice(19)}`  // UX-V23-05
   if (/(^|_)year$/.test(key)) return String(value)  // UX-V21-05: năm 2027, không "2.027"
   if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(value) : fmtQty(value)
   if (type === 'Check') return value ? 'Có' : 'Không'
@@ -807,9 +824,13 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="approvalLocked" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             <template v-if="saving">Đang gửi...</template>
-            <template v-else><Icon name="upload" :size="14" /> {{ usesApproval ? submitLabel(doctype) : 'Submit kích hoạt' }}</template>
+            <template v-else><Icon name="upload" :size="14" /> {{ usesApproval ? submitLabel(doctype) : 'Kích hoạt' }}</template>
           </button>
           <!-- UX-V07: phiếu xác nhận nhận hàng không hủy (F28 — chênh lệch xử lý bằng điều chỉnh) → không hiện nút -->
+          <!-- UX-V23-05: chứng từ đã hủy — lập bản sửa đổi để làm lại -->
+          <button v-if="doc.docstatus === 2 && isSubmittable(doctype)" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
+            <Icon name="copy" :size="14" /> Tạo bản sửa đổi
+          </button>
           <button v-if="doc.docstatus === 1 && isSubmittable(doctype) && !NO_CANCEL.includes(doctype)" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy
@@ -856,7 +877,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       class="sc-card border-l-4 border-sc-success bg-green-50 px-4 py-3 mb-4 text-sm">
       <div class="font-semibold text-sc-navy"><Icon name="lock" :size="16" /> Hợp đồng đã được duyệt — đã khoá sửa</div>
       <div class="text-sc-text-muted mt-1">
-        HĐ đã qua đủ 3-tier (Kế toán → Quản lý → Lãnh đạo). Bấm <b>Submit kích hoạt</b> để kích hoạt,
+        HĐ đã qua đủ 3-tier (Kế toán → Quản lý → Lãnh đạo). Bấm <b>Kích hoạt</b> để kích hoạt,
         hoặc <b>Từ chối</b> để gửi lại Kế toán điều chỉnh.
       </div>
     </div>
