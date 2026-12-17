@@ -108,6 +108,9 @@ class SCPurchaseInvoice(Document):
         self.grand_total = self.subtotal + self.vat_amount
         # outstanding = grand_total - paid_amount
         self.outstanding_amount = flt(self.grand_total) - flt(self.paid_amount or 0)
+        if self.get("is_debit_note"):
+            # UX-V36-05: giấy báo nợ (trả hàng NCC) làm GIẢM công nợ phải trả — số còn lại ghi âm
+            self.outstanding_amount = -abs(flt(self.grand_total))
 
     def _auto_due_date(self):
         if not self.due_date:
@@ -209,6 +212,18 @@ class SCPurchaseInvoice(Document):
                              indicator="orange", alert=True)
             return
 
+        if self.get("is_debit_note"):
+            # UX-V36-05: giấy báo nợ trả hàng — Nợ 331 / Có 152, Có 1331 (đảo bút toán mua)
+            entries = [{"account": acc_payable, "debit": flt(self.grand_total), "party_type": "SC Supplier",
+                        "party": self.supplier, "remarks": f"Giấy báo nợ {self.name} — giảm phải trả NCC"},
+                       {"account": acc_inventory, "credit": flt(self.subtotal),
+                        "remarks": f"Giấy báo nợ {self.name} — hàng trả NCC"}]
+            if flt(self.vat_amount) > 0 and acc_vat:
+                entries.append({"account": acc_vat, "credit": flt(self.vat_amount),
+                                "remarks": f"Giấy báo nợ {self.name} — giảm VAT khấu trừ"})
+            SCGLEntry.post_journal(entries=entries, voucher_type="SC Purchase Invoice", voucher_no=self.name,
+                                   posting_date=self.invoice_date)
+            return
         entries = [
             {"account": acc_inventory, "debit": flt(self.subtotal),
              "remarks": f"PI {self.name} — hàng tồn kho"},

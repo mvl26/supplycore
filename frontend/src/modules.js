@@ -94,7 +94,7 @@ export const STATUS_LABEL = {
   // Payment methods
   'Bank Transfer': 'Chuyển khoản', Cash: 'Tiền mặt', Cheque: 'Séc',
   // Variance reason
-  'Counting Error': 'Lỗi đếm', Damage: 'Hư hỏng',
+  'Counting Error': 'Sai lệch kiểm đếm', Damage: 'Hư hỏng',
   // UX-Q09: phiếu kiểm kê
   Reconciled: 'Đã điều chỉnh tồn', 'All Items': 'Toàn bộ vật tư', 'By Item Group': 'Theo nhóm vật tư', 'By Zone': 'Theo khu vực kệ',
   Theft: 'Mất cắp', Expiry: 'Hết hạn',
@@ -522,7 +522,8 @@ export const DT = {
       { key: 'invoice_date', label: 'Ngày HD', type: 'date' },
       { key: 'supplier_name', label: 'NCC' },  // UX-P08: tên NCC thay cho mã
       { key: 'purchase_receipt', label: 'Phiếu nhập', mono: true },
-      { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right' },
+      // UX-V36-05: giấy báo nợ (trả hàng) hiện số âm — giảm công nợ
+      { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right', value: (r) => r.is_debit_note ? -Math.abs(r.grand_total || 0) : r.grand_total },
       { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right' },
       { key: 'three_way_match_status', label: 'Đối chiếu 3 bên', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
@@ -532,7 +533,7 @@ export const DT = {
                   Paid: 'Đã thanh toán', Overdue: 'Quá hạn', Cancelled: 'Đã hủy' } },
       { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'invoice_date', 'supplier', 'supplier_name', 'purchase_receipt', 'grand_total',
+    listFields: ['name', 'invoice_date', 'supplier', 'supplier_name', 'purchase_receipt', 'grand_total', 'is_debit_note',
                   'outstanding_amount', 'three_way_match_status', 'payment_hold',
                   'status', 'docstatus', 'approval_status'],
   },

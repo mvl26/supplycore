@@ -195,6 +195,7 @@ async function runAutoFetch(idx, row, af) {
       // Bỏ qua key không phải column hợp lệ
       if (!props.schema.columns.some(c => c.name === k)) continue
       if (v != null && v !== '') updates[k] = v
+      else if (af.clearOnNull?.includes(k)) updates[k] = null  // UX-V36-06: không giữ lô cũ khi kho mới không có lô phù hợp
     }
     if (af.recompute) {  // vd Chênh % theo số mới
       const merged = { ...rows.value[idx], ...res, ...updates }

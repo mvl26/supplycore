@@ -84,7 +84,15 @@ async function resolveScope() {
   if (!scope?.itemField) { extraFilters.value = []; return }
   const itemVal = props.context?.[scope.itemField]
   if (!itemVal) { extraFilters.value = []; return }
-  if (props.field.linkTo === 'SC Batch') {
+  if (props.field.linkTo === 'SC Batch' && scope.warehouseField) {
+    // UX-V36-06: lô có tồn tại kho của dòng, đã đạt KCS, không khóa
+    const wh = props.context?.[scope.warehouseField]
+    if (!wh) { extraFilters.value = [['item', '=', itemVal]]; return }
+    try {
+      const lots = await call('supplycore.api.frontend.usable_batches', { item: itemVal, warehouse: wh })
+      extraFilters.value = [['name', 'in', (lots && lots.length) ? lots : ['__none__']]]
+    } catch (e) { extraFilters.value = [['item', '=', itemVal]] }
+  } else if (props.field.linkTo === 'SC Batch') {
     extraFilters.value = [['item', '=', itemVal]]
   } else if (props.field.linkTo === 'SC UOM') {
     try {

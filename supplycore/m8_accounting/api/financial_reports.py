@@ -1,9 +1,20 @@
 """UC-26 Financial Reports: 4 báo cáo + drill-down + finalization check."""
 
 import frappe
+from frappe import _
 
 from supplycore.utils.settings import bhyt_api
 from frappe.utils import flt, today, getdate
+
+
+def _require_report_access(bhyt=False):
+    """UX-V36-07: báo cáo tài chính chỉ cho vai được cấp tính năng; Quyết toán BHYT thêm cán bộ BHYT."""
+    if frappe.session.user == "Administrator":
+        return
+    from supplycore.api.access import FEATURE_ROLES
+    allowed = set(FEATURE_ROLES.get("financial_reports", [])) | ({"BHYT Officer"} if bhyt else set())
+    if not (allowed & set(frappe.get_roles())):
+        frappe.throw(_("Báo cáo tài chính không nằm trong phạm vi quyền của anh/chị"), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -13,6 +24,7 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
 
     Returns: {rows: [...], total_qty, total_value, period_finalized}
     """
+    _require_report_access(bhyt=False)
     where = ["sle.is_cancelled = 0"]
     params = {"lim": int(limit)}
     if warehouse:
@@ -67,6 +79,7 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
 
     Buckets: current (≤0), 0-30, 31-60, 61-90, >90
     """
+    _require_report_access(bhyt=False)
     asof = as_of_date or today()
     # F35 R-08: dư nợ tại ngày as_of (HĐ lập đến ngày đó trừ phiếu chi đến ngày đó), không phải dư nợ hiện tại
     where = ["pi.docstatus = 1", "pi.invoice_date <= %(asof)s", "IFNULL(pi.is_credit_note, 0) = 0"]
@@ -126,6 +139,7 @@ def period_cost_report(from_date: str, to_date: str,
                        item_group: str = None,
                        warehouse: str = None) -> dict:
     """Chi phí vật tư kỳ: PI grand_total + breakdown per item_group."""
+    _require_report_access(bhyt=False)
     if not (from_date and to_date):
         frappe.throw("from_date và to_date bắt buộc")
 
@@ -173,6 +187,7 @@ def bhyt_settlement_report(from_date: str, to_date: str,
                             department: str = None,
                             bhyt_group: str = None) -> dict:
     """Quyết toán BHYT: aggregate SC PD Item theo (bhyt_group, ward)."""
+    _require_report_access(bhyt=True)
     if not (from_date and to_date):
         frappe.throw("from_date và to_date bắt buộc")
 
@@ -219,6 +234,7 @@ def get_voucher_details(voucher_type: str, voucher_no: str) -> dict:
     """UC-26 5a drill-down: header + items + linked vouchers."""
     if not frappe.db.exists(voucher_type, voucher_no):
         return {"exists": False}
+    frappe.has_permission(voucher_type, "read", doc=voucher_no, throw=True)  # UX-V36-07
     doc = frappe.get_doc(voucher_type, voucher_no)
     header = {}
     for fld in doc.meta.fields:

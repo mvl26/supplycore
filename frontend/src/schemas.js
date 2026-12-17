@@ -1819,8 +1819,8 @@ export const FORM_SCHEMAS = {
         { specification: 'Cảm quan đạt (màu sắc, hình thức, không hư hỏng/biến chất)', status: '' },
       ],
       bulkActions: [
-        { label: 'Accept tất cả', variant: 'success', set: { status: 'Accepted' } },
-        { label: 'Reject tất cả', variant: 'danger',  set: { status: 'Rejected' } },
+        { label: 'Đạt tất cả', variant: 'success', set: { status: 'Accepted' } },
+        { label: 'Không đạt tất cả', variant: 'danger',  set: { status: 'Rejected' } },
       ],
       columns: [
         { name: 'specification', label: 'Tiêu chí', type: 'Data', required: true, width: '30%' },
@@ -2005,6 +2005,7 @@ export const FORM_SCHEMAS = {
       autoFetch: {
         on: ['item', 'warehouse'],
         api: 'supplycore.api.frontend.pd_item_autofetch',
+        clearOnNull: ['batch'],
       },
       columns: [
         { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '24%',
@@ -2015,7 +2016,7 @@ export const FORM_SCHEMAS = {
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '10%' },
         { name: 'unit_cost', label: 'Đơn giá', type: 'Currency', required: true, width: '14%' },
         { name: 'batch', label: 'Lô (FEFO)', type: 'Link', linkTo: 'SC Batch', width: '18%',
-          scope: { itemField: 'item' } },
+          scope: { itemField: 'item', warehouseField: 'warehouse' } },  // UX-V36-06
       ],
     },
   },
@@ -2178,11 +2179,11 @@ export const FORM_SCHEMAS = {
       ]},
       { title: 'Điều tra', fields: [
         { name: 'investigation_notes', label: 'Ghi chú điều tra', type: 'Small Text',
-          hint: 'Bắt buộc khi |Δ giá trị| > Settings.large_variance_threshold' },
+          hint: 'Bắt buộc khi chênh lệch giá trị vượt ngưỡng cấu hình (Cấu hình hệ thống)' },
       ]},
     ],
     items: {
-      field: 'items', label: 'Items điều chỉnh',
+      field: 'items', label: 'Vật tư điều chỉnh',
       columns: [
         { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '20%' },
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '10%',

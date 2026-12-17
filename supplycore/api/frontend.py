@@ -141,6 +141,11 @@ def get_doc(doctype, name):
         for r in out.get("items") or []:
             if r.get("item"):
                 r["available_at_source"] = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
+    # UX-V36-08: phiếu nhập gốc liệt kê các phiếu trả NCC đã lập từ nó
+    if doctype == "SC Purchase Receipt" and not out.get("is_return"):
+        out["sc_returns"] = frappe.get_all("SC Purchase Receipt", filters={"return_against": name, "docstatus": ["<", 2]},
+                                           fields=["name", "docstatus", "total_qty", "total_value", "debit_note"],
+                                           order_by="creation asc")
     return out
 
 
@@ -843,6 +848,19 @@ def pd_item_autofetch(item=None, warehouse=None):
         "available_qty": flt(batch_row[0].qty) if batch_row else 0,
         "expiry_date": str(batch_row[0].expiry_date) if batch_row and batch_row[0].expiry_date else None,
     }
+
+
+@frappe.whitelist()
+def usable_batches(item=None, warehouse=None):
+    """UX-V36-06: lô của vật tư còn tồn tại kho, đạt KCS (hoặc không cần), không khóa — theo FEFO."""
+    if not item or not warehouse:
+        return []
+    frappe.has_permission("SC Batch", "read", throw=True)
+    return [r[0] for r in frappe.db.sql("""
+        SELECT sle.batch FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
+        WHERE sle.item = %s AND sle.warehouse = %s AND sle.is_cancelled = 0 AND IFNULL(sle.batch, '') != ''
+          AND IFNULL(b.blocked, 0) = 0 AND (b.qc_status = 'Accepted' OR b.qc_status IS NULL)
+        GROUP BY sle.batch HAVING SUM(sle.qty_change) > 0 ORDER BY MIN(b.expiry_date)""", (item, warehouse))]
 
 
 @frappe.whitelist()

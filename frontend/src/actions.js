@@ -68,9 +68,13 @@ export const ACTIONS = {
   ],
   // === F26: đợt kiểm kê ===
   'SC Stock Count Campaign': [
-    { method: 'start', label: 'Mở đợt — chốt sổ, sinh phiếu đếm', icon: 'play', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Lập kế hoạch' },
+    { method: 'start', label: 'Mở đợt — chốt sổ, sinh phiếu đếm', icon: 'play', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Lập kế hoạch',
+      note: 'Mở đợt sẽ chốt số tồn sổ và sinh phiếu đếm cho các kho trong phạm vi (có thể khóa giao dịch kho). Tiếp tục?' },  // UX-V36-13
     { method: 'close_counting', label: 'Chốt đếm', icon: 'lock', variant: 'primary', when: (d) => d.docstatus === 0 && ['Đang đếm', 'Đếm lại'].includes(d.status) },
-    { method: 'sign_minutes', label: 'Hội đồng ký biên bản', icon: 'edit', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Chờ ký biên bản' },
+    // UX-V36-02: ghi nguyên nhân cho các dòng chênh chưa có ngay trong hộp ký
+    { method: 'sign_minutes', label: 'Hội đồng ký biên bản', icon: 'edit', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Chờ ký biên bản',
+      note: 'Dòng chênh lệch phải có nguyên nhân. Chọn nguyên nhân bên dưới để ghi cho các dòng chênh chưa ghi (dòng đã ghi giữ nguyên).',
+      args: [{ key: 'reason', label: 'Nguyên nhân chênh lệch', type: 'select', options: ['', 'Hư hỏng', 'Thất thoát', 'Sai ghi chép', 'Nhầm lô', 'Chưa rõ'] }] },
     { method: 'cancel_campaign', label: 'Hủy đợt', icon: 'x', variant: 'danger', when: (d) => d.docstatus === 0 && !['Hoàn tất', 'Đã hủy'].includes(d.status),
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
   ],
@@ -351,9 +355,9 @@ export const ACTIONS = {
       label: 'Xếp hàng lên kệ', icon: 'package-plus', variant: 'success',
       when: (d) => d.docstatus === 1 && d.is_return === 0
         && (!d.qc_required || d.qc_status === 'Accepted') },
-    { method: 'make_debit_note',     label: 'Tạo Debit Note',          icon: 'file-text', variant: 'primary',
+    { method: 'make_debit_note',     label: 'Lập giấy báo nợ NCC',          icon: 'file-text', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note },
-    { method: 'make_credit_note',    label: 'Tạo Credit Note',         icon: 'banknote', variant: 'success',
+    { method: 'make_credit_note',    label: 'Ghi nhận NCC hoàn tiền',         icon: 'banknote', variant: 'success',
       when: (d) => d.is_return === 1 && d.docstatus === 1 },
     { method: 'send_return_notification', label: 'Gửi NCC',            icon: 'mail', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.notification_sent_at },
@@ -405,7 +409,7 @@ export const ACTIONS = {
     { method: 'make_stock_reconciliation', label: 'Tạo phiếu điều chỉnh tồn',
       icon: 'settings', variant: 'success',
       // UX-V32-11: chỉ khi có chênh lệch
-      when: (d) => d.docstatus === 1 && d.status === 'Counted' && !d.stock_reconciliation && Number(d.mismatched_items || 0) > 0,
+      when: (d) => d.docstatus === 1 && d.status === 'Counted' && !d.stock_reconciliation && Number(d.mismatched_items || 0) > 0 && !d.campaign,  // UX-V36-03
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Reconciliation', from: 'result' } },
   ],
 
@@ -413,7 +417,7 @@ export const ACTIONS = {
   'SC Stock Reconciliation': [
     { method: 'load_from_count_sheet', label: 'Tải từ phiếu kiểm', icon: 'download', variant: 'secondary',
       when: (d) => d.docstatus === 0 && d.count_sheet },
-    { method: 'reject', label: 'Manager từ chối', icon: 'x', variant: 'danger',
+    { method: 'reject', label: 'Trưởng phòng VT từ chối', icon: 'x', variant: 'danger',
       when: (d) => d.docstatus === 0 && d.status !== 'Rejected',
       args: [{ key: 'reason', label: 'Lý do', type: 'textarea', required: true }] },
     // UX-V17-03: biên bản đối soát in qua nút In (PF-24), nút cũ chỉ trả dữ liệu nên không mở gì

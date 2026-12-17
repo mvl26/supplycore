@@ -616,12 +616,14 @@ async function doSubmit() {
       if (res && res.ok === false) { await load(); return }
     } catch (e) { toast.error(e.message); return }
   }
-  if (!(await askConfirm({ title: `${submitLabel(doctype.value)} ${doc.value.name}?`,
-    message: submitConfirmText(), confirmText: submitLabel(doctype.value) }))) return
+  // UX-V36-10: phiếu trả NCC dùng chữ "Ghi xuất trả NCC" như nút
+  const _sl = doc.value.is_return && doctype.value === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype.value)
+  if (!(await askConfirm({ title: `${_sl} ${doc.value.name}?`,
+    message: submitConfirmText(), confirmText: _sl }))) return
   saving.value = true
   try {
     await submitDoc(doctype.value, name.value)
-    toast.success(`Đã ${submitLabel(doctype.value).toLowerCase()} ${doc.value.name}`)
+    toast.success(`Đã ${_sl.toLowerCase()} ${doc.value.name}`)
     await load()
     const navFn = POST_SUBMIT_NAV[doctype.value]
     const nav = navFn?.(doc.value)
@@ -839,7 +841,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         </template>
         <template v-else-if="editing">
           <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
-          <button v-if="doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp') && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch')" @click="doDeleteDraft" :disabled="saving"
             class="sc-btn-secondary text-sm danger-outline"
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}

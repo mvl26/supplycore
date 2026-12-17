@@ -136,11 +136,11 @@ export const DETAIL_CONFIGS = {
   // ===== Financial: PR ======================================================
   'SC Purchase Receipt': {
     icon: 'package-check',
-    accentLabel: 'Phiếu nhập kho',
+    accentLabel: (d) => d?.is_return ? 'Phiếu trả NCC' : 'Phiếu nhập kho',  // UX-V36-10
     title: (d) => d.supplier_name || d.supplier || '—',
     subtitleMono: (d) => d.name,
     meta: [
-      { icon: 'calendar', text: (d) => d.posting_date ? `Nhập ${fmtDate(d.posting_date)}` : null },
+      { icon: 'calendar', text: (d) => d.posting_date ? `${d.is_return ? 'Trả' : 'Nhập'} ${fmtDate(d.posting_date)}` : null },
       { icon: 'warehouse', text: (d) => d.to_warehouse ? `Kho ${d.to_warehouse}` : null },
       { icon: 'file-text', text: (d) => d.purchase_order ? `PO ${d.purchase_order}` : null },
       { icon: 'undo-2', text: (d) => d.is_return ? 'Phiếu trả NCC' : null },
@@ -157,10 +157,10 @@ export const DETAIL_CONFIGS = {
       { icon: 'wallet', label: 'Tổng giá trị', value: (d) => d.total_value, fmt: 'moneyShort' },
       { icon: 'boxes', label: 'Tổng SL', value: (d) => d.total_qty, fmt: 'number' },
       { icon: 'list', label: 'Số dòng', value: (d) => (d.items || []).length, fmt: 'number' },
-      { icon: 'alert-triangle', label: 'Nhận vượt',
+      { icon: 'alert-triangle', label: 'Nhận vượt', when: (d) => !d.is_return,  // UX-V36-10
         value: (d) => d.has_over_receipt ? 'Có' : '—',
         sublabel: (d) => d.has_over_receipt
-          ? (d.over_receipt_acknowledged ? 'Manager đã xác nhận' : 'Chưa xác nhận')
+          ? (d.over_receipt_acknowledged ? 'Trưởng phòng VT đã xác nhận' : 'Chưa xác nhận')
           : null,
         accent: (d) => d.has_over_receipt && !d.over_receipt_acknowledged ? 'amber' : 'default' },
     ],
@@ -173,9 +173,13 @@ export const DETAIL_CONFIGS = {
         { label: 'Đã nhập chính thức', value: (d) => d.officially_received_at ? fmtDateTime(d.officially_received_at) : '—' },
       ]},
       { title: 'Phiếu trả NCC (nếu có)', icon: 'undo-2', fields: [
-        { label: 'Trả phiếu', value: (d) => d.return_against },
+        // UX-V36-08: phiếu nhập gốc — các phiếu trả đã lập từ phiếu này
+        { label: 'Đã lập phiếu trả', value: (d) => (d.sc_returns || []).length
+            ? d.sc_returns.map(r => `${r.name} (${r.docstatus === 1 ? 'đã ghi sổ' : 'nháp'}, ${Number(r.total_qty || 0).toLocaleString('vi-VN')})`).join('; ') : '—' },
+        { label: 'Trả phiếu', value: (d) => d.return_against,
+          link: (d) => d.return_against ? `/doc/SC Purchase Receipt/${d.return_against}` : null },
         { label: 'Lý do trả', value: (d) => d.return_reason, pre: true },
-        { label: 'Trạng thái', value: (d) => d.return_status },
+        { label: 'Trạng thái', value: (d) => ({ 'Pending Supplier Response': 'Chờ NCC phản hồi', Refunded: 'Đã hoàn tiền', Replaced: 'Đã đổi hàng', Closed: 'Đã đóng' })[d.return_status] || d.return_status },  // UX-V36-11
         { label: 'Giấy báo nợ', value: (d) => d.debit_note,
           link: (d) => d.debit_note ? `/doc/SC Purchase Invoice/${d.debit_note}` : null },
         { label: 'PR đổi hàng', value: (d) => d.replacement_pr,
@@ -184,7 +188,7 @@ export const DETAIL_CONFIGS = {
     ],
     items: {
       field: 'items',
-      label: 'Vật tư nhập kho',
+      label: (d) => d?.is_return ? 'Vật tư trả NCC' : 'Vật tư nhập kho',
       icon: 'package-plus',
       columns: [
         { label: 'Mã VT', accessor: 'item', mono: true, anchor: 'navy' },
@@ -204,7 +208,7 @@ export const DETAIL_CONFIGS = {
   // ===== Financial: PI ======================================================
   'SC Purchase Invoice': {
     icon: 'receipt',
-    accentLabel: 'Hoá đơn mua hàng',
+    accentLabel: (d) => d?.is_debit_note ? 'Giấy báo nợ NCC — giảm công nợ (trả hàng)' : d?.is_credit_note ? 'Hoàn tiền từ NCC' : 'Hoá đơn mua hàng',  // UX-V36-05
     title: (d) => d.supplier_name || d.supplier || '—',
     subtitleMono: (d) => d.name,
     meta: [
@@ -249,7 +253,7 @@ export const DETAIL_CONFIGS = {
           link: (d) => d.purchase_order ? `/doc/SC Purchase Order/${d.purchase_order}` : null },
         { label: 'Phiếu nhập', value: (d) => d.purchase_receipt,
           link: (d) => d.purchase_receipt ? `/doc/SC Purchase Receipt/${d.purchase_receipt}` : null },
-        { label: 'Loại', value: (d) => d.is_debit_note ? 'Hóa đơn điều chỉnh tăng' : d.is_credit_note ? 'Hóa đơn điều chỉnh giảm' : 'Hóa đơn thường' },
+        { label: 'Loại', value: (d) => d.is_debit_note ? 'Giấy báo nợ NCC (trả hàng — giảm công nợ)' : d.is_credit_note ? 'Hoàn tiền từ NCC' : 'Hóa đơn thường' },
         { label: 'Giải trình lệch', value: (d) => d.mismatch_explanation, pre: true },
       ]},
       { title: 'Thanh toán', icon: 'credit-card', fields: [

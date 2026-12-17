@@ -74,13 +74,18 @@ class SCStockReconciliation(Document):
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet,
                                  "status", "Reconciled")
 
+    def before_cancel(self):
+        # UX-V36-04: phiếu đếm trỏ ngược về phiếu điều chỉnh — không coi là "đang liên kết" khi hủy phiếu điều chỉnh
+        self.ignore_linked_doctypes = ("SC Inventory Count Sheet", "SC Stock Count Campaign", "SC GL Entry",
+                                       "SC Stock Ledger Entry")
+
     def on_cancel(self):
         from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
         self._reverse_stock_ledger()
         SCGLEntry.cancel_voucher("SC Stock Reconciliation", self.name)
         self.db_set("status", "Cancelled")
         if self.count_sheet:
-            frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "status", "Counted")
+            frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, {"status": "Counted", "stock_reconciliation": None})
 
     @frappe.whitelist()
     def reject(self, reason: str = None):

@@ -40,10 +40,19 @@ class SCInventoryCountSheet(Document):
         if not before or self.docstatus != 0:
             return
         old = {r.name: r for r in before.items}
+        user = frappe.session.user
         for r in self.items:
             o = old.get(r.name)
             if not r.is_counted and o is not None and flt(r.actual_qty) != flt(o.actual_qty):
                 r.is_counted = 1
+                if not r.counted_by_1:
+                    r.counted_by_1 = user
+            # UX-V36-09: lần đếm 2 nhập ở bảng chi tiết — cùng quy tắc với bảng nhập nhanh (F26-BR02)
+            if o is not None and flt(r.recount_actual_qty) != flt(o.recount_actual_qty) and getattr(frappe.local, "request", None):
+                if r.counted_by_1 and r.counted_by_1 == user and user != "Administrator":
+                    frappe.throw(_("Dòng {0}: lần đếm 2 phải do người khác người đếm lần 1 ({1})").format(r.idx, r.counted_by_1),
+                                 title=_("F26-BR02"))
+                r.counted_by_2 = user
 
     def before_submit(self):
         # UX-V32-03: không ghi sổ khi còn dòng chưa đếm (dòng chưa đếm sẽ bị coi như tồn bằng 0)
@@ -219,7 +228,11 @@ class SCInventoryCountSheet(Document):
         if self.docstatus != 1:
             frappe.throw(_("ICS phải submit (Counted) trước"))
         if self.status == "Reconciled" or self.stock_reconciliation:
-            frappe.throw(_("ICS đã reconcile: {0}").format(self.stock_reconciliation))
+            frappe.throw(_("Phiếu đếm đã có phiếu điều chỉnh tồn {0}").format(self.stock_reconciliation))
+        # UX-V36-03: phiếu đếm thuộc đợt kiểm kê — điều chỉnh tồn do đợt tự lập sau khi hội đồng ký và duyệt
+        if self.get("campaign") and not self.flags.get("from_campaign"):
+            frappe.throw(_("Phiếu đếm thuộc đợt kiểm kê {0} — phiếu điều chỉnh tồn được lập tự động khi đợt được ký "
+                           "biên bản và duyệt.").format(self.campaign), title=_("Không lập riêng"))
 
         diff_rows = [r for r in self.items if abs(flt(r.difference or 0)) > 0.01]
         if not diff_rows:

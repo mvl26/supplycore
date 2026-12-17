@@ -1,7 +1,7 @@
 <script setup>
 import DateInput from '../components/DateInput.vue'
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { call, getList } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import Modal from '../components/Modal.vue'
@@ -23,8 +23,10 @@ const ALL_TABS = [
 ]
 // F01-BR05: không BHYT → ẩn báo cáo quyết toán BHYT
 const _access = useAccessStore()
-const TABS = computed(() => ALL_TABS.filter(t => t.id !== 'bhyt' || bhytOn(_access)))
-const active = ref('inventory')
+// UX-V36-07: vai chỉ có quyền Quyết toán BHYT (cán bộ BHYT) chỉ thấy tab BHYT
+const TABS = computed(() => ALL_TABS.filter(t => (t.id !== 'bhyt' || bhytOn(_access))
+  && (t.id === 'bhyt' || _access.canFeature('financial_reports'))))
+const active = ref(_access.canFeature('financial_reports') && useRoute().query.tab !== 'bhyt' ? 'inventory' : 'bhyt')
 
 // === Common filters ===
 const today = new Date().toISOString().slice(0, 10)
@@ -126,7 +128,9 @@ const CSV_LABELS = {
   outstanding_amount: 'Còn lại', bucket: 'Nhóm tuổi nợ', days_overdue: 'Quá hạn (ngày)', overdue_days: 'Quá hạn (ngày)',
   item: 'Mã VT', item_code: 'Mã VT', item_name: 'Tên vật tư', item_group: 'Nhóm vật tư', warehouse: 'Kho', batch: 'Lô',
   qty: 'SL', valuation_rate: 'Đơn giá BQ', avg_rate: 'Đơn giá BQ', value: 'Giá trị', stock_value: 'Giá trị',
-  expiry_date: 'Hạn dùng', loose: 'Không rõ lô', item_group_name: 'Nhóm vật tư',  // UX-V35-12
+  expiry_date: 'Hạn dùng', loose: 'Không rõ lô',
+  patient_count: 'Số lượt khám', total_bhyt_covered: 'BHYT trả', total_ceiling_overage: 'Vượt trần',  // UX-V36-11
+  item_group_name: 'Nhóm vật tư',  // UX-V35-12
   pi_count: 'Số PI', total_qty: 'Tổng SL', subtotal: 'Thành tiền', pct: '% tổng', percent: '% tổng',
   bhyt_group: 'Nhóm BHYT', ward: 'Khoa', department: 'Khoa', pd_count: 'Số PD', encounter_count: 'Số lượt khám',
   visit_count: 'Số lượt khám', total_cost: 'Tổng CP', total_bhyt_pays: 'BHYT trả', bhyt_pays: 'BHYT trả',
@@ -195,7 +199,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
 
 <template>
   <PageHeader title="Báo cáo tài chính" icon="bar-chart"
-    subtitle="Tồn kho theo giá trị, công nợ NCC theo tuổi nợ, chi phí vật tư theo kỳ — bấm một dòng để xem chứng từ">
+    subtitle="Tồn kho theo giá trị, công nợ NCC theo tuổi nợ, chi phí vật tư theo kỳ, quyết toán BHYT — bấm số chứng từ (bảng công nợ) để xem chi tiết">
     <template #actions>
       <button @click="runReport" :disabled="loading"
         class="sc-btn-primary text-sm disabled:opacity-50">

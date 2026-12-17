@@ -23,6 +23,12 @@ _DEFAULT_QI_CRITERIA = [
 ]
 
 
+def _n(v):
+    """UX-V36-12: số trong câu báo — 8, 6 (không 8.0), phân cách kiểu Việt."""
+    v = flt(v)
+    return f"{v:,.3f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 class SCPurchaseReceipt(Document):
 
     def validate(self):
@@ -77,7 +83,7 @@ class SCPurchaseReceipt(Document):
             left = got[k]["qty"] - returned.get(k, 0)
             if q > left + 1e-9:
                 frappe.throw(_("{0} lô {1}: trả {2} vượt số còn trả được {3} (đã nhập {4}, đã trả {5})").format(
-                    k[0], k[1] or "—", q, left, got[k]["qty"], returned.get(k, 0)), title=_("Vượt số đã nhập"))
+                    k[0], k[1] or "—", _n(q), _n(left), _n(got[k]["qty"]), _n(returned.get(k, 0))), title=_("Vượt số đã nhập"))
 
     @frappe.whitelist()
     def make_return(self):
@@ -241,9 +247,40 @@ class SCPurchaseReceipt(Document):
                 except Exception as e:
                     frappe.log_error(message=str(e)[:1000], title="UC-11 auto make_debit_note")
 
+    def before_cancel(self):
+        """UX-V36-01: không hủy phiếu nhập khi hàng đã đi khỏi kho nhập (chuyển, xuất, trả) — tồn sẽ âm.
+        UX-V36-05: phiếu trả còn giấy báo nợ đã ghi sổ thì hủy giấy báo nợ trước."""
+        if not self.is_return:
+            rets = frappe.get_all("SC Purchase Receipt", filters={"return_against": self.name, "docstatus": 1}, pluck="name")
+            if rets:
+                frappe.throw(_("Phiếu nhập đã có phiếu trả NCC {0} — hủy phiếu trả trước.").format(", ".join(rets)),
+                             title=_("Không hủy được"))
+            short = []
+            for s in frappe.db.sql("""SELECT item, warehouse, batch, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
+                    WHERE voucher_type = 'SC Purchase Receipt' AND voucher_no = %s AND is_cancelled = 0
+                    GROUP BY item, warehouse, batch HAVING q > 0""", self.name, as_dict=True):
+                bal = flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
+                    WHERE item = %s AND warehouse = %s AND COALESCE(batch, '') = COALESCE(%s, '') AND is_cancelled = 0""",
+                                        (s.item, s.warehouse, s.batch))[0][0])
+                if bal + 1e-9 < flt(s.q):
+                    short.append(_("{0} lô {1} tại {2}: nhập {3}, còn {4}").format(
+                        s.item, s.batch or "—", s.warehouse, flt(s.q), bal))
+            if short:
+                frappe.throw(_("Hàng của phiếu nhập đã chuyển / xuất / trả một phần nên không đảo được: {0}. "
+                               "Hủy các chứng từ phát sinh sau (chuyển kho, đổi trạng thái lô, trả NCC…) trước, "
+                               "hoặc lập phiếu điều chỉnh.").format("; ".join(short)), title=_("Không hủy được"))
+        elif self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") == 1:
+            frappe.throw(_("Giấy báo nợ {0} đã ghi sổ — hủy giấy báo nợ trước.").format(self.debit_note),
+                         title=_("Không hủy được"))
+
     def on_cancel(self):
         self._reverse_stock_ledger()
         self._update_po_received_qty()
+        # UX-V36-05: giấy báo nợ còn nháp của phiếu trả → xóa theo
+        if self.is_return and self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") == 0:
+            dn = self.debit_note
+            self.db_set("debit_note", None)
+            frappe.delete_doc("SC Purchase Invoice", dn, ignore_permissions=True, force=True)
 
     def _compute_totals(self):
         total_qty = 0; total_value = 0

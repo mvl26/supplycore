@@ -57,9 +57,9 @@ const status = computed(() => {
   const st = call(cfg.value?.status, props.doc)
   return st ? { ...st, label: statusLabel(st.label, 'status') || st.label } : null
 })
-const tiles = computed(() => (cfg.value?.tiles || []).map(t => ({
+const tiles = computed(() => (cfg.value?.tiles || []).filter(t => !t.when || call(t.when, props.doc)).map(t => ({
   icon: t.icon,
-  label: t.label,
+  label: call(t.label, props.doc),
   value: call(t.value, props.doc),
   fmt: t.fmt || 'number',
   sublabel: call(t.sublabel, props.doc),
@@ -133,7 +133,7 @@ const tileCardClass = {
           <div class="min-w-0">
             <div class="flex items-center gap-3 mb-2 text-xs">
               <span class="inline-flex items-center gap-1 text-sc-text-muted uppercase tracking-wider">
-                <Icon v-if="cfg.icon" :name="cfg.icon" :size="12" /> {{ cfg.accentLabel || doctype }}
+                <Icon v-if="cfg.icon" :name="cfg.icon" :size="12" /> {{ (typeof cfg.accentLabel === 'function' ? cfg.accentLabel(doc) : cfg.accentLabel) || doctype }}
               </span>
               <span v-if="subtitleMono" class="text-sc-border">·</span>
               <span v-if="subtitleMono" class="font-mono text-sc-navy">{{ subtitleMono }}</span>
@@ -240,7 +240,7 @@ const tileCardClass = {
       <div class="flex items-baseline justify-between px-5 pt-5 pb-3">
         <h3 class="font-semibold text-sc-navy text-sm flex items-center gap-2">
           <Icon :name="items.cfg.icon || 'package'" :size="15" />
-          {{ items.cfg.label || 'Chi tiết' }}
+          {{ (typeof items.cfg.label === 'function' ? items.cfg.label(doc) : items.cfg.label) || 'Chi tiết' }}
           <span class="text-sc-text-muted font-normal">({{ items.rows.length }} dòng)</span>
         </h3>
       </div>

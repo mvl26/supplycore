@@ -78,7 +78,7 @@ const router = createRouter({
   { path: '/approvals', name: 'approvals', component: MyApprovals, meta: { title: 'Chờ tôi duyệt' } },
     { path: '/settings', name: 'settings', component: Settings, meta: { title: 'Cấu hình hệ thống', requireFeature: 'settings' } },
     { path: '/users', name: 'users', component: Users, meta: { title: 'Người dùng & Phân quyền', requireFeature: 'users' } },
-    { path: '/financial-reports', name: 'financialReports', component: FinancialReports, meta: { title: 'Báo cáo Tài chính', requireFeature: 'financial_reports' } },
+    { path: '/financial-reports', name: 'financialReports', component: FinancialReports, meta: { title: 'Báo cáo Tài chính', requireFeature: ['financial_reports', 'bhyt_settlement'] } },
     { path: '/batch-trace', name: 'batchTrace', component: BatchTrace, meta: { title: 'Truy xuất lô', requireFeature: 'batch_trace' } },
     { path: '/warehouse-map', name: 'warehouseMap', component: WarehouseMapPage, meta: { title: 'Bản đồ kho', requireFeature: 'warehouse_map' } },
     { path: '/map-editor', name: 'mapEditor', component: MapEditor, meta: { title: 'Thiết kế bản đồ', requireFeature: 'map_editor' } },
@@ -135,7 +135,9 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Feature flag check
-  if (to.meta.requireFeature && !access.canFeature(to.meta.requireFeature)) {
+  // UX-V36-07: requireFeature có thể là danh sách — có một trong các tính năng là vào được
+  const _rf = to.meta.requireFeature
+  if (_rf && !(Array.isArray(_rf) ? _rf.some(f => access.canFeature(f)) : access.canFeature(_rf))) {
     return next({ name: 'forbidden', query: {
       from: to.fullPath,
       r: `Tính năng "${to.meta.title}" không nằm trong phạm vi quyền của bạn`,

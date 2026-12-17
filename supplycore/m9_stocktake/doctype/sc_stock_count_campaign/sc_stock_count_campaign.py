@@ -36,9 +36,9 @@ class SCStockCountCampaign(Document):
         return close_counting(self)
 
     @frappe.whitelist()
-    def sign_minutes(self):
+    def sign_minutes(self, reason=None):
         from supplycore.utils.stock_count import sign_minutes
-        return sign_minutes(self)
+        return sign_minutes(self, reason=reason)
 
     @frappe.whitelist()
     def cancel_campaign(self, reason=None):

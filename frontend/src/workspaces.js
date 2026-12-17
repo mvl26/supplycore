@@ -23,6 +23,8 @@ export const WORKSPACES = [
       { to: '/item-review', label: 'Rà soát danh mục', icon: 'search', needDt: 'SC Item' },
       { to: '/abc-analysis', label: 'Phân tích ABC-VEN (R-13/14/15)', icon: 'bar-chart', needDt: 'SC ABC Analysis' },  // UX-V13-05
       { to: '/bhyt-catalog', label: 'Xuất danh mục BHYT', icon: 'file-text', needDt: 'SC BHYT Code Config', bhyt: true },
+      // UX-V36-07: cán bộ BHYT xem Quyết toán BHYT (chỉ tab này)
+      { to: '/financial-reports?tab=bhyt', label: 'Quyết toán BHYT', icon: 'bar-chart', feature: 'bhyt_settlement', bhyt: true },
       { to: '/warehouses', label: 'Cấu trúc kho', icon: 'warehouse', feature: 'warehouses' },
       { to: '/map-editor', label: 'Thiết kế bản đồ', icon: 'map', feature: 'map_editor' },
     ],

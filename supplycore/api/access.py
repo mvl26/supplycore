@@ -69,7 +69,10 @@ FEATURE_ROLES: dict[str, list[str]] = {
                        "SupplyCore Purchaser"],
     "users":         ["System Manager", "SupplyCore Manager"],
     "financial_reports": ["System Manager", "SupplyCore Manager", "SupplyCore Executive",
-                          "SupplyCore Accountant", "SupplyCore Auditor"],
+                          "SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Auditor"],
+    # UX-V36-07: cán bộ BHYT chỉ thấy tab Quyết toán BHYT của trang báo cáo tài chính
+    "bhyt_settlement": ["System Manager", "SupplyCore Manager", "SupplyCore Executive", "SupplyCore Accountant",
+                        "SupplyCore Chief Accountant", "SupplyCore Auditor", "BHYT Officer"],
     "batch_trace":   ["System Manager", "SupplyCore Manager", "SupplyCore Executive",
                        "SupplyCore Storekeeper", "Warehouse Officer", "QC Officer",
                        "SupplyCore Auditor", "Pharmacy Officer"],

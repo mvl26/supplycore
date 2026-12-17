@@ -262,8 +262,8 @@ def close_counting(c):
     return c.status
 
 
-def sign_minutes(c):
-    """(6) Hội đồng ký biên bản (PF-08): dòng chênh phải có nguyên nhân."""
+def sign_minutes(c, reason=None):
+    """(6) Hội đồng ký biên bản (PF-08): dòng chênh phải có nguyên nhân (UX-V36-02: ghi được ngay khi ký)."""
     if c.status != TO_SIGN:
         frappe.throw(_("Chưa đến bước ký biên bản"))
     members = {m.user: m for m in frappe.get_doc("SC Council", c.council).members} if c.council else {}
@@ -272,11 +272,15 @@ def sign_minutes(c):
         frappe.throw(_("Chủ tịch hội đồng ký biên bản"), frappe.PermissionError)
     miss = []
     for s in c.sheets:
-        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet}, fields=["idx", "item", "difference", "reason"]):
+        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet}, fields=["name", "idx", "item", "difference", "reason"]):
             if abs(flt(r.difference)) > 1e-9 and not r.reason:
-                miss.append(f"{s.sheet}#{r.idx} {r.item}")
+                if reason:
+                    frappe.db.set_value("SC ICS Item", r.name, "reason", reason, update_modified=False)
+                    continue
+                miss.append(_("phiếu {0} dòng {1} ({2})").format(s.sheet, r.idx, r.item))
     if miss:
-        frappe.throw(_("Chưa ghi nguyên nhân chênh lệch: {0}").format(", ".join(miss[:10])))
+        frappe.throw(_("Chưa ghi nguyên nhân chênh lệch cho {0} — chọn nguyên nhân trong hộp ký.").format("; ".join(miss[:10])),
+                     title=_("Thiếu nguyên nhân"))
     c.signed_by, c.signed_on, c.status = frappe.session.user, now(), TO_APPROVE
     c.save()
     return c.status
@@ -299,6 +303,10 @@ def on_submit_campaign(c):
     for s in c.sheets:
         sh = frappe.get_doc("SC Inventory Count Sheet", s.sheet)
         diff = [r for r in sh.items if abs(flt(r.difference)) > 1e-9]
+        # UX-V36-03: phiếu đếm đã có phiếu điều chỉnh đang hiệu lực (dữ liệu cũ) — không điều chỉnh lần hai
+        old_sr = sh.get("stock_reconciliation")
+        if old_sr and frappe.db.get_value("SC Stock Reconciliation", old_sr, "docstatus") == 1:
+            diff = []
         if diff:
             sr = frappe.new_doc("SC Stock Reconciliation")
             sr.update({"posting_date": cut.date(), "posting_time": cut.strftime("%H:%M:%S"), "warehouse": sh.warehouse,

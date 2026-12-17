@@ -140,3 +140,46 @@ class TestUxV35(FrappeTestCase):
         doc = frappe._dict(owner=holders[0] if holders else "x", approval_log=[])
         others = approval._other_approvers(doc, step)
         self.assertEqual(len(others), max(len(holders) - 1, 0))
+
+
+class TestUxV36Receipt(TestF24Disposal):
+    def test_v36_01_cancel_blocked_when_stock_moved(self):
+        batch = self._lot(qty=4, rate=50000)
+        pr = frappe.get_doc("SC Purchase Receipt", frappe.db.get_value("SC Purchase Receipt Item", {"batch_no": batch}, "parent"))
+        from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry as SLE
+        wh = frappe.db.get_value("SC Stock Ledger Entry", {"voucher_no": pr.name, "is_cancelled": 0}, "warehouse")
+        SLE.post(item=pr.items[0].item, warehouse=wh, qty_change=-1, voucher_type="SC Stock Entry", voucher_no="TEST-V36",
+                 batch=batch, valuation_rate=50000)
+        self.assertRaises(frappe.ValidationError, pr.cancel)
+
+    def test_v36_05_debit_note_reduces_payable(self):
+        batch = self._lot(qty=3, rate=10000)
+        frappe.db.set_value("SC Batch", batch, "expiry_date", "2030-01-01")
+        src = frappe.get_doc("SC Purchase Receipt", frappe.db.get_value("SC Purchase Receipt Item", {"batch_no": batch}, "parent"))
+        ret = frappe.get_doc("SC Purchase Receipt", src.make_return()["return_pr"])
+        ret.items[0].qty = 1
+        ret.save()
+        ret.submit()
+        dn = frappe.db.get_value("SC Purchase Receipt", ret.name, "debit_note")
+        self.assertTrue(dn)
+        self.assertLess(flt(frappe.db.get_value("SC Purchase Invoice", dn, "outstanding_amount")), 0)
+        src.reload()
+        self.assertRaises(frappe.ValidationError, src.cancel)  # còn phiếu trả → không hủy phiếu nhập
+        ret.reload()
+        ret.cancel()
+        self.assertFalse(frappe.db.exists("SC Purchase Invoice", dn))
+
+
+class TestUxV36(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v36_07_bhyt_officer_reports(self):
+        from supplycore.m8_accounting.api import financial_reports as fr
+        u = _user_with("BHYT Officer")
+        if not u or set(frappe.get_roles(u)) & {"SupplyCore Manager", "SupplyCore Accountant", "System Manager", "SupplyCore Auditor"}:
+            self.skipTest("Không có tài khoản BHYT thuần")
+        frappe.set_user(u)
+        self.assertRaises(frappe.PermissionError, fr.inventory_value_report)
+        fr.bhyt_settlement_report("2026-12-01", "2026-12-31")

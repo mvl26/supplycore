@@ -684,12 +684,21 @@ def _withdraw_submitted(doc, user):
     return new.name
 
 
+def _owner_cannot_write(doc) -> bool:
+    """UX-V36-05: chứng từ hệ thống tự sinh dưới tên người không có quyền sửa loại này (vd giấy báo nợ sinh khi thủ kho
+    ghi sổ phiếu trả NCC) — người có quyền sửa (kế toán) được trình / sửa thay."""
+    try:
+        return bool(doc.owner) and doc.owner != "Administrator" and not frappe.has_permission(doc.doctype, "write", user=doc.owner)
+    except Exception:
+        return False
+
+
 def _guard_owner_only(doc, what):
     """UX-V28-01: qua giao diện, chỉ người lập (hoặc Quản trị hệ thống) sửa / trình lại chứng từ nháp hoặc bị từ chối."""
     if doc.flags.in_approval or not getattr(frappe.local, "request", None) or doc.is_new():
         return
     user = frappe.session.user
-    if user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user):
+    if user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user) or _owner_cannot_write(doc):
         return
     frappe.throw(_("Chỉ người lập ({0}) được {1} {2} {3}. Người duyệt dùng Duyệt hoặc Từ chối kèm ý kiến.").format(
         _full_name(doc.owner), what, doc_label(doc.doctype), doc.name), frappe.PermissionError, title=_("Không phải người lập"))
@@ -880,7 +889,8 @@ def summary(doc, user=None) -> dict:
     # UX-V20-01: chứng từ duyệt sau khi submit (Yêu cầu vật tư) — "Trình duyệt" = submit bản nháp
     can_submit = (status in (DRAFT, REJECTED) and doc.docstatus == 0
                   and frappe.has_permission(doc.doctype, "submit" if c.get("post_submit") else "write", doc=doc, user=user)
-                  and (user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user)))  # UX-V28-01
+                  and (user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user)
+                       or _owner_cannot_write(doc)))  # UX-V28-01; UX-V36-05
     steps = _steps(doc)
     if status in (DRAFT, REJECTED) and doc.docstatus == 0:
         try:
