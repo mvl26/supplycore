@@ -358,3 +358,24 @@ class TestUxV45(FrappeTestCase):
         from frappe.model.delete_doc import get_linked_docs
         self.assertFalse([l for l in get_linked_docs(frappe.get_doc("SC Supplier Quotation", q), "Delete")
                           if l["reference_doctype"] == "SC Quotation Comparison"])
+
+
+class TestUxV46(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v46_01_alert_scope(self):
+        from supplycore.utils.alert_scope import query
+        frappe.set_user(_user_with("SupplyCore Accountant"))
+        n = len(frappe.get_list("SC Alert", fields=["name"], limit=1000))
+        frappe.set_user("Administrator")
+        self.assertLessEqual(n, frappe.db.count("SC Alert"))
+        self.assertTrue(query(_user_with("SupplyCore Accountant")))
+        self.assertEqual(query("Administrator"), "")
+
+    def test_v46_02_comparison_rows_must_be_valid(self):
+        from supplycore.utils.po_source import _quote_state
+        q = frappe.db.get_value("SC Supplier Quotation", {"docstatus": 0}, "name")
+        if q:
+            self.assertTrue(_quote_state(q))

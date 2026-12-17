@@ -38,6 +38,11 @@ function buildFilters() {
   return filters
 }
 
+// UX-V46-08: tiêu đề cảnh báo cũ còn chữ tiếng Anh / lặp "HIS HIS"
+function cleanTitle(t) {
+  return String(t || '').replace(/^Item (\S+) dưới safety stock(?: @ (.+))?$/, (_m, it, wh) => `Vật tư ${it} dưới tồn an toàn${wh ? ' tại ' + wh : ''}`)
+    .replace(/\bHIS HIS\b/g, 'HIS').replace(/safety stock/gi, 'tồn an toàn')
+}
 const recipients = (a) => (a.sc_recipients || '').split(',').map(x => x.trim()).filter(Boolean)
 
 async function load() {
@@ -51,7 +56,8 @@ async function load() {
                  'reference_doctype', 'reference_name', 'resolved', 'snooze_until',
                  'snooze_reason', 'assigned_to', 'escalated', 'sc_recipients'],
         filters,
-        order_by: `${sortKey.value} ${sortDir.value}`,
+        // UX-V46-04: theo mức độ → Nghiêm trọng (Critical) lên đầu, rồi mới nhất trước
+        order_by: sortKey.value === 'severity' ? 'severity asc, alert_date desc' : `${sortKey.value} ${sortDir.value}`,
         limit: pageSize.value,
         start,
       }),
@@ -196,15 +202,15 @@ function openRef(a) {
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h4 class="font-semibold text-sc-navy">{{ a.title }}</h4>
+            <h4 class="font-semibold text-sc-navy">{{ cleanTitle(a.title) }}</h4>
             <span v-if="a.escalated" class="sc-badge sc-badge-critical"><Icon name="arrow-up" :size="14" /> ĐÃ ĐẨY LÊN</span>
             <span v-if="a.resolved" class="sc-badge sc-badge-success"><Icon name="check" :size="14" /> Đã xử lý</span>
-            <span v-if="a.snooze_until && !a.resolved" class="sc-badge sc-badge-neutral">
+            <span v-if="a.snooze_until && !a.resolved && new Date(a.snooze_until) > new Date()" class="sc-badge sc-badge-neutral">  <!-- UX-V46-08: hết hạn tạm ẩn thì bỏ nhãn -->
               <Icon name="alarm-clock" :size="14" /> Tạm ẩn <Icon name="arrow-right" :size="14" /> {{ fmt(a.snooze_until) }}
             </span>
             <span v-if="a.assigned_to" class="sc-badge sc-badge-info" title="Người phụ trách"><Icon name="user" :size="14" /> {{ a.assigned_to }}</span>
           </div>
-          <p class="text-sm text-sc-text-muted mt-1 whitespace-pre-line">{{ a.message }}</p>
+          <p class="text-sm text-sc-text-muted mt-1 whitespace-pre-line">{{ cleanTitle(a.message) }}</p>
           <!-- UX-B05: một cảnh báo cho một đối tượng, người nhận liệt kê trong thẻ -->
           <p v-if="recipients(a).length > 1" class="text-xs text-sc-text-muted mt-1">
             <Icon name="users" :size="13" /> Gửi tới {{ recipients(a).length }} người: {{ recipients(a).join(', ') }}
@@ -213,7 +219,7 @@ function openRef(a) {
             <span><Icon name="calendar" :size="14" /> {{ fmt(a.alert_date) }}</span>
             <button v-if="a.reference_doctype" @click="openRef(a)"
               class="text-sc-royal hover:underline">
-              <Icon name="link" :size="14" /> {{ doctypeLabel(a.reference_doctype) }} {{ a.reference_name }}
+              <Icon name="link" :size="14" /> {{ doctypeLabel(a.reference_doctype) }} {{ String(doctypeLabel(a.reference_doctype)).endsWith(a.reference_name) ? '' : a.reference_name }}
             </button>
           </div>
         </div>

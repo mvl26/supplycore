@@ -1104,7 +1104,7 @@ def get_doc_versions(doctype, name, limit=50):
     rows = frappe.db.get_all(
         "Version",
         filters={"ref_doctype": doctype, "docname": name},
-        fields=["name", "owner", "creation", "data"],
+        fields=["name", "owner", "creation", "data"] + (["impersonated_by"] if frappe.db.has_column("Version", "impersonated_by") else []),
         order_by="creation desc",
         limit=int(limit) if limit else 50,
     )
@@ -1153,7 +1153,8 @@ def get_doc_versions(doctype, name, limit=50):
             continue
         out.append({
             "name": r.name,
-            "owner": r.owner,
+            # UX-V46-09: ghi rõ ai thao tác thay (chế độ thử)
+            "owner": r.owner + (f" (do {r.impersonated_by} thao tác thay)" if r.get("impersonated_by") else ""),
             "creation": str(r.creation),
             "changed": changed,
         })

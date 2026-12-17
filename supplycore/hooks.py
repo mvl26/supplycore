@@ -272,6 +272,9 @@ permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for
 permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"
 has_permission = {dt: "supplycore.utils.scope.multi_side_has_permission" for dt in _MULTI_SIDE}
 has_permission["SC User Scope"] = "supplycore.utils.scope.scope_has_permission"
+# UX-V46-01: cảnh báo theo vai / người nhận
+permission_query_conditions["SC Alert"] = "supplycore.utils.alert_scope.query"
+has_permission["SC Alert"] = "supplycore.utils.alert_scope.has_permission"
 
 # ---------------------------------------------------------------------------
 # Fixtures

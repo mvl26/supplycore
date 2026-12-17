@@ -421,7 +421,7 @@ function loadIntoGrid() {
                   :class="isBad(idx, c.name) ? 'sc-field-invalid' : ''" v-cell-label="`${c.label} dòng ${idx + 1}`">
                   <div class="text-xs text-sc-text-muted mb-1">{{ c.labelFor ? c.labelFor(parentDoc) : (parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label) }}</div>
                   <FormField :model-value="r[c.name]"
-                    :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
+                    :field="cellField(r, c)" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                     @update:model-value="v => updateCell(idx, c.name, v)"
                     @selected="(linked) => handleLinkSelected(idx, c, linked)"
                     @create-new="(p) => emit('createNew', { ...(p || {}), field: c, childField: schema.field, rowIdx: idx })" />

@@ -112,8 +112,11 @@ function hasFilterValue(v) {
   return true
 }
 
+// UX-V46-03: bộ lọc cố định từ thẻ Tổng quan (?f=[[field, op, value]...]&fl=nhãn)
+const presetFilters = computed(() => { try { const f = JSON.parse(route.query.f || '[]'); return Array.isArray(f) ? f : [] } catch (e) { return [] } })
+function clearPreset() { const q = { ...route.query }; delete q.f; delete q.fl; router.replace({ query: q }).then(() => load()).catch(() => {}) }
 function buildFilters() {
-  const filters = []
+  const filters = [...presetFilters.value]
   if (search.value) {
     filters.push(['name', 'like', `%${search.value}%`])
   }
@@ -448,6 +451,10 @@ onMounted(() => {
       </div>
     </div>
 
+    <div v-if="presetFilters.length" class="mb-2 inline-flex items-center gap-2 text-sm bg-sc-royal/10 text-sc-royal rounded-full px-3 py-1">
+      <Icon name="filter" :size="13" /> Đang lọc: {{ route.query.fl || 'theo thẻ Tổng quan' }}
+      <button type="button" class="hover:underline" @click="clearPreset">Bỏ lọc</button>
+    </div>
     <DataTable :rows="rows" :columns="columns" :loading="loading"
       empty="Chưa có bản ghi nào"
       :sortKey="sortKey" :sortDir="sortDir"

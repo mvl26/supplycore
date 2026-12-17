@@ -188,15 +188,19 @@ const severityColor = (sev) => ({
 }[sev] || 'sc-badge-neutral')
 
 // Internal navigation routes for drill-down
+// UX-V46-03: mở danh sách lọc đúng điều kiện của thẻ (số bản ghi = số trên thẻ)
+const _d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }
+const _lst = (dt, f, fl) => `/list/${dt}?f=${encodeURIComponent(JSON.stringify(f))}&fl=${encodeURIComponent(fl)}`
+const OPEN_PO = ['Approved', 'Sent to Supplier', 'Partially Received']
 const drillTo = {
-  stock_value: '/list/SC Stock Ledger Entry',
+  stock_value: '/stock-balance',
   monthly_cost: '/list/SC Purchase Invoice',
-  ap_outstanding: '/list/SC Purchase Invoice',
-  pending_pos: '/list/SC Purchase Order',
-  expiring_soon: '/list/SC Batch',
-  low_stock_items: '/m4',
-  contract_expiring_30d: '/list/Framework Contract',
-  po_overdue_count: '/list/SC Purchase Order',
+  ap_outstanding: _lst('SC Purchase Invoice', [['docstatus', '=', 1], ['outstanding_amount', '>', 0]], 'hóa đơn còn nợ'),
+  pending_pos: _lst('SC Purchase Order', [['docstatus', '=', 1], ['status', 'in', OPEN_PO]], 'đơn mua đang chờ giao'),
+  expiring_soon: '/stock-reports?tab=expiry&days=30',
+  low_stock_items: _lst('SC Alert', [['resolved', '=', 0], ['alert_type', '=', 'low_stock']], 'vật tư dưới tồn an toàn'),
+  contract_expiring_30d: _lst('Framework Contract', [['status', '=', 'Active'], ['valid_to', 'between', [_d(0), _d(30)]]], 'hợp đồng hết hạn trong 30 ngày'),
+  po_overdue_count: _lst('SC Purchase Order', [['docstatus', '=', 1], ['status', 'in', OPEN_PO], ['schedule_date', '<', _d(0)]], 'đơn mua quá hạn giao'),
 }
 
 function gotoDrill(key) { router.push(drillTo[key] || '/') }

@@ -285,6 +285,16 @@ def validate_fc(doc, method=None):
 # ---------------------------------------------------------------------------
 # Báo giá, so sánh báo giá
 # ---------------------------------------------------------------------------
+def _quote_state(name):
+    """'' nếu báo giá đã duyệt và còn hiệu lực; ngược lại lý do (chưa duyệt / hết hiệu lực dd/mm/yyyy)."""
+    q = frappe.db.get_value("SC Supplier Quotation", name, ["docstatus", "status", "valid_till"], as_dict=True) if name else None
+    if not q or q.docstatus != 1 or q.status == "Hủy":
+        return _("chưa được duyệt")
+    if (q.valid_till and getdate(q.valid_till) < getdate(nowdate())) or q.status == "Hết hạn":
+        return _("đã hết hiệu lực {0}").format(frappe.utils.formatdate(q.valid_till, "dd/MM/yyyy") if q.valid_till else "")
+    return ""
+
+
 def validate_comparison(doc):
     rows = doc.quotations or []
     sel = [r for r in rows if r.selected]
@@ -303,19 +313,23 @@ def validate_comparison(doc):
     if doc.flags.in_submit or doc._action == "submit":
         if not sel:
             frappe.throw(_("Chọn một báo giá trước khi gửi"))
-        # UX-V45-01 (F17): chỉ chọn báo giá đã duyệt, còn hiệu lực
-        q = frappe.db.get_value("SC Supplier Quotation", sel[0].supplier_quotation, ["docstatus", "status", "valid_till"], as_dict=True)
-        if not q or q.docstatus != 1 or q.status not in ("Đã duyệt",):
-            frappe.throw(_("Báo giá {0} chưa được duyệt — chỉ chọn báo giá đã duyệt, còn hiệu lực.").format(sel[0].supplier_quotation),
-                         title=_("Báo giá chưa duyệt"))
-        if q.valid_till and getdate(q.valid_till) < getdate(nowdate()):
-            frappe.throw(_("Báo giá {0} đã hết hiệu lực ({1}).").format(sel[0].supplier_quotation, q.valid_till), title=_("Báo giá hết hạn"))
+        # UX-V45-01 / V46-02 / V46-05 (F17): mọi báo giá trong phiếu phải đã duyệt và còn hiệu lực — nói đúng lý do
+        bad = []
+        for r in rows:
+            st = _quote_state(r.supplier_quotation)
+            if st:
+                bad.append(f"{r.supplier_quotation} ({st})")
+        if bad:
+            frappe.throw(_("Chỉ so sánh báo giá đã duyệt, còn hiệu lực. Bỏ khỏi phiếu: {0}.").format("; ".join(bad)),
+                         title=_("Báo giá không hợp lệ"))
     # UX-V45-01: báo giá được chọn không phải giá thấp nhất → bắt buộc lý do chọn, có cảnh báo
-    if sel and rows:
+    valid_rows = [r for r in rows if not _quote_state(r.supplier_quotation)]  # UX-V46-02: mốc giá chỉ từ báo giá hợp lệ
+    if sel and valid_rows:
+        rows = valid_rows
         low = min(flt(r.grand_total) for r in rows)
         if flt(sel[0].grand_total) > low + 0.5:
             cheapest = next(r for r in rows if flt(r.grand_total) <= low + 0.5)
-            msg = _("Báo giá được chọn ({0}: {1:,.0f} đ) không phải giá thấp nhất ({2}: {3:,.0f} đ).").format(
+            msg = _("Báo giá được chọn ({0}: {1:,.0f} ₫) không phải giá thấp nhất ({2}: {3:,.0f} ₫).").format(
                 sel[0].supplier_quotation, flt(sel[0].grand_total), cheapest.supplier_quotation, low)
             if (doc.flags.in_submit or doc._action == "submit") and not (doc.selection_reason or "").strip():
                 frappe.throw(msg + " " + _("Ghi lý do chọn (chất lượng, tiến độ, bảo hành…) trước khi gửi."), title=_("Thiếu lý do chọn"))

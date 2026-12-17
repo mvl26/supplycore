@@ -2,6 +2,7 @@
 import DateInput from '../components/DateInput.vue'
 // F27 — Báo cáo kho: R-01 Thẻ kho, R-02 Nhập xuất tồn, R-03 Sử dụng theo khoa, R-04 Tồn theo hạn dùng. In PF-07 / PF-17, Excel.
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { call, getList } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
@@ -19,7 +20,12 @@ const data = ref(null)
 const loading = ref(false)
 const warehouses = ref([]), items = ref([]), groups = ref([]), depts = ref([])
 
+const _route = useRoute()
 onMounted(async () => {
+  // UX-V46-03: mở thẳng tab từ thẻ Tổng quan (vd ?tab=expiry&days=30)
+  const _q = _route.query
+  if (['card', 'movement', 'dept', 'expiry'].includes(_q.tab)) tab.value = _q.tab
+  if (_q.days) f.days = Number(_q.days) || f.days
   ;[warehouses.value, items.value, groups.value, depts.value] = await Promise.all([
     getList('SC Warehouse', { fields: ['name'], filters: { is_group: 0, disabled: 0 }, limit: 200 }).catch(() => []),
     getList('SC Item', { fields: ['name', 'item_name'], filters: { disabled: 0 }, limit: 500 }).catch(() => []),
