@@ -61,7 +61,13 @@ def money_in_words_vi(amount, currency="đồng") -> str:
 
 
 def fmt_money(v) -> str:
-    return f"{flt(v):,.0f}".replace(",", ".")
+    """Tiền VND: số nguyên dùng dấu chấm ngăn nghìn; UX-V42-02: có phần lẻ (đơn giá 12,5) thì in tối đa 2 chữ số
+    thập phân với dấu phẩy — để đơn giá × SL trên phiếu khớp thành tiền."""
+    v = flt(v)
+    if abs(v - round(v)) < 0.005:
+        return f"{v:,.0f}".replace(",", ".")
+    s = f"{v:,.2f}".rstrip("0").rstrip(".")
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def fmt_qty(v) -> str:

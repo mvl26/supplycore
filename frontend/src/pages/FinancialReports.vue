@@ -400,8 +400,8 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
         <table class="sc-table">
           <thead>
             <tr>
-              <th>PI</th><th>NCC</th><th>Số HD NCC</th>
-              <th>Ngày HD</th><th>Ngày đến hạn</th>
+              <th>PI</th><th>NCC</th><th>Số HĐ NCC</th>
+              <th>Ngày HĐ</th><th>Ngày đến hạn</th>
               <th class="text-right">Tổng</th>
               <th class="text-right">Đã trả</th>
               <th class="text-right">Còn lại</th>

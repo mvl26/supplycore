@@ -1601,7 +1601,7 @@ export const FORM_SCHEMAS = {
         { name: 'est_annual_qty', label: 'Dự kiến SL/năm', type: 'Float', required: true },
         { name: 'est_price', label: 'Giá dự kiến', type: 'Currency', required: true },
         { name: 'replaces_item', label: 'Thay thế mã', type: 'Link', linkTo: 'SC Item' },
-        { name: 'photo', label: 'Ảnh', type: 'Attach' },
+        { name: 'photo', label: 'Ảnh', type: 'Attach', accept: 'image/*' },  // UX-V42-03
       ]},
       { title: 'Lý do và quyết định', fields: [
         { name: 'reason', label: 'Lý do cần dùng', type: 'Small Text', required: true },
@@ -1630,7 +1630,7 @@ export const FORM_SCHEMAS = {
         { name: 'to_warehouse', label: 'Kho nhận', type: 'Data', readonly: true },
         { name: 'result', label: 'Kết quả', type: 'Data', readonly: true },
         { name: 'shortage_action', label: 'Xử lý phần thiếu', type: 'Data', readonly: true },
-        { name: 'photo', label: 'Ảnh hàng nhận', type: 'Attach' },
+        { name: 'photo', label: 'Ảnh hàng nhận', type: 'Attach', accept: 'image/*' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
@@ -1689,7 +1689,7 @@ export const FORM_SCHEMAS = {
         { name: 'amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '11%' },
         { name: 'return_to_supplier', label: 'Trả NCC', type: 'Check', width: '7%' },
         { name: 'reason_detail', label: 'Tình trạng', type: 'Data', width: '18%' },
-        { name: 'photo', label: 'Ảnh', type: 'Attach', width: '12%' },
+        { name: 'photo', label: 'Ảnh', type: 'Attach', accept: 'image/*', width: '12%' },
       ],
     },
   },
@@ -1914,7 +1914,7 @@ export const FORM_SCHEMAS = {
   'SC Stock Entry': {
     sections: [
       { title: 'Thông tin', fields: [
-        { name: 'entry_type', label: 'Loại GT', type: 'Select', required: true,
+        { name: 'entry_type', label: 'Loại giao dịch', type: 'Select', required: true,
           options: [
             { value: 'Material Receipt', label: 'Nhập kho' },
             { value: 'Material Issue', label: 'Xuất kho' },
@@ -2030,13 +2030,13 @@ export const FORM_SCHEMAS = {
   // ============================================================
   'SC Purchase Invoice': {
     sections: [
-      { title: 'Thông tin HD', fields: [
+      { title: 'Thông tin hóa đơn', fields: [
         { name: 'supplier', label: 'NCC', type: 'Link', linkTo: 'SC Supplier', required: true },
-        { name: 'invoice_date', label: 'Ngày HD', type: 'Date', required: true, default: 'today' },
+        { name: 'invoice_date', label: 'Ngày HĐ', type: 'Date', required: true, default: 'today' },
         { name: 'due_date', label: 'Hạn thanh toán', type: 'Date', hint: 'Để trống: ngày HĐ + thời hạn thanh toán của hợp đồng (mặc định 90 ngày)' },
         { name: 'purchase_receipt', label: 'Phiếu nhập tham chiếu', type: 'Link', linkTo: 'SC Purchase Receipt' },
         { name: 'purchase_order', label: 'Đơn mua', type: 'Link', linkTo: 'SC Purchase Order', readonly: true },  // UX-V31-07
-        { name: 'supplier_invoice_no', label: 'Số HD NCC', type: 'Data' },
+        { name: 'supplier_invoice_no', label: 'Số HĐ NCC', type: 'Data', required: true },  // UX-V42-01: bắt buộc theo DocType
         { name: 'sc_invoice_series', label: 'Ký hiệu hóa đơn', type: 'Data' },
         { name: 'sc_tax_authority_code', label: 'Mã cơ quan thuế', type: 'Data' },
         { name: 'sc_einvoice', label: 'Hóa đơn điện tử', type: 'Link', linkTo: 'SC E-Invoice Inbox', readonly: true },

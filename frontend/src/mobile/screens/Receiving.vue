@@ -145,7 +145,7 @@
             <label class="m-field">
               <span>
                 SL nhận
-                <span v-if="it.po_qty != null" class="rc-field-hint">(SL PO: {{ it.po_qty }})</span>
+                <span v-if="it.po_qty != null && current?.purchase_order" class="rc-field-hint">(SL PO: {{ it.po_qty }})</span>
               </span>
               <input
                 v-model.number="it.qty"

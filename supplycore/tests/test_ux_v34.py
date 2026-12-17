@@ -285,3 +285,15 @@ class TestUxV41(FrappeTestCase):
         pr.attachments = '[{"url": "%s", "name": "v41_test.txt"}]' % f.file_url
         attach_extra(pr)
         self.assertEqual(frappe.db.get_value("File", f.name, "attached_to_name"), pr.name)
+
+
+class TestUxV42(FrappeTestCase):
+    def test_v42_02_money_with_decimals(self):
+        from supplycore.utils.printing import fmt_money
+        self.assertEqual((fmt_money(12.5), fmt_money(1259604.5), fmt_money(1000000)), ("12,5", "1.259.604,5", "1.000.000"))
+
+    def test_v42_03_photo_must_be_image(self):
+        from supplycore.utils.private_files import check_image_fields
+        d = frappe.new_doc("SC Disposal Request")
+        d.append("items", {"photo": "/private/files/x.pdf"})
+        self.assertRaises(frappe.ValidationError, check_image_fields, d)

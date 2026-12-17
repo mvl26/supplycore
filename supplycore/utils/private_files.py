@@ -107,3 +107,25 @@ def attach_extra(doc, method=None):
                                                 "attached_to_name": ["is", "not set"]}, pluck="name"):
         frappe.db.set_value("File", name, {"attached_to_doctype": doc.doctype, "attached_to_name": doc.name},
                             update_modified=False)
+
+
+_IMG_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".heic", ".heif")
+
+
+def check_image_fields(doc, method=None):
+    """UX-V42-03: ô Ảnh (Attach Image, hoặc trường tên photo / image) chỉ nhận tệp ảnh."""
+    if not (doc.doctype or "").startswith("SC "):
+        return
+
+    def _chk(meta, row, where):
+        for df in meta.fields:
+            if df.fieldtype == "Attach Image" or (df.fieldtype == "Attach" and df.fieldname in ("photo", "image")):
+                v = (row.get(df.fieldname) or "").lower().split("?")[0]
+                if v and not v.endswith(_IMG_EXT):
+                    frappe.throw(_("{0}: ô \"{1}\" chỉ nhận tệp ảnh (png, jpg…).").format(where, _(df.label or df.fieldname)),
+                                 title=_("Không phải tệp ảnh"))
+    _chk(doc.meta, doc, _("Chứng từ"))
+    for tf in doc.meta.get_table_fields():
+        cmeta = frappe.get_meta(tf.options)
+        for r in doc.get(tf.fieldname) or []:
+            _chk(cmeta, r, _("Dòng {0}").format(r.idx))

@@ -519,7 +519,7 @@ export const DT = {
     module: 'm8', label: 'Hóa đơn mua', icon: 'receipt',
     listColumns: [
       { key: 'name', label: 'Mã PI', mono: true },
-      { key: 'invoice_date', label: 'Ngày HD', type: 'date' },
+      { key: 'invoice_date', label: 'Ngày HĐ', type: 'date' },
       { key: 'supplier_name', label: 'NCC' },  // UX-P08: tên NCC thay cho mã
       { key: 'purchase_receipt', label: 'Phiếu nhập', mono: true },
       // UX-V36-05: giấy báo nợ (trả hàng) hiện số âm — giảm công nợ

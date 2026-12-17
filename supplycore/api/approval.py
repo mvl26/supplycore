@@ -17,6 +17,14 @@ def _doc(doctype, name, ptype="read"):
     return doc
 
 
+
+def _party_label(field, value):
+    """UX-V42-06: NCC hiện tên kèm mã thay vì chỉ mã."""
+    if field == "supplier" and value:
+        nm = frappe.db.get_value("SC Supplier", value, "supplier_name")
+        return f"{nm} ({value})" if nm and nm != value else value
+    return value
+
 @frappe.whitelist()
 def info(doctype, name):
     """Trạng thái duyệt + quyền của người xem (khối Phê duyệt trên chứng từ)."""
@@ -109,7 +117,7 @@ def _pending_rows(user, doctype=None):
             out.append({
                 "doctype": dt, "label": c.get("label"), "name": r.name, "owner": r.owner,
                 "owner_name": eng._full_name(r.owner), "amount": r.get(amount_f) if amount_f else None,
-                "party": r.get(party_f) if party_f else None, "warehouse": r.get(wh_f) if wh_f else None,
+                "party": _party_label(party_f, r.get(party_f)) if party_f else None, "warehouse": r.get(wh_f) if wh_f else None,
                 "step_no": step["step_no"], "steps_total": len(steps), "role": step["role"],
                 "step_started_at": r.step_started_at, "due_at": due, "overdue": bool(due and due < now_datetime()),
                 "on_behalf_of": behalf,
@@ -134,7 +142,7 @@ def _council_rows(user):
             if done + 1 < min_members():
                 continue
         out.append({"doctype": "SC Receiving Inspection Record", "label": _("Biên bản kiểm nhập"), "name": r.name,
-                    "owner": r.owner, "owner_name": eng._full_name(r.owner), "amount": None, "party": r.supplier,
+                    "owner": r.owner, "owner_name": eng._full_name(r.owner), "amount": None, "party": _party_label("supplier", r.supplier),
                     "warehouse": None, "step_no": 1, "steps_total": 1, "role": "SupplyCore Council Member",
                     "step_started_at": r.modified, "due_at": None, "overdue": False, "on_behalf_of": None})
     return out

@@ -1,7 +1,7 @@
 // Frappe REST API client — standalone SupplyCore
 
 import { isNative, getServerUrl, getToken, clearToken } from './platform'
-import { doctypeLabel, humanizeDoctypes, vnNumbers, stripBaCodes } from './i18n'
+import { doctypeLabel, humanizeDoctypes, vnNumbers, stripBaCodes, fieldLabel } from './i18n'
 
 const getCsrf = () => {
   if (typeof window === 'undefined') return null
@@ -138,6 +138,12 @@ export function friendlyError(rawMsg) {
   // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
   txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
     (_m, del, dt1, n1, dt2, n2) => `Không ${del ? 'xóa / hủy' : 'hủy'} được ${doctypeLabel(dt1)} ${n1} vì ${doctypeLabel(dt2)} ${n2} đang liên kết — xử lý chứng từ đó trước.`)
+  // UX-V42-01: MandatoryError "[SC Purchase Invoice, new-…]: supplier_invoice_no, due_date" → nêu tên ô
+  const mand = txt.match(/MandatoryError[^\n]*?\]:\s*([a-z0-9_ ,]+)/i) || txt.match(/Value missing for [^:]+:\s*([^\n<]+)/i)
+  if (mand) {
+    const names = mand[1].split(',').map(x => x.trim()).filter(Boolean).map(f => fieldLabel(f))
+    if (names.length) return `Chưa nhập ô bắt buộc: ${names.join(', ')}.`
+  }
   // UX-V37-09: "Item Row #1: Value cannot be negative for SL nhận"
   txt = txt.replace(/(?:[\w ]+ )?Row #?(\d+):\s*Value cannot be negative for ([^\n<]+)/gi,
     (_m, n, f) => `Dòng ${n}: ${f.trim()} không được âm.`)
