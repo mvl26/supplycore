@@ -13,7 +13,11 @@ class TestF17POSource(FrappeTestCase):
         frappe.db.set_single_value("SupplyCore Settings", "require_supplier_docs", 0)
         r = frappe.db.sql("""SELECT fi.name, fi.parent, fi.item_code, fi.uom, fc.supplier FROM `tabFC Item` fi
             JOIN `tabFramework Contract` fc ON fc.name = fi.parent WHERE fc.docstatus = 1 AND fc.status = 'Active'
-            AND fc.valid_from <= CURDATE() AND fc.valid_to >= CURDATE() LIMIT 1""", as_dict=True)
+            AND fc.valid_from <= CURDATE() AND fc.valid_to >= CURDATE()
+            AND IFNULL(fc.contract_number, '') NOT LIKE 'TEST-UX%%'  -- bỏ dữ liệu thử của tester
+            AND NOT EXISTS (SELECT 1 FROM `tabFC Item` o JOIN `tabFramework Contract` ofc ON ofc.name = o.parent
+                            WHERE o.item_code = fi.item_code AND o.parent != fi.parent AND ofc.docstatus = 1 AND ofc.status = 'Active')
+            ORDER BY fc.name LIMIT 1""", as_dict=True)
         if not r:
             self.skipTest("Không có hợp đồng hiệu lực")
         self.fi = r[0]
