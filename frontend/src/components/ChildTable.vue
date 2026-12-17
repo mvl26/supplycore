@@ -344,11 +344,11 @@ function loadIntoGrid() {
           </button>
           <button @click="openImport" :disabled="ioBusy" type="button"
             class="sc-btn-secondary text-xs" title="Nhập danh mục từ Excel/CSV">
-            <Icon name="download" :size="13" /> Import
+            <Icon name="download" :size="13" /> Nhập từ Excel
           </button>
           <button @click="exportGrid" :disabled="!rows.length" type="button"
             class="sc-btn-secondary text-xs" title="Xuất danh mục đang có ra CSV">
-            <Icon name="upload" :size="13" /> Export
+            <Icon name="upload" :size="13" /> Xuất ra Excel
           </button>
         </template>
         <button v-if="!schema.noAdd" @click="newRow" type="button" class="sc-btn-secondary text-xs">

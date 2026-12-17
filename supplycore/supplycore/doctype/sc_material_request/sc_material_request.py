@@ -29,12 +29,26 @@ class SCMaterialRequest(Document):
         if self.schedule_date and self.transaction_date:
             if getdate(self.schedule_date) < getdate(self.transaction_date):
                 frappe.throw(_("SC-E-DATE: Ngày cần phải ≥ ngày yêu cầu"))
+        self._sync_line_dates()
 
         if self.request_type in ("Purchase", "Urgent"):
             self._validate_suppliers()
 
         if self.docstatus == 0:
             self.status = "Draft"
+
+    def _sync_line_dates(self):
+        """UX-V20-07: Ngày cần từng dòng theo đầu phiếu (dòng trống, hoặc dòng đang bằng ngày cũ của đầu phiếu);
+        ngày dòng không được trước ngày yêu cầu."""
+        before = self.get_doc_before_save() if not self.is_new() else None
+        old_head = getdate(before.schedule_date) if before and before.schedule_date else None
+        for r in self.items:
+            if self.schedule_date and (not r.schedule_date or (old_head and getdate(r.schedule_date) == old_head)):
+                r.schedule_date = self.schedule_date
+            if r.schedule_date and self.transaction_date and getdate(r.schedule_date) < getdate(self.transaction_date):
+                frappe.throw(_("Dòng {0} ({1}): Ngày cần {2} trước ngày yêu cầu {3}.").format(
+                    r.idx, r.item_name or r.item, frappe.format(r.schedule_date, {"fieldtype": "Date"}),
+                    frappe.format(self.transaction_date, {"fieldtype": "Date"})), title=_("Ngày cần không hợp lệ"))
 
     def before_submit(self):
         """QAv3-BUG-M2-06: Block submit MR có total_estimated_cost <= 0.

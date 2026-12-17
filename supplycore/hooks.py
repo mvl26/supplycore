@@ -94,6 +94,7 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
             "SC Tender Plan", "SC Contract Amendment", "SC Forecast Consolidation", "SC Stock Count Campaign",
             "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review", "SC Supplier Scorecard", "SC Consumption Norm",
             "SC Transfer Request",  # UX-R02
+            "SC Dispensing Request",  # UX-V20-02
             "SC Batch Status Change"):  # UX-W03
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
     # UX-P03: người duyệt không xóa chứng từ đang chờ duyệt — GỘP với on_trash sẵn có (vd F24-BR04 giữ hồ sơ hủy)
@@ -154,6 +155,11 @@ for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", 
     for _e in ("validate", "before_cancel"):
         _cur = _ev.get(_e)
         _ev[_e] = ["supplycore.utils.period_lock.check_doc"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
+# UX-V20-04 (V10-07): hủy chứng từ thì đóng cảnh báo đang mở của chứng từ đó
+for _ev_name in ("on_cancel",):
+    _cur = doc_events.setdefault("*", {}).get(_ev_name)
+    doc_events["*"][_ev_name] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + [
+        "supplycore.utils.alerts_cleanup.resolve_for_doc"]
 doc_events.setdefault("SC Stock Ledger Entry", {})["before_insert"] = ["supplycore.utils.period_lock.check_sle",
                                                                      "supplycore.utils.stock_count.check_freeze"]  # F26
 doc_events["SC Stock Ledger Entry"]["after_insert"] = "supplycore.utils.stock_levels.on_sle"  # UX-B06

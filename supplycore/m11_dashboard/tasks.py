@@ -110,7 +110,7 @@ def _scan_contract_expiring(rule) -> int:
         LIMIT 50
     """, threshold, as_dict=True)
     return _create_alerts_dedup(rule, rows, lambda r:
-        f"Framework Contract {r.fc} sắp hết hạn",
+        f"Hợp đồng khung {r.fc} sắp hết hạn",
         lambda r: f"NCC {r.supplier}, hết hạn {r.valid_to} (còn {r.days_left} ngày)",
         lambda r: ("Framework Contract", r.fc))
 

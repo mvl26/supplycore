@@ -14,15 +14,44 @@ class SCDispensingRequest(Document):
             self.encounter_id = self.encounter_id.strip()
         if self.purpose == "Patient-Specific" and not (self.encounter_id or self.patient):
             frappe.throw(_("Cấp theo người bệnh phải nhập Mã lượt khám (HIS)"))
-        for r in self.items:
-            if not r.approved_qty:
-                r.approved_qty = r.requested_qty
+        self._sync_approved_qty()
         self.total_qty = sum(flt(r.requested_qty) for r in self.items)
         self._compute_estimated_value()
         if not self.requested_by and frappe.session.user not in (None, "", "Guest"):
             self.requested_by = frappe.session.user
         if self.docstatus == 0:
             self.status = "Draft"
+            self._warn_stock()
+
+    def _sync_approved_qty(self):
+        """UX-V20-02: SL duyệt không vượt SL yêu cầu. Khi phiếu còn Nháp (chưa trình), SL duyệt luôn theo SL yêu cầu —
+        người lập không tự đặt SL duyệt; muốn cấp ít hơn thì người duyệt từ chối kèm lý do để người lập sửa."""
+        draft = (self.docstatus == 0 and (self.get("approval_status") or "Nháp") in ("Nháp", "Từ chối")
+                 and getattr(frappe.local, "request", None) and not self.flags.keep_approved_qty)
+        for r in self.items:
+            if draft or not r.approved_qty:
+                r.approved_qty = r.requested_qty
+            if flt(r.approved_qty) > flt(r.requested_qty):
+                frappe.throw(_("Dòng {0} ({1}): SL duyệt {2} lớn hơn SL yêu cầu {3}.").format(
+                    r.idx, r.item_name or r.item, _n(r.approved_qty), _n(r.requested_qty)), title=_("SL duyệt không hợp lệ"))
+
+    def _warn_stock(self):
+        """UX-V20-02: báo ngay khi lưu nếu kho cấp không đủ tồn (chưa chặn — chặn ở bước ghi sổ)."""
+        if not self.from_warehouse or not getattr(frappe.local, "request", None):
+            return
+        from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+        demand = {}
+        for r in self.items:
+            if r.item and flt(r.requested_qty):
+                demand.setdefault(r.item, [0, r.item_name or r.item])[0] += flt(r.requested_qty)
+        short = []
+        for item, (need, label) in demand.items():
+            avail = flt(SCStockLedgerEntry.get_available_qty(item, self.from_warehouse))
+            if need > avail:
+                short.append(_("{0}: yêu cầu {1}, kho còn {2}").format(label, _n(need), _n(avail)))
+        if short:
+            frappe.msgprint(_("Kho {0} không đủ tồn — giảm số lượng hoặc chọn kho khác: {1}").format(
+                self.from_warehouse, "; ".join(short)), title=_("Thiếu tồn"), indicator="orange", alert=True)
 
     def before_submit(self):
         # UC-20 ngoại lệ: quota check
@@ -49,9 +78,9 @@ class SCDispensingRequest(Document):
             if need > avail:
                 frappe.throw(_(
                     "Không đủ tồn khả dụng cho {0} tại kho {1}: "
-                    "duyệt {2}, còn {3} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa). "
-                    "Giảm SL DUYỆT hoặc tạo Stock Reconciliation."
-                ).format(item, self.from_warehouse, need, avail),
+                    "cần {2}, còn {3} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa). "
+                    "Giảm số lượng hoặc chọn kho khác."
+                ).format(frappe.db.get_value("SC Item", item, "item_name") or item, self.from_warehouse, _n(need), _n(avail)),
                     title="SC-E010 NEGATIVE_STOCK")
 
     def on_submit(self):
@@ -133,23 +162,33 @@ class SCDispensingRequest(Document):
         if not valid:
             frappe.throw(_("Không có item nào có approved_qty > 0"))
 
+        from supplycore.api.fefo import get_suggested_batches
+
         se = frappe.new_doc("SC Stock Entry")
         se.entry_type = "Material Issue"
         se.posting_date = today()
         se.from_warehouse = self.from_warehouse
         se.purpose = f"Dispensing Request {self.name}"
         for row in valid:
-            se.append("items", {
-                "item": row.item, "qty": flt(row.approved_qty),
-                "uom": row.uom, "batch": row.batch,
-                "valuation_rate": _last_purchase_rate(row.item),
-            })
+            qty = flt(row.approved_qty)
+            base = {"item": row.item, "uom": row.uom, "valuation_rate": _last_purchase_rate(row.item)}
+            if row.batch:
+                se.append("items", dict(base, qty=qty, batch=row.batch))
+                continue
+            # UX-V20-03: điền sẵn lô theo hạn dùng (FEFO), tách dòng khi một lô không đủ
+            picks = [b for b in get_suggested_batches(row.item, self.from_warehouse, qty)["batches"]
+                     if flt(b.get("suggested_qty")) > 0]
+            if not picks:
+                se.append("items", dict(base, qty=qty))
+                continue
+            for b in picks:
+                se.append("items", dict(base, qty=flt(b["suggested_qty"]), batch=b["batch_no"]))
         se.flags.ignore_permissions = True
         se.insert()
         self.db_set("stock_entry", se.name)
         self.db_set("status", "Issued")
         self._notify_department()
-        return se.name
+        return {"stock_entry": se.name}
 
     @frappe.whitelist()
     def auto_pick_fefo_for_dr(self):
@@ -177,6 +216,7 @@ class SCDispensingRequest(Document):
             else:
                 r.shortage_note = "Không có batch khả dụng (hết hàng / hết hạn / blocked)"
                 r.approved_qty = 0
+        self.flags.keep_approved_qty = True
         self.save(ignore_permissions=False)
         return {"picked": picked, "rows": len(self.items)}
 
@@ -289,6 +329,11 @@ class SCDispensingRequest(Document):
         self.db_set("patient_dispensing", pd.name)
         self.db_set("status", "Dispensed")
         return pd.name
+
+
+def _n(v):
+    v = flt(v)
+    return "{:,.0f}".format(v).replace(",", ".") if v == int(v) else "{:,.2f}".format(v).replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def _last_purchase_rate(item_code) -> float:

@@ -680,6 +680,7 @@ function displayField(value, key, type = null) {
   if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
   // UX-V12-04: độ giống (0–1) hiện phần trăm
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
+  if (/(^|_)year$/.test(key)) return String(value)  // UX-V21-05: năm 2027, không "2.027"
   if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(value) : fmtQty(value)
   if (type === 'Check') return value ? 'Có' : 'Không'
   // UX-V17-05: giờ không in phần triệu giây (9:32:42.682996 → 09:32:42)
@@ -693,6 +694,9 @@ function displayField(value, key, type = null) {
   if (typeof value === 'object') return JSON.stringify(value).slice(0, 100)
   if ((/_date$/.test(key) || /^\d{4}-\d{2}-\d{2}$/.test(value)) && value) return fmtDate(value)
   if (/_at$/.test(key) && value) return fmtDateTime(value)
+  // UX-V20-07: chứng từ nháp đang trong quy trình duyệt — trường Trạng thái không ghi "Bản nháp" trái với đầu trang
+  if (key === 'status' && doc.value?.docstatus === 0 && usesApproval.value && ['Chờ duyệt', 'Đã duyệt'].includes(doc.value.approval_status)
+      && ['Draft', 'Nháp', 'Bản nháp'].includes(value)) return doc.value.approval_status === 'Chờ duyệt' ? 'Chờ duyệt' : 'Đã duyệt, chờ ghi sổ'
   if (STATUS_KEYS.has(key) && typeof value === 'string') return statusLabel(value, key)
   if (/value|amount|total|cost|rate/.test(key) && typeof value === 'number') {
     return fmtNumber(value)
@@ -779,22 +783,24 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
         </template>
         <template v-else-if="editing">
-          <button @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>
-          <button @click="save" :disabled="saving" class="sc-btn-primary text-sm">
-            <template v-if="saving">Đang lưu...</template>
-            <template v-else><Icon name="save" :size="14" /> Lưu</template>
+          <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
+          <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
+            class="sc-btn-secondary text-sm danger-outline"
+            :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
+            <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
           </button>
+          <button @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
           <button v-if="doc.docstatus === 0 && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
-          <button v-if="doc.docstatus === 0 && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp')" @click="doDeleteDraft" :disabled="saving"
-            class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm"
-            :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
-            <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
+          <button @click="save" :disabled="saving" class="sc-btn-primary text-sm">
+            <template v-if="saving">Đang lưu...</template>
+            <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
+          
         </template>
         <template v-else>
           <!-- Đã duyệt 3-tier nhưng chưa Submit → cho Submit kích hoạt -->

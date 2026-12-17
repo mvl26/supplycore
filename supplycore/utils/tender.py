@@ -66,12 +66,29 @@ def _check_ready(doc):
             continue
         if pkg.selection_method == CENTRAL:
             continue
-        has_docs = bool(pkg.price_basis_docs)
-        for l in pkg.lots:
-            if not l.price_basis or flt(l.est_rate) <= 0 or not (l.price_ref or has_docs):
-                missing.append(_("{0} phần {1} ({2})").format(pkg.package_code, l.lot_no, l.item_name or l.item or l.lot_name))
+        for msg in lot_basis_gaps(pkg):
+            missing.append(f"{pkg.package_code} {msg}")
     if missing:
-        frappe.throw(_("Phần lô thiếu căn cứ giá / giá dự toán: {0}").format("; ".join(missing[:20])), title=_("F14-BR02"))
+        frappe.throw(_("Chưa trình được — phần lô thiếu căn cứ giá: {0}").format("; ".join(missing[:20])), title=_("F14-BR02"))
+
+
+def lot_basis_gaps(pkg) -> list:
+    """UX-V21-03: nói đúng thứ còn thiếu ở từng phần lô (căn cứ giá, đơn giá dự toán, số tham chiếu / tài liệu)."""
+    if pkg.selection_method == CENTRAL:
+        return []
+    has_docs = bool(pkg.price_basis_docs)
+    out = []
+    for l in pkg.lots:
+        need = []
+        if not l.price_basis:
+            need.append(_("chọn Căn cứ giá"))
+        if flt(l.est_rate) <= 0:
+            need.append(_("nhập Đơn giá dự toán > 0"))
+        if not (l.price_ref or has_docs):
+            need.append(_("nhập Số tham chiếu hoặc đính kèm tài liệu ở mục \"Tài liệu căn cứ giá\""))
+        if need:
+            out.append(_("phần {0} ({1}): {2}").format(l.lot_no, l.item_name or l.item or l.lot_name or "", ", ".join(need)))
+    return out
 
 
 def plan_on_trash(doc):
@@ -187,16 +204,28 @@ def validate_package(doc):
         if dup:
             frappe.msgprint(_("Vật tư có ở gói khác cùng kế hoạch (dấu hiệu chia nhỏ gói thầu): {0}").format(
                 ", ".join(f"{i} ({p})" for i, p in dup[:10])), indicator="orange", alert=True, title=_("F14-E1"))
-    # BR04: khóa sau khi KHLCNT được duyệt
-    if not doc.is_new() and doc.status != DRAFT_PKG and not doc.flags.sc_status_change:
-        before = doc.get_doc_before_save()
+    # BR04: khóa theo trạng thái HIỆN TẠI của kế hoạch (UX-V21-01, V21-02):
+    #   kế hoạch đang trình / đã duyệt bậc nào đó → khóa (người lập rút lại kế hoạch để sửa, duyệt lại từ bậc 1);
+    #   kế hoạch đã phê duyệt → khóa (điều chỉnh = hủy, sửa, duyệt lại);
+    #   kế hoạch Nháp / Bị từ chối → sửa được để trình lại, bất kể trạng thái gói.
+    lock = _package_lock(doc, plan)
+    if lock and not doc.flags.sc_status_change:
+        before = doc.get_doc_before_save() if not doc.is_new() else None
+        if doc.is_new():
+            frappe.throw(_("Kế hoạch {0} {1} — không thêm gói mới.").format(plan.name, lock), title=_("F14-BR04"))
         if before:
             changed = [f for f in LOCKED_FIELDS if str(before.get(f) or "") != str(doc.get(f) or "")]
             old_lots = [(l.lot_no, l.item, flt(l.qty), flt(l.est_rate)) for l in before.lots]
             new_lots = [(l.lot_no, l.item, flt(l.qty), flt(l.est_rate)) for l in doc.lots]
             if changed or old_lots != new_lots:
-                frappe.throw(_("Gói đã được phê duyệt KHLCNT — sửa qua điều chỉnh kế hoạch (hủy, sửa, duyệt lại)"),
+                frappe.throw(_("Kế hoạch {0} {1} — số lượng, đơn giá, giá gói đã khóa.").format(plan.name, lock),
                              title=_("F14-BR04"))
+    # UX-V21-03: báo ngay khi lưu gói nháp (chặn ở bước trình kế hoạch)
+    if doc.lots and not doc.flags.sc_status_change and getattr(frappe.local, "request", None):
+        gaps = lot_basis_gaps(doc)
+        if gaps:
+            frappe.msgprint(_("Trước khi trình kế hoạch cần bổ sung: {0}").format("; ".join(gaps[:10])),
+                            title=_("Thiếu căn cứ giá"), indicator="orange", alert=True)
     if doc.is_new() and not doc.milestones:
         for m in MILESTONES:
             doc.append("milestones", {"milestone": m})
@@ -217,6 +246,18 @@ def sync_plan(plan_name):
         r.db_insert()
     frappe.db.set_value("SC Tender Plan", plan_name, "packages_value",
                         sum(flt(p.package_value) for p in pk if p.status != CANCELLED), update_modified=False)
+
+
+def _package_lock(pkg, plan):
+    """Lý do khóa nội dung gói (None = sửa được)."""
+    if pkg.selection_method == CENTRAL or not plan:
+        return None if (pkg.is_new() or pkg.status == DRAFT_PKG) else _("gói đã qua bước phê duyệt")
+    if plan.docstatus == 1:
+        return _("đã được phê duyệt — sửa qua điều chỉnh kế hoạch (hủy, sửa, duyệt lại)")
+    if plan.get("approval_status") in ("Chờ duyệt", "Đã duyệt"):
+        return _("đang trình duyệt (\"{0}\") — người lập bấm \"Rút lại để sửa\" trên kế hoạch rồi trình lại từ bậc 1").format(
+            plan.approval_status)
+    return None
 
 
 def plan_not_approved(pkg):

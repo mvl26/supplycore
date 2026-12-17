@@ -1,4 +1,5 @@
 <script setup>
+import { doctypeLabel } from '../i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getList, count, runDocMethod, call } from '../api'
@@ -212,7 +213,7 @@ function openRef(a) {
             <span><Icon name="calendar" :size="14" /> {{ fmt(a.alert_date) }}</span>
             <button v-if="a.reference_doctype" @click="openRef(a)"
               class="text-sc-royal hover:underline">
-              <Icon name="link" :size="14" /> {{ a.reference_doctype }} {{ a.reference_name }}
+              <Icon name="link" :size="14" /> {{ doctypeLabel(a.reference_doctype) }} {{ a.reference_name }}
             </button>
           </div>
         </div>

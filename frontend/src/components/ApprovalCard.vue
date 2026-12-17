@@ -8,6 +8,7 @@ import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import { fmtVND, fmtDateTime } from '../utils'
 import { askConfirm } from '../stores/confirm'
+import { useApprovalStore } from '../stores/approval'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -31,7 +32,7 @@ watch(() => [props.doctype, props.name, props.reloadKey], load, { immediate: tru
 const STATUS_CLASS = { 'Nháp': 'b', 'Chờ duyệt': 'o', 'Đã duyệt': 'g', 'Từ chối': 'r' }
 const ACTION_ICON = { 'Trình duyệt': 'send', 'Duyệt': 'check-circle', 'Từ chối': 'x-circle', 'Trả lại': 'rotate-cw', 'Ủy quyền': 'users' }
 const ROLE_LABEL = {
-  'SupplyCore Manager': 'Quản lý (QL)', 'SupplyCore Executive': 'Giám đốc (GĐ)',
+  'SupplyCore Manager': 'Trưởng phòng VT / Trưởng khoa Dược (QL)', 'SupplyCore Executive': 'Giám đốc (GĐ)',
   'SupplyCore Accountant': 'Kế toán', 'SupplyCore Purchaser': 'Mua sắm',
   'SupplyCore Council Member': 'Hội đồng', 'SupplyCore Storekeeper': 'Thủ kho', 'SupplyCore Ward Staff': 'Điều dưỡng khoa',
   'QC Officer': 'Kiểm nhập (QC)', 'SupplyCore Auditor': 'Kiểm soát', 'Chemical Safety Officer': 'An toàn hóa chất', 'SupplyCore Chemical Safety': 'An toàn hóa chất', 'SupplyCore Chief Accountant': 'Kế toán trưởng',
@@ -62,6 +63,7 @@ async function run(fn, okMsg) {
     dialog.value = null
     comment.value = ''
     emit('changed', info.value)
+    useApprovalStore().refresh()  // UX-V21-05: số "Chờ tôi duyệt" trên menu giảm ngay
   } catch (e) {
     toast.error(e.message)
   } finally { busy.value = false }

@@ -23,7 +23,7 @@ LOG_SUBMIT, LOG_APPROVE, LOG_REJECT, LOG_RESET = "Trình duyệt", "Duyệt", "T
 ALERT_TYPE = "approval_overdue"
 
 MANAGER, EXECUTIVE = "SupplyCore Manager", "SupplyCore Executive"
-ROLE_LABELS = {MANAGER: "Quản lý (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán",
+ROLE_LABELS = {MANAGER: "Trưởng phòng VT / Trưởng khoa Dược (QL)", EXECUTIVE: "Giám đốc (GĐ)", "SupplyCore Accountant": "Kế toán",
                "SupplyCore Purchaser": "Mua sắm", "SupplyCore Council Member": "Hội đồng", "SupplyCore Storekeeper": "Thủ kho",
                "SupplyCore Ward Staff": "Điều dưỡng khoa", "QC Officer": "Kiểm nhập (QC)",
                "Chemical Safety Officer": "An toàn hóa chất", "SupplyCore Chemical Safety": "An toàn hóa chất",
@@ -83,6 +83,8 @@ REGISTRY = {
                             "auto_submit": True, "party": "to_warehouse"},  # UX-R02: trước đây tự duyệt khi submit
     "SC Batch Status Change": {"label": "Phiếu đổi trạng thái lô", "items": None, "warehouse": "warehouse",
                                "auto_submit": True, "party": "batch"},  # UX-W03 (F23 bảng "Ai duyệt")
+    "SC Dispensing Request": {"label": "Yêu cầu cấp phát", "amount": "total_estimated_value", "items": ("items", "item"),
+                              "warehouse": "from_warehouse", "auto_submit": True, "party": "department"},  # UX-V20-02
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }
@@ -751,8 +753,9 @@ def summary(doc, user=None) -> dict:
     c = cfg(doc.doctype)
     status = doc.get("approval_status") or DRAFT
     can_approve, behalf, reason = check_can_approve(doc, user) if status == PENDING else (False, None, None)
-    can_submit = (status in (DRAFT, REJECTED) and (doc.docstatus == 0 and not c.get("post_submit"))
-                  and frappe.has_permission(doc.doctype, "write", doc=doc, user=user))
+    # UX-V20-01: chứng từ duyệt sau khi submit (Yêu cầu vật tư) — "Trình duyệt" = submit bản nháp
+    can_submit = (status in (DRAFT, REJECTED) and doc.docstatus == 0
+                  and frappe.has_permission(doc.doctype, "submit" if c.get("post_submit") else "write", doc=doc, user=user))
     steps = _steps(doc)
     if status in (DRAFT, REJECTED) and doc.docstatus == 0:
         try:

@@ -76,7 +76,8 @@ const greeting = computed(() => {
   const h = new Date().getHours()
   // UX-P07: dùng họ tên đầy đủ (bỏ phần trong ngoặc) — lấy chữ cuối làm "(UX)", "trưởng" với tài khoản chức danh
   const name = (auth.user.full_name || auth.user.name || '').replace(/\([^)]*\)/g, '').trim()
-  return `${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}${name ? ', ' + name : ''}`
+  // UX-V20-07: 11:13 vẫn là buổi sáng (sáng đến 11:59, trưa 12–13, chiều 13–18)
+  return `${h < 12 ? 'Chào buổi sáng' : h < 13 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}${name ? ', ' + name : ''}`
 })
 const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
 const workspaces = computed(() => WORKSPACES.filter(w => canSeeWorkspace(access, w)))
@@ -263,7 +264,7 @@ function exportTrend() {
         <Icon name="rotate-cw" :size="15" />
       </button>
       <button @click="exportPdfData" class="sc-btn-secondary text-sm">
-        <Icon name="download" :size="15" /> Snapshot PDF
+        <Icon name="download" :size="15" /> Tải PDF tổng quan
       </button>
           </div>
     </div>
@@ -389,7 +390,9 @@ function exportTrend() {
           <router-link to="/m4" class="text-xs text-sc-royal hover:underline">Xem kho →</router-link>
         </div>
       </div>
-      <table v-if="dashboard.top_items.length" class="sc-table">
+      <!-- UX-V20-07: bảng rộng cuộn ngang trong khung, không làm tràn trang trên điện thoại -->
+      <div v-if="dashboard.top_items.length" class="overflow-x-auto">
+      <table class="sc-table">
         <thead><tr>
           <th class="w-10">#</th><th>Mã VT</th><th>Tên</th>
           <th class="text-right">SL</th><th class="text-right">Chi phí (VND)</th>
@@ -406,12 +409,13 @@ function exportTrend() {
           </tr>
         </tbody>
       </table>
+      </div>
       <div v-else class="text-center py-10 text-sc-text-muted">Chưa có dữ liệu</div>
     </div>
   </template>
 
   <!-- PDF snapshot dialog (window.print() để export PDF qua trình duyệt) -->
-  <Modal :open="pdfOpen" :title="pdfData ? pdfData.title : 'Snapshot Dashboard'" size="lg"
+  <Modal :open="pdfOpen" :title="pdfData ? pdfData.title : 'Tổng quan (PDF)'" size="lg"
     @close="pdfOpen = false">
     <div v-if="pdfData" class="space-y-4 text-sm print:p-6">
       <div class="text-xs text-sc-text-muted border-b pb-2 print:text-sm">

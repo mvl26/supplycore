@@ -28,7 +28,11 @@ def info(doctype, name):
 @frappe.whitelist(methods=["POST"])
 def submit_for_approval(doctype, name):
     doc = _doc(doctype, name, "write")
-    eng.start(doc)
+    if eng.cfg(doctype).get("post_submit") and doc.docstatus == 0:
+        # UX-V20-01: Yêu cầu vật tư duyệt sau khi submit — on_submit gọi bộ máy duyệt
+        doc.submit()
+    else:
+        eng.start(doc)
     return eng.summary(frappe.get_doc(doctype, name))
 
 

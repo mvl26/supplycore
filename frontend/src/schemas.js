@@ -722,7 +722,8 @@ export const FORM_SCHEMAS = {
   'SC Cabinet Par Level': {
     sections: [
       { title: 'Cơ số tủ trực', fields: [
-        { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true },
+        { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true,
+          fetchFrom: { target_doctype: 'SC Warehouse', target_field: 'sc_supplying_store', into: 'supplying_store' } },
         { name: 'effective_from', label: 'Hiệu lực từ', type: 'Date', required: true },
         { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
@@ -769,7 +770,8 @@ export const FORM_SCHEMAS = {
   'SC Cabinet Replenishment': {
     sections: [
       { title: 'Phiếu bù tủ trực', fields: [
-        { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true },
+        { name: 'cabinet', label: 'Tủ trực', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_ward_cabinet: 1 }, required: true,
+          fetchFrom: { target_doctype: 'SC Warehouse', target_field: 'sc_supplying_store', into: 'supplying_store' } },
         { name: 'supplying_store', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
         { name: 'posting_date', label: 'Ngày', type: 'Date', required: true, default: 'today' },
         { name: 'mode', label: 'Hình thức', type: 'Select', options: ['Tự động', 'Tay'], required: true, default: 'Tay' },
@@ -1499,7 +1501,7 @@ export const FORM_SCHEMAS = {
           { name: 'est_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '12%',
             compute: { from: ['qty', 'est_rate'], op: 'mul' } },
           { name: 'price_basis', label: 'Căn cứ giá', type: 'Select', options: ['', 'Báo giá', 'Giá trúng thầu tham khảo', 'Thẩm định giá', 'Khác'], width: '14%' },
-          { name: 'price_ref', label: 'Số tham chiếu', type: 'Data', width: '12%' },
+          { name: 'price_ref', label: 'Số tham chiếu', type: 'Data', width: '12%', hint: 'Bắt buộc nếu gói chưa đính kèm tài liệu căn cứ giá' },
           { name: 'lot_status', label: 'TT', type: 'Data', readonly: true, width: '5%' },
         ] },
       { field: 'price_basis_docs', label: 'Tài liệu căn cứ giá',
@@ -1957,7 +1959,8 @@ export const FORM_SCHEMAS = {
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
         { name: 'requested_qty', label: 'SL YC', type: 'Float', required: true, width: '18%' },
-        { name: 'approved_qty', label: 'SL duyệt', type: 'Float', width: '18%' },
+        // UX-V20-02: SL duyệt do hệ thống đặt theo SL yêu cầu, không quá SL yêu cầu — người lập không tự nhập
+        { name: 'approved_qty', label: 'SL duyệt', type: 'Float', width: '18%', readonly: true },
         { name: 'remarks', label: 'Ghi chú', type: 'Data', width: '17%' },
       ],
     },

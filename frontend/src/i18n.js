@@ -214,7 +214,7 @@ export function doctypeLabel(dt) {
 
 // U-04: tên vai trò tiếng Việt theo bảng 0.4 đặc tả
 export const ROLE_LABEL = {
-  'SupplyCore Executive': 'Giám đốc', 'SupplyCore Manager': 'Trưởng phòng vật tư / Trưởng khoa Dược',
+  'SupplyCore Executive': 'Giám đốc', 'SupplyCore Manager': 'Trưởng phòng VT / Trưởng khoa Dược (QL)',
   'SupplyCore Chief Accountant': 'Kế toán trưởng', 'SupplyCore Accountant': 'Kế toán',
   'SupplyCore Purchaser': 'Nhân viên cung ứng', 'SupplyCore Tender Officer': 'Tổ đấu thầu',
   'SupplyCore Storekeeper': 'Thủ kho', 'Warehouse Officer': 'Thủ kho lẻ', 'QC Officer': 'Kiểm tra chất lượng',

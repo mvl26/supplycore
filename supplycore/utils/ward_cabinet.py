@@ -176,7 +176,8 @@ def validate_replenishment(doc):
     for r in doc.items:
         p = pm.get(r.item)
         if not p:  # BR01
-            frappe.throw(_("{0} không có trong cơ số đang hiệu lực của tủ {1}").format(r.item, doc.cabinet), title=_("F29-BR01"))
+            frappe.throw(_("Dòng {0}: {1} không có trong cơ số đang hiệu lực của {2}").format(
+                r.idx, frappe.get_cached_value("SC Item", r.item, "item_name") or r.item, doc.cabinet), title=_("F29-BR01"))
         r.current_qty = stock.get(r.item, 0)
         r.par_qty, r.min_qty, r.max_qty = p.par_qty, p.min_qty, p.max_qty
         _q, room = cap(p, r.current_qty, r.near_expiry_qty if cint(doc.swap_near_expiry) else 0)

@@ -27,7 +27,7 @@ const nPr = computed(() => new Set(rows.value.map(r => r.purchase_receipt)).size
 <template>
   <div>
     <PageHeader title="Chứng từ nhận hàng còn thiếu" icon="file-text"
-      subtitle="Phiếu đã nhập kho còn chứng từ chưa nhận. Quá hạn bổ sung: lô liên quan tạm khóa, không cấp phát (F20-E2).">
+      subtitle="Phiếu đã nhập kho còn chứng từ chưa nhận. Quá hạn bổ sung: lô liên quan tạm khóa, không cấp phát.">
       <template #actions>
         <label class="text-sm flex items-center gap-2"><input v-model="onlyOverdue" type="checkbox" @change="load" /> Chỉ quá hạn</label>
         <button class="sc-btn-secondary text-sm" @click="load"><Icon name="rotate-cw" :size="14" /> Tải lại</button>

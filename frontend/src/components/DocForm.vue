@@ -131,6 +131,19 @@ function markServerError(msg) {
     focusFirst(col ? `[data-cell="${idx}:${col.name}"]` : `[data-row="${idx}"]`)
     return
   }
+  // UX-V20-07: lỗi theo dòng ở bảng phụ (vd phiếu bù tủ trực) → đưa tới bảng đó, không nhảy về ô đầu phiếu
+  if (m && schema.value?.tables?.length) {
+    const t = schema.value.tables[0]
+    const el = document.querySelector(`[data-table="${t.field}"]`)
+    if (el) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      const rows = el.querySelectorAll('tbody tr')
+      const row = rows[Number(m[1]) - 1]
+      const input = (row || el).querySelector('input, select, textarea')
+      if (input) input.focus({ preventScroll: true })
+      return
+    }
+  }
   for (const sec of schema.value?.sections || []) {
     for (const f of sec.fields) {
       // UX-V14-09: không tô ô chỉ đọc (vd "Giá gói" khi lỗi "vượt giá gói") — người dùng không sửa được ô đó
@@ -261,7 +274,10 @@ async function handleLinkSelected(field, linked) {
       fieldname: field.fetchFrom.target_field,
     })
     const v = d?.[field.fetchFrom.target_field]
-    if (v != null) emit('update:modelValue', { ...doc.value, [field.fetchFrom.target_field]: v })
+    // into: trường đích khác tên trường nguồn (UX-V20-07: tủ trực → Kho cấp); onlyEmpty: không ghi đè giá trị đã chọn
+    const into = field.fetchFrom.into || field.fetchFrom.target_field
+    if (field.fetchFrom.onlyEmpty && doc.value[into]) return
+    if (v != null && v !== '') emit('update:modelValue', { ...doc.value, [into]: v })
   } catch (e) {}
 }
 

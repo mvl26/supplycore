@@ -30,6 +30,13 @@ const isAdmin = computed(() => {
   return r.includes('System Manager') || r.includes('SupplyCore Manager')
 })
 
+// UX-V21-04 (F02): tạo user, đổi vai trò, bật/tắt chỉ Quản trị hệ thống; Quản lý chỉ gán phạm vi (server cũng chặn)
+const isSysAdmin = computed(() => {
+  const r = access.loaded ? (access.roles || []) : (auth.user?.roles || []).map(x => x.role || x)
+  return r.includes('System Manager') || auth.user?.name === 'Administrator'
+})
+const me = computed(() => auth.user?.name || auth.user?.email || '')
+
 const roleGuide = ref([])
 const userList = ref([])
 const loading = ref(false)
@@ -229,7 +236,7 @@ const tickedRoleInfo = computed(() =>
         <button @click="loadAll" class="sc-btn-secondary text-sm" title="Tải lại">
           <Icon name="rotate-cw" :size="14" />
         </button>
-        <button @click="openCreate" class="sc-btn-primary text-sm">+ Tạo user</button>
+        <button v-if="isSysAdmin" @click="openCreate" class="sc-btn-primary text-sm">+ Tạo user</button>
       </template>
     </PageHeader>
 
@@ -287,17 +294,17 @@ const tickedRoleInfo = computed(() =>
               {{ u.last_login || '—' }}
             </td>
             <td class="px-4 py-2 text-right whitespace-nowrap">
-              <button @click="openEdit(u)" class="sc-btn-secondary text-xs">Sửa quyền</button>
+              <button v-if="isSysAdmin" @click="openEdit(u)" class="sc-btn-secondary text-xs" :disabled="u.name === me">Sửa quyền</button>
               <button @click="openEdit(u); switchTab('scope')" class="sc-btn-secondary text-xs ml-1"
-                :disabled="u.name === 'Administrator'" title="Phạm vi kho, khoa, nhóm hàng">
+                :disabled="u.name === 'Administrator' || (u.name === me && !isSysAdmin)" title="Phạm vi kho, khoa, nhóm hàng">
                 <Icon name="warehouse" :size="14" /> Phạm vi
               </button>
-              <button @click="doReset(u)" class="sc-btn-secondary text-xs ml-1"
+              <button v-if="isSysAdmin" @click="doReset(u)" class="sc-btn-secondary text-xs ml-1"
                 :disabled="u.name === 'Administrator'" title="Gửi email reset">
                 <Icon name="mail" :size="14" />
               </button>
-              <button @click="toggleEnabled(u)" class="sc-btn-secondary text-xs ml-1"
-                :disabled="u.name === 'Administrator'">
+              <button v-if="isSysAdmin" @click="toggleEnabled(u)" class="sc-btn-secondary text-xs ml-1"
+                :disabled="u.name === 'Administrator' || u.name === me">
                 <Icon :name="u.enabled ? 'ban' : 'play'" :size="14" />
                 {{ u.enabled ? 'Tắt' : 'Bật' }}
               </button>
@@ -334,7 +341,7 @@ const tickedRoleInfo = computed(() =>
       :title="editing?.name ? `Phân quyền: ${editing.name}` : 'Tạo user mới'"
       @close="closeModal">
       <div v-if="editing?.name" class="sc-utabs" role="tablist">
-        <button role="tab" :aria-selected="modalTab === 'roles'" :class="{ on: modalTab === 'roles' }" @click="switchTab('roles')">Vai trò</button>
+        <button v-if="isSysAdmin" role="tab" :aria-selected="modalTab === 'roles'" :class="{ on: modalTab === 'roles' }" @click="switchTab('roles')">Vai trò</button>
         <button role="tab" :aria-selected="modalTab === 'scope'" :class="{ on: modalTab === 'scope' }"
           :disabled="editing.name === 'Administrator'" @click="switchTab('scope')">Phạm vi</button>
       </div>
@@ -513,7 +520,7 @@ const tickedRoleInfo = computed(() =>
         <button v-if="modalTab === 'scope'" @click="saveScope" class="sc-btn-primary text-sm" :disabled="formBusy || !scope">
           <Icon name="save" :size="14" /> {{ formBusy ? 'Đang lưu…' : 'Lưu phạm vi' }}
         </button>
-        <button v-else @click="submitForm" class="sc-btn-primary text-sm" :disabled="formBusy">
+        <button v-else-if="isSysAdmin" @click="submitForm" class="sc-btn-primary text-sm" :disabled="formBusy">
           <Icon v-if="!formBusy && editing?.name" name="save" :size="14" />
           {{ formBusy ? 'Đang lưu…' : (editing?.name ? 'Lưu phân quyền' : '+ Tạo user') }}
         </button>

@@ -128,7 +128,9 @@ export const ACTIONS = {
   'SC Tender Plan': [
     { label: 'Xuất Excel phần lô', icon: 'download', variant: 'secondary',
       download: (d) => `/api/method/supplycore.utils.tender.export_lots?plan=${encodeURIComponent(d.name)}` },
-    { method: 'add_package', label: 'Thêm gói thầu', icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 0,
+    // UX-V21-05: kế hoạch đang trình / đã duyệt một bậc thì không thêm gói (server cũng chặn)
+    { method: 'add_package', label: 'Thêm gói thầu', icon: 'file-text', variant: 'secondary',
+      when: (d) => d.docstatus === 0 && !['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status),
       args: [{ key: 'package_name', label: 'Tên gói', type: 'text', required: true }],
       // UX-Q01: tạo gói nháp rồi mở ngay để nhập phần lô
       navigateOnSuccess: { type: 'doc', dt: 'SC Tender Package', from: 'result' } },
@@ -272,6 +274,15 @@ export const ACTIONS = {
     { method: 'close_remaining', label: 'Đóng phần NCC không giao', icon: 'x', variant: 'danger',
       when: (d) => d.docstatus === 1 && ['Xác nhận một phần', 'Từ chối'].includes(d.sc_supplier_ack),
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },
+  ],
+
+  // === M7 Yêu cầu cấp phát — UX-V20-03: duyệt xong thì thủ kho lập phiếu xuất (lô điền sẵn theo hạn dùng) ===
+  'SC Dispensing Request': [
+    { method: 'make_stock_entry', label: 'Tạo phiếu xuất kho', icon: 'package', variant: 'primary',
+      when: (d) => d.docstatus === 1 && d.status === 'Approved' && !d.stock_entry,
+      navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'stock_entry' } },
+    { route: (d) => `/doc/SC Stock Entry/${encodeURIComponent(d.stock_entry)}`, label: 'Mở phiếu xuất kho', icon: 'external-link', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && !!d.stock_entry },
   ],
 
   // === M2 Material Request — UC-07 ===

@@ -10,7 +10,8 @@ API path: supplycore.api.users.*
 - set_user_enabled()  — bật/tắt user
 - reset_password()    — gửi link đặt lại mật khẩu
 
-Quyền gọi: chỉ "System Manager" hoặc "SupplyCore Manager".
+Quyền gọi: xem danh sách, gán phạm vi — "System Manager" hoặc "SupplyCore Manager";
+tạo user, đổi vai trò, bật/tắt, đặt lại mật khẩu — chỉ "System Manager" (UX-V21-04).
 """
 
 from __future__ import annotations
@@ -19,6 +20,16 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 from frappe.utils.password import update_password
+
+
+def _require_system_manager(target=None):
+    """UX-V21-04 (F02): tạo user, đổi vai trò, bật/tắt, đặt lại mật khẩu chỉ System Manager.
+    SupplyCore Manager chỉ xem danh sách và gán phạm vi kho / khoa. Không ai tự đổi vai trò của chính mình."""
+    if "System Manager" not in set(frappe.get_roles()):
+        frappe.throw(_("Chỉ Quản trị hệ thống (System Manager) được tạo user, đổi vai trò, bật/tắt tài khoản. "
+                       "Quản lý chỉ gán phạm vi kho, khoa."), frappe.PermissionError)
+    if target and target == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw(_("Không tự đổi vai trò hoặc trạng thái tài khoản của chính mình"), frappe.PermissionError)
 
 
 # ---------------------------------------------------------------------------
@@ -458,6 +469,8 @@ def get_scope(name: str) -> dict:
 def save_scope(name: str, scope) -> dict:
     """Lưu SC User Scope → controller đồng bộ User Permission + xóa cache quyền."""
     _require_user_admin()
+    if name == frappe.session.user and frappe.session.user != "Administrator":
+        frappe.throw(_("Không tự gán phạm vi cho chính mình"), frappe.PermissionError)  # UX-V21-04
     scope = frappe.parse_json(scope) or {}
     if not frappe.db.exists("User", name):
         frappe.throw(_("User không tồn tại"))
@@ -535,7 +548,7 @@ def create_user(email: str, full_name: str, roles=None,
                  password: str = "", send_welcome: int | str = 0,
                  user_type: str = "System User") -> dict:
     """Tạo user mới + gán role."""
-    _require_user_admin()
+    _require_system_manager()
     if not email or "@" not in email:
         frappe.throw(_("Email không hợp lệ"))
     if frappe.db.exists("User", email):
@@ -587,7 +600,7 @@ def create_user(email: str, full_name: str, roles=None,
 @frappe.whitelist()
 def update_user_roles(name: str, roles=None) -> dict:
     """Set lại toàn bộ SupplyCore roles của user (giữ nguyên các role khác)."""
-    _require_user_admin()
+    _require_system_manager(name)
     if not frappe.db.exists("User", name):
         frappe.throw(_("User không tồn tại"))
     if name == "Administrator":
@@ -618,7 +631,7 @@ def update_user_roles(name: str, roles=None) -> dict:
 
 @frappe.whitelist()
 def set_user_enabled(name: str, enabled: int | str) -> dict:
-    _require_user_admin()
+    _require_system_manager(name)
     if not frappe.db.exists("User", name):
         frappe.throw(_("User không tồn tại"))
     if name == "Administrator":
@@ -633,7 +646,7 @@ def set_user_enabled(name: str, enabled: int | str) -> dict:
 @frappe.whitelist()
 def reset_password(name: str) -> dict:
     """Gửi email reset password cho user."""
-    _require_user_admin()
+    _require_system_manager(name)
     if not frappe.db.exists("User", name):
         frappe.throw(_("User không tồn tại"))
     if name == "Administrator":

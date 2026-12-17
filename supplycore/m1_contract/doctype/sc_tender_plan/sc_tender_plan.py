@@ -23,6 +23,13 @@ class SCTenderPlan(Document):
         from supplycore.utils.tender import _check_ready
         _check_ready(self)
 
+    def after_approval_set(self):
+        # UX-V21-05: "Trạng thái" theo bước duyệt (trước đây vẫn ghi Nháp khi đang chờ duyệt)
+        if self.docstatus == 0:
+            st = "Chờ duyệt" if self.get("approval_status") in ("Chờ duyệt", "Đã duyệt") else "Nháp"
+            if self.status != st:
+                self.db_set("status", st, update_modified=False)
+
     def on_trash(self):
         from supplycore.utils.tender import plan_on_trash
         plan_on_trash(self)

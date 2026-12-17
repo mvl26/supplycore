@@ -5,7 +5,7 @@ import frappe
 
 def execute():
     if not frappe.db.exists("Role", "SupplyCore Chemical Safety"):
-        frappe.get_doc({"doctype": "Role", "role_name": "SupplyCore Chemical Safety", "desk_access": 0}).insert(ignore_permissions=True)
+        frappe.get_doc({"doctype": "Role", "role_name": "SupplyCore Chemical Safety", "desk_access": 1}).insert(ignore_permissions=True)
     for dt in ("sc_disposal_request_item", "sc_disposal_request", "sc_item", "supplycore_settings"):
         frappe.reload_doc("supplycore", "doctype", dt)
     if not frappe.db.exists("SC Approval Rule", "Hủy vật tư"):

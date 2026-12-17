@@ -74,3 +74,6 @@ supplycore.patches.v0_7.ux12_batch_status_change_approval
 supplycore.patches.v0_7.ux13_recon_rule_ktt
 supplycore.patches.v0_7.ux14_fc_award_executive
 supplycore.patches.v0_7.ux14_print_cancelled
+supplycore.patches.v0_7.ux20_dispensing_request_approval
+supplycore.patches.v0_7.ux21_roles_desk_access
+supplycore.patches.v0_7.ux20_resolve_cancelled_alerts

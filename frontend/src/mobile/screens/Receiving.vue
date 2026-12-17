@@ -14,7 +14,7 @@
 -->
 <template>
   <MPullRefresh :refreshing="current ? opening : loading" @refresh="onRefresh">
-    <MTopBar title="Tiếp nhận" sub="Phiếu nhập chờ xử lý" />
+    <MTopBar title="Tiếp nhận" sub="Phiếu nhận hàng nháp và phiếu trả NCC chờ ghi sổ" />
 
     <div class="m-page">
 
@@ -54,6 +54,7 @@
             >
               <div class="rc-card-header">
                 <span class="m-card__title">{{ r.name }}</span>
+                <span v-if="r.is_return" class="rc-ret-tag">Trả NCC — hàng xuất đi</span>
                 <Icon name="chevron-right" :size="16" class="m-card__chev" />
               </div>
               <div class="m-card__row">
@@ -61,7 +62,7 @@
                 <b>{{ r.supplier_name || r.supplier || '—' }}</b>
               </div>
               <div class="m-card__row">
-                <span>Kho nhập</span>
+                <span>{{ r.is_return ? 'Xuất từ kho' : 'Kho nhập' }}</span>
                 <b>{{ r.to_warehouse || '—' }}</b>
               </div>
               <div class="m-card__row">
@@ -285,12 +286,13 @@ async function load() {
   try {
     const result = await getList(DT, {
       filters: [['docstatus', '=', 0]],
-      fields: ['name', 'supplier', 'supplier_name', 'to_warehouse', 'posting_date'],
+      fields: ['name', 'supplier', 'supplier_name', 'to_warehouse', 'posting_date', 'is_return'],
       order_by: 'creation desc',
       limit: 50,
     })
     if (tok !== loadSeq) return   // bị request mới hơn thay thế
-    rows.value = result
+    // UX-V20-06: phiếu nhận hàng NCC trước, phiếu trả NCC (hàng đi ra) xếp sau và ghi rõ — không lẫn với hàng sắp về
+    rows.value = [...result.filter(r => !r.is_return), ...result.filter(r => r.is_return)]
   } catch (e) {
     if (tok !== loadSeq) return
     loadError.value = e.message
@@ -419,6 +421,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* ── Header card (mã phiếu + chevron) ── */
+.rc-ret-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #fff4e0; color: #9a5b00; margin-left: auto; margin-right: 6px; white-space: nowrap; }
 .rc-card-header {
   display: flex;
   align-items: center;
