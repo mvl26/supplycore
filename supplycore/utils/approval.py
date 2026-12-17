@@ -229,6 +229,10 @@ def _plan(doc, rule=None):
         rule = frappe.get_cached_doc("SC Approval Rule", doc.approval_rule)
     if rule is None:
         rule = find_rule(doc)
+    # UX-V27-06: chứng từ tự khai báo không cần duyệt (vd phiếu chi theo đề nghị đã duyệt)
+    ex = getattr(doc, "approval_exempt", None)
+    if callable(ex) and ex():
+        return rule, []
     if not rule:
         return None, []
     return rule, applicable_steps(rule, doc_amount(doc, rule), doc)
@@ -450,16 +454,28 @@ def reject(doc, comment=None):
     return REJECTED
 
 
+AUTOSUBMIT_FAIL = "Đã duyệt nhưng chưa ghi sổ được: "
+
+
 def approval_warnings(doc):
     """UX-V10-01: cảnh báo nghiệp vụ cho người lập / người duyệt thấy TRƯỚC khi duyệt (controller.approval_warnings)."""
+    if doc.docstatus != 0:
+        return []
+    out = []
+    # UX-V27-04: đã duyệt mà chưa ghi sổ được — hiện lý do lần thử gần nhất
+    if doc.get("approval_status") == APPROVED and doc.name:
+        c = frappe.get_all("Comment", filters={"reference_doctype": doc.doctype, "reference_name": doc.name,
+                                               "comment_type": "Comment", "content": ["like", AUTOSUBMIT_FAIL + "%"]},
+                           fields=["content"], order_by="creation desc", limit=1)
+        if c:
+            out.append(frappe.utils.strip_html(c[0].content) + _(" — sửa rồi bấm Ghi sổ."))
     fn = getattr(doc, "approval_warnings", None)
-    if not callable(fn) or doc.docstatus != 0:
-        return []
-    try:
-        return [w for w in (fn() or []) if w]
-    except Exception:
-        frappe.log_error(frappe.get_traceback(), "approval_warnings")
-        return []
+    if callable(fn):
+        try:
+            out += [w for w in (fn() or []) if w]
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), "approval_warnings")
+    return out
 
 
 def _approved_by(doc, user):
@@ -501,6 +517,11 @@ def _finish(doc):
             msg = frappe.utils.strip_html(str(e))[:300]
             frappe.msgprint(_("Đã duyệt nhưng chưa ghi sổ được: {0}. Sửa lỗi rồi bấm Ghi sổ.").format(msg),
                             indicator="orange", alert=True)
+            # UX-V27-04: lý do lưu lại trên chứng từ để người lập thấy khi mở lại
+            try:
+                doc.add_comment("Comment", AUTOSUBMIT_FAIL + msg)
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------------------
@@ -795,7 +816,7 @@ def summary(doc, user=None) -> dict:
     return {
         "warnings": approval_warnings(doc), "can_return": bool(can_return), "can_withdraw": bool(can_withdraw),
         "enabled": True, "label": c.get("label"), "status": status, "current_step": cint(doc.get("current_step")),
-        "rule": doc.get("approval_rule"), "steps": steps, "post_submit": bool(c.get("post_submit")),
+        "rule": doc.get("approval_rule") if steps else None, "steps": steps,  # UX-V27-07: không ghi quy tắc khi không bậc nào áp dụng "post_submit": bool(c.get("post_submit")),
         "auto_submit": bool(c.get("auto_submit")), "step_started_at": doc.get("step_started_at"),
         "can_submit_for_approval": bool(can_submit), "can_approve": bool(can_approve),
         "on_behalf_of": behalf, "reason": reason,

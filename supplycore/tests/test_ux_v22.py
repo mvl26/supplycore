@@ -239,3 +239,56 @@ class TestUxV26(FrappeTestCase):
             self.skipTest("Không có đơn đã duyệt")
         frappe.set_user("test.storekeeper@sc.local")
         self.assertRaises(frappe.PermissionError, po_dispatch.resend, frappe.get_doc("SC Purchase Order", po[0]))
+
+
+class TestUxV27(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def _approved_request(self):
+        """Đề nghị đã duyệt dựng trong test: hóa đơn đã ghi sổ còn nợ, không vướng đề nghị khác."""
+        from supplycore.utils.payment_request import blockers, create_request, requested_open
+
+        for pi in frappe.get_all("SC Purchase Invoice", filters={"docstatus": 1, "outstanding_amount": [">", 1000]},
+                                 fields=["name", "supplier"], limit=50):
+            if requested_open(pi.name) or blockers(pi.name):
+                continue
+            name = create_request(pi.supplier, [pi.name])
+            frappe.db.set_value("SC Payment Request", name, {"docstatus": 1, "status": "Đã duyệt", "approval_status": "Đã duyệt",
+                                                             "bank_account_no": "0021000234567"})
+            frappe.db.sql("UPDATE `tabSC Payment Request Invoice` SET docstatus = 1 WHERE parent = %s", name)
+            return frappe.get_doc("SC Payment Request", name)
+        return None
+
+    def test_v27_01_bank_account_locked_and_exempt(self):
+        req = self._approved_request()
+        if not req:
+            self.skipTest("Không có đề nghị đã duyệt")
+        from supplycore.utils.payment_request import make_payment_entry
+        pe = frappe.get_doc("SC Payment Entry", make_payment_entry(req)[0])
+        pe.bank_account = "9999000111222"
+        pe.save()
+        self.assertEqual(pe.bank_account, req.bank_account_no)
+        self.assertEqual(eng.summary(pe)["steps"], [])  # V27-06: không thêm bậc duyệt
+
+    def test_v27_02_cancel_payment_entry_reopens_request(self):
+        req = self._approved_request()
+        if not req:
+            self.skipTest("Không có đề nghị đã duyệt")
+        from supplycore.utils.payment_request import make_payment_entry
+        pe = frappe.get_doc("SC Payment Entry", make_payment_entry(req)[0])
+        eng.start(pe)
+        pe.reload()
+        if pe.docstatus != 1:
+            pe.submit()
+        self.assertIn(frappe.db.get_value("SC Payment Request", req.name, "status"), ("Đã chi", "Đã chi một phần"))
+        pe.reload()
+        pe.cancel()
+        self.assertIn(frappe.db.get_value("SC Payment Request", req.name, "status"), ("Đã duyệt", "Đã chi một phần"))
+
+    def test_v27_04_invoice_mismatch_needs_explanation_before_approval(self):
+        pi = frappe.new_doc("SC Purchase Invoice")
+        pi.three_way_match_status = "Mismatch"
+        pi.grand_total = 100
+        self.assertRaisesRegex(frappe.ValidationError, "Giải trình chênh lệch", pi.before_approval_start)

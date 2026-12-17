@@ -213,8 +213,10 @@ def sync_status(doc, persist=False):
 
 
 def on_cancel(doc):
-    if frappe.db.exists("SC Payment Entry", {"sc_payment_request": doc.name, "docstatus": 1}):
-        frappe.throw(_("Đề nghị đã có phiếu chi — hủy phiếu chi trước"))
+    pes = frappe.get_all("SC Payment Entry", filters={"sc_payment_request": doc.name, "docstatus": 1}, pluck="name")
+    if pes:
+        frappe.throw(_("Đề nghị đã chi {0} theo phiếu {1} — hủy phiếu chi trước (đề nghị sẽ về Đã duyệt), sau đó mới hủy đề nghị.").format(
+            frappe.format(doc.paid_amount, {"fieldtype": "Currency"}), ", ".join(pes)))
     doc.db_set("status", "Hủy")
 
 
@@ -277,7 +279,7 @@ def _settled(req, pi=None, method=None):
 def make_payment_entry(doc):
     """(4) AC02: phiếu chi nháp phân bổ đúng hóa đơn; khấu trừ tạm ứng tách phiếu riêng."""
     if not ({"SupplyCore Accountant", "SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles())):
-        frappe.throw(_("Kế toán lập phiếu chi"), frappe.PermissionError)
+        frappe.throw(_("Chỉ Kế toán / Kế toán trưởng lập phiếu chi"), frappe.PermissionError)
     if doc.docstatus != 1 or doc.status not in ("Đã duyệt", "Đã chi một phần"):
         frappe.throw(_("Chỉ lập phiếu chi cho đề nghị đã duyệt"))
     if frappe.db.exists("SC Payment Entry", {"sc_payment_request": doc.name, "docstatus": 0}):
@@ -327,7 +329,11 @@ def on_pe_change(pe, method=None):
         for r in doc.invoices:
             r.db_set("paid_amount", _settled(req, r.purchase_invoice), update_modified=False)
         paid = _settled(req)
-    doc.db_set({"paid_amount": paid, "payment_entry": pe.name if pe.docstatus == 1 else doc.payment_entry}, update_modified=False)
+    if pe.docstatus == 1:
+        last = pe.name
+    else:  # UX-V27-02: hủy phiếu chi → trỏ về phiếu chi còn hiệu lực gần nhất (nếu có)
+        last = frappe.db.get_value("SC Payment Entry", {"sc_payment_request": req, "docstatus": 1}, "name", order_by="creation desc")
+    doc.db_set({"paid_amount": paid, "payment_entry": last}, update_modified=False)
     doc.paid_amount = paid
     sync_status(doc, persist=True)
     if doc.framework_contract:

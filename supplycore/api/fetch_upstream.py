@@ -386,6 +386,13 @@ def list_candidates(source_doctype: str, target_doctype: str,
     elif source_doctype == "SC Purchase Order":
         # PO đã gửi NCC nhưng chưa nhận hết
         filters["status"] = ["in", ["Sent to Supplier", "Partially Received", "Approved"]]
+    if (source_doctype, target_doctype) == ("SC Purchase Receipt", "SC Purchase Invoice"):
+        # UX-V27-07: bỏ phiếu trả NCC và phiếu đã có hóa đơn (chưa hủy)
+        filters["is_return"] = 0
+        invoiced = frappe.get_all("SC Purchase Invoice", filters={"docstatus": ["<", 2], "purchase_receipt": ["is", "set"]},
+                                  pluck="purchase_receipt")
+        if invoiced:
+            filters["name"] = ["not in", list(set(invoiced))]
 
     or_filters = []
     if search:
@@ -403,7 +410,7 @@ def list_candidates(source_doctype: str, target_doctype: str,
         "Framework Contract": ["contract_number", "supplier", "supplier_name", "valid_to", "remaining_value"],
         "SC Material Request": ["transaction_date", "schedule_date", "warehouse"],
         "SC Purchase Order": ["transaction_date", "supplier", "supplier_name", "grand_total", "status"],
-        "SC Purchase Receipt": ["posting_date", "supplier", "supplier_name", "to_warehouse"],
+        "SC Purchase Receipt": ["posting_date", "supplier", "supplier_name", "to_warehouse", "purchase_order", "total_value"],
         "SC Transfer Request": ["request_date", "from_warehouse", "to_warehouse"],
         "SC Dispensing Request": ["request_date", "department", "from_warehouse"],
         "SC Inventory Count Sheet": ["posting_date", "warehouse", "count_type"],

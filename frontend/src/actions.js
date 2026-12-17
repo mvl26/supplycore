@@ -47,8 +47,8 @@ export const ACTIONS = {
   ],
   // === F34: đề nghị thanh toán ===
   'SC Payment Request': [
-    { method: 'refresh_docs', label: 'Gom lại hồ sơ thanh toán', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
-    { method: 'make_payment_entry', label: 'Lập phiếu chi', icon: 'banknote', variant: 'primary',
+    { method: 'refresh_docs', label: 'Gom lại hồ sơ thanh toán', icon: 'refresh-ccw', variant: 'secondary', roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'], when: (d) => d.docstatus === 0 && !d.__islocal },
+    { method: 'make_payment_entry', label: 'Lập phiếu chi', icon: 'banknote', variant: 'primary', roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
       when: (d) => d.docstatus === 1 && ['Đã duyệt', 'Đã chi một phần'].includes(d.status),
       navigateOnSuccess: { type: 'doc', dt: 'SC Payment Entry', from: 'payment_entry' } },
     { method: 'export_unc', label: 'Xuất ủy nhiệm chi (CSV)', icon: 'download', variant: 'secondary', when: (d) => d.docstatus === 1,
@@ -356,11 +356,11 @@ export const ACTIONS = {
     // UC-25 step 2: Auto-load các PI outstanding của supplier để chọn references
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_payment_entry.sc_payment_entry.auto_load_outstanding_invoices',
       apiNameArg: null,  // không inject doc.name
-      label: 'Auto-load PI chưa thanh toán', icon: 'clipboard-list', variant: 'primary',
+      label: 'Lấy hóa đơn chưa thanh toán của NCC', icon: 'clipboard-list', variant: 'primary',
       when: (d) => d.docstatus === 0 && d.supplier,
       args: [
         { key: 'supplier', label: 'NCC', type: 'text', required: true },
-        { key: 'limit', label: 'Số PI tối đa', type: 'number', default: 50 },
+        { key: 'limit', label: 'Số hóa đơn tối đa', type: 'number', default: 50 },
       ]},
   ],
 

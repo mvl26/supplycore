@@ -14,6 +14,7 @@ class SCPaymentEntry(Document):
     def validate(self):
         from supplycore.utils.validators import validate_supplier
         validate_supplier(self.supplier)
+        self._lock_bank_account()
         self._compute_allocated_total()
         self._validate_references()
         self._determine_approval_level()
@@ -45,6 +46,36 @@ class SCPaymentEntry(Document):
             update_outstanding(ref.purchase_invoice)
         self.db_set("status", "Cancelled")
 
+    def _lock_bank_account(self):
+        """UX-V27-01 (F11-BR03, F34): phiếu chi theo đề nghị đã duyệt — số tài khoản thụ hưởng lấy đúng số trên đề nghị,
+        không sửa trên phiếu chi (sửa = rút lại đề nghị, xác nhận lại tài khoản, duyệt lại)."""
+        if self.docstatus != 0 or not self.get("sc_payment_request"):
+            return
+        approved = frappe.db.get_value("SC Payment Request", self.sc_payment_request, "bank_account_no")
+        if not approved:
+            return
+        if (self.bank_account or "").strip() != approved:
+            if self.bank_account and getattr(frappe.local, "request", None):
+                frappe.msgprint(_("Số tài khoản thụ hưởng lấy theo đề nghị đã duyệt {0}: {1}. Muốn đổi tài khoản phải sửa "
+                                  "và duyệt lại đề nghị.").format(self.sc_payment_request, approved),
+                                title=_("Tài khoản thụ hưởng"), indicator="orange", alert=True)
+            self.bank_account = approved
+
+    def approval_exempt(self):
+        """UX-V27-06 (F34): phiếu chi lập từ đề nghị đã được KTT, GĐ duyệt — không trình duyệt thêm bậc nào."""
+        return bool(self.get("sc_payment_request")) and frappe.db.get_value(
+            "SC Payment Request", self.sc_payment_request, "docstatus") == 1
+
+    def before_approval_start(self):
+        # UX-V27-04: kiểm điều kiện ghi sổ ngay khi trình duyệt (trước đây chỉ bắt sau khi đã duyệt)
+        if not self._is_advance() and abs(flt(self.amount) - flt(self.allocated_total)) > 0.01:
+            frappe.throw(_("Số tiền thanh toán {0} khác tổng phân bổ cho hóa đơn {1} — sửa cho bằng nhau trước khi trình.").format(
+                frappe.format(self.amount, {"fieldtype": "Currency"}), frappe.format(self.allocated_total, {"fieldtype": "Currency"})))
+
+    def before_cancel(self):
+        # UX-V27-02: đề nghị thanh toán trỏ tới phiếu này không chặn hủy — on_cancel trả đề nghị về Đã duyệt / Đã chi một phần
+        self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Payment Request"})
+
     # ------------------------------------------------------------------
     def _compute_allocated_total(self):
         self.allocated_total = sum(flt(r.allocated_amount) for r in self.references)
@@ -53,8 +84,8 @@ class SCPaymentEntry(Document):
         if not self.references:
             frappe.throw(_("Chọn hóa đơn cần thanh toán (bảng phân bổ)"))
         if self.docstatus == 1 and abs(flt(self.amount) - flt(self.allocated_total)) > 0.01:
-            frappe.throw(_("Tổng phân bổ ({0}) ≠ Số tiền thanh toán ({1})").format(
-                self.allocated_total, self.amount))
+            frappe.throw(_("Tổng phân bổ {0} khác Số tiền thanh toán {1}").format(
+                frappe.format(self.allocated_total, {"fieldtype": "Currency"}), frappe.format(self.amount, {"fieldtype": "Currency"})))
 
     def _is_advance(self):
         return bool(self.get("sc_payment_request")) and not self.references and frappe.db.get_value(
@@ -100,8 +131,8 @@ class SCPaymentEntry(Document):
             return
         if balance < flt(self.amount):
             frappe.msgprint(
-                _("⚠ Số dư TK {0} hiện tại {1} thấp hơn số tiền PE ({2}). "
-                  "Tiếp tục submit nhưng cần kiểm tra dòng tiền.").format(
+                _("Số dư tài khoản {0} hiện là {1}, thấp hơn số tiền phiếu chi ({2}). "
+                  "Vẫn ghi sổ được nhưng cần kiểm tra dòng tiền.").format(
                     acc,
                     frappe.format(balance, {"fieldtype": "Currency"}),
                     frappe.format(self.amount, {"fieldtype": "Currency"})),

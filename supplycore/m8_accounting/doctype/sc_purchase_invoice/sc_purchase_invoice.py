@@ -32,10 +32,8 @@ class SCPurchaseInvoice(Document):
         # UC-24 step 6: mismatch/force approved → require explanation
         if self.three_way_match_status in ("Mismatch", "Force Approved"):
             if not (self.mismatch_explanation and str(self.mismatch_explanation).strip()):
-                frappe.throw(_(
-                    "SC-E-PI-MISMATCH-EXPLANATION: Phải nhập 'Giải trình chênh lệch' "
-                    "khi 3-way match không khớp"
-                ))
+                frappe.throw(_("Hóa đơn lệch đơn mua / phiếu nhập — nhập \"Giải trình chênh lệch\" trên hóa đơn."),
+                             title=_("Thiếu giải trình chênh lệch"))
         # BUG-006: chặn submit Hóa đơn mua có grand_total = 0 (trừ credit note).
         # Hóa đơn 0đ tạo dữ liệu rác trong báo cáo công nợ NCC.
         if not self.get("is_return") and flt(self.grand_total) <= 0:
@@ -44,6 +42,26 @@ class SCPurchaseInvoice(Document):
                 "(hiện {0}). Kiểm tra lại các dòng vật tư + đơn giá. "
                 "Nếu là Credit Note, đánh dấu 'Là phiếu trả' (is_return)."
             ).format(self.grand_total), title="SC-E015 ZERO_INVOICE_TOTAL")
+
+    def before_approval_start(self):
+        # UX-V27-04: điều kiện ghi sổ kiểm ngay khi trình duyệt
+        if self.three_way_match_status in ("Mismatch", "Force Approved") and not (self.mismatch_explanation or "").strip():
+            frappe.throw(_("Hóa đơn lệch đơn mua / phiếu nhập — nhập \"Giải trình chênh lệch\" rồi mới trình duyệt. {0}").format(
+                self._line_diffs()), title=_("Thiếu giải trình chênh lệch"))
+        if not self.get("is_return") and flt(self.grand_total) <= 0:
+            frappe.throw(_("Hóa đơn phải có tổng tiền lớn hơn 0"))
+
+    def _line_diffs(self):
+        """UX-V27-05: chỉ ra dòng lệch giá với đơn mua."""
+        if not self.purchase_order:
+            return ""
+        po = {r.item: flt(r.rate) for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
+                                                        fields=["item", "rate"])}
+        diffs = [_("dòng {0} ({1}): {2} so với đơn {3}").format(r.idx, r.get("item_name") or r.item,
+                                                               frappe.format(r.rate, {"fieldtype": "Currency"}),
+                                                               frappe.format(po[r.item], {"fieldtype": "Currency"}))
+                 for r in self.items if r.item in po and abs(flt(r.rate) - po[r.item]) > 1]
+        return (_("Dòng lệch giá: ") + "; ".join(diffs) + ".") if diffs else ""
 
     def _validate_duplicate_invoice(self):
         """UC-24 ngoại lệ: unique (supplier, supplier_invoice_no)."""
@@ -109,11 +127,11 @@ class SCPurchaseInvoice(Document):
         po = frappe.db.get_value("SC Purchase Order", self.purchase_order,
                                    ["grand_total", "supplier", "docstatus"], as_dict=True)
         if not po or po.docstatus != 1:
-            frappe.throw(_("Purchase Order {0} không tồn tại hoặc chưa submit").format(self.purchase_order),
+            frappe.throw(_("Đơn mua {0} không tồn tại hoặc chưa ghi sổ").format(self.purchase_order),
                          title="SC-E009")
 
         if po.supplier != self.supplier:
-            frappe.throw(_("PO supplier ({0}) khác PI supplier ({1})").format(po.supplier, self.supplier),
+            frappe.throw(_("NCC của đơn mua ({0}) khác NCC của hóa đơn ({1})").format(po.supplier, self.supplier),
                          title="SC-E009 SUPPLIER_MISMATCH")
 
         po_total = flt(po.grand_total)
@@ -136,23 +154,24 @@ class SCPurchaseInvoice(Document):
         # Hard cap: PI > PO + 5% → throw
         if pi_total > po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100):
             frappe.throw(
-                _("PI subtotal ({0}) vượt PO ({1}) quá {2}%")
+                _("Tiền hàng hóa đơn {0} vượt đơn mua {1} quá {2}%. {3}")
                 .format(frappe.format(pi_total, {"fieldtype": "Currency"}),
                         frappe.format(po_total, {"fieldtype": "Currency"}),
-                        DEFAULT_PO_OVERAGE_HARD_CAP_PCT),
-                title="SC-E009 THREE_WAY_MISMATCH")
+                        DEFAULT_PO_OVERAGE_HARD_CAP_PCT, self._line_diffs()),
+                title=_("Hóa đơn vượt đơn mua"))
 
         if po_var_pct <= tolerance and (pr_total == 0 or pr_var_pct <= tolerance):
             self.three_way_match_status = "Match"
         else:
             self.three_way_match_status = "Mismatch"
             frappe.msgprint(
-                _("3-Way mismatch: PI={0}, PO={1} ({2}%), PR={3} ({4}%)").format(
+                _("Đối chiếu ba chiều lệch: hóa đơn {0}, đơn mua {1} (lệch {2}%), phiếu nhập {3} (lệch {4}%). {5} "
+                  "Nhập \"Giải trình chênh lệch\" trước khi trình duyệt.").format(
                     frappe.format(pi_total, {"fieldtype": "Currency"}),
                     frappe.format(po_total, {"fieldtype": "Currency"}),
                     round(po_var_pct, 2),
                     frappe.format(pr_total, {"fieldtype": "Currency"}),
-                    round(pr_var_pct, 2),
+                    round(pr_var_pct, 2), self._line_diffs(),
                 ), indicator="orange", alert=True)
 
     # ------------------------------------------------------------------

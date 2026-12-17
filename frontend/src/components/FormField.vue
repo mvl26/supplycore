@@ -68,6 +68,12 @@ async function resolveScope() {
     } catch (e) { extraFilters.value = [] }
     return
   }
+  // UX-V27-07: hóa đơn của NCC ở đầu phiếu, còn nợ
+  if (scope.supplierFromParent) {
+    const sup = props.parentDoc?.[scope.supplierFromParent]
+    extraFilters.value = [['outstanding_amount', '>', 0], ...(sup ? [['supplier', '=', sup]] : [])]
+    return
+  }
   // UX-V22-02: HĐ khung chỉ gợi ý hợp đồng có vật tư của đơn (bảng dòng ở đầu phiếu, hoặc vật tư của chính dòng)
   if (props.field.linkTo === 'Framework Contract' && (scope.itemsTable || scope.itemField)) {
     const src = scope.itemsTable ? (props.context?.[scope.itemsTable] || []).map(r => r[scope.itemKey || 'item']) : [props.context?.[scope.itemField]]
@@ -106,6 +112,7 @@ watch(() => {
       : null,
     s?.contractField ? props.parentDoc?.[s.contractField] : null,
     s?.itemsTable ? (props.context?.[s.itemsTable] || []).map(r => r[s.itemKey || 'item']).join('|') : null,
+    s?.supplierFromParent ? props.parentDoc?.[s.supplierFromParent] : null,
   ]
 }, resolveScope, { immediate: true })
 

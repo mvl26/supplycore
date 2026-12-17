@@ -27,7 +27,21 @@ function approvalStatus(d, opts = {}) {
   return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
 }
 
+// UX-V27-07: nhãn cho chứng từ chưa ghi sổ theo bước duyệt
+function approvalDraft(d) {
+  if (d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
+  if (d.approval_status === 'Đã duyệt') return { label: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info', icon: 'check' }
+  if (d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+  return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
+}
+
 function statusByField(d, map) {
+  // UX-V27-07: nháp đang trong quy trình duyệt — không ghi "Bản nháp"
+  if (d.docstatus === 0 && ['Draft', 'Nháp', ''].includes(d.status || '')) {
+    if (d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
+    if (d.approval_status === 'Đã duyệt') return { label: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info', icon: 'check' }
+    if (d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+  }
   const v = d.status || ''
   return map[v] || { label: v || '—', cls: 'sc-badge-neutral', icon: 'circle' }
 }
@@ -133,7 +147,7 @@ export const DETAIL_CONFIGS = {
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
-      if (d.docstatus === 0) return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
+      if (d.docstatus === 0) return approvalDraft(d)
       if (d.qc_required && d.qc_status === 'Pending') return { label: 'Chờ KCS', cls: 'sc-badge-warning', icon: 'shield-alert' }
       if (d.qc_status === 'Rejected') return { label: 'QC từ chối', cls: 'sc-badge-critical', icon: 'shield-x' }
       if (d.is_return) return { label: 'Trả NCC', cls: 'sc-badge-info', icon: 'undo-2' }
@@ -205,7 +219,7 @@ export const DETAIL_CONFIGS = {
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
-      if (d.docstatus === 0) return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
+      if (d.docstatus === 0) return approvalDraft(d)
       const out = Number(d.outstanding_amount) || 0
       if (out <= 0) return { label: 'Đã thanh toán', cls: 'sc-badge-success', icon: 'check-circle-2' }
       if (d.payment_hold) return { label: 'Tạm hold', cls: 'sc-badge-warning', icon: 'pause-circle' }
@@ -233,12 +247,12 @@ export const DETAIL_CONFIGS = {
           link: (d) => d.purchase_order ? `/doc/SC Purchase Order/${d.purchase_order}` : null },
         { label: 'Phiếu nhập', value: (d) => d.purchase_receipt,
           link: (d) => d.purchase_receipt ? `/doc/SC Purchase Receipt/${d.purchase_receipt}` : null },
-        { label: 'Loại', value: (d) => d.is_debit_note ? 'Debit Note' : d.is_credit_note ? 'Credit Note' : 'HĐ thường' },
+        { label: 'Loại', value: (d) => d.is_debit_note ? 'Hóa đơn điều chỉnh tăng' : d.is_credit_note ? 'Hóa đơn điều chỉnh giảm' : 'Hóa đơn thường' },
         { label: 'Giải trình lệch', value: (d) => d.mismatch_explanation, pre: true },
       ]},
       { title: 'Thanh toán', icon: 'credit-card', fields: [
         { label: 'Điều khoản', value: (d) => d.payment_terms },
-        { label: 'Cấp duyệt', value: (d) => d.approval_required_by },
+        { label: 'Cấp duyệt', value: (d) => ({ Executive: 'Giám đốc', Manager: 'Trưởng phòng VT / Trưởng khoa Dược', Auto: 'Không cần duyệt thêm' })[d.approval_required_by] || d.approval_required_by || '—' },
         { label: 'Đã duyệt', value: (d) => d.approved_by },
         { label: 'Lúc', value: (d) => d.approved_at ? fmtDateTime(d.approved_at) : '—' },
       ]},

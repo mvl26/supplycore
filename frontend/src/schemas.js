@@ -634,10 +634,15 @@ export const FORM_SCHEMAS = {
     tables: [
       { field: 'invoices', label: 'Hóa đơn đề nghị thanh toán', dependsOn: "eval:doc.request_type!='Tạm ứng'",
         columns: [
-          { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '18%' },
-          { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '10%' },
-          { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%' },
-          { name: 'outstanding', label: 'Còn nợ', type: 'Currency', readonly: true, width: '14%' },
+          // UX-V27-07: chỉ hóa đơn đã ghi sổ, còn nợ, của NCC đang chọn; chọn xong tự điền Số HĐ, Hạn, Còn nợ
+          { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '18%',
+            filters: { docstatus: 1 }, scope: { supplierFromParent: 'supplier' } },
+          { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '10%',
+            fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'supplier_invoice_no' } },
+          { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%',
+            fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'due_date' } },
+          { name: 'outstanding', label: 'Còn nợ', type: 'Currency', readonly: true, width: '14%',
+            fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'outstanding_amount' } },
           { name: 'amount_to_pay', label: 'Đề nghị trả', type: 'Currency', required: true, width: '15%' },
           { name: 'advance_deduct', label: 'Khấu trừ tạm ứng', type: 'Currency', width: '14%' },
           { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true, width: '12%' },
@@ -2018,6 +2023,19 @@ export const FORM_SCHEMAS = {
         { name: 'sc_einvoice', label: 'Hóa đơn điện tử', type: 'Link', linkTo: 'SC E-Invoice Inbox', readonly: true },
         { name: 'sc_match_status', label: 'Đối chiếu hóa đơn điện tử', type: 'Data', readonly: true },
       ]},
+      // UX-V27-03: thuế suất chọn rõ (0, 5, 8, 10%) và ba số tiền hiện ngay trên form nháp (sau khi Lưu)
+      { title: 'Tiền và thuế', fields: [
+        { name: 'vat_rate', label: 'Thuế suất GTGT (%)', type: 'Select', required: true,
+          options: [{ value: '0', label: '0%' }, { value: '5', label: '5%' }, { value: '8', label: '8%' }, { value: '10', label: '10%' }],
+          hint: 'Theo hóa đơn của NCC' },
+        { name: 'subtotal', label: 'Tiền hàng', type: 'Currency', readonly: true },
+        { name: 'vat_amount', label: 'Tiền thuế GTGT', type: 'Currency', readonly: true },
+        { name: 'grand_total', label: 'Tổng thanh toán', type: 'Currency', readonly: true },
+        { name: 'three_way_match_status', label: 'Đối chiếu ba chiều', type: 'Data', readonly: true },
+        // UX-V27-04: ô được nhắc khi hóa đơn lệch đơn mua / phiếu nhập
+        { name: 'mismatch_explanation', label: 'Giải trình chênh lệch', type: 'Small Text',
+          dependsOn: "eval:doc.three_way_match_status === 'Mismatch' || doc.three_way_match_status === 'Force Approved'" },
+      ]},
       { title: 'Tài liệu đính kèm', fields: [
         { name: 'attachments', label: 'Tệp đính kèm (1 hoặc nhiều)', type: 'AttachMultiple',
           hint: 'Hoá đơn scan, chứng từ thanh toán…' },
@@ -2050,7 +2068,10 @@ export const FORM_SCHEMAS = {
             { value: 'Cash', label: 'Tiền mặt' },
             { value: 'Cheque', label: 'Séc' },
           ], default: 'Bank Transfer' },
-        { name: 'bank_account', label: 'Tài khoản ngân hàng', type: 'Data' },
+        // UX-V27-01: phiếu chi theo đề nghị đã duyệt — tài khoản thụ hưởng lấy từ đề nghị, không sửa
+        { name: 'bank_account', label: 'Tài khoản thụ hưởng', type: 'Data', readonlyWhenSet: 'sc_payment_request',
+          hint: 'Theo đề nghị thanh toán đã duyệt' },
+        { name: 'sc_payment_request', label: 'Đề nghị thanh toán', type: 'Link', linkTo: 'SC Payment Request', readonly: true },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],

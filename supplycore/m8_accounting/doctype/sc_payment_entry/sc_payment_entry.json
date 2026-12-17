@@ -160,7 +160,7 @@
    "fieldtype": "Table",
    "options": "SC Payment Reference",
    "reqd": 0,
-   "label": "Invoices"
+   "label": "Hóa đơn thanh toán"
   },
   {
    "fieldname": "section_status",
@@ -180,7 +180,7 @@
   {
    "fieldname": "partial_reason",
    "fieldtype": "Small Text",
-   "label": "Lý do thanh toán partial",
+   "label": "Lý do thanh toán một phần",
    "description": "UC-25 3a: khi allocated < outstanding tổng"
   },
   {
@@ -327,7 +327,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 16:49:41.083499",
  "module": "M8 Accounting",
  "name": "SC Payment Entry",
  "search_fields": "supplier,reference_no",
