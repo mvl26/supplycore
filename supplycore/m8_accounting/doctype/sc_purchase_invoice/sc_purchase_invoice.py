@@ -12,6 +12,11 @@ DEFAULT_PO_OVERAGE_HARD_CAP_PCT = 5.0
 DEFAULT_EXEC_THRESHOLD = 50_000_000
 
 
+def _q(v):
+    v = flt(v)
+    return f"{v:,.3f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 class SCPurchaseInvoice(Document):
 
     def validate(self):
@@ -61,7 +66,20 @@ class SCPurchaseInvoice(Document):
                                                                frappe.format(r.rate, {"fieldtype": "Currency"}),
                                                                frappe.format(po[r.item], {"fieldtype": "Currency"}))
                  for r in self.items if r.item in po and abs(flt(r.rate) - po[r.item]) > 1]
-        return (_("Dòng lệch giá: ") + "; ".join(diffs) + ".") if diffs else ""
+        out = (_("Dòng lệch giá: ") + "; ".join(diffs) + ".") if diffs else ""
+        # UX-V49-02: số lượng hóa đơn vượt số đã nhận trên phiếu nhập
+        if self.get("purchase_receipt"):
+            got = {}
+            for r in frappe.get_all("SC Purchase Receipt Item", filters={"parent": self.purchase_receipt}, fields=["item", "qty"]):
+                got[r.item] = got.get(r.item, 0) + flt(r.qty)
+            billed = {}
+            for r in self.items:
+                billed[r.item] = billed.get(r.item, 0) + flt(r.qty)
+            over = [_("{0}: hóa đơn {1}, phiếu nhập {2} (vượt {3})").format(i, _q(q), _q(got.get(i, 0)), _q(q - got.get(i, 0)))
+                    for i, q in billed.items() if q > got.get(i, 0) + 1e-9]
+            if over:
+                out = (out + " " if out else "") + _("Vượt số đã nhận: ") + "; ".join(over) + "."
+        return out
 
     def _validate_duplicate_invoice(self):
         """UC-24 ngoại lệ: unique (supplier, supplier_invoice_no)."""
@@ -165,7 +183,11 @@ class SCPurchaseInvoice(Document):
             WHERE purchase_order = %s AND docstatus = 1 AND name != %s AND COALESCE(is_debit_note, 0) = 0
         """, (self.purchase_order, self.name or ""))[0][0])
         po_base, pr_base = po_total, pr_total
-        if billed_other or (pr_total and pr_total < po_total * (1 - tolerance / 100)):
+        if self.get("purchase_receipt"):
+            # UX-V49-01: hóa đơn lập theo một phiếu nhập → so với đúng phiếu nhập đó (đơn mua có nhiều lần giao)
+            pr_base = flt(frappe.db.get_value("SC Purchase Receipt", self.purchase_receipt, "total_value"))
+            po_base = pr_base
+        elif billed_other or (pr_total and pr_total < po_total * (1 - tolerance / 100)):
             pr_base = max(pr_total - billed_other, 0)
             po_base = pr_base if pr_total < po_total * (1 - tolerance / 100) else max(po_total - billed_other, 0)
         po_var_pct = abs(pi_total - po_base) / po_base * 100 if po_base else 0

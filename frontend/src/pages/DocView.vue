@@ -918,7 +918,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <!-- UX-V07: phiếu xác nhận nhận hàng không hủy (F28 — chênh lệch xử lý bằng điều chỉnh) → không hiện nút -->
           <!-- UX-V23-05: chứng từ đã hủy — lập bản sửa đổi để làm lại -->
-          <button v-if="doc.docstatus === 2 && isSubmittable(doctype) && can('create')" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
+          <button v-if="doc.docstatus === 2 && isSubmittable(doctype) && can('create') && doctype !== 'SC Inventory Count Sheet'" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
             <Icon name="copy" :size="14" /> Tạo bản sửa đổi
           </button>
           <span v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" class="text-xs text-sc-text-muted max-w-xs" :title="cancelBlockedMsg"><Icon name="lock" :size="12" /> Không hủy được</span>

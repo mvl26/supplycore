@@ -19,13 +19,17 @@ const isMobile = computed(() => !!(route.meta?.mobile || isNative()))
 
 // UX-R03: thông báo server trả kèm khi lưu thành công → toast (cảnh báo giữ 8 giây)
 const toast = useToastStore()
+const _srvToasts = new Set()
 window.addEventListener('sc:server-messages', (e) => {
+  // UX-V49-08: kết quả mới thay thông báo cũ của lần lưu trước (đối chiếu…), không chồng lên nhau
+  for (const id of _srvToasts) toast.dismiss(id)
+  _srvToasts.clear()
   for (const m of e.detail || []) {
     const text = vnNumbers(humanizeDoctypes(String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')))
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean)
     const title = m.title && m.title !== 'Message' ? humanizeDoctypes(m.title) : ''
-    toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',
-      8000, title ? lines : (lines.length > 1 ? lines.slice(1) : null))
+    _srvToasts.add(toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',
+      8000, title ? lines : (lines.length > 1 ? lines.slice(1) : null)))
   }
 })
 

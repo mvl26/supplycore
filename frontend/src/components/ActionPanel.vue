@@ -234,7 +234,7 @@ const btnClass = {
       </template>
     </div>
     <template #footer>
-      <button @click="selected = null" class="sc-btn-secondary text-sm">Hủy</button>
+      <button @click="selected = null" class="sc-btn-secondary text-sm">Quay lại</button>
       <button @click="confirmModal" :disabled="running"
         :class="[btnClass[selected?.variant] || 'sc-btn-primary', 'text-sm']">
         {{ running ? 'Đang chạy...' : 'Xác nhận' }}

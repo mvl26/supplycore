@@ -291,6 +291,14 @@ def cancel_block(doctype, name):
 
 
 def _cancel_block(doctype, doc):
+    # UX-V49-06: phiếu nhập còn biên bản kiểm nhập hiệu lực → báo ngay trong hộp thoại
+    if doctype == "SC Purchase Receipt" and not doc.get("is_return"):
+        rir = (frappe.db.sql("""SELECT r.name FROM `tabSC Receiving Inspection Record` r
+            JOIN `tabSC Inspection Record Receipt` x ON x.parent = r.name
+            WHERE x.purchase_receipt = %s AND r.docstatus = 1 LIMIT 1""", doc.name) or [[None]])[0][0]
+        if rir:
+            return _("Phiếu nhập đã có biên bản kiểm nhập {0} (hàng đã chuyển vào kho sử dụng) — hủy biên bản {0} trước, "
+                     "rồi mới hủy phiếu nhập.").format(rir)
     # UX-V40-07: kho nhận đã xác nhận nhận hàng → cả phiếu xuất chuyển và yêu cầu chuyển đều không hủy
     if doctype == "SC Stock Entry" and _tr_received(doc.get("transfer_request")):
         return _("Kho nhận đã xác nhận nhận hàng ({0}) — không hủy; chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.").format(

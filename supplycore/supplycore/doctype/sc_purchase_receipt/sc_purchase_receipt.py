@@ -283,6 +283,10 @@ class SCPurchaseReceipt(Document):
     def on_cancel(self):
         self._reverse_stock_ledger()
         self._update_po_received_qty()
+        # UX-V49-03: phiếu QC chưa đánh giá của phiếu nhập này không còn việc để làm → xóa (đã đánh giá thì giữ làm hồ sơ)
+        for qi in frappe.get_all("SC Quality Inspection", filters={"purchase_receipt": self.name, "overall_status": ["in", ["", "Pending"]]},
+                                 pluck="name"):
+            frappe.delete_doc("SC Quality Inspection", qi, ignore_permissions=True, force=True)
         # UX-V36-05: giấy báo nợ còn nháp của phiếu trả → xóa theo
         if self.is_return and self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") == 0:
             dn = self.debit_note

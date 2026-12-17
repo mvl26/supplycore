@@ -448,3 +448,30 @@ class TestUxV48(FrappeTestCase):
         self.assertTrue(has_permission(d, "read", d.assigned_to))
         self.assertFalse(has_permission(d, "write", d.assigned_to))
         self.assertTrue(has_permission(frappe._dict(resolved=1), "write", "Administrator"))
+
+
+class TestUxV49(TestUxV48):
+    def _match_pr(self, pr_value, pi_sub, po_total=180000, pr_total=165000, billed_other=0):
+        from unittest.mock import patch
+        import supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice as m
+        pi = frappe.new_doc("SC Purchase Invoice")
+        pi.purchase_order, pi.supplier, pi.subtotal, pi.purchase_receipt = "PO-X", "SUP-X", pi_sub, "PR-X"
+        seq = iter([[[pr_total]], [[billed_other]]])
+        def gv(dt, name, field=None, *a, **k):
+            if dt == "SC Purchase Receipt":
+                return pr_value
+            return frappe._dict(grand_total=po_total, supplier="SUP-X", docstatus=1)
+        with patch.object(m.frappe.db, "get_value", side_effect=gv), \
+             patch.object(m.frappe.db, "sql", side_effect=lambda *a, **k: next(seq)), \
+             patch.object(m, "_get_tolerance_pct", return_value=2), \
+             patch.object(m.frappe, "msgprint", side_effect=lambda *a, **k: (_ for _ in ()).throw(k["raise_exception"](a[0]))
+                          if k.get("raise_exception") else None), patch.object(pi, "_line_diffs", return_value=""):
+            pi._three_way_match()
+        return pi.three_way_match_status
+
+    def test_v49_01_invoice_per_receipt(self):
+        self.assertEqual(self._match_pr(60000, 60000), "Match")
+        self.assertEqual(self._match_pr(60000, 75000), "Mismatch")
+        # tổng hóa đơn vượt đơn mua quá trần → chặn
+        with self.assertRaises(frappe.ValidationError):
+            self._match_pr(60000, 60000, billed_other=150000)

@@ -195,7 +195,9 @@ def _batches_for(pr, row):
 def _alert(pr, row, severity, message):
     users = [u for u in frappe.get_all("Has Role", filters={"role": ["in", ["SupplyCore Storekeeper", "Warehouse Officer"]],
                                                              "parenttype": "User"}, pluck="parent", distinct=True)
-             if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")][:3] or [pr.owner]
+             if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+    # UX-V49-04: người lập phiếu nhập (người phải bổ sung chứng từ) luôn nhận cảnh báo, đứng đầu
+    users = list(dict.fromkeys(([pr.owner] if pr.owner not in ("Administrator", "Guest") else []) + users))[:3] or [pr.owner]
     for u in users:
         frappe.get_doc({"doctype": "SC Alert", "alert_type": "receipt_doc_missing", "severity": severity, "alert_date": now(),
                         "reference_doctype": "SC Purchase Receipt", "reference_name": pr.name, "assigned_to": u,

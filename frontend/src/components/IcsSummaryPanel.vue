@@ -150,7 +150,7 @@ const fmtVal = (v) => fmtVND(v)
           <template v-if="blind">—</template>
           <template v-else>{{ stats.totalVarianceValue >= 0 ? '+' : '' }}{{ fmtVal(stats.totalVarianceValue) }}</template>
         </div>
-        <div class="text-xs">{{ blind ? 'Đếm mù — mở khi chốt đếm' : '₫' }}</div>
+        <div v-if="blind" class="text-xs">Đếm mù — mở khi chốt đếm</div>
       </div>
     </div>
 
