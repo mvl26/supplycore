@@ -141,6 +141,13 @@ def get_doc(doctype, name):
         for r in out.get("items") or []:
             if r.get("item"):
                 r["available_at_source"] = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
+    # UX-V44-07: đề nghị mua liệt kê đơn mua lập từ nó
+    if doctype == "SC Material Request":
+        pos = set(frappe.get_all("SC Purchase Order", filters={"material_request": name, "docstatus": ["<", 2]}, pluck="name"))
+        pos |= {r[0] for r in frappe.db.sql("""SELECT DISTINCT l.parent FROM `tabSC PO Request Link` l JOIN `tabSC Purchase Order` po
+            ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", name)}
+        out["sc_pos"] = [{"name": p, "status_label": "nháp" if frappe.db.get_value("SC Purchase Order", p, "docstatus") == 0 else "đã duyệt"}
+                         for p in sorted(pos)]
     # UX-V43-09: gói thầu thuộc kế hoạch đã hủy → giao diện khóa sửa
     if doctype == "SC Tender Package" and out.get("tender_plan"):
         out["sc_plan_cancelled"] = 1 if frappe.db.get_value("SC Tender Plan", out["tender_plan"], "docstatus") == 2 else 0
@@ -299,6 +306,13 @@ def _cancel_block(doctype, doc):
         camp = frappe.db.get_value("SC Inventory Count Sheet", doc.count_sheet, "campaign")
         if camp and frappe.db.get_value("SC Stock Count Campaign", camp, "docstatus") == 1:
             return _("Phiếu điều chỉnh theo biên bản đợt kiểm kê {0} đã hoàn tất — không hủy riêng.").format(camp)
+    # UX-V44-04: phụ lục đã hiệu lực không hủy; hợp đồng có phụ lục hiệu lực → thanh lý bằng phụ lục loại Thanh lý
+    if doctype == "SC Contract Amendment":
+        return _("Phụ lục đã có hiệu lực không hủy được — lập phụ lục khác để điều chỉnh (hoặc phụ lục Thanh lý để chấm dứt hợp đồng).")
+    if doctype == "Framework Contract":
+        am = frappe.db.get_value("SC Contract Amendment", {"framework_contract": doc.name, "docstatus": 1}, "name")
+        if am:
+            return _("Hợp đồng đã có phụ lục {0} hiệu lực — không hủy; muốn chấm dứt thì lập phụ lục loại \"Thanh lý\".").format(am)
     if doctype == "SC Transfer Receipt":
         return _("Phiếu xác nhận nhận hàng không hủy — chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.")
     return None

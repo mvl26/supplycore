@@ -309,6 +309,11 @@ export const DETAIL_CONFIGS = {
       { icon: 'tag', label: 'Loại', value: (d) => d.request_type ? statusLabel(d.request_type) : '—' },
     ],
     sections: [
+      // UX-V44-07: đơn mua đã lập từ đề nghị này
+      { title: 'Đơn mua đã lập', icon: 'shopping-cart', fields: [
+        { label: 'Đơn mua', value: (d) => (d.sc_pos || []).map(p => `${p.name} (${p.status_label})`).join('; ') || '—',
+          link: (d) => (d.sc_pos || []).length === 1 ? `/doc/SC Purchase Order/${d.sc_pos[0].name}` : null },
+      ]},
       { title: 'Bối cảnh', icon: 'info', fields: [
         // L10: người yêu cầu hiển thị Tên (account), không để trống
         { label: 'Người yêu cầu', value: (d) => {

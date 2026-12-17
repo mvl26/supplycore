@@ -880,7 +880,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
           </button>
-          <button @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>
+          <button v-if="can('write') || isNew" @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>  <!-- UX-V44-10 -->
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
           <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"

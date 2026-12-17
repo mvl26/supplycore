@@ -32,7 +32,7 @@ const n = (v) => Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits:
 <template>
   <div>
     <PageHeader title="Tình hình thực hiện hợp đồng" icon="bar-chart"
-      subtitle="Số lượng hợp đồng, đã đặt (PO đã gửi + lệnh giao đã duyệt), đã nhận, còn lại và phần tùy chọn mua thêm.">
+      subtitle="Số lượng hợp đồng, đã đặt (đơn mua đã duyệt + lệnh giao đã duyệt), đã nhận, còn lại và phần tùy chọn mua thêm.">
       <template #actions>
         <input v-model="q" class="sc-input w-64" placeholder="Tìm số HĐ, NCC, vật tư…" />
         <div class="inline-flex rounded-lg border border-sc-border overflow-hidden text-sm" role="tablist">

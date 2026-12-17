@@ -5,6 +5,7 @@ import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import { call, voucherIo, downloadFile, fileToBase64, VOUCHER_IO_DOCTYPES } from '../api'
 import { useToastStore } from '../stores/toast'
+import { fmtNumber } from '../utils'
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
@@ -111,7 +112,7 @@ const grandTotal = computed(() => {
 
 function fmtCurrency(v) {
   if (v == null) return ''
-  return Math.round(Number(v) || 0).toLocaleString('vi-VN') + ' ₫'
+  return fmtNumber(Math.round((Number(v) || 0) * 100) / 100) + ' ₫'  // UX-V44-02
 }
 
 function newRow() {

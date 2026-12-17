@@ -312,3 +312,24 @@ class TestUxV43(FrappeTestCase):
         from supplycore.api.access import menu
         frappe.set_user(_user_with("SupplyCore Accountant"))
         self.assertEqual(menu()["doctypes"]["SC Purchase Invoice"]["delete_own"], 1)
+
+
+class TestUxV44(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v44_03_purchaser_cannot_make_mr_from_fc(self):
+        fc = frappe.db.get_value("Framework Contract", {"docstatus": 1, "status": "Active"}, "name")
+        u = _user_with("SupplyCore Purchaser")
+        if not fc or not u or frappe.has_permission("SC Material Request", "create", user=u):
+            self.skipTest("Thiếu dữ liệu")
+        frappe.set_user(u)
+        self.assertRaises(frappe.PermissionError, frappe.get_doc("Framework Contract", fc).make_material_request)
+
+    def test_v44_04_amendment_cancel_block(self):
+        from supplycore.api.frontend import _cancel_block
+        am = frappe.db.get_value("SC Contract Amendment", {"docstatus": 1}, "name")
+        if not am:
+            self.skipTest("Không có phụ lục")
+        self.assertTrue(_cancel_block("SC Contract Amendment", frappe.get_doc("SC Contract Amendment", am)))

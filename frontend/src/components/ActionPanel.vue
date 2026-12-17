@@ -84,7 +84,9 @@ const visible = computed(() => {
   const viewOnly = (a) => !!a.download || !!a.route || (a.method && VIEW.test(a.method))
   const writeOk = (a) => viewOnly(a) || (!readOnlyUser
     && (props.doctype !== 'SC Recall Notice' || access.canDoctype(props.doctype, 'write')))
-  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d) && writeOk(a))
+  // UX-V44-08: gói thầu thuộc kế hoạch đã hủy — chỉ còn nút xem / in
+  const frozen = !!d.sc_plan_cancelled
+  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d) && writeOk(a) && (!frozen || viewOnly(a)))
 })
 
 function openAction(a) {

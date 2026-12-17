@@ -251,6 +251,7 @@ export const ACTIONS = {
   // === M1 Framework Contract — UC-01..04 ===
   'Framework Contract': [
     { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',
+      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'SupplyCore Ward Staff', 'System Manager'],  // UX-V44-03
       when: (d) => d.docstatus === 1 && d.status === 'Active',
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'material_request' } },
     // F16: mọi thay đổi hợp đồng đã ký (gia hạn, đổi giá, số lượng, mua thêm, thay hàng, thanh lý) qua phụ lục có duyệt

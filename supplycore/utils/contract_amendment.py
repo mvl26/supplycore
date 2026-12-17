@@ -220,6 +220,8 @@ def on_submit(doc):
             for h in fc.rate_history:
                 if h.fc_item == r.name and getdate(h.valid_from) < eff and (not h.valid_to or getdate(h.valid_to) >= eff):
                     h.db_set("valid_to", add_days(eff, -1))
+                elif h.fc_item == r.name and getdate(h.valid_from) >= eff and not h.valid_to:
+                    h.db_set("valid_to", h.valid_from)  # UX-V44-05: giá cũ cùng ngày hiệu lực bị thay thế — đóng dòng
             fc.append("rate_history", {"fc_item": r.name, "item_code": r.item_code, "rate": l.new_value, "valid_from": eff,
                                        "amendment": doc.name}).db_insert()
             if eff <= getdate(today()):

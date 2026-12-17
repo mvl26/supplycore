@@ -403,6 +403,10 @@ class FrameworkContract(Document):
           warehouse: kho nhận (default: from Settings hoặc kho đầu tiên)
         """
         import json
+        # UX-V44-03: chỉ vai được lập yêu cầu mua (QL, thủ kho, khoa) — tránh phiếu bỏ dở không ai sửa được
+        if not frappe.has_permission("SC Material Request", "create"):
+            frappe.throw(_("Vai trò của anh/chị không được lập yêu cầu mua — đề nghị Trưởng phòng VT / thủ kho / khoa lập."),
+                         frappe.PermissionError, title=_("Không có quyền"))
         if self.docstatus != 1 or self.status != "Active":
             frappe.throw(_("Chỉ tạo MR từ HĐ Active (hiện: {0})").format(self.status),
                           title="SC-E-FC-MR-NOT-ACTIVE")

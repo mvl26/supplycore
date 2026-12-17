@@ -3,9 +3,10 @@
 // Ngày theo giờ máy người dùng (toISOString là UTC → trước 7h sáng giờ VN ra ngày hôm qua)
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
+// UX-V44-02: giữ phần lẻ (tối đa 2 chữ số) khi có — 1.400,5 ₫ không bị làm tròn thành 1.401 ₫
 export const fmtVND = (v) => new Intl.NumberFormat('vi-VN', {
-  style: 'currency', currency: 'VND', maximumFractionDigits: 0,
-}).format(Number(v) || 0)
+  style: 'currency', currency: 'VND', minimumFractionDigits: 0, maximumFractionDigits: 2,
+}).format(Math.round((Number(v) || 0) * 100) / 100)
 
 // UX-V34-16: làm tròn số lẻ dấu phẩy động, không hiện "-0"
 export const fmtNumber = (v) => { let n = Math.round((Number(v) || 0) * 1e6) / 1e6; if (Object.is(n, -0) || Math.abs(n) < 1e-9) n = 0; return new Intl.NumberFormat('vi-VN').format(n) }
@@ -61,7 +62,7 @@ export function fmtCell(v, c = {}) {
   const t = c.type
   if (t === 'date') return fmtDate(v)
   if (t === 'datetime') return fmtDateTime(v)
-  if (t === 'currency') return fmtNumber(Math.round(Number(v) || 0)) + ' ₫'
+  if (t === 'currency') return fmtNumber(Math.round((Number(v) || 0) * 100) / 100) + ' ₫'  // UX-V44-02
   if (PLAIN_KEY.test(c.key || '') || /Năm/.test(c.label || '')) return String(v)
   if (t === 'int' || t === 'float' || t === 'number' || typeof v === 'number') return fmtQty(v)
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})/.test(v)) return fmtDateTime(v)

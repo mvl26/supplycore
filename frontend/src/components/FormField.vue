@@ -153,34 +153,39 @@ const currencyDisplay = computed(() => {
   const n = Number(v)
   return isNaN(n) ? '' : fmtNumber(n)
 })
-function parseVnMoney(raw, typedDot) {
+function parseVnMoney(raw) {
+  // UX-V44-01: gõ và dán cùng một quy tắc (giống nhập Excel):
+  //  - có cả "." và "," → dấu đứng sau cùng là thập phân;  - chỉ "," → thập phân;
+  //  - chỉ "." → "12.500", "1.234.567" (nhóm 3 chữ số) là ngăn nghìn, còn lại ("12.5") là thập phân.
   let s = String(raw).replace(/[\s₫đ]/g, '')
   const neg = s.startsWith('-')
-  if (typedDot && !s.includes(',')) {          // vừa gõ phím "." → coi là dấu thập phân
-    const i = s.lastIndexOf('.'); s = s.slice(0, i).replace(/\./g, '') + ',' + s.slice(i + 1)
-  } else if (!s.includes(',') && /\.\d{1,2}$/.test(s) && !/^-?\d{1,3}(\.\d{3})+$/.test(s) && (s.match(/\./g) || []).length === 1) {
-    s = s.replace('.', ',')                     // dán "12.5" → 12,5
-  }
-  s = s.replace(/[^\d,]/g, '')
-  const [ip, ...rest] = s.split(',')
-  const hasComma = s.includes(',')
-  const dec = rest.join('').slice(0, 2)
-  if (ip === '' && !hasComma) return { n: null, text: '' }
-  const n = Number((ip || '0') + (dec ? '.' + dec : '')) * (neg ? -1 : 1)
-  const text = (neg ? '-' : '') + fmtNumber(Number(ip || '0')) + (hasComma ? ',' + dec : '')
-  return { n, text }
+  s = s.replace(/[^\d.,]/g, '')
+  if (!s) return { n: null }
+  let num
+  if (s.includes('.') && s.includes(',')) {
+    const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','
+    const thou = dec === '.' ? ',' : '.'
+    num = s.split(thou).join('').replace(dec, '.')
+  } else if (s.includes(',')) {
+    num = /^\d{1,3}(,\d{3})+$/.test(s) && (s.match(/,/g) || []).length > 1 ? s.replace(/,/g, '') : s.replace(/,/g, '.').replace(/\.(?=.*\.)/g, '')
+  } else if (s.includes('.')) {
+    num = /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s.replace(/\.(?=.*\.)/g, '')
+  } else num = s
+  if (num.endsWith('.')) num = num.slice(0, -1)
+  const n = Number(num || 0) * (neg ? -1 : 1)
+  return { n: isNaN(n) ? null : Math.round(n * 100) / 100 }
 }
 // Giá trị bị đổi từ nơi khác (tự điền, nạp Excel) khi đang gõ → bỏ chuỗi tạm, hiện theo giá trị mới
 watch(() => props.modelValue, (v) => {
-  if (currencyTyping.value !== null && parseVnMoney(currencyTyping.value, false).n !== (v == null ? null : Number(v))) currencyTyping.value = null
+  if (currencyTyping.value !== null && parseVnMoney(currencyTyping.value).n !== (v == null ? null : Number(v))) currencyTyping.value = null
 })
 function onCurrencyInput(e) {
   if (isReadonly()) return
-  const { n, text } = parseVnMoney(e.target.value, e.data === '.')
-  // Buộc đồng bộ DOM ngay cả khi n === modelValue (tránh kẹt '00' / ký tự lạ); giữ dấu phẩy đang gõ dở.
-  e.target.value = text
-  currencyTyping.value = text
-  emit('update:modelValue', n)
+  // Đang gõ: giữ nguyên chuỗi người dùng (chỉ bỏ ký tự lạ); định dạng lại khi rời ô
+  const raw = String(e.target.value).replace(/[^\d.,\-]/g, '')
+  if (raw !== e.target.value) e.target.value = raw
+  currencyTyping.value = raw
+  emit('update:modelValue', parseVnMoney(raw).n)
 }
 
 // UX-V12-03: lời nhắc lấy từ máy chủ (vd quy tắc định dạng mã đang bật hay chưa)
