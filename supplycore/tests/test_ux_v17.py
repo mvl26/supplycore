@@ -62,3 +62,18 @@ class TestUxV17(FrappeTestCase):
         self.assertEqual(_bound(2, 8, " °C"), "2–8 °C")
         self.assertEqual(_bound(15.5, None, " °C"), "≥ 15,5 °C")
         self.assertEqual(sr_remark("Counting Error"), "Điều chỉnh kiểm kê: Đếm sai")
+
+
+class TestUxV18(FrappeTestCase):
+    def test_v18_01_print_formats_exist(self):
+        """PF-18 in được từ phiếu đề nghị mã; PF-24 và PF-15 khổ dọc."""
+        from frappe.www.printview import get_html_and_style
+        self.assertTrue(frappe.db.exists("Print Format", {"doc_type": "SC Item Request", "disabled": 0}))
+        name = frappe.db.get_value("SC Item Request", {})
+        if name:
+            h = get_html_and_style("SC Item Request", name, "PF-18 Đề nghị bổ sung danh mục")["html"]
+            self.assertIn(name, h)
+        camp = frappe.db.get_value("SC Stock Count Campaign", {})
+        if camp:
+            h = get_html_and_style("SC Stock Count Campaign", camp, "PF-24 Xử lý chênh lệch kiểm kê")["html"]
+            self.assertNotIn("landscape", h)

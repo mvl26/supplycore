@@ -4,7 +4,7 @@
 // máy chưa có module → "không hiện camera".
 //
 // Cơ chế: bật class `sc-scanning` trên <html> để nền app trong suốt (camera native
-// nằm SAU WebView lộ ra), ScanOverlay (teleport body) vẽ khung + nút Huỷ ở trên.
+// nằm SAU WebView lộ ra), ScanOverlay (teleport body) vẽ khung + nút Hủy ở trên.
 import { ref } from 'vue'
 import { isNative } from '../platform'
 
@@ -82,7 +82,7 @@ async function runScan() {
         } catch {}
       }
 
-      // _cancel gán đồng bộ → nút Huỷ phản hồi ngay kể cả trước startScan
+      // _cancel gán đồng bộ → nút Hủy phản hồi ngay kể cả trước startScan
       _cancel = async () => {
         cancelled = true
         await cleanup()

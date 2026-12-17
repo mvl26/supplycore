@@ -399,7 +399,7 @@ export const ACTIONS = {
       args: [
         { key: 'row_name',      label: 'Tên row affected_item', type: 'text', required: true },
         { key: 'recovered_qty', label: 'SL đã thu hồi', type: 'number', default: 0 },
-        { key: 'destroyed_qty', label: 'SL đã huỷ', type: 'number', default: 0 },
+        { key: 'destroyed_qty', label: 'SL đã hủy', type: 'number', default: 0 },
         { key: 'status',        label: 'Trạng thái', type: 'select',
           options: ['In Progress', 'Recovered', 'Destroyed', 'Closed'], default: 'In Progress' },
         { key: 'remarks',       label: 'Ghi chú', type: 'textarea' },

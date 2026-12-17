@@ -162,7 +162,7 @@ const lastLogs = computed(() => {
       </label>
       <textarea id="appr-cmt" v-model="comment" rows="3" class="sc-input w-full" />
       <template #footer>
-        <button class="sc-btn-secondary text-sm" @click="dialog = null">Huỷ</button>
+        <button class="sc-btn-secondary text-sm" @click="dialog = null">Hủy</button>
         <button class="text-sm" :class="dialog !== 'approve' ? 'bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium' : 'sc-btn-primary'" :disabled="busy" @click="confirmDialog">
           {{ busy ? 'Đang xử lý…' : (dialog === 'return' ? 'Trả về' : dialog === 'reject' ? 'Từ chối' : 'Duyệt') }}
         </button>

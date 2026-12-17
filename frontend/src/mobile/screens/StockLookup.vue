@@ -423,7 +423,7 @@ async function onScan() {
   tapLight()
   try {
     const code = await scan()
-    if (!code) return            // người dùng bấm Huỷ — không báo lỗi
+    if (!code) return            // người dùng bấm Hủy — không báo lỗi
     q.value = code
     await doSearch(code)
   } catch (e) {

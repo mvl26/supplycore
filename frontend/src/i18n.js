@@ -113,7 +113,7 @@ const FIELD_LABEL = {
   account: 'Tài khoản', account_code: 'Mã TK', account_name: 'Tên TK',
   account_type: 'Loại TK', entry_type: 'Loại bút toán',
   // Misc
-  is_cancelled: 'Đã huỷ', must_be_whole_number: 'Số nguyên',
+  is_cancelled: 'Đã hủy', must_be_whole_number: 'Số nguyên',
   parent_group: 'Nhóm cha', group_name: 'Tên nhóm',
   uom_name: 'Tên ĐVT', fefo_override: 'Bỏ qua FEFO',
   purpose: 'Mục đích',

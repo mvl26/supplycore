@@ -1,9 +1,9 @@
 {#- PF-24 Báo cáo xử lý chênh lệch kiểm kê -#}
 {% from "templates/sc_print/_layout.html" import styles, header, signatures %}
-{{ styles(landscape=True) }}
+{{ styles() }}{# UX-V18-01: BA — A4 dọc #}
 <div class="sc-print">
 {{ header(doc, "Báo cáo xử lý chênh lệch kiểm kê", "PF-24", doc.title) }}
-<div class="meta">Thời điểm chốt sổ: {{ sc_fmt_date(doc.cutoff_time) }} · Hội đồng ký: {{ doc.signed_by or '' }} {{ sc_fmt_date(doc.signed_on) if doc.signed_on else '' }}</div>
+<div class="meta">Thời điểm chốt sổ: {{ sc_fmt_date(doc.cutoff_time) }}{% if doc.signed_by %} · Hội đồng ký: {{ frappe.db.get_value('User', doc.signed_by, 'full_name') or doc.signed_by }} {{ sc_fmt_date(doc.signed_on) if doc.signed_on else '' }}{% else %} · Hội đồng chưa ký biên bản{% endif %}</div>
 <table class="lines">
   <thead><tr><th>STT</th><th>Kho</th><th>Mã</th><th>Tên vật tư</th><th>Lô</th><th>Chênh lệch</th><th>Đơn giá</th><th>Giá trị</th><th>Nguyên nhân</th><th>Bên chịu trách nhiệm</th><th>Đề xuất xử lý</th></tr></thead>
   <tbody>

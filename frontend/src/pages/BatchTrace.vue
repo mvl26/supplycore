@@ -307,7 +307,7 @@ const missingLabel = {
         </span>
       </h3>
       <div v-if="!trace.current_stock.by_warehouse.length" class="text-sc-text-muted text-sm">
-        Không còn tồn kho ở bất kỳ kho nào (đã xuất hết / huỷ).
+        Không còn tồn kho ở bất kỳ kho nào (đã xuất hết / hủy).
       </div>
       <div v-else class="grid grid-cols-2 md:grid-cols-4 gap-2">
         <div v-for="(w, idx) in trace.current_stock.by_warehouse" :key="idx"

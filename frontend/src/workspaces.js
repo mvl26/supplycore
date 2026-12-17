@@ -116,7 +116,7 @@ export const WORKSPACES = [
     flow: [
       'Xuất theo FEFO, lô bị khoá không được xuất',
       'Kiểm kê có hội đồng, sinh phiếu đối soát kho',
-      'Huỷ: đề xuất, hội đồng, Giám đốc, biên bản huỷ',
+      'Hủy: đề xuất, hội đồng, Giám đốc, biên bản hủy',
       'Thu hồi: khoá lô ngay, truy xuất mọi kho và khoa',
     ],
   },

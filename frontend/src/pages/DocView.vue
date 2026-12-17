@@ -375,7 +375,7 @@ const statusBadge = computed(() => {
   if (ds === 1 && doctype.value === 'Framework Contract' && doc.value.status === 'Active') return { text: 'Đang hiệu lực', cls: 'sc-badge-success' }
   if (ds === 1 && BUSINESS_STATUS_DT.has(doctype.value) && doc.value.status) return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
-  if (ds === 2) return { text: 'Đã huỷ', cls: 'sc-badge-critical' }
+  if (ds === 2) return { text: 'Đã hủy', cls: 'sc-badge-critical' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
   if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase()}`, cls: 'sc-badge-info' }

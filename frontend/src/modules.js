@@ -53,7 +53,7 @@ export const STATUS_LABEL = {
   'Thiếu chặn': 'Thiếu chứng từ bắt buộc', 'Thiếu được phép bổ sung': 'Thiếu — được bổ sung sau', 'Đủ': 'Đủ chứng từ',
   // Docstatus / workflow
   Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã ghi sổ',
-  Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã huỷ',
+  Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã hủy',
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',

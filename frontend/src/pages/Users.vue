@@ -508,7 +508,7 @@ const tickedRoleInfo = computed(() =>
 
       <template #footer>
         <button @click="closeModal" class="sc-btn-secondary text-sm" :disabled="formBusy">
-          Huỷ
+          Hủy
         </button>
         <button v-if="modalTab === 'scope'" @click="saveScope" class="sc-btn-primary text-sm" :disabled="formBusy || !scope">
           <Icon name="save" :size="14" /> {{ formBusy ? 'Đang lưu…' : 'Lưu phạm vi' }}

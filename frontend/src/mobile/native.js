@@ -17,7 +17,7 @@ export async function initNative() {
     await Keyboard.setScroll({ isDisabled: false })
   } catch (e) { /* optional */ }
   // SplashScreen: đường dự phòng timeout 3s đề phòng plugin lỗi khi launchAutoHide:false
-  // Nếu hide() thành công → clearTimeout huỷ dự phòng; nếu lỗi → dự phòng tự gọi lại.
+  // Nếu hide() thành công → clearTimeout hủy dự phòng; nếu lỗi → dự phòng tự gọi lại.
   const _hideSplash = async () => {
     try {
       const { SplashScreen } = await import('@capacitor/splash-screen')

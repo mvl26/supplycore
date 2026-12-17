@@ -19,7 +19,7 @@
             :aria-label="torchOn ? 'Tắt đèn flash' : 'Bật đèn flash'"
             @click="toggleTorchHandler"
           >{{ torchOn ? 'Tắt đèn' : 'Bật đèn' }}</button>
-          <button class="sc-ov__cancel" @click="cancel">Huỷ</button>
+          <button class="sc-ov__cancel" @click="cancel">Hủy</button>
         </div>
       </div>
     </transition>
@@ -88,7 +88,7 @@ async function toggleTorchHandler() {
   color: #fff; margin-top: 28px; font-size: 15px; font-weight: 600;
   text-shadow: 0 1px 4px rgba(0,0,0,.7);
 }
-/* nút bật đèn + nút huỷ xếp dọc căn giữa, cố định cuối màn hình */
+/* nút bật đèn + nút hủy xếp dọc căn giữa, cố định cuối màn hình */
 .sc-ov__actions {
   position: fixed; bottom: calc(30px + env(safe-area-inset-bottom));
   left: 50%; transform: translateX(-50%);

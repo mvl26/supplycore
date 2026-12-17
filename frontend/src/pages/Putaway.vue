@@ -150,7 +150,9 @@ async function saveAll() {
 <template>
   <PageHeader title="Phiếu xếp hàng lên kệ" icon="package"
     code="Gán vị trí"
-    :subtitle="`${items.length} dòng ${showPlaced ? 'đã xếp' : 'chờ xếp'}${filterWh ? ` tại ${filterWh}` : ''} — chỉ các kho có khai vị trí`">
+    :subtitle="showPlaced
+      ? `${items.length} dòng nhập kho đã có vị trí${filterWh ? ` tại ${filterWh}` : ''} (mọi phiếu, gồm cả hàng đã xếp từ trước — 100 dòng mới nhất)`
+      : `${items.length} dòng chờ xếp${filterWh ? ` tại ${filterWh}` : ''} — chỉ các kho có khai vị trí`">
     <template #actions>
       <button @click="loadPending" class="sc-btn-secondary text-sm">
         <Icon name="rotate-cw" :size="14" /> Tải lại

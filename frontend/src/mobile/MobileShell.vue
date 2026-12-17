@@ -62,13 +62,13 @@ async function onUnauth() {
 onMounted(() => window.addEventListener('sc:unauth', onUnauth))
 onUnmounted(() => window.removeEventListener('sc:unauth', onUnauth))
 
-// Huỷ quét khi đổi route — tránh sc-scanning kẹt khi screen unmount giữa lúc quét.
+// Hủy quét khi đổi route — tránh sc-scanning kẹt khi screen unmount giữa lúc quét.
 watch(() => route.fullPath, () => {
   const { scanning, cancel } = useScannerStore()
   if (scanning.value) cancel()
 })
 
-// Nút Back cứng Android — xử lý: đang quét → huỷ scan; có history → router.back(); ở tab gốc → exitApp.
+// Nút Back cứng Android — xử lý: đang quét → hủy scan; có history → router.back(); ở tab gốc → exitApp.
 const _TAB_ROOTS = ['/m', '/m/lookup', '/m/approve', '/m/receiving', '/m/dashboard']
 let _backHandle = null
 

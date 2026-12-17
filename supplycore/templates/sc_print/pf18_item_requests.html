@@ -12,7 +12,7 @@
     <td>{{ r.proposed_name }}</td><td>{{ [r.brand, r.model, r.origin]|select|join(' / ') }}</td><td class="c">{{ r.uom }}</td>
     <td class="n">{{ sc_fmt_qty(r.est_annual_qty) }}</td><td class="n">{{ sc_fmt_money(r.est_price) }}</td>
     <td class="n">{{ sc_fmt_money((r.est_annual_qty or 0) * (r.est_price or 0)) }}</td><td>{{ r.reason or '' }}</td>
-    <td class="c">{{ '%.2f'|format(r.max_score or 0) }}</td><td>{{ r.decision or '' }}</td></tr>
+    <td class="c">{{ ((r.max_score or 0) * 100)|round|int }}%</td><td>{{ r.decision or '' }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

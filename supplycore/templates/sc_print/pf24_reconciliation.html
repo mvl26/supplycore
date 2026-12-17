@@ -1,6 +1,6 @@
 {#- PF-24 (đối soát kho) — Biên bản xử lý chênh lệch theo phiếu đối soát (UX-V17-03) -#}
 {% from "templates/sc_print/_layout.html" import styles, header, signatures %}
-{{ styles(landscape=True) }}
+{{ styles() }}
 <div class="sc-print">
 {{ header(doc, "Biên bản xử lý chênh lệch kiểm kê", "PF-24", doc.warehouse) }}
 <div class="meta"><span class="k">Kho:</span> {{ doc.warehouse }} &nbsp; <span class="k">Phiếu kiểm kê:</span> {{ doc.count_sheet or '' }}

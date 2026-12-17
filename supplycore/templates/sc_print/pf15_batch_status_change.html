@@ -12,11 +12,13 @@
 <table class="lines">
   <thead><tr><th>Trạng thái hiện tại</th><th>Trạng thái đề nghị</th><th>Số lượng</th><th>Phiếu kho kèm theo</th></tr></thead>
   <tbody><tr><td class="c">{{ doc.from_status or '' }}</td><td class="c"><b>{{ doc.to_status or '' }}</b></td>
-    <td class="n">{{ sc_fmt_qty(doc.qty) if doc.qty else 'Toàn bộ lô' }}</td><td>{{ doc.stock_entry or '' }}</td></tr></tbody>
+    {#- UX-V18-01: đổi cả lô thì in số lượng tồn của lô tại kho lúc lập phiếu #}
+    {% set lot_qty = doc.qty or frappe.db.sql("select coalesce(sum(qty_change),0) from `tabSC Stock Ledger Entry` where batch=%s and warehouse=%s and is_cancelled=0 and creation <= %s and voucher_no != %s", (doc.batch, doc.warehouse, doc.creation, doc.stock_entry or ''))[0][0] %}
+    <td class="n">{{ sc_fmt_qty(lot_qty) }}{% if not doc.qty %} (cả lô){% endif %}</td><td>{{ doc.stock_entry or '' }}</td></tr></tbody>
 </table>
 <div class="meta"><span class="k">Lý do:</span> {{ doc.reason or '' }}</div>
 {% set appr = (doc.approval_log or []) | selectattr('action', 'equalto', 'Duyệt') | list %}
 {% if appr %}<div class="meta"><span class="k">Đã duyệt:</span>
   {% for a in appr %}{{ frappe.db.get_value('User', a.user, 'full_name') or a.user }} ({{ sc_fmt_date(a.at) }}){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
-{{ signatures(["Trưởng khoa Dược", "Kiểm soát chất lượng", "Người đề nghị"], doc.creation) }}
+{{ signatures(["Thủ kho", "Kiểm soát chất lượng", "Trưởng phòng Vật tư"], doc.creation) }}
 </div>

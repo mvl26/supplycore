@@ -13,7 +13,7 @@ const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000)
 
 function approvalStatus(d, opts = {}) {
   const ds = d.docstatus
-  if (ds === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+  if (ds === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
   if (ds === 1) {
     if (opts.submittedLabel) return { label: opts.submittedLabel, cls: 'sc-badge-success', icon: 'check-circle-2' }
     return { label: 'Đã duyệt', cls: 'sc-badge-success', icon: 'check-circle-2' }
@@ -48,7 +48,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'file-text', text: (d) => d.framework_contract ? `HĐ ${d.framework_contract}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 1) {
         return statusByField(d, {
           'To Receive': { label: 'Đã gửi NCC — chờ nhận', cls: 'sc-badge-info', icon: 'send' },
@@ -131,7 +131,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'undo-2', text: (d) => d.is_return ? 'Phiếu trả NCC' : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 0) return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
       if (d.qc_required && d.qc_status === 'Pending') return { label: 'Chờ KCS', cls: 'sc-badge-warning', icon: 'shield-alert' }
       if (d.qc_status === 'Rejected') return { label: 'QC từ chối', cls: 'sc-badge-critical', icon: 'shield-x' }
@@ -203,7 +203,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'hash', text: (d) => d.supplier_invoice_no ? `Số HĐ NCC ${d.supplier_invoice_no}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 0) return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
       const out = Number(d.outstanding_amount) || 0
       if (out <= 0) return { label: 'Đã thanh toán', cls: 'sc-badge-success', icon: 'check-circle-2' }
@@ -271,7 +271,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'user', text: (d) => d.requested_by ? `Bởi ${d.requested_by}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       return statusByField(d, {
         'Pending': { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' },
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-success', icon: 'check-circle-2' },
@@ -336,7 +336,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'alert-circle', text: (d) => d.recall_notice ? `Recall ${d.recall_notice}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 1) return { label: 'Đã hạch toán kho', cls: 'sc-badge-success', icon: 'check-circle-2' }
       return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
     },
@@ -389,7 +389,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'building-2', text: (d) => d.requested_for_department ? `Khoa ${d.requested_for_department}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       return statusByField(d, {
         'Pending': { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' },
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-info', icon: 'check' },
@@ -462,13 +462,13 @@ export const DETAIL_CONFIGS = {
       { icon: 'tag', text: (d) => d.purpose },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       return statusByField(d, {
         'Draft': { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' },
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-info', icon: 'check' },
         'Issued': { label: 'Đã xuất kho', cls: 'sc-badge-info', icon: 'package' },
         'Dispensed': { label: 'Đã cấp phát', cls: 'sc-badge-success', icon: 'check-circle-2' },
-        'Cancelled': { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' },
+        'Cancelled': { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' },
       })
     },
     tiles: [
@@ -526,7 +526,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'link', text: (d) => d.dispensing_request ? `DR ${d.dispensing_request}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 1) return { label: 'Đã cấp phát', cls: 'sc-badge-success', icon: 'check-circle-2' }
       return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
     },
@@ -590,7 +590,7 @@ export const DETAIL_CONFIGS = {
     ],
     status: (d) => {
       const sev = d.severity || ''
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       const sevMap = {
         'Class I': { label: 'Class I — nguy cấp', cls: 'sc-badge-critical', icon: 'alert-octagon' },
         'Class II': { label: 'Mức II', cls: 'sc-badge-warning', icon: 'alert-triangle' },
@@ -608,7 +608,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'undo-2', label: 'Đã thu hồi', value: (d) => d.recovered_qty, fmt: 'number',
         sublabel: (d) => d.recall_resolution_pct ? `${d.recall_resolution_pct.toFixed(1)}% giải quyết` : null,
         accent: 'emerald' },
-      { icon: 'trash-2', label: 'Đã huỷ', value: (d) => d.destroyed_qty, fmt: 'number' },
+      { icon: 'trash-2', label: 'Đã hủy', value: (d) => d.destroyed_qty, fmt: 'number' },
       { icon: 'hourglass', label: 'Còn ngoài', value: (d) => d.outstanding_qty, fmt: 'number',
         accent: (d) => Number(d.outstanding_qty) > 0 ? 'amber' : 'emerald' },
     ],
@@ -624,7 +624,7 @@ export const DETAIL_CONFIGS = {
       { title: 'Tham chiếu & thông báo', icon: 'send', fields: [
         { label: 'PR trả NCC', value: (d) => d.return_pr,
           link: (d) => d.return_pr ? `/doc/SC Purchase Receipt/${d.return_pr}` : null },
-        { label: 'Phiếu huỷ', value: (d) => d.write_off_entry,
+        { label: 'Phiếu hủy', value: (d) => d.write_off_entry,
           link: (d) => d.write_off_entry ? `/doc/SC Stock Entry/${d.write_off_entry}` : null },
         { label: 'Báo BS điều trị', value: (d) => d.clinical_notified_at ? fmtDateTime(d.clinical_notified_at) : '—' },
         { label: 'Người duyệt', value: (d) => d.approved_by },
@@ -642,7 +642,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Ngày', accessor: 'voucher_date', fmt: 'date', align: 'center' },
         { label: 'SL phát', accessor: 'qty_dispensed', align: 'right', fmt: 'number' },
         { label: 'Đã thu', accessor: 'recovered_qty', align: 'right', fmt: 'number' },
-        { label: 'Đã huỷ', accessor: 'destroyed_qty', align: 'right', fmt: 'number' },
+        { label: 'Đã hủy', accessor: 'destroyed_qty', align: 'right', fmt: 'number' },
         { label: 'Còn', accessor: 'outstanding_qty', align: 'right', fmt: 'number', anchor: 'navy' },
         { label: 'Trạng thái', accessor: 'status' },
       ],
@@ -664,7 +664,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'user', text: (d) => d.triggered_by ? `Mở bởi ${d.triggered_by}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       return statusByField(d, {
         'Open': { label: 'Đang điều tra', cls: 'sc-badge-warning', icon: 'search' },
         'Pending Review': { label: 'Chờ duyệt', cls: 'sc-badge-info', icon: 'hourglass' },
@@ -731,7 +731,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'package', text: (d) => d.item_group ? `Nhóm ${d.item_group}` : null },
     ],
     status: (d) => {
-      if (d.docstatus === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+      if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       return statusByField(d, {
         'Planned': { label: 'Đã lên kế hoạch', cls: 'sc-badge-info', icon: 'clipboard-list' },
         'In Progress': { label: 'Đang đếm', cls: 'sc-badge-warning', icon: 'loader' },

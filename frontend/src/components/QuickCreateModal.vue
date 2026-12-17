@@ -56,7 +56,7 @@ async function save() {
         @update:model-value="v => form[f.name] = v" />
       <div class="flex justify-end gap-2 pt-2 border-t border-sc-border mt-2">
         <button type="button" class="sc-btn-secondary text-sm" :disabled="busy"
-          @click="emit('close')">Huỷ</button>
+          @click="emit('close')">Hủy</button>
         <button type="button" class="sc-btn-primary text-sm" :disabled="busy" @click="save">
           {{ busy ? 'Đang lưu…' : 'Tạo & chọn' }}
         </button>

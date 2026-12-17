@@ -329,7 +329,7 @@ async function scanBatch(it) {
   tapLight()
   try {
     const code = await scan()
-    if (code) it.supplier_batch_no = code   // null = huỷ, im lặng
+    if (code) it.supplier_batch_no = code   // null = hủy, im lặng
   } catch (e) {
     notifyError()
     toast.error(e.message || 'Không mở được camera quét mã.')
@@ -410,7 +410,7 @@ watch(current, (v) => {
   else popBack(backToList)
 })
 
-// Huỷ scanner + gỡ back handler khi rời màn.
+// Hủy scanner + gỡ back handler khi rời màn.
 onUnmounted(() => {
   useScannerStore().cancel()
   popBack(backToList)

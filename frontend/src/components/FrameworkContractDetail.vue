@@ -72,7 +72,7 @@ const statusMeta = computed(() => {
   const ds = props.doc.docstatus
   const status = props.doc.status
   const stage = props.doc.approval_stage
-  if (ds === 2) return { label: 'Đã huỷ', cls: 'sc-badge-neutral', icon: 'x-circle' }
+  if (ds === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
   if (ds === 1) {
     if (status === 'Exhausted') return { label: 'Đã hết hạn mức', cls: 'sc-badge-neutral', icon: 'check-circle-2' }
     if (validity.value?.expired) return { label: 'Hết hạn', cls: 'sc-badge-critical', icon: 'alert-circle' }

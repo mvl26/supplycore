@@ -63,8 +63,8 @@ async function quickFullDestroy(row) {
     recovered_qty: 0,
     destroyed_qty: Number(row.qty_dispensed || 0),
     status: 'Destroyed',
-    remarks: 'Huỷ toàn bộ (quick action)',
-  }, 'Đã huỷ toàn bộ')
+    remarks: 'Hủy toàn bộ (quick action)',
+  }, 'Đã hủy toàn bộ')
 }
 
 async function doQuickUpdate(row, payload, successMsg) {
@@ -88,7 +88,7 @@ async function saveRecovery() {
   const qtyDis = Number(row.qty_dispensed || 0)
   const totalAct = Number(form.value.recovered_qty || 0) + Number(form.value.destroyed_qty || 0)
   if (totalAct > qtyDis + 0.0001) {
-    toast.error(`Tổng thu hồi + huỷ (${totalAct}) > SL phát (${qtyDis})`)
+    toast.error(`Tổng thu hồi + hủy (${totalAct}) > SL phát (${qtyDis})`)
     return
   }
   saving.value = true
@@ -146,7 +146,7 @@ function pct(part, whole) {
         Đã thu: <strong>{{ summary.recovered }}</strong>
       </span>
       <span class="px-2 py-1 rounded" :class="STATUS_COLOR.Destroyed">
-        Đã huỷ: <strong>{{ summary.destroyed }}</strong>
+        Đã hủy: <strong>{{ summary.destroyed }}</strong>
       </span>
       <span class="px-2 py-1 rounded" :class="STATUS_COLOR.Closed">
         Đã đóng: <strong>{{ summary.closed }}</strong>
@@ -172,7 +172,7 @@ function pct(part, whole) {
             <th>Chứng từ</th>
             <th class="text-right">SL phát</th>
             <th class="text-right">Đã thu</th>
-            <th class="text-right">Đã huỷ</th>
+            <th class="text-right">Đã hủy</th>
             <th class="text-right">Còn</th>
             <th>Trạng thái</th>
             <th class="w-48 text-center">Hành động</th>
@@ -212,7 +212,7 @@ function pct(part, whole) {
                   title="Thu hồi toàn bộ"><Icon name="check" :size="14" /> Thu</button>
                 <button v-if="r.outstanding_qty > 0" @click="quickFullDestroy(r)"
                   class="text-xs px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700"
-                  title="Huỷ toàn bộ"><Icon name="trash" :size="14" /> Huỷ</button>
+                  title="Hủy toàn bộ"><Icon name="trash" :size="14" /> Hủy</button>
               </div>
             </td>
           </tr>
@@ -235,7 +235,7 @@ function pct(part, whole) {
           </div>
         </div>
         <FieldInput v-model="form.recovered_qty" label="Đã thu hồi" type="number" required />
-        <FieldInput v-model="form.destroyed_qty" label="Đã huỷ" type="number" required />
+        <FieldInput v-model="form.destroyed_qty" label="Đã hủy" type="number" required />
         <FieldInput v-model="form.status" label="Trạng thái" type="select"
           :options="['Pending', 'In Progress', 'Recovered', 'Destroyed', 'Closed']" />
         <FieldInput v-model="form.remarks" label="Ghi chú" type="textarea" />
