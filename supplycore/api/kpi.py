@@ -49,6 +49,12 @@ ROLE_WIDGETS = {
 # -----------------------------------------------------------------------
 # UC-32: helper — cache
 # -----------------------------------------------------------------------
+def _alert_scope_key():
+    import hashlib
+    from supplycore.utils.alert_scope import query
+    return hashlib.md5((query(frappe.session.user) or "all").encode()).hexdigest()[:10]
+
+
 def _cache_key(scope, params):
     parts = [str(scope)] + [f"{k}={v}" for k, v in sorted(params.items()) if v]
     return "uc32:" + ":".join(parts)
@@ -152,7 +158,9 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
 
     scope_whs = allowed_warehouses()
     key = _cache_key("exec", {"p": period, "wh": warehouse, "d": department,
-                              "scope": sorted(scope_whs) if scope_whs is not None else None})
+                              "scope": sorted(scope_whs) if scope_whs is not None else None,
+                              # UX-V47-04: số cảnh báo theo phạm vi người xem → khóa cache theo phạm vi đó
+                              "al": _alert_scope_key()})
     if not int(force_refresh or 0):
         cached = _cache_get(key)
         if cached:
@@ -306,11 +314,14 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
         """, {"start": from_date, "end": to_date}, as_dict=True)
 
     # ---- Outstanding alerts ----
-    open_alerts = frappe.db.sql("""
+    # UX-V47-04: đếm theo phạm vi cảnh báo của người xem (như trang Cảnh báo)
+    from supplycore.utils.alert_scope import query as _alert_scope
+    _sc = _alert_scope(frappe.session.user)
+    open_alerts = frappe.db.sql(f"""
         SELECT severity, COUNT(*) AS count
         FROM `tabSC Alert`
         WHERE resolved = 0
-          AND (snooze_until IS NULL OR snooze_until < NOW())
+          AND (snooze_until IS NULL OR snooze_until < NOW()){(" AND " + _sc) if _sc else ""}
         GROUP BY severity
     """, as_dict=True)
     alert_breakdown = {a.severity: int(a.count) for a in open_alerts}

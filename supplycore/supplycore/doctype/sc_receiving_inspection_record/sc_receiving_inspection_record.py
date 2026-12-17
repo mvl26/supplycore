@@ -18,6 +18,14 @@ class SCReceivingInspectionRecord(Document):
         from supplycore.utils.inspection_record import on_submit
         on_submit(self)
 
+    def before_cancel(self):
+        # UX-V47-02: hàng đã chuyển vào kho sử dụng rồi đi tiếp (chuyển, cấp phát…) → không hủy biên bản (sẽ làm tồn âm)
+        import json
+        from supplycore.utils.stock_guard import assert_reversible
+        for se in json.loads(self.stock_entries or "[]"):
+            if frappe.db.get_value("SC Stock Entry", se, "docstatus") == 1:
+                assert_reversible("SC Stock Entry", se, _("Biên bản kiểm nhập {0} — phiếu kho").format(self.name))
+
     def on_cancel(self):
         from supplycore.utils.inspection_record import on_cancel
         on_cancel(self)

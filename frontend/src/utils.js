@@ -31,7 +31,7 @@ export const fmtVNDShort = (v) => {
   if (!Number.isFinite(n)) return fmtVND(0)
   if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/, '') + ' tỷ ₫'
   if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + ' tr ₫'
-  if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(0) + 'k ₫'
+  // UX-V47-07: dưới 1 triệu ghi đủ số (trước đây 7.500 → "8k ₫", hai ô cùng trang lệch nhau)
   return fmtVND(n)
 }
 

@@ -496,11 +496,12 @@ export const ACTIONS = {
       when: (d) => !d.resolved,
       args: [
         { key: 'action', label: 'Hành động', type: 'select',
-          options: ['Acknowledged', 'Acted Upon', 'Dismissed', 'Escalated'],
+          options: [{ value: 'Acknowledged', label: 'Đã ghi nhận' }, { value: 'Acted Upon', label: 'Đã xử lý' },
+                    { value: 'Dismissed', label: 'Bỏ qua' }, { value: 'Escalated', label: 'Chuyển cấp trên' }],  // UX-V47-06
           default: 'Acted Upon', required: true },
         { key: 'remarks', label: 'Ghi chú', type: 'textarea' },
       ]},
-    { method: 'snooze_alert', label: 'Snooze', icon: 'alarm-clock', variant: 'secondary',
+    { method: 'snooze_alert', label: 'Tạm ẩn', icon: 'alarm-clock', variant: 'secondary',
       when: (d) => !d.resolved,
       args: [
         { key: 'hours',  label: 'Số giờ', type: 'number', required: true, default: 4 },

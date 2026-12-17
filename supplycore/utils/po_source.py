@@ -67,6 +67,9 @@ def quotation_status(q):
         return "Hủy"
     if q.docstatus == 1:
         return "Hết hạn" if q.valid_till and getdate(q.valid_till) < getdate(nowdate()) else "Đã duyệt"
+    # UX-V47-09: báo giá nháp đã quá hạn hiệu lực → "Hết hạn" (không trình duyệt được)
+    if q.valid_till and getdate(q.valid_till) < getdate(nowdate()):
+        return "Hết hạn"
     return {"Chờ duyệt": "Chờ duyệt"}.get(q.get("approval_status"), "Nháp")
 
 
@@ -288,11 +291,13 @@ def validate_fc(doc, method=None):
 def _quote_state(name):
     """'' nếu báo giá đã duyệt và còn hiệu lực; ngược lại lý do (chưa duyệt / hết hiệu lực dd/mm/yyyy)."""
     q = frappe.db.get_value("SC Supplier Quotation", name, ["docstatus", "status", "valid_till"], as_dict=True) if name else None
+    # UX-V47-09: nêu đủ mọi lý do (chưa duyệt, hết hiệu lực)
+    reasons = []
     if not q or q.docstatus != 1 or q.status == "Hủy":
-        return _("chưa được duyệt")
-    if (q.valid_till and getdate(q.valid_till) < getdate(nowdate())) or q.status == "Hết hạn":
-        return _("đã hết hiệu lực {0}").format(frappe.utils.formatdate(q.valid_till, "dd/MM/yyyy") if q.valid_till else "")
-    return ""
+        reasons.append(_("chưa được duyệt"))
+    if q and ((q.valid_till and getdate(q.valid_till) < getdate(nowdate())) or q.status == "Hết hạn"):
+        reasons.append(_("đã hết hiệu lực {0}").format(frappe.utils.formatdate(q.valid_till, "dd/MM/yyyy") if q.valid_till else "").strip())
+    return ", ".join(reasons)
 
 
 def validate_comparison(doc):

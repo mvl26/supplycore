@@ -107,7 +107,6 @@ const kpis = ref({})
 const kpiLoading = ref(false)
 const kpiLoaded = ref(false)
 
-const _auth = useAuthStore()
 const alerts = ref([])
 const alertsLoading = ref(false)
 const alertsError = ref(false)
@@ -140,12 +139,8 @@ async function loadAlerts() {
       order_by: 'alert_date desc',
       limit: 200,
     })
-    // UX-V34-06: Bảng tin di động chỉ hiện cảnh báo gửi cho mình (Trưởng phòng VT / quản trị xem toàn viện)
-    const me = _auth.user?.name
-    const roles = (_auth.user?.roles || []).map(r => r.role || r)
-    const all = roles.includes('SupplyCore Manager') || roles.includes('System Manager') || me === 'Administrator'
-    const mine = (a) => a.assigned_to === me || (a.sc_recipients || '').split(',').map(x => x.trim()).includes(me)
-    alerts.value = (Array.isArray(rows) ? rows : []).filter(a => all || mine(a)).slice(0, 50)
+    // UX-V47-05: máy chủ đã giới hạn cảnh báo theo vai / người nhận (V46-01) — hiện đúng như trang Cảnh báo
+    alerts.value = (Array.isArray(rows) ? rows : []).slice(0, 50)
   } catch {
     alertsError.value = true
     alerts.value = []

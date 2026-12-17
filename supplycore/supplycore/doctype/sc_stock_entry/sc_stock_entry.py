@@ -162,6 +162,9 @@ class SCStockEntry(Document):
                 frappe.throw(_("Không hủy được phiếu xuất chuyển {0}: kho nhận đã xác nhận nhận hàng ({1}). "
                                "Chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.").format(self.name, rc),
                              title=_("Không hủy được"))
+        # UX-V47-01 / V47-02: hàng phiếu này đưa vào kho / lô đã đi tiếp → không đảo (kể cả khi biên bản kiểm nhập hủy nó)
+        from supplycore.utils.stock_guard import assert_reversible
+        assert_reversible("SC Stock Entry", self.name, _("Phiếu kho"))
 
     def on_cancel(self):
         self._reverse_stock_ledger()

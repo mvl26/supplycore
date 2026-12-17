@@ -17,6 +17,7 @@ ROLE_DOCTYPES = {
     "QC Officer": ("SC Batch", "SC Purchase Receipt", "SC Receiving Inspection Record", "SC Recall Notice", "SC Quality Inspection"),
     "SupplyCore Chemical Safety": ("SC Chemical Incident", "SC Item", "SC Batch"),
     "BHYT Officer": ("SC Item", "SC BHYT Code Config", "SC Integration Source"),
+    "SupplyCore Tender Officer": ("SC Tender Plan", "SC Tender Package", "SC Award Decision", "Framework Contract"),
 }
 
 

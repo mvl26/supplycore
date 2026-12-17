@@ -379,3 +379,40 @@ class TestUxV46(FrappeTestCase):
         q = frappe.db.get_value("SC Supplier Quotation", {"docstatus": 0}, "name")
         if q:
             self.assertTrue(_quote_state(q))
+
+
+class TestUxV47(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def _sle(self, vno, wh, item, batch, q):
+        frappe.db.sql("""INSERT INTO `tabSC Stock Ledger Entry` (name, voucher_type, voucher_no, item, warehouse, batch,
+            qty_change, is_cancelled, posting_date, creation, modified) VALUES (%s, 'SC Stock Entry', %s, %s, %s, %s, %s, 0,
+            CURDATE(), NOW(), NOW())""", (frappe.generate_hash(length=12), vno, item, wh, batch, q))
+
+    def test_v47_01_cancel_blocked_when_batch_moved_on(self):
+        from supplycore.utils.stock_guard import assert_reversible
+        item = frappe.db.get_value("SC Item", {}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        b = "TA47-UNIT-" + frappe.generate_hash(length=6)
+        self._sle("TA47-IN", wh, item, b, 5)
+        assert_reversible("SC Stock Entry", "TA47-IN")          # còn đủ 5 → được
+        self._sle("TA47-OUT", wh, item, b, -3)
+        with self.assertRaises(frappe.ValidationError) as cm:
+            assert_reversible("SC Stock Entry", "TA47-IN")
+        self.assertIn("chỉ còn 2", str(cm.exception))
+
+    def test_v47_03_alert_read_roles(self):
+        for r in ("SupplyCore Purchaser", "SupplyCore Auditor", "QC Officer", "BHYT Officer"):
+            self.assertTrue(frappe.db.exists("Custom DocPerm", {"parent": "SC Alert", "role": r})
+                            or frappe.db.exists("DocPerm", {"parent": "SC Alert", "role": r}), r)
+
+    def test_v47_04_kpi_alerts_scoped(self):
+        from supplycore.utils.alert_scope import query
+        self.assertTrue(query(_user_with("SupplyCore Storekeeper")))
+
+    def test_v47_09_expired_draft_quote_status(self):
+        from supplycore.utils.po_source import quotation_status
+        q = frappe._dict(docstatus=0, valid_till="2020-01-01", approval_status=None, get=lambda k: None)
+        self.assertEqual(quotation_status(q), "Hết hạn")

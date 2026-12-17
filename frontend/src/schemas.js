@@ -1207,7 +1207,7 @@ export const FORM_SCHEMAS = {
           { name: 'warehouse', label: 'Kho', type: 'Data', readonly: true, width: '25%' },
           { name: 'counted_lines', label: 'Đã đếm', type: 'Int', readonly: true, width: '10%' },
           { name: 'total_lines', label: 'Số dòng', type: 'Int', readonly: true, width: '10%' },
-          { name: 'recount_lines', label: 'Đếm lại', type: 'Int', readonly: true, width: '10%' },
+          { name: 'recount_lines', label: 'Chờ đếm lại', type: 'Int', readonly: true, width: '10%' },  // UX-V47-10
           { name: 'stock_reconciliation', label: 'Phiếu điều chỉnh', type: 'Link', linkTo: 'SC Stock Reconciliation', readonly: true, width: '20%' },
         ] },
     ],

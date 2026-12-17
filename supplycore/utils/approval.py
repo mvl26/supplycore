@@ -894,6 +894,8 @@ def summary(doc, user=None) -> dict:
                   and frappe.has_permission(doc.doctype, "submit" if c.get("post_submit") else "write", doc=doc, user=user)
                   and (user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user)
                        or _owner_cannot_write(doc)))  # UX-V28-01; UX-V36-05
+    if can_submit and doc.doctype == "SC Supplier Quotation" and doc.get("status") == "Hết hạn":
+        can_submit = False  # UX-V47-09: báo giá hết hạn không trình duyệt
     steps = _steps(doc)
     if status in (DRAFT, REJECTED) and doc.docstatus == 0:
         try:

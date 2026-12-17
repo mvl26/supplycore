@@ -19,6 +19,14 @@ const f = reactive({ from_date: first, to_date: today, warehouse: '', item: '', 
 const data = ref(null)
 const loading = ref(false)
 const warehouses = ref([]), items = ref([]), groups = ref([]), depts = ref([])
+// UX-V47-08: kho chính theo chữ cái, kho tạm (… - Đang chuyển / Chờ hủy / Biệt trữ…) ngay dưới kho chính của nó
+const whSorted = computed(() => {
+  const base = (n) => n.split(' - ')[0]
+  return [...warehouses.value]
+    .map(w => ({ name: w.name, base: base(w.name), sub: w.name.includes(' - ') }))
+    .sort((x, y) => x.base.localeCompare(y.base, 'vi') || (x.sub - y.sub) || x.name.localeCompare(y.name, 'vi'))
+    .map(w => ({ name: w.name, label: w.sub ? `  ↳ ${w.name.slice(w.base.length + 3)} (${w.base})` : w.name }))
+})
 
 const _route = useRoute()
 onMounted(async () => {
@@ -95,7 +103,7 @@ const totals = computed(() => {
       <label v-if="tab !== 'expiry'">Từ ngày<DateInput v-model="f.from_date" input-class="sc-input" /></label>
       <label v-if="tab !== 'expiry'">Đến ngày<DateInput v-model="f.to_date" input-class="sc-input" /></label>
       <label v-if="tab !== 'dept'">Kho<select v-model="f.warehouse" class="sc-input"><option value="">Tất cả</option>
-        <option v-for="w in warehouses" :key="w.name" :value="w.name">{{ w.name }}</option></select></label>
+        <option v-for="w in whSorted" :key="w.name" :value="w.name">{{ w.label }}</option></select></label>
       <label v-if="tab === 'card'" class="md:col-span-2">Vật tư<select v-model="f.item" class="sc-input"><option value="">— Chọn —</option>
         <option v-for="i in items" :key="i.name" :value="i.name">{{ i.name }} — {{ i.item_name }}</option></select></label>
       <label v-if="tab === 'card'">Lô<input v-model="f.batch" class="sc-input" placeholder="Mã lô" /></label>

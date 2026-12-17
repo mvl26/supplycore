@@ -1,4 +1,5 @@
 <script setup>
+import { fmtVND } from '@/utils'
 import { computed, ref } from 'vue'
 import { runDocMethod } from '../api'
 import { useToastStore } from '../stores/toast'
@@ -88,9 +89,8 @@ function printNow() {
   window.print()
 }
 
-const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
-                       Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'k' :
-                       String(v)
+// UX-V47-07: ghi đủ số như các ô khác trên trang
+const fmtVal = (v) => fmtVND(v)
 </script>
 
 <template>

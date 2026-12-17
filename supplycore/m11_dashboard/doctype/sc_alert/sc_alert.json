@@ -66,7 +66,7 @@
    "fieldname": "alert_rule",
    "fieldtype": "Link",
    "options": "SC Alert Rule",
-   "label": "Rule",
+   "label": "Quy tắc cảnh báo",
    "in_standard_filter": 1
   },
   {
@@ -111,19 +111,19 @@
   {
    "fieldname": "section_link",
    "fieldtype": "Section Break",
-   "label": "Link tham chiếu"
+   "label": "Chứng từ liên quan"
   },
   {
    "fieldname": "reference_doctype",
    "fieldtype": "Link",
    "options": "DocType",
-   "label": "DocType"
+   "label": "Loại chứng từ"
   },
   {
    "fieldname": "reference_name",
    "fieldtype": "Dynamic Link",
    "options": "reference_doctype",
-   "label": "Document"
+   "label": "Chứng từ"
   },
   {
    "fieldname": "column_break_link",
@@ -144,7 +144,7 @@
   {
    "fieldname": "section_assign",
    "fieldtype": "Section Break",
-   "label": "Phân công & Snooze",
+   "label": "Phân công và tạm ẩn",
    "collapsible": 1
   },
   {
@@ -154,14 +154,14 @@
    "label": "Người phụ trách",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "UC-34 4a: chuyển cảnh báo cho user khác"
+   "description": "Chuyển cảnh báo cho người khác phụ trách"
   },
   {
    "fieldname": "sc_recipients",
    "fieldtype": "Small Text",
    "label": "Người nhận",
    "read_only": 1,
-   "description": "UX-B05: một cảnh báo cho một đối tượng; mọi người nhận ghi ở đây"
+   "description": "Mỗi cảnh báo cho một đối tượng; mọi người nhận ghi ở đây"
   },
   {
    "fieldname": "column_break_assign",
@@ -190,7 +190,7 @@
    "fieldname": "action_doctype",
    "fieldtype": "Link",
    "options": "DocType",
-   "label": "Loại document tạo",
+   "label": "Loại chứng từ đã tạo",
    "read_only": 1
   },
   {
@@ -201,7 +201,7 @@
    "fieldname": "action_name",
    "fieldtype": "Dynamic Link",
    "options": "action_doctype",
-   "label": "Document đã tạo",
+   "label": "Chứng từ đã tạo",
    "read_only": 1
   },
   {
@@ -243,17 +243,17 @@
   {
    "fieldname": "section_escalation",
    "fieldtype": "Section Break",
-   "label": "Escalation (UC-34)",
+   "label": "Chuyển cấp trên",
    "collapsible": 1
   },
   {
    "fieldname": "escalated",
    "fieldtype": "Check",
-   "label": "Đã escalate",
+   "label": "Đã chuyển cấp trên",
    "default": "0",
    "in_standard_filter": 1,
    "read_only": 1,
-   "description": "Tự động set bởi scheduler khi alert > 48h chưa resolve"
+   "description": "Tự đánh dấu khi cảnh báo quá 48 giờ chưa xử lý"
   },
   {
    "fieldname": "escalated_at",
@@ -270,7 +270,7 @@
    "fieldname": "escalated_to",
    "fieldtype": "Link",
    "options": "User",
-   "label": "Escalate cho",
+   "label": "Chuyển cho",
    "read_only": 1,
    "depends_on": "escalated"
   },
@@ -278,9 +278,9 @@
    "fieldname": "original_alert",
    "fieldtype": "Link",
    "options": "SC Alert",
-   "label": "Alert gốc",
+   "label": "Cảnh báo gốc",
    "read_only": 1,
-   "description": "Link tới alert gốc nếu document này là duplicate khi escalate"
+   "description": "Cảnh báo gốc khi bản này sinh ra do chuyển cấp trên"
   },
   {
    "fieldname": "section_meta",
@@ -353,11 +353,65 @@
    "read": 1,
    "write": 1,
    "report": 1
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "QC Officer",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Chemical Safety",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "BHYT Officer",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Tender Officer",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Auditor",
+   "read": 1,
+   "write": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-18 03:34:48.387852",
  "module": "M11 Dashboard",
  "name": "SC Alert",
  "title_field": "title",
