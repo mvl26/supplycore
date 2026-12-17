@@ -638,7 +638,7 @@ async function doSubmit() {
   }
 }
 
-const NO_CANCEL = ['SC Transfer Receipt']
+const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign']  // UX-V37-03: đợt kiểm kê hoàn tất không hủy
 // UX-Q07: chứng từ ghi sổ qua luồng riêng (dự trù khoa: qua bảng tổng hợp hoặc Duyệt dự trù bổ sung) — không có nút Ghi sổ
 const NO_MANUAL_SUBMIT = ['SC Department Forecast', 'SC Item Request']  // UX-V12-04: đề nghị mã đóng qua các bước (hội đồng / dùng mã hiện có)
 async function doCancel() {
@@ -801,8 +801,9 @@ function displayCell(child, row, k) {
   if (nm && nm !== v) return `${nm} (${v})`
   return displayField(v, k, col?.type)
 }
+// UX-V37-07: cột "row" của bảng Tồn sổ (đợt kiểm kê) là mã dòng nội bộ — không hiện
 const childKeys = (child) => childCols(child)?.map(c => c.name)
-  || Object.keys(child.value[0] || {}).filter(k => !CHILD_SKIP.includes(k)).slice(0, 8)
+  || Object.keys(child.value[0] || {}).filter(k => !CHILD_SKIP.includes(k) && !(child.key === 'book_lines' && k === 'row')).slice(0, 8)
 const childLabel = (child, k) => childCol(child, k)?.label || fieldLabel(k)
 // Trường số nguyên — không hiển thị 1/0 thành Có/rỗng
 const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step', 'idx', 'uom_conversion_factor', 'conversion_factor', 'lead_time_days', 'min_shelf_life_days', 'bhyt_payment_rate',

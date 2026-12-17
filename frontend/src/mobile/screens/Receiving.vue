@@ -222,6 +222,7 @@
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useAccessStore } from '../../stores/access'
+import { askConfirm } from '../../stores/confirm'
 import { useRouter } from 'vue-router'
 import { pushBack, popBack } from '../backHandler'
 import Icon from '../../components/Icon.vue'
@@ -287,7 +288,7 @@ async function load() {
   loadError.value = null
   try {
     const result = await getList(DT, {
-      filters: [['docstatus', '=', 0]],
+      filters: [['docstatus', '=', 0], ['is_return', '=', 0]],  // UX-V37-04: phiếu trả NCC không phải hàng nhận
       fields: ['name', 'supplier', 'supplier_name', 'to_warehouse', 'posting_date', 'is_return'],
       order_by: 'creation desc',
       limit: 50,
@@ -379,6 +380,12 @@ async function confirm() {
     toast.warning("Phiếu không có PO — vui lòng nhập 'Lý do không có PO'.")
     return
   }
+
+  // UX-V37-04: ghi sổ là không đảo được trên di động — hỏi lại trước
+  const total = items.reduce((a, it) => a + (Number(it.qty) || 0), 0)
+  if (!(await askConfirm({ title: `Xác nhận nhận hàng ${current.value.name}?`,
+    message: `Ghi nhập kho ${total.toLocaleString('vi-VN')} đơn vị vào ${current.value.to_warehouse || 'kho'}. Sau khi ghi sổ, muốn sửa phải hủy phiếu trên máy tính.`,
+    confirmText: 'Xác nhận nhận hàng' }))) return
 
   saving.value = true
   try {

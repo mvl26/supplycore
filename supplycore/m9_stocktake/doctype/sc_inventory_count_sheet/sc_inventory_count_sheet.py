@@ -139,10 +139,10 @@ class SCInventoryCountSheet(Document):
                 actual = flt(row.actual_qty if row.actual_qty is not None else 0)
             row.difference = actual - flt(row.system_qty or 0)
             if flt(row.system_qty or 0) > 0:
-                row.variance_pct = abs(row.difference) / flt(row.system_qty) * 100
+                row.variance_pct = flt(row.difference) / flt(row.system_qty) * 100  # UX-V37-08: giữ dấu (thiếu = âm)
             else:
-                row.variance_pct = 100 if row.difference else 0
-            row.needs_recount = 1 if flt(row.variance_pct) > threshold else 0
+                row.variance_pct = (100 if flt(row.difference) > 0 else -100) if row.difference else 0
+            row.needs_recount = 1 if abs(flt(row.variance_pct)) > threshold else 0
             row.variance_value = flt(row.difference) * flt(row.valuation_rate or 0)
 
     def _compute_summary(self):

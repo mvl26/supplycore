@@ -90,14 +90,17 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     sql = f"""
         SELECT * FROM (
           SELECT pi.name, pi.supplier, pi.supplier_name, pi.supplier_invoice_no,
-               pi.invoice_date, pi.due_date, pi.grand_total,
+               pi.invoice_date, pi.due_date,
+               -- UX-V37-01: giấy báo nợ (trả hàng) làm GIẢM công nợ — ghi âm
+               IF(IFNULL(pi.is_debit_note, 0) = 1, -ABS(pi.grand_total), pi.grand_total) AS grand_total,
+               IFNULL(pi.is_debit_note, 0) AS is_debit_note,
                (SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabSC Payment Reference` ref
                   JOIN `tabSC Payment Entry` pe ON pe.name = ref.parent
                   WHERE ref.purchase_invoice = pi.name AND pe.docstatus = 1 AND pe.payment_date <= %(asof)s) AS paid_amount,
                DATEDIFF(%(asof)s, pi.due_date) AS days_overdue
           FROM `tabSC Purchase Invoice` pi
           WHERE {' AND '.join(where)}) t
-        WHERE grand_total - paid_amount > 0.5
+        WHERE ABS(grand_total - paid_amount) > 0.5
         ORDER BY supplier, due_date ASC LIMIT %(lim)s
     """
     rows = frappe.db.sql(sql, params, as_dict=True)

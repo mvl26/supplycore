@@ -183,3 +183,26 @@ class TestUxV36(FrappeTestCase):
         frappe.set_user(u)
         self.assertRaises(frappe.PermissionError, fr.inventory_value_report)
         fr.bhyt_settlement_report("2026-12-01", "2026-12-31")
+
+
+class TestUxV37Return(TestF24Disposal):
+    def test_v37_01_02_debit_note_aging_and_cancel_order(self):
+        from supplycore.m8_accounting.api.financial_reports import ap_aging_report
+        batch = self._lot(qty=3, rate=10000)
+        frappe.db.set_value("SC Batch", batch, "expiry_date", "2030-01-01")
+        src = frappe.get_doc("SC Purchase Receipt", frappe.db.get_value("SC Purchase Receipt Item", {"batch_no": batch}, "parent"))
+        ret = frappe.get_doc("SC Purchase Receipt", src.make_return()["return_pr"])
+        ret.items[0].qty = 1
+        ret.save()
+        ret.submit()
+        dn = frappe.get_doc("SC Purchase Invoice", frappe.db.get_value("SC Purchase Receipt", ret.name, "debit_note"))
+        dn.flags.ignore_approval = True
+        dn.submit()
+        rows = [r for r in ap_aging_report(supplier=src.supplier)["rows"] if r["name"] == dn.name]
+        self.assertTrue(rows and flt(rows[0]["outstanding_amount"]) < 0)
+        dn.reload()
+        dn.cancel()  # hủy giấy báo nợ trước
+        ret.reload()
+        ret.cancel()
+        src.reload()
+        src.cancel()

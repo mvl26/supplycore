@@ -75,6 +75,11 @@ class SCStockReconciliation(Document):
                                  "status", "Reconciled")
 
     def before_cancel(self):
+        # UX-V37-03: phiếu điều chỉnh do đợt kiểm kê đã hoàn tất sinh ra — kết quả biên bản hội đồng đã ký, không hủy riêng
+        camp = frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "campaign") if self.count_sheet else None
+        if camp and frappe.db.get_value("SC Stock Count Campaign", camp, "docstatus") == 1:
+            frappe.throw(_("Phiếu điều chỉnh theo biên bản đợt kiểm kê {0} (đã hoàn tất) — không hủy riêng; "
+                           "sai lệch phát hiện sau xử lý bằng phiếu điều chỉnh tồn mới.").format(camp), title=_("Không hủy được"))
         # UX-V36-04: phiếu đếm trỏ ngược về phiếu điều chỉnh — không coi là "đang liên kết" khi hủy phiếu điều chỉnh
         self.ignore_linked_doctypes = ("SC Inventory Count Sheet", "SC Stock Count Campaign", "SC GL Entry",
                                        "SC Stock Ledger Entry")

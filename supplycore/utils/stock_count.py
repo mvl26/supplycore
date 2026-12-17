@@ -160,7 +160,7 @@ def record_count(sheet, row, qty, round=1, damaged_qty=None):
         var = abs(q - book) / book * 100 if book else (100 if q else 0)
         upd = {"actual_qty": q, "is_counted": 1, "counted_by_1": user, "needs_recount": 1 if var > thr + 1e-9 else 0}
         if not (c and c.blind_count):
-            upd.update(difference=q - book, variance_pct=var, variance_value=(q - book) * flt(r.valuation_rate))
+            upd.update(difference=q - book, variance_pct=(var if q >= book else -var), variance_value=(q - book) * flt(r.valuation_rate))
     else:
         if not cint(r.needs_recount) and not _is_manager():
             frappe.throw(_("Dòng không cần đếm lại"))
@@ -311,7 +311,7 @@ def on_submit_campaign(c):
             sr = frappe.new_doc("SC Stock Reconciliation")
             sr.update({"posting_date": cut.date(), "posting_time": cut.strftime("%H:%M:%S"), "warehouse": sh.warehouse,
                        "count_sheet": sh.name, "remarks": _("Đợt kiểm kê {0}").format(c.name),
-                       "investigation_notes": _("Biên bản đợt {0} — hội đồng ký {1}").format(c.name, c.signed_on)})
+                       "investigation_notes": _("Biên bản đợt {0} — hội đồng ký {1}").format(c.name, frappe.utils.format_datetime(c.signed_on, "dd/MM/yyyy HH:mm") if c.signed_on else "")})  # UX-V37-07
             for r in diff:
                 now_qty = _sle_qty(r.item, sh.warehouse, r.batch)
                 sr.append("items", {"item": r.item, "uom": r.uom, "batch": r.batch, "bin_location": r.bin_location,

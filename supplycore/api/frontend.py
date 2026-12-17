@@ -273,6 +273,10 @@ def _cancel_block(doctype, doc):
         se = frappe.db.get_value("SC Transfer Request", doc.linked_transfer, "stock_entry")
         if se and frappe.db.get_value("SC Stock Entry", se, "docstatus") == 1:
             return _("Kho đã xuất hàng ({0}) — không hủy được phiếu bù.").format(se)
+    if doctype == "SC Stock Reconciliation" and doc.get("count_sheet"):  # UX-V37-03
+        camp = frappe.db.get_value("SC Inventory Count Sheet", doc.count_sheet, "campaign")
+        if camp and frappe.db.get_value("SC Stock Count Campaign", camp, "docstatus") == 1:
+            return _("Phiếu điều chỉnh theo biên bản đợt kiểm kê {0} đã hoàn tất — không hủy riêng.").format(camp)
     if doctype == "SC Transfer Receipt":
         return _("Phiếu xác nhận nhận hàng không hủy — chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.")
     return None

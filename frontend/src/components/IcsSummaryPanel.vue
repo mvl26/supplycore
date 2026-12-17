@@ -130,10 +130,11 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
         </div>
       </div>
       <div class="border rounded p-3"
-        :class="stats.recount > 0 ? 'border-amber-300 bg-amber-50' : ''">
-        <div class="text-xs text-sc-text-muted">Cần đếm lại</div>
+        :class="stats.recount > stats.recounted2 ? 'border-amber-300 bg-amber-50' : ''">
+        <!-- UX-V37-08: số dòng phải đếm lại; chỉ tô vàng khi còn dòng chưa đếm lại -->
+        <div class="text-xs text-sc-text-muted">Dòng phải đếm lại</div>
         <div class="text-2xl font-bold font-mono"
-          :class="stats.recount > 0 ? 'text-amber-700' : ''">
+          :class="stats.recount > stats.recounted2 ? 'text-amber-700' : ''">
           {{ stats.recount }}
         </div>
         <div v-if="stats.recount > 0" class="text-xs">
@@ -178,7 +179,9 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
     </div>
     <div v-else-if="doc.docstatus === 1 && doc.status === 'Counted' && !doc.stock_reconciliation"
       class="mt-4 bg-green-50 border-l-4 border-green-400 p-3 rounded text-sm">
-      <Icon name="check" :size="16" /> <strong>Phiếu đã ghi sổ</strong> — có chênh lệch thì bấm <em>"Tạo phiếu điều chỉnh tồn"</em> để điều chỉnh tồn kho theo kết quả đếm.
+      <Icon name="check" :size="16" /> <strong>Phiếu đã ghi sổ</strong> —
+      <template v-if="doc.campaign">phiếu điều chỉnh tồn do đợt kiểm kê {{ doc.campaign }} tự lập sau khi hội đồng ký biên bản và đợt được duyệt.</template>
+      <template v-else>có chênh lệch thì bấm <em>"Tạo phiếu điều chỉnh tồn"</em> để điều chỉnh tồn kho theo kết quả đếm.</template>
     </div>
     <div v-else-if="doc.stock_reconciliation"
       class="mt-4 bg-blue-50 border-l-4 border-blue-400 p-3 rounded text-sm">

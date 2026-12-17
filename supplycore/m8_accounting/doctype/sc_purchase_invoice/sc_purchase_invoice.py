@@ -92,10 +92,20 @@ class SCPurchaseInvoice(Document):
                     if frappe.session.user not in (None, "", "Guest") else "Administrator")
         self.db_set("approved_at", now())
 
+    def before_cancel(self):
+        # UX-V37-02: giấy báo nợ / hoàn tiền của phiếu trả NCC — phiếu trả trỏ tới chứng từ này nhưng thứ tự hủy đúng là
+        # hủy giấy báo nợ trước rồi mới hủy phiếu trả, nên không coi liên kết ngược đó là chặn
+        if self.get("is_debit_note") or self.get("is_credit_note"):
+            self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Purchase Receipt"})
+
     def on_cancel(self):
         from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
         SCGLEntry.cancel_voucher("SC Purchase Invoice", self.name)
         self.db_set("status", "Cancelled")
+        if self.get("return_against_pr"):
+            for f in ("debit_note", "credit_note"):
+                if frappe.db.get_value("SC Purchase Receipt", self.return_against_pr, f) == self.name:
+                    frappe.db.set_value("SC Purchase Receipt", self.return_against_pr, f, None, update_modified=False)
 
     # ------------------------------------------------------------------
     def _compute_totals(self):
@@ -337,6 +347,10 @@ def update_outstanding(invoice_name: str):
     grand = flt(pi.grand_total)
     outstanding = grand - paid
     new_status = pi.status
+    if pi.get("is_debit_note"):  # UX-V37-01: giấy báo nợ — khoản giảm công nợ, không có trạng thái thanh toán
+        frappe.db.set_value("SC Purchase Invoice", invoice_name, {"paid_amount": paid, "outstanding_amount": -abs(grand)},
+                            update_modified=False)
+        return
     if outstanding <= 0.01:
         new_status = "Paid"
     elif paid > 0:

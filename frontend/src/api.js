@@ -138,6 +138,12 @@ export function friendlyError(rawMsg) {
   // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
   txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
     (_m, del, dt1, n1, dt2, n2) => `Không ${del ? 'xóa / hủy' : 'hủy'} được ${doctypeLabel(dt1)} ${n1} vì ${doctypeLabel(dt2)} ${n2} đang liên kết — xử lý chứng từ đó trước.`)
+  // UX-V37-09: "Item Row #1: Value cannot be negative for SL nhận"
+  txt = txt.replace(/(?:[\w ]+ )?Row #?(\d+):\s*Value cannot be negative for ([^\n<]+)/gi,
+    (_m, n, f) => `Dòng ${n}: ${f.trim()} không được âm.`)
+  // UX-V37-06: lỗi quyền Frappe tiếng Anh → tiếng Việt
+  txt = txt.replace(/User \S+ does not have doctype access via role permission for document ([A-Za-z ]+)/g,
+    (_m, dt) => `Tài khoản của anh/chị không có quyền xem ${doctypeLabel(dt.trim())} — trang này không thuộc phạm vi vai trò.`)
   // UX-V33-07: câu gợi ý tiếng Anh Frappe nối sau lỗi liên kết
   txt = txt.replace(/\s*You can disable this .+? instead of deleting it\.?/g, ' Có thể ngừng sử dụng thay vì xóa.')
   // UX-V14-09: "Data missing in table: <bảng>" cho mọi bảng (không chỉ Chi tiết)

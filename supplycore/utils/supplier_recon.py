@@ -34,7 +34,9 @@ def balance(supplier, upto):
 def compute(supplier, from_date, to_date):
     acc = _payable()
     opening = balance(supplier, add_days(from_date, -1))
-    rows = frappe.db.sql("""SELECT g.voucher_type, IFNULL(pi.is_credit_note, 0) cn, SUM(g.credit) cr, SUM(g.debit) dr
+    # UX-V37-01: giấy báo nợ (trả hàng) thuộc cột "Trả hàng", không trừ vào "Mua trong kỳ"
+    rows = frappe.db.sql("""SELECT g.voucher_type, IF(IFNULL(pi.is_credit_note, 0) = 1 OR IFNULL(pi.is_debit_note, 0) = 1, 1, 0) cn,
+            SUM(g.credit) cr, SUM(g.debit) dr
         FROM `tabSC GL Entry` g LEFT JOIN `tabSC Purchase Invoice` pi ON g.voucher_type = 'SC Purchase Invoice' AND pi.name = g.voucher_no
         WHERE g.account = %s AND g.party = %s AND g.is_cancelled = 0 AND g.posting_date BETWEEN %s AND %s
         GROUP BY g.voucher_type, cn""", (acc, supplier, from_date, to_date), as_dict=True)

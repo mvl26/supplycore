@@ -264,7 +264,7 @@ class SCPurchaseReceipt(Document):
                                         (s.item, s.warehouse, s.batch))[0][0])
                 if bal + 1e-9 < flt(s.q):
                     short.append(_("{0} lô {1} tại {2}: nhập {3}, còn {4}").format(
-                        s.item, s.batch or "—", s.warehouse, flt(s.q), bal))
+                        s.item, s.batch or "—", s.warehouse, _n(s.q), _n(bal)))
             if short:
                 frappe.throw(_("Hàng của phiếu nhập đã chuyển / xuất / trả một phần nên không đảo được: {0}. "
                                "Hủy các chứng từ phát sinh sau (chuyển kho, đổi trạng thái lô, trả NCC…) trước, "
