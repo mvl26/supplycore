@@ -38,16 +38,23 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
         ORDER BY i.item_name, sle.warehouse, b.expiry_date
     """
     from supplycore.utils.stock_reports import net_loose
-    rows = net_loose(frappe.db.sql(sql, params, as_dict=True))[:int(limit)]
+    rows = net_loose(frappe.db.sql(sql, params, as_dict=True))
+    # UX-V35-02: SL đã hết nhưng sổ còn giá trị (dữ liệu cũ xuất lệch giá) — tách riêng, không trộn vào dòng tồn
+    residual = [r for r in rows if abs(flt(r["qty"])) < 1e-9]
+    rows = [r for r in rows if abs(flt(r["qty"])) >= 1e-9][:int(limit)]
     for r in rows:
         r["avg_rate"] = flt(r["value"]) / flt(r["qty"]) if flt(r["qty"]) else 0
     total_qty = sum(flt(r["qty"]) for r in rows)
     total_value = sum(flt(r["value"]) for r in rows)
+    residual_value = sum(flt(r["value"]) for r in residual)
     fin = check_period_finalized(today(), as_of_date or today())
     return {
         "rows": rows,
         "total_qty": total_qty,
         "total_value": total_value,
+        "residual_value": residual_value,
+        "residual_rows": [{"item": r.get("item"), "item_name": r.get("item_name"), "warehouse": r.get("warehouse"),
+                           "value": flt(r.get("value"))} for r in residual],
         "period_finalized": fin["finalized"],
         "pending_drafts": fin["pending"],
     }

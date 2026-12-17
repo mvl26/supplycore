@@ -400,6 +400,10 @@ def create_request(supplier, invoices, funding_source=None):
 @frappe.whitelist()
 def export_unc(names):
     """(5) File ủy nhiệm chi CSV theo cột cấu hình (Tiêu đề=trường)."""
+    # UX-V35-05: chỉ kế toán / quản trị xuất ủy nhiệm chi (chứa số tài khoản NCC)
+    if not ({"SupplyCore Accountant", "SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles())) \
+            and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ kế toán được xuất ủy nhiệm chi"), frappe.PermissionError)
     names = json.loads(names) if isinstance(names, str) and names.startswith("[") else [n for n in str(names).split(",") if n]
     spec = frappe.db.get_single_value("SupplyCore Settings", "payment_export_columns") or ""
     cols = [ln.split("=", 1) for ln in spec.splitlines() if "=" in ln]

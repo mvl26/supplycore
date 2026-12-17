@@ -52,6 +52,7 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 1 && ['Đã duyệt', 'Đã chi một phần'].includes(d.status),
       navigateOnSuccess: { type: 'doc', dt: 'SC Payment Entry', from: 'payment_entry' } },
     { method: 'export_unc', label: 'Xuất ủy nhiệm chi (CSV)', icon: 'download', variant: 'secondary', when: (d) => d.docstatus === 1,
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V35-05
       download: (d) => `/api/method/supplycore.utils.payment_request.export_unc?names=${encodeURIComponent(d.name)}` },
   ],
   // === F33: hóa đơn điện tử ===
@@ -323,11 +324,14 @@ export const ACTIONS = {
   // động chính: tạo Hoá đơn mua + Xếp hàng lên kệ.
   'SC Purchase Receipt': [
     // U-08: bước tiếp theo sau khi ghi nhập kho
+    // UX-V35-05: biên bản kiểm nhập / bổ sung chứng từ là việc của kho, QC, hội đồng
     { route: (d) => `/inspection-pending?pr=${encodeURIComponent(d.name)}`, label: 'Lập biên bản kiểm nhập', icon: 'clipboard-check', variant: 'primary',
+      roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       // UX-V29-02: đã có biên bản ký (qc_status Pass / Fail / Partial Pass) thì không còn bước này
       when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && !d.inspection_record
         && !['Accepted', 'Rejected', 'Pass', 'Fail', 'Partial Pass'].includes(d.qc_status) },
     { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
+      roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.is_return && d.sc_doc_complete !== 'Đủ' },  // UX-T05: trước đây chỉ khi trống
     // UC-24 step 1: Tạo Hoá đơn mua từ PR
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.make_invoice_from_pr',
@@ -336,6 +340,12 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 1 && d.is_return === 0
         && (!d.qc_required || d.qc_status === 'Accepted'),
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },
+    // UX-V35-01: phiếu trả NCC lập từ phiếu nhập gốc — tự điền vật tư, lô, nơi đang tồn, đơn giá gốc
+    { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
+      roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],
+      when: (d) => d.docstatus === 1 && !d.is_return,
+      note: 'Tạo phiếu trả NCC (nháp) gồm các lô của phiếu nhập này đang còn tồn. Sửa SL trả, nhập lý do rồi ghi sổ.',
+      navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'return_pr' } },
     // Xếp hàng lên kệ — chỉ hiện khi QC đã xong (hoặc không cần QC)
     { route: (d) => `/putaway?warehouse=${encodeURIComponent(d.to_warehouse || '')}`,
       label: 'Xếp hàng lên kệ', icon: 'package-plus', variant: 'success',

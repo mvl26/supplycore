@@ -30,6 +30,7 @@ class SCPurchaseReceipt(Document):
         validate_supplier(self.supplier)
         validate_warehouse(self.to_warehouse, label=_("Kho đích"))
         self._lock_po_rates()
+        self._validate_return()
         self._compute_totals()
         self._validate_expiry()
         self._compute_over_receipt()
@@ -37,6 +38,74 @@ class SCPurchaseReceipt(Document):
         self._warn_no_po()
         if self.docstatus == 0 and not self.qc_status:
             self.qc_status = "Pending"
+
+    def _validate_return(self):
+        """UX-V35-01: phiếu trả NCC — không qua KCS; theo phiếu nhập gốc thì đúng NCC, đúng lô, đơn giá gốc,
+        SL trả không vượt SL đã nhập trừ phần đã trả."""
+        if not self.is_return:
+            return
+        self.qc_required = 0
+        if self.qc_status == "Pending":
+            self.qc_status = None
+        if not self.return_against:
+            return
+        src = frappe.get_doc("SC Purchase Receipt", self.return_against)
+        if src.docstatus != 1 or src.is_return:
+            frappe.throw(_("Phiếu nhập gốc {0} phải là phiếu nhập đã ghi sổ").format(src.name))
+        if src.supplier != self.supplier:
+            frappe.throw(_("Phiếu nhập gốc {0} thuộc NCC khác").format(src.name))
+        got = {}
+        for r in src.items:
+            k = (r.item, r.batch_no)
+            got.setdefault(k, {"qty": 0, "rate": flt(r.rate)})["qty"] += flt(r.qty)
+        returned = {}
+        for r in frappe.db.sql("""SELECT i.item, i.batch_no, SUM(i.qty) q FROM `tabSC Purchase Receipt Item` i
+                JOIN `tabSC Purchase Receipt` p ON p.name = i.parent
+                WHERE p.return_against = %s AND p.docstatus = 1 AND p.name != %s GROUP BY i.item, i.batch_no""",
+                               (src.name, self.name or ""), as_dict=True):
+            returned[(r.item, r.batch_no)] = flt(r.q)
+        mine = {}
+        for r in self.items:
+            k = (r.item, r.batch_no)
+            if k not in got:
+                frappe.throw(_("Dòng {0}: {1} lô {2} không có trong phiếu nhập gốc {3}").format(
+                    r.idx, r.item, r.batch_no or "—", src.name), title=_("Sai dòng trả"))
+            if flt(r.rate) <= 0:
+                r.rate = got[k]["rate"]
+            mine[k] = mine.get(k, 0) + flt(r.qty)
+        for k, q in mine.items():
+            left = got[k]["qty"] - returned.get(k, 0)
+            if q > left + 1e-9:
+                frappe.throw(_("{0} lô {1}: trả {2} vượt số còn trả được {3} (đã nhập {4}, đã trả {5})").format(
+                    k[0], k[1] or "—", q, left, got[k]["qty"], returned.get(k, 0)), title=_("Vượt số đã nhập"))
+
+    @frappe.whitelist()
+    def make_return(self):
+        """UX-V35-01: lập phiếu trả NCC nháp từ phiếu nhập này — mỗi lô theo nơi đang tồn."""
+        if self.docstatus != 1 or self.is_return:
+            frappe.throw(_("Chỉ lập phiếu trả từ phiếu nhập đã ghi sổ"))
+        if not frappe.has_permission("SC Purchase Receipt", "create"):
+            frappe.throw(_("Không có quyền lập phiếu trả NCC"), frappe.PermissionError)
+        ret = frappe.new_doc("SC Purchase Receipt")
+        ret.update({"supplier": self.supplier, "is_return": 1, "return_against": self.name, "posting_date": today(),
+                    "purchase_order": None, "qc_required": 0,
+                    "return_reason": _("Trả NCC theo phiếu nhập {0}").format(self.name)})
+        for r in self.items:
+            if not r.batch_no:
+                continue
+            for s in frappe.db.sql("""SELECT warehouse, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
+                    WHERE batch = %s AND item = %s AND is_cancelled = 0 GROUP BY warehouse HAVING q > 0""",
+                                   (r.batch_no, r.item), as_dict=True):
+                ret.append("items", {"item": r.item, "uom": r.uom, "conversion_factor": r.get("conversion_factor") or 1,
+                                     "batch_no": r.batch_no, "supplier_batch_no": r.supplier_batch_no,
+                                     "expiry_date": r.expiry_date, "warehouse": s.warehouse,
+                                     "qty": min(flt(s.q) / flt(r.get("conversion_factor") or 1), flt(r.qty)),
+                                     "rate": flt(r.rate)})
+        if not ret.items:
+            frappe.throw(_("Hàng của phiếu nhập {0} không còn tồn để trả").format(self.name))
+        ret.to_warehouse = ret.items[0].warehouse
+        ret.insert()
+        return {"return_pr": ret.name}
 
     def _check_over_receipt_ack(self):
         """UX-V26-04: chỉ Trưởng phòng VT / Trưởng khoa Dược (Quản lý) xác nhận nhận vượt."""

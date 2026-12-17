@@ -4,6 +4,7 @@ import { runDocMethod } from '../api'
 import { doctypeLabel } from '../i18n'
 import { statusLabel } from '../modules'
 import { useToastStore } from '../stores/toast'
+import { useAccessStore } from '../stores/access'
 import Modal from './Modal.vue'
 import FieldInput from './FieldInput.vue'
 import Icon from './Icon.vue'
@@ -20,6 +21,9 @@ const form = ref({})
 const saving = ref(false)
 
 const rows = computed(() => props.doc?.affected_items || [])
+// UX-V35-03: vai chỉ xem (Kiểm toán…) không thấy cột hành động — máy chủ cũng chặn
+const _access = useAccessStore()
+const canEdit = computed(() => _access.canDoctype('SC Recall Notice', 'write'))
 
 const summary = computed(() => {
   const r = rows.value
@@ -177,7 +181,7 @@ function pct(part, whole) {
             <th class="text-right">Đã hủy</th>
             <th class="text-right">Còn</th>
             <th>Trạng thái</th>
-            <th class="w-48 text-center">Hành động</th>
+            <th v-if="canEdit" class="w-48 text-center">Hành động</th>
           </tr>
         </thead>
         <tbody>
@@ -204,7 +208,7 @@ function pct(part, whole) {
                 {{ r.status ? statusLabel(r.status) : 'Chưa xử lý' }}
               </span>
             </td>
-            <td class="text-center">
+            <td v-if="canEdit" class="text-center">
               <div class="flex gap-1 justify-center">
                 <button @click="openRecovery(r)"
                   class="text-xs px-2 py-1 rounded bg-sc-royal text-white hover:bg-sc-navy"
@@ -233,7 +237,7 @@ function pct(part, whole) {
           </div>
           <div class="flex justify-between mt-1">
             <span class="text-sc-text-muted">Vị trí:</span>
-            <span>{{ editing.warehouse || editing.department || '—' }} ({{ editing.location_type }})</span>
+            <span>{{ editing.warehouse || editing.department || '—' }} ({{ ({ Warehouse: 'Kho', Department: 'Khoa', Patient: 'Người bệnh', Supplier: 'NCC' })[editing.location_type] || editing.location_type }})</span>
           </div>
         </div>
         <FieldInput v-model="form.recovered_qty" label="Đã thu hồi" type="number" required />

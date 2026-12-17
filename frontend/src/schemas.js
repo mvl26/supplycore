@@ -643,7 +643,7 @@ export const FORM_SCHEMAS = {
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'due_date' } },
           { name: 'outstanding', label: 'Còn nợ', type: 'Currency', readonly: true, width: '14%',
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'outstanding_amount' } },
-          { name: 'amount_to_pay', label: 'Đề nghị trả', type: 'Currency', required: true, width: '15%' },
+          { name: 'amount_to_pay', label: 'Đề nghị trả', type: 'Currency', required: true, width: '15%', defaultFrom: 'outstanding' },
           { name: 'advance_deduct', label: 'Khấu trừ tạm ứng', type: 'Currency', width: '14%' },
           { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true, width: '12%' },
         ] },
@@ -1137,12 +1137,13 @@ export const FORM_SCHEMAS = {
         // UX-V10-06: lời nhắc "nhập Lý do không có PO" phải có ô để nhập
         { name: 'no_po_reason', label: 'Lý do không có đơn mua', type: 'Small Text', dependsOn: 'eval:!doc.purchase_order && !doc.is_return',
           hint: 'Mua khẩn cấp, mẫu thử… — bắt buộc khi ghi nhập kho không có đơn mua' },
-        { name: 'return_against', label: 'Trả theo phiếu nhập', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, dependOn: 'is_return' },
+        { name: 'return_against', label: 'Trả theo phiếu nhập', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, dependOn: 'is_return',
+          hint: 'Lập phiếu trả bằng nút "Lập phiếu trả NCC" trên phiếu nhập gốc — tự điền lô, kho, đơn giá' },
         { name: 'posting_date', label: 'Ngày nhập', returnLabel: 'Ngày trả', type: 'Date', required: true, default: 'today' },
         { name: 'to_warehouse', label: 'Kho đích', returnLabel: 'Kho xuất trả', type: 'Link', linkTo: 'SC Warehouse', required: true },
         { name: 'is_return', label: 'Phiếu trả NCC', type: 'Check' },
         { name: 'return_reason', label: 'Lý do trả', type: 'Small Text', dependOn: 'is_return' },
-        { name: 'qc_required', label: 'Cần KCS', type: 'Check', default: 1 },
+        { name: 'qc_required', label: 'Cần KCS', type: 'Check', default: 1, dependsOn: 'eval:!doc.is_return' },  // UX-V35-16
         // UX-V26-04: ô được nhắc trong thông báo nhận vượt
         { name: 'over_receipt_acknowledged', label: 'Xác nhận nhận vượt số lượng đơn', type: 'Check', dependsOn: 'eval:doc.has_over_receipt',
           hint: 'Chỉ Trưởng phòng VT / Trưởng khoa Dược' },
@@ -1164,7 +1165,10 @@ export const FORM_SCHEMAS = {
         { name: 'rate', label: 'Đơn giá', type: 'Currency', width: '15%', readonly: (r, d) => !!d?.purchase_order && !d?.is_return },
         { name: 'warehouse', label: 'Kho', returnLabel: 'Kho xuất', type: 'Link', linkTo: 'SC Warehouse', width: '15%', filters: { sc_is_usable: 1, is_group: 0 } },
         { name: 'supplier_batch_no', label: 'Số lô NCC', type: 'Data', width: '13%' },
-        { name: 'expiry_date', label: 'Hạn dùng *', type: 'Date', width: '15%' },  // UX-V26-05
+        // UX-V35-01: phiếu trả chọn lô nội bộ (lô đang tồn) — phiếu nhập thì lô tự sinh khi ghi sổ
+        { name: 'batch_no', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '14%', scope: { itemField: 'item' },
+          readonlyWhen: (r, p) => !p?.is_return },
+        { name: 'expiry_date', label: 'Hạn dùng *', returnLabel: 'Hạn dùng', type: 'Date', width: '15%' },  // UX-V26-05
       ],
     },
   },
@@ -1659,7 +1663,8 @@ export const FORM_SCHEMAS = {
       ]},
       // UX-P09: chỉ hiện khi đề nghị đã được duyệt (hoặc đã có dữ liệu thực hiện)
       { title: 'Thực hiện hủy (sau khi duyệt)', dependsOn: "eval:doc.approval_status==='Đã duyệt' || doc.docstatus===1 || !!doc.disposal_date", fields: [
-        { name: 'council', label: 'Hội đồng hủy', type: 'Link', linkTo: 'SC Council' },
+        { name: 'council', label: 'Hội đồng hủy', type: 'Link', linkTo: 'SC Council',
+          filters: { council_type: 'Hủy', docstatus: 1, status: 'Hiệu lực' } },  // UX-V35-04
         { name: 'disposal_date', label: 'Ngày hủy', type: 'Date' },
         { name: 'disposal_location', label: 'Địa điểm hủy', type: 'Data' },
         { name: 'waste_manifest_no', label: 'Số chứng từ chất thải nguy hại', type: 'Data' },
@@ -1935,6 +1940,7 @@ export const FORM_SCHEMAS = {
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '15%' },
         // UX-V34-03: Nhập kho phải nhập đơn giá; Chuyển / Xuất kho máy tự lấy giá vốn kho nguồn (bỏ qua giá gõ)
         { name: 'valuation_rate', label: 'Đơn giá', type: 'Currency', width: '18%',
+          labelFor: (p) => p?.entry_type === 'Material Receipt' ? 'Đơn giá *' : 'Đơn giá',  // UX-V35-09
           readonlyWhen: (row, parent) => parent?.entry_type !== 'Material Receipt',
           hint: 'Nhập kho: bắt buộc. Chuyển / xuất: tự tính theo giá vốn kho nguồn' },
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '20%',
@@ -1989,7 +1995,9 @@ export const FORM_SCHEMAS = {
         { name: 'encounter_id', label: 'Mã lượt khám (HIS)', type: 'Data', required: true },
         { name: 'ward', label: 'Khoa', type: 'Link', linkTo: 'SC Department' },
         { name: 'dispensing_request', label: 'DR liên quan', type: 'Link', linkTo: 'SC Dispensing Request' },
-        { name: 'bhyt_payment_rate', label: 'Tỷ lệ BHYT (%)', type: 'Percent', default: 80 },
+        { name: 'bhyt_payment_rate', label: 'Tỷ lệ BHYT (%)', type: 'Percent',
+          hint: 'Theo thẻ BHYT do HIS gửi; không có thẻ thì 0% (người bệnh tự trả)' },  // UX-V35-08
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
     items: {
@@ -2146,7 +2154,8 @@ export const FORM_SCHEMAS = {
           blankWhen: (r, p) => Number(p?.blind_active) === 1 },
         { name: 'actual_qty', label: 'SL đếm', type: 'Float', required: true, width: '8%',
           blankWhen: (r) => Number(r.is_counted) !== 1 && !Number(r.actual_qty) },
-        { name: 'variance_pct', label: '% lệch', type: 'Float', readonly: true, width: '7%' },
+        { name: 'variance_pct', label: '% lệch', type: 'Float', readonly: true, width: '7%',
+          blankWhen: (r, p) => Number(r.is_counted) !== 1 || Number(p?.blind_active) === 1 },  // UX-V35-14
         { name: 'needs_recount', label: 'Đếm lại', type: 'Check', readonly: true, width: '5%' },
         { name: 'recount_actual_qty', label: 'SL đếm lần 2', type: 'Float', width: '8%',
           blankWhen: (r) => !Number(r.recount_actual_qty) && !r.counted_by_2,

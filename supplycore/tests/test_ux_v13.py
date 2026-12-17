@@ -30,7 +30,8 @@ class TestUxV13(FrappeTestCase):
         q, v = frappe.db.sql("SELECT SUM(qty_change), SUM(stock_value_difference) FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0")[0]
         inv = inventory_value_report(limit=100000)
         self.assertAlmostEqual(inv["total_qty"], flt(q), places=3)
-        self.assertAlmostEqual(inv["total_value"], flt(v), delta=1)
+        # UX-V35-02: dòng SL 0 còn giá trị tách riêng (residual_value) — tồn + chênh lệch = sổ kho
+        self.assertAlmostEqual(inv["total_value"] + inv["residual_value"], flt(v), delta=1)
         bal = stock_balance()
         if len(bal) < 500:
             self.assertAlmostEqual(sum(flt(r["qty"]) for r in bal), flt(q), places=3)

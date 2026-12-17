@@ -126,6 +126,7 @@ const CSV_LABELS = {
   outstanding_amount: 'Còn lại', bucket: 'Nhóm tuổi nợ', days_overdue: 'Quá hạn (ngày)', overdue_days: 'Quá hạn (ngày)',
   item: 'Mã VT', item_code: 'Mã VT', item_name: 'Tên vật tư', item_group: 'Nhóm vật tư', warehouse: 'Kho', batch: 'Lô',
   qty: 'SL', valuation_rate: 'Đơn giá BQ', avg_rate: 'Đơn giá BQ', value: 'Giá trị', stock_value: 'Giá trị',
+  expiry_date: 'Hạn dùng', loose: 'Không rõ lô', item_group_name: 'Nhóm vật tư',  // UX-V35-12
   pi_count: 'Số PI', total_qty: 'Tổng SL', subtotal: 'Thành tiền', pct: '% tổng', percent: '% tổng',
   bhyt_group: 'Nhóm BHYT', ward: 'Khoa', department: 'Khoa', pd_count: 'Số PD', encounter_count: 'Số lượt khám',
   visit_count: 'Số lượt khám', total_cost: 'Tổng CP', total_bhyt_pays: 'BHYT trả', bhyt_pays: 'BHYT trả',
@@ -136,6 +137,7 @@ const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '0–30 ngày', '
 function csvValue(k, v) {
   if (k === 'bucket') return BUCKET_LABELS[v] || v
   if (k === 'bhyt_group' && v === 'NoBHYT') return 'Không BHYT'
+  if (k === 'loose') return v ? 'Có' : ''
   return v
 }
 function exportCsv() {
@@ -337,6 +339,15 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
         <div class="text-xs text-sc-text-muted">Giá trị tồn (VND)</div>
         <div class="text-2xl font-bold font-mono text-sc-success mt-1">{{ fmtVNDShort(data.total_value) }}</div>
       </div>
+    </div>
+    <!-- UX-V35-02: dòng SL đã hết nhưng sổ còn giá trị (dữ liệu cũ xuất lệch giá) — nêu riêng để kế toán lập điều chỉnh -->
+    <div v-if="data.residual_rows?.length" class="sc-card border-l-4 border-sc-warning bg-amber-50 p-4 text-sm">
+      <div class="font-medium text-amber-900">Chênh lệch giá trị ở dòng đã hết hàng: {{ fmtVND(data.residual_value) }}</div>
+      <div class="text-sc-text-muted mt-1">Các vật tư dưới đây số lượng tồn bằng 0 nhưng sổ kho còn giá trị (xuất trước đây với đơn giá khác giá nhập).
+        Không tính vào giá trị tồn ở trên; kế toán lập bút toán điều chỉnh giá vốn. Từ nay xuất hết hàng thì giá trị về 0.</div>
+      <ul class="mt-2 list-disc pl-5">
+        <li v-for="(r, i) in data.residual_rows" :key="i">{{ r.item_name || r.item }} — {{ r.warehouse }}: {{ fmtVND(r.value) }}</li>
+      </ul>
     </div>
     <div class="sc-card overflow-hidden">
       <div class="overflow-x-auto">

@@ -285,11 +285,35 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "Pharmacy Officer",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Manager",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-17 20:57:29.015868",
  "module": "M7 Dispensing",
  "name": "SC Patient Dispensing",
  "search_fields": "patient,bhyt_card_no,ward",

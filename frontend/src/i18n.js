@@ -14,7 +14,7 @@ const FIELD_LABEL = {
   return_receipt: 'Phiếu trả NCC',
   conclusion: 'Kết luận',
   // UX-R06: phiếu xác nhận nhận hàng
-  received_on: 'Lúc nhận', received_by: 'Người nhận', stock_entries: 'Phiếu kho phát sinh', in_transit_wh: 'Kho đang chuyển', shortage_resolved_by: 'Người xử lý phần thiếu', stock_entry: 'Phiếu xuất chuyển',
+  received_on: 'Lúc nhận', chem_safety_confirmed_on: 'ATHC xác nhận lúc', has_chemical: 'Có hóa chất', has_hazardous: 'Có hóa chất nguy hiểm', received_by: 'Người nhận', stock_entries: 'Phiếu kho phát sinh', in_transit_wh: 'Kho đang chuyển', shortage_resolved_by: 'Người xử lý phần thiếu', stock_entry: 'Phiếu kho',
   // Generic
   status: 'Trạng thái', docstatus: 'Trạng thái CT',
   name: 'Mã', doctype: 'Loại CT', idx: 'Thứ tự',

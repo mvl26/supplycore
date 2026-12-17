@@ -97,6 +97,7 @@ export const LINK_NAME_FIELD = {
   'User': 'full_name', 'SC Warehouse': 'warehouse_name', 'SC Department': 'department_name',
   'SC Item Group': 'group_name', 'SC UOM': 'uom_name',
   'Framework Contract': 'contract_number',
+  'SC Council': 'council_name',  // UX-V35-04: chọn hội đồng thấy tên
   'SC Tender Plan': 'plan_name', 'SC Tender Package': 'package_name',  // UX-Q10: chọn kế hoạch thấy tên
   'SC Medical Service': 'service_name',  // UX-V14-09
 }

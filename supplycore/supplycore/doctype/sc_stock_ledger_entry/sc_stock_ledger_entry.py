@@ -47,6 +47,13 @@ class SCStockLedgerEntry(Document):
         sle.valuation_rate = flt(valuation_rate)
         sle.stock_value = new_balance * flt(valuation_rate)
         sle.stock_value_difference = flt(qty_change) * flt(valuation_rate)
+        # UX-V35-02: xuất hết tồn (SL về 0) thì giá trị về 0 — xuất nốt phần giá trị còn lại, không để SL 0 còn giá trị
+        if flt(qty_change) < 0 and flt(previous) > 0 and abs(new_balance) < 1e-9:
+            cur = frappe.db.sql("""SELECT COALESCE(SUM(stock_value_difference), 0) FROM `tabSC Stock Ledger Entry`
+                WHERE item = %s AND warehouse = %s AND COALESCE(batch, '') = COALESCE(%s, '') AND is_cancelled = 0""",
+                                (item, warehouse, batch))[0][0]
+            sle.stock_value_difference = -flt(cur)
+            sle.stock_value = 0
         sle.remarks = remarks
         sle.flags.allow_sle_edit = True
         sle.insert(ignore_permissions=True)

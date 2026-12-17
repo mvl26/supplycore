@@ -86,7 +86,7 @@ function urgencyClass(days) {
               <span v-if="p.days_left != null" class="text-xs"
                 :class="p.days_left < 30 ? 'text-sc-danger font-semibold' :
                           p.days_left < 90 ? 'text-sc-warning' : 'text-sc-text-muted'">
-                HD {{ fmtDate(p.expiry_date) }} (còn {{ p.days_left }}d)
+                HD {{ fmtDate(p.expiry_date) }} (còn {{ p.days_left }} ngày)
               </span>
             </div>
           </div>

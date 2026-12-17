@@ -105,8 +105,10 @@ class SCPatientDispensing(Document):
         """Per-row BHYT calc với UC-22 luồng 2a + ngoại lệ config thay đổi."""
         from supplycore.api.bhyt import get_active_config
 
-        patient_rate = flt(self.bhyt_payment_rate) if self.bhyt_payment_rate else None
         no_bhyt_card = not (self.bhyt_card_no and str(self.bhyt_card_no).strip())
+        if no_bhyt_card:
+            self.bhyt_payment_rate = 0  # UX-V35-08: không thẻ BHYT → tỷ lệ 0%, khớp "tự trả 100%"
+        patient_rate = flt(self.bhyt_payment_rate) if self.bhyt_payment_rate else None
 
         any_config_changed = False
 

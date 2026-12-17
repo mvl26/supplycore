@@ -542,7 +542,7 @@ export const DETAIL_CONFIGS = {
   'SC Patient Dispensing': {
     icon: 'syringe',
     accentLabel: 'Cấp phát bệnh nhân',
-    title: (d) => d.patient_name || d.patient || '—',
+    title: (d) => d.encounter_id ? `Lượt khám ${d.encounter_id}` : (d.patient_name || d.patient || '—'),  // UX-V35-08
     subtitleMono: (d) => d.name,
     meta: [
       { icon: 'calendar', text: (d) => d.dispensing_date ? `Cấp ${fmtDate(d.dispensing_date)}` : null },
@@ -558,7 +558,7 @@ export const DETAIL_CONFIGS = {
     tiles: [
       { icon: 'wallet', label: 'Tổng chi phí', value: (d) => d.total_cost, fmt: 'moneyShort' },
       { icon: 'shield-check', label: 'BHYT chi trả', value: (d) => d.bhyt_covered, fmt: 'moneyShort',
-        sublabel: (d) => d.bhyt_payment_rate ? `${d.bhyt_payment_rate}% theo BHYT` : null,
+        sublabel: (d) => Number(d.bhyt_covered) > 0 && d.bhyt_payment_rate ? `${d.bhyt_payment_rate}% theo BHYT` : (Number(d.bhyt_covered) > 0 ? null : 'Không có thẻ BHYT'),
         accent: 'emerald' },
       { icon: 'user', label: 'BN tự trả', value: (d) => d.patient_pays, fmt: 'moneyShort',
         sublabel: (d) => d.ceiling_overage ? `Vượt trần ${fmtVND(d.ceiling_overage)}` : null,
@@ -567,10 +567,9 @@ export const DETAIL_CONFIGS = {
     ],
     sections: [
       { title: 'Bệnh nhân', icon: 'user', fields: [
-        { label: 'Mã BN', value: (d) => d.patient,
-          link: (d) => d.patient ? `/doc/SC Patient/${d.patient}` : null },
-        { label: 'Họ tên', value: (d) => d.patient_name },
+        { label: 'Mã lượt khám (HIS)', value: (d) => d.encounter_id },
         { label: 'Khoa', value: (d) => d.ward },
+        { label: 'Ghi chú', value: (d) => d.remarks, pre: true },
         { label: 'Thẻ BHYT', value: (d) => d.bhyt_card_no },
         { label: 'Loại BHYT', value: (d) => d.bhyt_type },
         { label: 'Tỷ lệ BHYT', value: (d) => d.bhyt_payment_rate ? `${d.bhyt_payment_rate}%` : '—' },

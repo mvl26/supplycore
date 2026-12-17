@@ -41,6 +41,13 @@ function toggleRow(idx) {
 // Độ rộng tối thiểu theo kiểu ô: bảng rộng thì cuộn ngang, không bóp ô còn vài chục px
 const MIN_W = { Link: '11rem', Data: '8rem', Date: '9.5rem', Float: '5.5rem', Int: '5rem', Currency: '8rem', Select: '8rem', Check: '3.5rem' }
 // Cột compute chỉ đọc: hiện giá trị tính từ ô nguồn ngay cả khi dòng chưa lưu (UX-U09)
+// UX-V34-03 / V35-01: chỉ đọc theo dòng; nhãn theo phiếu trả (returnLabel)
+function cellField(r, c) {
+  let f = c
+  if (props.parentDoc?.is_return && c.returnLabel) f = { ...f, label: c.returnLabel }
+  if (props.readonly || (c.readonlyWhen && c.readonlyWhen(r, props.parentDoc))) f = { ...f, readonly: true }  // UX-V35-10: bảng khóa thì ô cũng khóa
+  return f
+}
 function cellValue(r, c) {
   if (c.compute && c.readonly === true) {
     const vals = (c.compute.from || []).map(k => Number(r[k] || 0))
@@ -217,6 +224,11 @@ async function handleLinkSelected(idx, col, linkedDoc) {
       } catch (e) {}
     }
   }
+  // UX-V35-17: col.defaultFrom — ô trống lấy giá trị vừa điền của cột khác (vd Đề nghị trả = Còn nợ)
+  for (const c of props.schema.columns) {
+    const cur = rows.value[idx]?.[c.name]
+    if (c.defaultFrom && updates[c.defaultFrom] != null && (cur == null || cur === '' || Number(cur) === 0)) updates[c.name] = updates[c.defaultFrom]
+  }
   if (Object.keys(updates).length) {
     const arr = rows.value.map((r, i) => i === idx ? { ...r, ...updates } : r)
     emit('update:modelValue', arr)
@@ -370,7 +382,7 @@ function loadIntoGrid() {
             <th v-for="c in gridCols" :key="c.name"
               :style="colStyle(c)"
               class="px-2 py-1.5 text-left whitespace-nowrap">
-              {{ parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label }}
+              {{ c.labelFor ? c.labelFor(parentDoc) : (parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label) }}
               <span v-if="c.required" class="text-sc-danger">*</span>
             </th>
             <th v-if="!readonly" class="w-10"></th>
@@ -387,7 +399,7 @@ function loadIntoGrid() {
             <td v-for="c in gridCols" :key="c.name" :data-cell="`${idx}:${c.name}`"
               :class="['px-2 py-1 align-top', isBad(idx, c.name) ? 'sc-field-invalid' : '']" v-cell-label="`${c.label} dòng ${idx + 1}`">
               <FormField :model-value="cellValue(r, c)"
-                :field="c.readonlyWhen && c.readonlyWhen(r, parentDoc) ? { ...c, readonly: true } : c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
+                :field="cellField(r, c)" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                 @update:model-value="v => updateCell(idx, c.name, v)"
                 @selected="(linked) => handleLinkSelected(idx, c, linked)"
                 @create-new="(p) => emit('createNew', { ...(p || {}), field: c, childField: schema.field, rowIdx: idx })" />
@@ -405,7 +417,7 @@ function loadIntoGrid() {
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div v-for="c in detailCols" :key="c.name" :data-cell="`${idx}:${c.name}`"
                   :class="isBad(idx, c.name) ? 'sc-field-invalid' : ''" v-cell-label="`${c.label} dòng ${idx + 1}`">
-                  <div class="text-xs text-sc-text-muted mb-1">{{ parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label }}</div>
+                  <div class="text-xs text-sc-text-muted mb-1">{{ c.labelFor ? c.labelFor(parentDoc) : (parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label) }}</div>
                   <FormField :model-value="r[c.name]"
                     :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                     @update:model-value="v => updateCell(idx, c.name, v)"

@@ -278,6 +278,8 @@ def check_can_approve(doc, user=None):
         ok, behalf = True, None
     else:
         ok, behalf = _acting_for(user, step.role)
+    if not ok and FALLBACK_ROLE in frappe.get_roles(user) and not _other_approvers(doc, step):
+        ok = True  # UX-V35-07: không còn ai khác giữ vai trò của bậc → Trưởng phòng VT duyệt thay
     if not ok:
         return False, None, _("Bậc {0} cần vai trò {1}").format(step.step_no, role_label(step.role))
     # F02-BR01 / F03-BR02: không tự duyệt chứng từ mình lập
@@ -305,6 +307,27 @@ def check_can_approve(doc, user=None):
             if missing:
                 return False, None, _("Ngoài nhóm hàng được duyệt: {0}").format(", ".join(sorted(missing)))
     return True, behalf, None
+
+
+FALLBACK_ROLE = "SupplyCore Manager"
+
+
+def _other_approvers(doc, step) -> list:
+    """UX-V35-07: người giữ vai trò của bậc, trừ người lập và người bấm Trình duyệt của vòng này."""
+    submitter = next((r.user for r in _cycle_logs(doc) if r.action == LOG_SUBMIT), None)
+    return [u for u in _role_users(doc, step) if u not in (doc.owner, submitter)]
+
+
+def _role_users(doc, step) -> list:
+    users = set(frappe.get_all("Has Role", filters={"role": step["role"], "parenttype": "User"}, pluck="parent"))
+    delegs = frappe.get_all("SC Approval Delegation",
+                            filters={"enabled": 1, "from_date": ["<=", today()], "to_date": [">=", today()],
+                                     "delegator": ["in", list(users) or [""]]},
+                            fields=["delegate", "role"])
+    users |= {d.delegate for d in delegs if not d.role or d.role == step["role"]}
+    enabled = set(frappe.get_all("User", filters={"name": ["in", list(users) or [""]], "enabled": 1,
+                                                  "user_type": "System User"}, pluck="name"))
+    return sorted(enabled - {"Administrator", "Guest"})
 
 
 def eligible_users(doc, step) -> list:
@@ -485,6 +508,12 @@ def approval_warnings(doc):
                            fields=["content"], order_by="creation desc", limit=1)
         if c:
             out.append(frappe.utils.strip_html(c[0].content) + _(" — sửa rồi bấm Ghi sổ."))
+    # UX-V35-07: bậc hiện tại không còn ai khác giữ vai trò → nói rõ ai duyệt thay
+    if doc.get("approval_status") == PENDING:
+        st = current_step(doc)
+        if st and not _other_approvers(doc, st):
+            out.append(_("Không có người nào khác giữ vai trò {0} — {1} duyệt thay bậc {2}.").format(
+                role_label(st.role), role_label(FALLBACK_ROLE), st.step_no))
     fn = getattr(doc, "approval_warnings", None)
     if callable(fn):
         try:
@@ -569,8 +598,9 @@ def on_validate(doc, method=None):
     # UX-V15-02: đã trình duyệt thì khóa nội dung khi sửa qua form — kể cả người lập. Muốn sửa: "Rút lại để sửa"
     # (về Nháp, trình lại từ bậc 1). Bậc đã duyệt không còn giá trị cho nội dung mới.
     if doc.flags.get("sc_ui_edit") and before and _content_changed(before, doc):
-        frappe.throw(_("{0} {1} đang {2} — nội dung đã khóa. Bấm \"Rút lại để sửa\" rồi trình duyệt lại từ bậc 1.")
-                     .format(doc_label(doc.doctype), doc.name, (doc.approval_status or "").lower()),
+        state = _("đã được duyệt") if doc.approval_status == APPROVED else _("đang chờ duyệt")  # UX-V35-10
+        frappe.throw(_("{0} {1} {2} — nội dung đã khóa. Bấm \"Rút lại để sửa\" rồi trình duyệt lại từ bậc 1.")
+                     .format(doc_label(doc.doctype), doc.name, state),
                      title=_("Đã trình duyệt"))
     if not before or _fingerprint(before) == _fingerprint(doc):
         return
@@ -769,6 +799,8 @@ def notify_step(doc):
     if not step:
         return
     users = eligible_users(doc, step)
+    if not _other_approvers(doc, step):  # UX-V35-07: báo Trưởng phòng VT duyệt thay
+        users = sorted(set(users) | set(eligible_users(doc, {"role": FALLBACK_ROLE})))
     if not users:
         return
     subject = _("[SupplyCore] {0} {1} chờ anh/chị duyệt – {2} – {3}").format(
@@ -858,7 +890,8 @@ def summary(doc, user=None) -> dict:
     step = current_step(doc)
     # UX-V10-01: chứng từ đã duyệt mà chưa ghi sổ được → người lập / người duyệt trả về để sửa hoặc hủy
     can_return = (status == APPROVED and doc.docstatus == 0 and not c.get("post_submit")
-                  and (user == doc.owner or user == "Administrator" or _approved_by(doc, user)
+                  # UX-V35-10: người lập dùng "Rút lại để sửa"; "Trả về người lập" dành cho người duyệt
+                  and (user == "Administrator" or (user != doc.owner and _approved_by(doc, user))
                        or "System Manager" in frappe.get_roles(user)))
     can_withdraw = (((status in (PENDING, APPROVED) and doc.docstatus == 0 and not c.get("post_submit"))
                      or (status in (PENDING, REJECTED) and doc.docstatus == 1 and c.get("post_submit")))  # UX-V23-04, V24-01

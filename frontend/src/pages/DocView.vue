@@ -728,6 +728,8 @@ function fieldTypeOf(key) {
 }
 function displayField(value, key, type = null) {
   type = type || fieldTypeOf(key)
+  // UX-V35-11: ô đánh dấu (has_… / is_…) không có trong form — hiện Có / Không
+  if (!type && /^(has|is)_/.test(key) && (value == null || value === 0 || value === 1)) return value ? 'Có' : 'Không'
   if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
   // UX-V12-04: độ giống (0–1) hiện phần trăm
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
@@ -946,7 +948,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         Khoa chưa phát sinh sử dụng vật tư trong kỳ tham chiếu ({{ doc.period_type === 'Năm' ? '12 tháng' : '3 tháng' }} gần nhất)
         nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
       </div>
-      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" @submit="save" @create-new="onCreateNewLink" />
+      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="isNew && !can('create')" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
         :warehouse="doc.from_warehouse" selectable

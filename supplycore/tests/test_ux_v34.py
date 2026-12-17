@@ -2,7 +2,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import today
+from frappe.utils import flt, today
 
 from supplycore.tests.test_f24_disposal import TestF24Disposal, _user_with, DT
 from supplycore.utils import approval
@@ -92,3 +92,51 @@ class TestUxV34(FrappeTestCase):
         u = _user_with("SupplyCore Executive")
         frappe.set_user(u)
         self.assertTrue(frappe.has_permission("SC Stock Entry", "read"))
+
+
+class TestUxV35Return(TestF24Disposal):
+    """V35-01: phiếu trả NCC lập từ phiếu nhập gốc."""
+
+    def test_v35_01_make_return_from_receipt(self):
+        batch = self._lot(qty=4, rate=50000)
+        frappe.db.set_value("SC Batch", batch, "expiry_date", "2030-01-01")
+        pr_name = frappe.db.get_value("SC Purchase Receipt Item", {"batch_no": batch}, "parent")
+        src = frappe.get_doc("SC Purchase Receipt", pr_name)
+        ret = frappe.get_doc("SC Purchase Receipt", src.make_return()["return_pr"])
+        self.assertEqual((ret.is_return, ret.return_against, ret.qc_required), (1, src.name, 0))
+        self.assertEqual(ret.items[0].batch_no, batch)
+        self.assertEqual(flt(ret.items[0].rate), 50000)
+        ret.items[0].qty = 5
+        self.assertRaises(frappe.ValidationError, ret.save)
+
+
+class TestUxV35(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v35_02_inventory_report_no_zero_qty_rows(self):
+        from supplycore.m8_accounting.api.financial_reports import inventory_value_report
+        d = inventory_value_report()
+        self.assertFalse([r for r in d["rows"] if abs(flt(r["qty"])) < 1e-9])
+        self.assertIn("residual_value", d)
+
+    def test_v35_05_unc_export_only_accounting(self):
+        from supplycore.utils.payment_request import export_unc
+        u = _user_with("SupplyCore Purchaser")
+        if not u or {"SupplyCore Accountant", "SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles(u)):
+            self.skipTest("Không có tài khoản mua sắm thuần")
+        frappe.set_user(u)
+        self.assertRaises(frappe.PermissionError, export_unc, "X")
+
+    def test_v35_06_owner_delete_receipt_and_pd(self):
+        from supplycore.api.access import menu
+        frappe.set_user(_user_with("SupplyCore Storekeeper"))
+        self.assertEqual(menu()["doctypes"]["SC Purchase Receipt"]["delete_own"], 1)
+
+    def test_v35_07_manager_fallback_when_single_role_holder(self):
+        step = frappe._dict(step_no=1, role="QC Officer")
+        holders = approval._role_users(frappe._dict(owner="x"), step)
+        doc = frappe._dict(owner=holders[0] if holders else "x", approval_log=[])
+        others = approval._other_approvers(doc, step)
+        self.assertEqual(len(others), max(len(holders) - 1, 0))

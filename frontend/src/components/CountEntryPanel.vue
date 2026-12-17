@@ -273,14 +273,14 @@ function reloadDoc() {
             <td class="text-right">
               <input v-if="r.needs_recount"
                 type="number" step="any"
-                :value="r.recount_actual_qty"
+                :value="Number(r.recount_actual_qty) || r.counted_by_2 ? r.recount_actual_qty : ''"
                 @input="e => onRecountInput(r, e.target.value)"
                 class="w-20 text-right font-mono px-1 py-0.5 border rounded text-xs"
                 placeholder="—" />
               <span v-else class="text-sc-text-muted">—</span>
             </td>
             <td class="text-right">
-              <span v-if="r.third_count_qty != null">{{ r.third_count_qty }}</span>
+              <span v-if="Number(r.third_count_qty)">{{ r.third_count_qty }}</span>  <!-- UX-V35-14: 0 = chưa đếm lần 3 -->
               <span v-else class="text-sc-text-muted">—</span>
             </td>
           </tr>

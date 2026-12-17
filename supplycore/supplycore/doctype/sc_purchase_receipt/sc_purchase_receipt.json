@@ -411,11 +411,35 @@
    "select": 1,
    "report": 1,
    "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Manager",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Storekeeper",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Warehouse Officer",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 16:27:58.449043",
+ "modified": "2026-12-17 20:57:29.007236",
  "module": "Supplycore",
  "name": "SC Purchase Receipt",
  "sort_field": "modified",
