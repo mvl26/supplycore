@@ -13,6 +13,7 @@ const props = defineProps({
   modelValue: { type: Object, required: true },
   doctype:    { type: String, required: true },
   readonly:   { type: Boolean, default: false },
+  editableOnly: { type: Array, default: null },  // UX-V34-01: chỉ các trường này sửa được
 })
 const emit = defineEmits(['update:modelValue', 'submit', 'createNew'])
 
@@ -300,6 +301,7 @@ function isVisible(field) {
 // HĐ khung: chọn framework_contract xong thì khoá luôn supplier + framework_contract.
 function fieldReadonly(field) {
   if (props.readonly || field.readonly) return true
+  if (props.editableOnly && !props.editableOnly.includes(field.name)) return true
   if (field.readonlyWhenSet && doc.value[field.readonlyWhenSet]) return true
   return false
 }
@@ -336,7 +338,7 @@ function fieldReadonly(field) {
 
     <div v-if="schema.items" class="sc-card p-5 mb-4">
       <ChildTable :model-value="doc[schema.items.field] || []"
-        :schema="schema.items" :readonly="readonly" :parent-doc="doc" :doctype="doctype"
+        :schema="schema.items" :readonly="readonly || !!editableOnly" :parent-doc="doc" :doctype="doctype"
         :invalid-cells="invalidCells"
         @update:model-value="v => updateField(schema.items.field, v)"
         @create-new="(p) => emit('createNew', p)" />
@@ -345,7 +347,7 @@ function fieldReadonly(field) {
     <!-- Bảng con thứ 2 trở đi (schema tự sinh) -->
     <div v-for="t in (schema.tables || []).filter(x => !x.dependsOn || evalDepends(x.dependsOn, doc))" :key="t.field" :data-table="t.field" class="sc-card p-5 mb-4">
       <ChildTable :model-value="doc[t.field] || []"
-        :schema="t" :readonly="readonly || !!t.readonly" :parent-doc="doc" :doctype="doctype"
+        :schema="t" :readonly="readonly || !!editableOnly || !!t.readonly" :parent-doc="doc" :doctype="doctype"
         :invalid-cells="tableInvalid[t.field] || NO_CELLS"
         @update:model-value="v => updateField(t.field, v)"
         @create-new="(p) => emit('createNew', p)" />

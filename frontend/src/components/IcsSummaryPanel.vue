@@ -156,7 +156,10 @@ const fmtVal = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' :
     <div v-if="doc.docstatus === 0" class="mt-4 text-sm">
       <div v-if="stats.counted === 0"
         class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
-        <Icon name="info" :size="16" /> <strong>Bước 1:</strong> Bấm <em>"Nạp vật tư theo phạm vi"</em> để tải danh sách vật tư, rồi nhập SL đếm vào bảng dưới.
+        <!-- UX-V34-15: đã có vật tư (vd phiếu sinh từ đợt kiểm kê) thì chỉ nhắc nhập SL đếm -->
+        <Icon name="info" :size="16" /> <strong>Bước 1:</strong>
+        <template v-if="(doc.items || []).length">Nhập SL đếm vào bảng nhập nhanh bên dưới.</template>
+        <template v-else>Bấm <em>"Nạp vật tư theo phạm vi"</em> để tải danh sách vật tư, rồi nhập SL đếm vào bảng dưới.</template>
       </div>
       <div v-else-if="!isReady"
         class="bg-amber-50 border-l-4 border-amber-400 p-3 rounded">

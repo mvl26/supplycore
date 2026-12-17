@@ -172,6 +172,8 @@ def record_count(sheet, row, qty, round=1, damaged_qty=None):
     if damaged_qty not in (None, ""):
         upd["damaged_qty"] = flt(damaged_qty)
     r.db_set(upd, update_modified=False)
+    if rnd == 1 and not sh.get("counted_by"):
+        sh.db_set("counted_by", user, update_modified=False)  # UX-V34-15: "Thủ kho đếm" = người nhập lần đếm đầu tiên
     if c:
         if rnd == 1 and upd.get("needs_recount"):
             _assign_recount(c, sh, r, user)
@@ -231,8 +233,12 @@ def close_counting(c):
         miss = [r.idx for r in sh.items if not cint(r.is_counted)]
         rec = [r.idx for r in sh.items if cint(r.needs_recount) and not r.counted_by_2]
         if miss or rec:
-            frappe.throw(_("Phiếu {0}: còn dòng chưa đếm {1}, chưa đếm lại {2}").format(
-                sh.name, miss[:10] or "—", rec[:10] or "—"), title=_("F26-BR03"))
+            parts = []  # UX-V34-15: câu rõ ràng, không in danh sách thô
+            if miss:
+                parts.append(_("dòng chưa đếm: {0}").format(", ".join(map(str, miss[:10]))))
+            if rec:
+                parts.append(_("dòng chưa đếm lại: {0}").format(", ".join(map(str, rec[:10]))))
+            frappe.throw(_("Phiếu {0} còn {1}.").format(sh.name, "; ".join(parts)), title=_("Chưa chốt đếm được"))
         for r in sh.items:
             b = _book(c, r.name)
             book = flt(b.book_qty) if b else flt(r.system_qty)

@@ -7,6 +7,7 @@ from frappe.utils import getdate, today, now, date_diff, flt
 class SCBatch(Document):
 
     def validate(self):
+        self._guard_qc_status()
         self._validate_batch_id_chars()
         self._ensure_barcode()
         if self.expiry_date and self.manufacturing_date:
@@ -25,6 +26,16 @@ class SCBatch(Document):
         self._compute_short_expiry()
         self._warn_duplicate_supplier_batch_no()
         self._enforce_short_expiry_ack()
+
+    def _guard_qc_status(self):
+        """UX-V34-02: kết quả KCS chỉ đổi qua biên bản kiểm nhập / phiếu đổi trạng thái lô — không sửa tay trên form Lô."""
+        if self.is_new() or not self.has_value_changed("qc_status"):
+            return
+        cmd = (getattr(frappe.local, "form_dict", None) or {}).get("cmd") or ""
+        if self.flags.get("sc_ui_edit") or cmd in ("frappe.client.save", "frappe.desk.form.save.savedocs",
+                                                    "frappe.client.set_value"):
+            frappe.throw(_("Trạng thái KCS của lô chỉ đổi qua biên bản kiểm nhập hoặc phiếu đổi trạng thái lô (QC lập, có duyệt)."),
+                         frappe.PermissionError, title=_("Không sửa trực tiếp"))
 
     def _validate_batch_id_chars(self):
         """QA-BUG-M5-02/03: batch_id không được chứa ký tự đặc biệt URL.

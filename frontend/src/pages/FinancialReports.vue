@@ -120,6 +120,24 @@ function goToDoc(dt, name) {
 }
 
 // === Export CSV ===
+const CSV_LABELS = {
+  name: 'Số chứng từ', supplier: 'Mã NCC', supplier_name: 'Nhà cung cấp', supplier_invoice_no: 'Số HĐ NCC',
+  invoice_date: 'Ngày HĐ', posting_date: 'Ngày ghi sổ', due_date: 'Ngày đến hạn', grand_total: 'Tổng', paid_amount: 'Đã trả',
+  outstanding_amount: 'Còn lại', bucket: 'Nhóm tuổi nợ', days_overdue: 'Quá hạn (ngày)', overdue_days: 'Quá hạn (ngày)',
+  item: 'Mã VT', item_code: 'Mã VT', item_name: 'Tên vật tư', item_group: 'Nhóm vật tư', warehouse: 'Kho', batch: 'Lô',
+  qty: 'SL', valuation_rate: 'Đơn giá BQ', avg_rate: 'Đơn giá BQ', value: 'Giá trị', stock_value: 'Giá trị',
+  pi_count: 'Số PI', total_qty: 'Tổng SL', subtotal: 'Thành tiền', pct: '% tổng', percent: '% tổng',
+  bhyt_group: 'Nhóm BHYT', ward: 'Khoa', department: 'Khoa', pd_count: 'Số PD', encounter_count: 'Số lượt khám',
+  visit_count: 'Số lượt khám', total_cost: 'Tổng CP', total_bhyt_pays: 'BHYT trả', bhyt_pays: 'BHYT trả',
+  total_patient_pays: 'BN trả', patient_pays: 'BN trả', over_ceiling: 'Vượt trần', total_over_ceiling: 'Vượt trần',
+  uom: 'ĐVT', status: 'Trạng thái',
+}
+const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '0–30 ngày', '31_60': '31–60 ngày', '61_90': '61–90 ngày', over_90: '> 90 ngày' }
+function csvValue(k, v) {
+  if (k === 'bucket') return BUCKET_LABELS[v] || v
+  if (k === 'bhyt_group' && v === 'NoBHYT') return 'Không BHYT'
+  return v
+}
 function exportCsv() {
   if (!data.value) return
   let rows = data.value.rows || data.value.by_item_group || []
@@ -128,10 +146,11 @@ function exportCsv() {
     return
   }
   const keys = Object.keys(rows[0])
+  // UX-V34-09: tiêu đề và giá trị tiếng Việt như trên màn hình
   const csv = [
-    keys.join(','),
+    keys.map(k => CSV_LABELS[k] || k).join(','),
     ...rows.map(r => keys.map(k => {
-      const v = r[k]
+      const v = csvValue(k, r[k])
       if (v == null) return ''
       const s = String(v).replace(/"/g, '""')
       return /[",\n]/.test(s) ? `"${s}"` : s
@@ -358,7 +377,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
       </div>
     </div>
     <div class="sc-card p-3 text-sm">
-      Tổng công nợ outstanding: <strong class="font-mono text-sc-danger">{{ fmtVND(data.total_outstanding) }}</strong>
+      Tổng công nợ còn phải trả: <strong class="font-mono text-sc-danger">{{ fmtVND(data.total_outstanding) }}</strong>
       tại ngày {{ fmtDate(data.as_of_date) }}
     </div>
     <div class="sc-card overflow-hidden">
@@ -371,7 +390,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
               <th class="text-right">Tổng</th>
               <th class="text-right">Đã trả</th>
               <th class="text-right">Còn lại</th>
-              <th>Bucket</th>
+              <th>Nhóm tuổi nợ</th>
               <th class="text-right">Quá hạn (ngày)</th>
             </tr>
           </thead>
@@ -390,7 +409,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
               <td class="text-right font-mono font-semibold text-sc-danger">{{ fmtVND(r.outstanding_amount) }}</td>
               <td>
                 <span class="text-xs px-2 py-0.5 rounded"
-                  :class="bucketCls[r.bucket] || ''">{{ r.bucket }}</span>
+                  :class="bucketCls[r.bucket] || ''">{{ BUCKET_LABELS[r.bucket] || r.bucket }}</span>
               </td>
               <td class="text-right font-mono"
                 :class="r.days_overdue > 60 ? 'text-sc-danger font-bold' : ''">
@@ -417,7 +436,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
               <th>Nhóm vật tư</th>
               <th class="text-right">Số PI</th>
               <th class="text-right">Tổng SL</th>
-              <th class="text-right">Subtotal</th>
+              <th class="text-right">Thành tiền</th>
               <th class="text-right">% tổng</th>
             </tr>
           </thead>
@@ -474,7 +493,7 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
           </thead>
           <tbody>
             <tr v-for="(r, idx) in data.rows" :key="idx" class="hover:bg-sc-bg">
-              <td class="font-medium">{{ r.bhyt_group }}</td>
+              <td class="font-medium">{{ r.bhyt_group === 'NoBHYT' ? 'Không BHYT' : r.bhyt_group }}</td>
               <td>{{ r.ward }}</td>
               <td class="text-right font-mono">{{ r.pd_count }}</td>
               <td class="text-right font-mono">{{ r.patient_count }}</td>

@@ -47,6 +47,7 @@ function cellValue(r, c) {
     if (c.compute.op === 'mul') return vals.reduce((a, b) => a * b, 1)
     if (c.compute.op === 'add') return vals.reduce((a, b) => a + b, 0)
   }
+  if (c.blankWhen && c.blankWhen(r, props.parentDoc)) return ''  // UX-V34-08: ô chưa nhập hiện trống, không phải 0
   return r[c.name]
 }
 const colStyle = (c) => ({ ...(c.width ? { width: c.width } : {}), minWidth: c.minWidth || MIN_W[c.type] || '7rem' })
@@ -386,7 +387,7 @@ function loadIntoGrid() {
             <td v-for="c in gridCols" :key="c.name" :data-cell="`${idx}:${c.name}`"
               :class="['px-2 py-1 align-top', isBad(idx, c.name) ? 'sc-field-invalid' : '']" v-cell-label="`${c.label} dòng ${idx + 1}`">
               <FormField :model-value="cellValue(r, c)"
-                :field="c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
+                :field="c.readonlyWhen && c.readonlyWhen(r, parentDoc) ? { ...c, readonly: true } : c" :context="r" :parent-doc="parentDoc" size="sm" :show-label="false"
                 @update:model-value="v => updateCell(idx, c.name, v)"
                 @selected="(linked) => handleLinkSelected(idx, c, linked)"
                 @create-new="(p) => emit('createNew', { ...(p || {}), field: c, childField: schema.field, rowIdx: idx })" />

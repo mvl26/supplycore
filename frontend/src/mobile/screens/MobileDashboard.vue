@@ -107,6 +107,7 @@ const kpis = ref({})
 const kpiLoading = ref(false)
 const kpiLoaded = ref(false)
 
+const _auth = useAuthStore()
 const alerts = ref([])
 const alertsLoading = ref(false)
 const alertsError = ref(false)
@@ -134,12 +135,17 @@ async function loadAlerts() {
   alertsError.value = false
   try {
     const rows = await getList('SC Alert', {
-      fields: ['name', 'alert_date', 'severity', 'title', 'message'],
+      fields: ['name', 'alert_date', 'severity', 'title', 'message', 'assigned_to', 'sc_recipients'],
       filters: [['resolved', '=', 0]],
       order_by: 'alert_date desc',
-      limit: 50,
+      limit: 200,
     })
-    alerts.value = Array.isArray(rows) ? rows : []
+    // UX-V34-06: Bảng tin di động chỉ hiện cảnh báo gửi cho mình (Trưởng phòng VT / quản trị xem toàn viện)
+    const me = _auth.user?.name
+    const roles = (_auth.user?.roles || []).map(r => r.role || r)
+    const all = roles.includes('SupplyCore Manager') || roles.includes('System Manager') || me === 'Administrator'
+    const mine = (a) => a.assigned_to === me || (a.sc_recipients || '').split(',').map(x => x.trim()).includes(me)
+    alerts.value = (Array.isArray(rows) ? rows : []).filter(a => all || mine(a)).slice(0, 50)
   } catch {
     alertsError.value = true
     alerts.value = []

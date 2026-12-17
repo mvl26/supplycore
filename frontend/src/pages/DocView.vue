@@ -131,7 +131,7 @@ async function load() {
     // Trừ khi đã duyệt 3-tier (approval_stage=Approved) → khoá sửa
     editing.value = doc.value.docstatus === 0
       && !isApprovalLocked(doc.value)
-      && !lockedForReviewer(doc.value)
+      && (!lockedForReviewer(doc.value) || !!postApprovalFields.value)
       && !!schema.value
     // Nếu vừa quay lại từ Tạo mới Link → patch field bằng record vừa tạo
     try {
@@ -385,6 +385,10 @@ const statusBadge = computed(() => {
   }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: 'Đã hủy', cls: 'sc-badge-critical' }
+  // UX-V34-15: đợt kiểm kê đang chạy — hiện giai đoạn (Đang đếm, Đếm lại, Chờ ký biên bản…) thay cho "Nháp"
+  if (doctype.value === 'SC Stock Count Campaign' && doc.value.status && doc.value.status !== 'Lập kế hoạch'
+      && (doc.value.approval_status || 'Nháp') === 'Nháp')
+    return { text: doc.value.status, cls: doc.value.status === 'Đã hủy' ? 'sc-badge-critical' : 'sc-badge-info' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
   if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase()}`, cls: 'sc-badge-info' }
@@ -419,6 +423,15 @@ function lockedForReviewer(d) {
   const roles = (auth.user?.roles || []).map(x => x.role || x)
   return d.approval_status === 'Từ chối' && me !== d.owner && me !== 'Administrator' && !roles.includes('System Manager')
 }
+// UX-V34-01: đã duyệt, chưa ghi sổ — chỉ mở các trường bước thực hiện (vd hồ sơ hội đồng hủy), phần còn lại khóa
+const POST_APPROVAL_FIELDS = {
+  'SC Disposal Request': ['council', 'disposal_date', 'disposal_location', 'waste_manifest_no', 'council_minutes', 'onsite_permit', 'disposal_vendor'],
+}
+const postApprovalFields = computed(() => {
+  const d = doc.value
+  if (!d || d.docstatus !== 0 || d.approval_status !== 'Đã duyệt' || !can('write')) return null
+  return POST_APPROVAL_FIELDS[doctype.value] || null
+})
 function isApprovalLocked(d) {
   if (!d) return false
   if (d.approval_stage === 'Approved' && (d.docstatus ?? 0) === 0) return true
@@ -842,6 +855,11 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
         </template>
         <template v-else>
+          <!-- UX-V34-01: đã duyệt (không tự ghi sổ) — người có quyền ghi sổ bấm ở đây -->
+          <button v-if="!approvalLocked && doc.docstatus === 0 && usesApproval && doc.approval_status === 'Đã duyệt' && can('submit') && isSubmittable(doctype)" @click="doSubmit"
+            :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
+            <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
+          </button>
           <!-- Đã duyệt 3-tier nhưng chưa Submit → cho Submit kích hoạt -->
           <button v-if="approvalLocked" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
@@ -928,7 +946,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         Khoa chưa phát sinh sử dụng vật tư trong kỳ tham chiếu ({{ doc.period_type === 'Năm' ? '12 tháng' : '3 tháng' }} gần nhất)
         nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
       </div>
-      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" @submit="save" @create-new="onCreateNewLink" />
+      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
         :warehouse="doc.from_warehouse" selectable

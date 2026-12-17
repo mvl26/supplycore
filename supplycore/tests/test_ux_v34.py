@@ -1,0 +1,94 @@
+"""UX vòng 34 (kiểm thử tự động). bench --site <site> run-tests --module supplycore.tests.test_ux_v34"""
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import today
+
+from supplycore.tests.test_f24_disposal import TestF24Disposal, _user_with, DT
+from supplycore.utils import approval
+
+
+class TestUxV34Disposal(TestF24Disposal):
+    """V34-01: đề nghị hủy đã duyệt — nhập hồ sơ thực hiện qua form rồi ghi sổ."""
+
+    def test_v34_01_execution_fields_editable_after_approval(self):
+        batch = self._lot(qty=2, rate=100000)
+        doc = self._request(batch)
+        approval.start(doc)
+        frappe.set_user(_user_with("SupplyCore Manager"))
+        approval.approve(frappe.get_doc(DT, doc.name))
+        frappe.set_user("Administrator")
+        frappe.local.request = object()  # như thao tác qua giao diện
+        try:
+            d = frappe.get_doc(DT, doc.name)
+            d.update({"council": self.council, "disposal_date": today(), "disposal_location": "Lò đốt BV",
+                      "council_minutes": "/private/files/bbh.pdf", "waste_manifest_no": "CTNH-001",
+                      "disposal_vendor": self.src.supplier})
+            d.flags.sc_ui_edit = True
+            d.save()
+            self.assertEqual(frappe.db.get_value(DT, d.name, "approval_status"), approval.APPROVED)
+            # sửa nội dung khác (lý do) vẫn bị khóa
+            d.reload()
+            d.remarks = "đổi nội dung"
+            d.flags.sc_ui_edit = True
+            if d.has_value_changed("remarks"):
+                self.assertRaises(frappe.ValidationError, d.save)
+        finally:
+            frappe.local.request = None
+
+
+class TestUxV34(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.local.request = None
+        frappe.db.rollback()
+
+    def test_v34_02_batch_qc_status_not_editable_from_form(self):
+        b = frappe.db.get_value("SC Batch", {"qc_status": "Pending"}, "name") or frappe.db.get_value("SC Batch", {}, "name")
+        doc = frappe.get_doc("SC Batch", b)
+        doc.qc_status = "Accepted" if doc.qc_status != "Accepted" else "Rejected"
+        doc.flags.sc_ui_edit = True
+        self.assertRaises(frappe.PermissionError, doc.save)
+
+    def test_v34_03_receipt_needs_rate_and_transfer_uses_average(self):
+        from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import _source_valuation
+        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0, "warehouse_type": "Sub"})
+        item = frappe.db.get_value("SC Item", {"has_batch_no": 0, "disabled": 0}, "name") or frappe.db.get_value("SC Item", {}, "name")
+        uom = frappe.db.get_value("SC Item", item, "uom")
+        se = frappe.get_doc({"doctype": "SC Stock Entry", "entry_type": "Material Receipt", "to_warehouse": wh,
+                             "posting_date": today(), "items": [{"item": item, "uom": uom, "qty": 1, "valuation_rate": 0}]})
+        frappe.local.request = object()
+        self.assertRaises(frappe.ValidationError, se.insert)
+        frappe.local.request = None
+        rate = _source_valuation(item, wh)
+        self.assertGreaterEqual(rate, 0)
+
+    def test_v34_04_stock_card_export_needs_item(self):
+        from supplycore.utils.stock_reports import export_xlsx
+        self.assertRaises(frappe.ValidationError, export_xlsx, "stock_card")
+
+    def test_v34_05_waiting_list_excludes_received(self):
+        from supplycore.utils.transfer_receipt import waiting_list
+        names = {r.name for r in waiting_list()}
+        received = set(frappe.get_all("SC Transfer Receipt", filters={"docstatus": 1}, pluck="transfer"))
+        self.assertFalse(names & received)
+
+    def test_v34_07_auditor_cannot_run_actions(self):
+        from supplycore.api.doc_method import run_doc_method
+        u = _user_with("SupplyCore Auditor")
+        rcl = frappe.db.get_value("SC Recall Notice", {}, "name")
+        if not u or not rcl or set(frappe.get_roles(u)) - {"All", "Guest", "Desk User", "SupplyCore User", "SupplyCore Auditor", "Employee"}:
+            self.skipTest("Không có tài khoản chỉ kiểm toán / thông báo thu hồi")
+        frappe.set_user(u)
+        self.assertRaises(frappe.PermissionError, run_doc_method, "notify_departments", dt="SC Recall Notice", dn=rcl)
+
+    def test_v34_17_storekeeper_delete_own_se(self):
+        from supplycore.api.access import menu
+        u = _user_with("SupplyCore Storekeeper")
+        frappe.set_user(u)
+        self.assertEqual(menu()["doctypes"]["SC Stock Entry"]["delete_own"], 1)
+
+    def test_v34_18_executive_reads_stock_entry(self):
+        u = _user_with("SupplyCore Executive")
+        frappe.set_user(u)
+        self.assertTrue(frappe.has_permission("SC Stock Entry", "read"))

@@ -237,11 +237,35 @@
    "read": 1,
    "report": 1,
    "print": 1
+  },
+  {
+   "role": "SupplyCore Storekeeper",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Warehouse Officer",
+   "if_owner": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Executive",
+   "read": 1,
+   "print": 1,
+   "export": 1,
+   "report": 1,
+   "permlevel": 0
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 16:44:43",
+ "modified": "2026-12-17 20:23:23.491249",
  "module": "Supplycore",
  "name": "SC Stock Entry",
  "search_fields": "entry_type,from_warehouse,to_warehouse",

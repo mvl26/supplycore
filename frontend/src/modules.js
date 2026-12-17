@@ -161,6 +161,7 @@ const FIELD_STATUS_LABEL = {
 }
 
 // U-04: giá trị chọn tiếng Anh còn lộ ra ở danh sách / trang xem
+Object.assign(STATUS_LABEL, { Notified: 'Đã thông báo', Recovered: 'Đã thu hồi', Destroyed: 'Đã hủy', 'Used (No Recovery)': 'Đã dùng (không thu hồi được)' })  // UX-V34-12
 Object.assign(STATUS_LABEL, { Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân', Replenishment: 'Bổ sung',
   'Return to Main': 'Trả về kho chính' })
 

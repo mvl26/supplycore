@@ -75,7 +75,15 @@ const visible = computed(() => {
   // UX-W04: action.roles — chỉ hiện cho người có một trong các vai trò (Administrator luôn thấy)
   const roles = auth.user?.roles || []
   const roleOk = (a) => !a.roles || auth.user?.name === 'Administrator' || a.roles.some(r => roles.includes(r))
-  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d))
+  // UX-V34-07: vai chỉ xem (Kiểm toán) chỉ thấy nút xem / in / tải; Thông báo thu hồi cần quyền sửa
+  const BASE = ['All', 'Guest', 'Desk User', 'SupplyCore User', 'Employee']
+  const own = roles.map(r => r.role || r).filter(r => !BASE.includes(r))
+  const readOnlyUser = own.length > 0 && own.every(r => r === 'SupplyCore Auditor')
+  const VIEW = /^(get_|preview|print|verify_|compare_|detect_|run_audit|check_|load_)/
+  const viewOnly = (a) => !!a.download || !!a.route || (a.method && VIEW.test(a.method))
+  const writeOk = (a) => viewOnly(a) || (!readOnlyUser
+    && (props.doctype !== 'SC Recall Notice' || access.canDoctype(props.doctype, 'write')))
+  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d) && writeOk(a))
 })
 
 function openAction(a) {

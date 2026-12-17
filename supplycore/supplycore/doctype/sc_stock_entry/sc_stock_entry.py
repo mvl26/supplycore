@@ -27,6 +27,15 @@ def _source_valuation(item, warehouse, batch=None):
     """
     if not item or not warehouse:
         return 0.0
+    # UX-V34-03: bước 0 — bình quân gia quyền phần đang tồn (cả lớp giá 0) của lô / vật tư tại kho nguồn,
+    # để hàng nhập giá 0 không "sinh" giá trị khi chuyển đi
+    p0 = {"i": item, "w": warehouse, "b": batch}
+    tot = frappe.db.sql(f"""
+        SELECT SUM(qty_change), SUM(qty_change * valuation_rate) FROM `tabSC Stock Ledger Entry`
+        WHERE item = %(i)s AND warehouse = %(w)s AND is_cancelled = 0 {"AND batch = %(b)s" if batch else ""}
+    """, p0)
+    if tot and flt(tot[0][0]) > 0 and flt(tot[0][1]) > 0:
+        return flt(tot[0][1]) / flt(tot[0][0])
     # Bước 1: SLE cùng item+warehouse(+batch)
     conds = ["item = %(i)s", "warehouse = %(w)s", "is_cancelled = 0", "valuation_rate > 0"]
     params = {"i": item, "w": warehouse}
@@ -194,9 +203,14 @@ class SCStockEntry(Document):
         total_value = 0
         for row in self.items:
             # Đơn giá theo tồn kho nguồn của lô — Chuyển/Xuất kho không nhập tay
-            if (flt(row.valuation_rate) <= 0
-                    and self.entry_type in ("Material Transfer", "Material Issue")):
-                row.valuation_rate = _source_valuation(row.item, self.from_warehouse, row.batch)
+            # UX-V34-03: chuyển / xuất luôn theo giá vốn kho nguồn (không nhận giá gõ tay)
+            if self.entry_type in ("Material Transfer", "Material Issue") and self.docstatus == 0 \
+                    and not self.flags.get("keep_rates"):
+                row.valuation_rate = _source_valuation(row.item, self.from_warehouse, row.batch) or flt(row.valuation_rate)
+            if self.entry_type == "Material Receipt" and flt(row.valuation_rate) <= 0 \
+                    and getattr(frappe.local, "request", None):
+                frappe.throw(_("Dòng {0} ({1}): nhập đơn giá nhập kho (> 0) — giá trị tồn và giá xuất về sau tính theo đơn giá này.")
+                             .format(row.idx, row.item), title=_("Thiếu đơn giá"))
             row.amount = _sq(row) * flt(row.valuation_rate)  # F08-BR03: đơn giá theo ĐVT gốc
             total_qty += _sq(row)
             total_value += flt(row.amount)

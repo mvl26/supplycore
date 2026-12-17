@@ -259,6 +259,8 @@ def export_xlsx(report, **filters):
     wb = Workbook()
     ws = wb.active
     if report == "stock_card":
+        if not filters.get("item"):
+            frappe.throw(_("Chọn vật tư trước khi xuất thẻ kho"), title=_("Thiếu vật tư"))  # UX-V34-04
         d = stock_card(**filters)
         ws.title = "The kho"
         ws.append([f"THẺ KHO — {d['item']} {d['item_name'] or ''}", "", "", f"Kho: {d['warehouse'] or 'Tất cả'}"])
@@ -273,10 +275,26 @@ def export_xlsx(report, **filters):
                 "Nhập SL", "Nhập GT", "Cấp phát SL", "Xuất chuyển SL", "Hủy SL", "Xuất khác SL", "Xuất SL", "Xuất GT",
                 "Tồn cuối SL", "Tồn cuối GT"]
         ws.append(head)
+        tot = [0] * 15
         for r in stock_movement(**filters):
-            ws.append([r.item, r.item_name, r.uom, r.warehouse, r.batch or "", r.opening_qty, r.opening_value, r.in_purchase_qty,
-                       r.in_transfer_qty, r.in_other_qty, r.in_qty, r.in_value, r.out_issue_qty, r.out_transfer_qty,
-                       r.out_disposal_qty, r.out_other_qty, r.out_qty, r.out_value, r.closing_qty, r.closing_value])
+            vals = [r.opening_qty, r.opening_value, r.in_purchase_qty, r.in_transfer_qty, r.in_other_qty, r.in_qty, r.in_value,
+                    r.out_issue_qty, r.out_transfer_qty, r.out_disposal_qty, r.out_other_qty, r.out_qty, r.out_value,
+                    r.closing_qty, r.closing_value]
+            ws.append([r.item, r.item_name, r.uom, r.warehouse, r.batch or ""] + vals)
+            tot = [a + flt(b) for a, b in zip(tot, vals)]
+        ws.append(["", "Cộng", "", "", ""] + tot)  # UX-V34-13: dòng tổng như trên màn hình
+    elif report == "department_usage":  # UX-V34-13
+        ws.title = "Su dung theo khoa"
+        ws.append(["Khoa", "Mã", "Tên vật tư", "SL nhận", "SL tiêu hao", "Giá trị tiêu hao"])
+        for r in department_usage(**filters):
+            ws.append([r.get("department"), r.get("item"), r.get("item_name"), r.get("received_qty"), r.get("consumed_qty"),
+                       r.get("consumed_value")])
+    elif report == "stock_by_expiry":  # UX-V34-13
+        ws.title = "Ton theo han dung"
+        ws.append(["Mã", "Tên vật tư", "Lô", "Hạn dùng", "Còn (ngày)", "Trạng thái", "Kho", "Tồn", "Giá trị"])
+        for r in stock_by_expiry(**filters):
+            ws.append([r.get("item"), r.get("item_name"), r.get("batch"), str(r.get("expiry_date") or ""), r.get("days_left"),
+                       r.get("sc_batch_status"), r.get("warehouse"), r.get("qty"), r.get("value")])
     else:
         frappe.throw(_("Báo cáo không hỗ trợ xuất Excel"))
     buf = io.BytesIO()

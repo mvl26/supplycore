@@ -1850,7 +1850,8 @@ export const FORM_SCHEMAS = {
         { name: 'country_of_origin', label: 'Xuất xứ', type: 'Data' },
       ]},
       { title: 'Trạng thái', fields: [
-        { name: 'qc_status', label: 'KCS', type: 'Select',
+        { name: 'qc_status', label: 'KCS', type: 'Select', readonly: true,  // UX-V34-02
+          hint: 'Đổi qua biên bản kiểm nhập hoặc phiếu đổi trạng thái lô',
           options: [
             { value: 'Pending', label: 'Chờ' },
             { value: 'Accepted', label: 'Đạt' },
@@ -1932,7 +1933,10 @@ export const FORM_SCHEMAS = {
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '15%' },
-        { name: 'valuation_rate', label: 'Đơn giá', type: 'Currency', width: '18%', readonly: true },
+        // UX-V34-03: Nhập kho phải nhập đơn giá; Chuyển / Xuất kho máy tự lấy giá vốn kho nguồn (bỏ qua giá gõ)
+        { name: 'valuation_rate', label: 'Đơn giá', type: 'Currency', width: '18%',
+          readonlyWhen: (row, parent) => parent?.entry_type !== 'Material Receipt',
+          hint: 'Nhập kho: bắt buộc. Chuyển / xuất: tự tính theo giá vốn kho nguồn' },
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '20%',
           scope: { itemField: 'item' } },
         { name: 'fefo_override', label: 'Bỏ qua FEFO', type: 'Check', width: '15%' },
@@ -2137,13 +2141,18 @@ export const FORM_SCHEMAS = {
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '12%',
           scope: { itemField: 'item' } },
         { name: 'bin_location', label: 'Vị trí', type: 'Link', linkTo: 'Bin Location', width: '10%' },
-        { name: 'system_qty', label: 'SL HT', type: 'Float', readonly: true, width: '8%' },
-        { name: 'actual_qty', label: 'SL đếm', type: 'Float', required: true, width: '8%' },
+        // UX-V34-08: đang đếm mù thì che SL HT; ô chưa đếm để trống (không hiện 0)
+        { name: 'system_qty', label: 'SL HT', type: 'Float', readonly: true, width: '8%',
+          blankWhen: (r, p) => Number(p?.blind_active) === 1 },
+        { name: 'actual_qty', label: 'SL đếm', type: 'Float', required: true, width: '8%',
+          blankWhen: (r) => Number(r.is_counted) !== 1 && !Number(r.actual_qty) },
         { name: 'variance_pct', label: '% lệch', type: 'Float', readonly: true, width: '7%' },
         { name: 'needs_recount', label: 'Đếm lại', type: 'Check', readonly: true, width: '5%' },
         { name: 'recount_actual_qty', label: 'SL đếm lần 2', type: 'Float', width: '8%',
+          blankWhen: (r) => !Number(r.recount_actual_qty) && !r.counted_by_2,
           hint: 'Nhập khi cần đếm lại' },
         { name: 'third_count_qty', label: 'SL đếm lần 3', type: 'Float', width: '8%',
+          blankWhen: (r) => !Number(r.third_count_qty),
           hint: 'Cần trưởng phòng chứng kiến' },
       ],
     },

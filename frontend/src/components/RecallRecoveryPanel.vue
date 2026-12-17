@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { runDocMethod } from '../api'
+import { doctypeLabel } from '../i18n'
+import { statusLabel } from '../modules'
 import { useToastStore } from '../stores/toast'
 import Modal from './Modal.vue'
 import FieldInput from './FieldInput.vue'
@@ -123,7 +125,7 @@ function pct(part, whole) {
       <h3 class="font-semibold text-sc-navy flex items-center gap-2">
         <Icon name="package" :size="18" /> Theo dõi thu hồi
         <span class="text-xs text-sc-text-muted ml-2">
-          (UC-30 step 6 — cập nhật từng vị trí ảnh hưởng)
+          (cập nhật từng vị trí ảnh hưởng)
         </span>
       </h3>
       <div class="text-sm">
@@ -183,11 +185,11 @@ function pct(part, whole) {
             :class="r.status === 'Recovered' || r.status === 'Destroyed' || r.status === 'Closed' ? 'opacity-60' : ''">
             <td>
               <div class="font-medium">{{ r.warehouse || r.department || '—' }}</div>
-              <div class="text-xs text-sc-text-muted">{{ r.location_type }}</div>
+              <div class="text-xs text-sc-text-muted">{{ ({ Warehouse: 'Kho', Department: 'Khoa', Patient: 'Người bệnh', Supplier: 'NCC' })[r.location_type] || r.location_type }}</div>
             </td>
             <td>
               <div class="font-mono text-xs">{{ r.voucher_no }}</div>
-              <div class="text-xs text-sc-text-muted">{{ r.voucher_type?.replace('SC ', '') }}</div>
+              <div class="text-xs text-sc-text-muted">{{ r.voucher_type === 'Stock Balance' ? 'Tồn kho hiện tại' : doctypeLabel(r.voucher_type) }}</div>
             </td>
             <td class="text-right font-mono font-semibold">{{ r.qty_dispensed }}</td>
             <td class="text-right font-mono text-green-700">{{ r.recovered_qty || 0 }}</td>
@@ -199,7 +201,7 @@ function pct(part, whole) {
             <td>
               <span class="px-2 py-0.5 rounded text-xs"
                 :class="STATUS_COLOR[r.status] || STATUS_COLOR.Pending">
-                {{ r.status || 'Pending' }}
+                {{ r.status ? statusLabel(r.status) : 'Chưa xử lý' }}
               </span>
             </td>
             <td class="text-center">

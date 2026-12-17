@@ -7,7 +7,8 @@ export const fmtVND = (v) => new Intl.NumberFormat('vi-VN', {
   style: 'currency', currency: 'VND', maximumFractionDigits: 0,
 }).format(Number(v) || 0)
 
-export const fmtNumber = (v) => new Intl.NumberFormat('vi-VN').format(Number(v) || 0)
+// UX-V34-16: làm tròn số lẻ dấu phẩy động, không hiện "-0"
+export const fmtNumber = (v) => { let n = Math.round((Number(v) || 0) * 1e6) / 1e6; if (Object.is(n, -0) || Math.abs(n) < 1e-9) n = 0; return new Intl.NumberFormat('vi-VN').format(n) }
 // U-05: số lượng — "." ngăn nghìn, tối đa 3 chữ số thập phân, không ".0" thừa (96 chứ không 96.0)
 export const fmtQty = (v) => (v === '' || v == null || isNaN(Number(v))) ? '' :
   new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(Number(v))

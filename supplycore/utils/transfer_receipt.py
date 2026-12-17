@@ -41,7 +41,11 @@ def se_target(tr):
 
 
 def on_se_submitted(tr_name):
-    tr = frappe.db.get_value("SC Transfer Request", tr_name, ["sc_transfer_mode", "sc_in_transit_wh"], as_dict=True)
+    tr = frappe.db.get_value("SC Transfer Request", tr_name, ["sc_transfer_mode", "sc_in_transit_wh", "sc_transfer_receipt"],
+                             as_dict=True)
+    # UX-V34-05: đã có xác nhận nhận hàng (đã ghi sổ) thì phiếu kho phát sinh sau không đưa yêu cầu về "Chờ nhận"
+    if tr and tr.sc_transfer_receipt and frappe.db.get_value("SC Transfer Receipt", tr.sc_transfer_receipt, "docstatus") == 1:
+        return False
     if tr and tr.sc_transfer_mode == TWO and tr.sc_in_transit_wh:
         frappe.db.set_value("SC Transfer Request", tr_name, {"status": "In Transit", "sc_receive_status": WAITING})
         return True
@@ -174,6 +178,7 @@ def waiting_list():
             TIMESTAMPDIFF(HOUR, se.modified, NOW()) hours, tr.requested_for_department
         FROM `tabSC Transfer Request` tr JOIN `tabSC Stock Entry` se ON se.name = tr.stock_entry AND se.docstatus = 1
         WHERE tr.sc_receive_status = 'Chờ nhận'{warehouse_condition('tr.to_warehouse')}
+          AND NOT EXISTS (SELECT 1 FROM `tabSC Transfer Receipt` r WHERE r.transfer = tr.name AND r.docstatus = 1)
         ORDER BY se.modified""", as_dict=True)
 
 

@@ -74,7 +74,8 @@ const router = createRouter({
     { path: '/supplier-docs', name: 'supplierDocs', component: () => import('./pages/SupplierDocs.vue'), meta: { title: 'Hồ sơ NCC' } },
     { path: '/item-review', name: 'itemReview', component: () => import('./pages/ItemReview.vue'), meta: { title: 'Rà soát danh mục' } },
     { path: '/bhyt-catalog', name: 'bhytCatalog', component: () => import('./pages/BhytCatalog.vue'), meta: { title: 'Xuất danh mục BHYT' } },
-    { path: '/approvals', name: 'approvals', component: MyApprovals, meta: { title: 'Chờ tôi duyệt' } },
+    { path: '/my-approvals', redirect: '/approvals' },  // UX-V34-14: dấu trang cũ
+  { path: '/approvals', name: 'approvals', component: MyApprovals, meta: { title: 'Chờ tôi duyệt' } },
     { path: '/settings', name: 'settings', component: Settings, meta: { title: 'Cấu hình hệ thống', requireFeature: 'settings' } },
     { path: '/users', name: 'users', component: Users, meta: { title: 'Người dùng & Phân quyền', requireFeature: 'users' } },
     { path: '/financial-reports', name: 'financialReports', component: FinancialReports, meta: { title: 'Báo cáo Tài chính', requireFeature: 'financial_reports' } },

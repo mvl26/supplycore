@@ -20,6 +20,7 @@ class SCInventoryCountSheet(Document):
             "total_variance_value": flt(self.total_variance_value),
         }
         self._snapshot_system_qty_if_new()
+        self._mark_counted_from_table()
         self._compute_variances()
         self._compute_summary()  # overwrite summary fields từ items
         for fname, user_val in user_submitted.items():
@@ -32,6 +33,17 @@ class SCInventoryCountSheet(Document):
                 )
         if self.docstatus == 0 and not self.status:
             self.status = "Draft"
+
+    def _mark_counted_from_table(self):
+        """UX-V34-08: nhập SL đếm ở bảng chi tiết (không qua bảng nhập nhanh) cũng tính là đã đếm."""
+        before = self.get_doc_before_save()
+        if not before or self.docstatus != 0:
+            return
+        old = {r.name: r for r in before.items}
+        for r in self.items:
+            o = old.get(r.name)
+            if not r.is_counted and o is not None and flt(r.actual_qty) != flt(o.actual_qty):
+                r.is_counted = 1
 
     def before_submit(self):
         # UX-V32-03: không ghi sổ khi còn dòng chưa đếm (dòng chưa đếm sẽ bị coi như tồn bằng 0)

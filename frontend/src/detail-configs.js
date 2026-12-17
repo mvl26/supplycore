@@ -438,7 +438,7 @@ export const DETAIL_CONFIGS = {
     ],
     sections: [
       { title: 'Định tuyến kho', icon: 'route', fields: [
-        { label: 'Loại', value: (d) => d.transfer_type },
+        { label: 'Loại', value: (d) => d.transfer_type ? statusLabel(d.transfer_type) : '—' },
         { label: 'Kho nguồn', value: (d) => d.from_warehouse },
         { label: 'Kho đích', value: (d) => d.to_warehouse },
         { label: 'Khoa', value: (d) => d.requested_for_department },
@@ -617,11 +617,12 @@ export const DETAIL_CONFIGS = {
       const sev = d.severity || ''
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       const sevMap = {
-        'Class I': { label: 'Class I — nguy cấp', cls: 'sc-badge-critical', icon: 'alert-octagon' },
+        'Class I': { label: 'Mức I — nguy cấp', cls: 'sc-badge-critical', icon: 'alert-octagon' },
         'Class II': { label: 'Mức II', cls: 'sc-badge-warning', icon: 'alert-triangle' },
         'Class III': { label: 'Mức III', cls: 'sc-badge-info', icon: 'info' },
       }
-      if (sevMap[sev]) return sevMap[sev]
+      const sk = Object.keys(sevMap).find(k => sev === k || sev.startsWith(k + ' '))  // UX-V34-12: "Class II (High)"
+      if (sk) return sevMap[sk]
       return statusByField(d, {
         'Open': { label: 'Đang thu hồi', cls: 'sc-badge-warning', icon: 'alert-triangle' },
         'In Progress': { label: 'Đang xử lý', cls: 'sc-badge-info', icon: 'loader' },
@@ -639,15 +640,15 @@ export const DETAIL_CONFIGS = {
     ],
     sections: [
       { title: 'Nguyên nhân & xử lý', icon: 'shield-alert', fields: [
-        { label: 'Loại thu hồi', value: (d) => d.recall_type },
-        { label: 'Mức độ', value: (d) => d.severity },
+        { label: 'Loại thu hồi', value: (d) => statusLabel(d.recall_type) },
+        { label: 'Mức độ', value: (d) => statusLabel(d.severity) },
         { label: 'Lý do', value: (d) => d.recall_reason, pre: true },
         { label: 'Pháp lý', value: (d) => d.regulatory_reference },
-        { label: 'Phương án', value: (d) => d.resolution },
+        { label: 'Phương án', value: (d) => ({ 'Return to Supplier': 'Trả NCC', Destroy: 'Tiêu hủy', Quarantine: 'Biệt trữ', Pending: 'Chưa quyết định' })[d.resolution] || d.resolution || '—' },
         { label: 'Ngày xử lý', value: (d) => d.resolution_date ? fmtDate(d.resolution_date) : '—' },
       ]},
       { title: 'Tham chiếu & thông báo', icon: 'send', fields: [
-        { label: 'PR trả NCC', value: (d) => d.return_pr,
+        { label: 'Phiếu trả NCC', value: (d) => d.return_pr,
           link: (d) => d.return_pr ? `/doc/SC Purchase Receipt/${d.return_pr}` : null },
         { label: 'Phiếu hủy', value: (d) => d.write_off_entry,
           link: (d) => d.write_off_entry ? `/doc/SC Stock Entry/${d.write_off_entry}` : null },
@@ -661,15 +662,15 @@ export const DETAIL_CONFIGS = {
       label: 'Vị trí ảnh hưởng',
       icon: 'map-pin',
       columns: [
-        { label: 'Loại', accessor: 'location_type', align: 'center' },
+        { label: 'Loại', accessor: (r) => ({ Warehouse: 'Kho', Department: 'Khoa', Patient: 'Người bệnh', Supplier: 'NCC' })[r.location_type] || r.location_type, align: 'center' },
         { label: 'Kho/Khoa/BN', accessor: (r) => r.warehouse || r.department || r.patient || '—', mono: true },
-        { label: 'Chứng từ', accessor: 'voucher_no', mono: true, anchor: 'navy' },
+        { label: 'Chứng từ', accessor: (r) => r.voucher_type === 'Stock Balance' ? 'Tồn kho hiện tại' : r.voucher_no, mono: true, anchor: 'navy' },
         { label: 'Ngày', accessor: 'voucher_date', fmt: 'date', align: 'center' },
         { label: 'SL phát', accessor: 'qty_dispensed', align: 'right', fmt: 'number' },
         { label: 'Đã thu', accessor: 'recovered_qty', align: 'right', fmt: 'number' },
         { label: 'Đã hủy', accessor: 'destroyed_qty', align: 'right', fmt: 'number' },
         { label: 'Còn', accessor: 'outstanding_qty', align: 'right', fmt: 'number', anchor: 'navy' },
-        { label: 'Trạng thái', accessor: 'status' },
+        { label: 'Trạng thái', accessor: (r) => statusLabel(r.status) },
       ],
       totals: [null, null, null, null, null, 'qty_dispensed', 'recovered_qty', 'destroyed_qty', 'outstanding_qty', null],
     },

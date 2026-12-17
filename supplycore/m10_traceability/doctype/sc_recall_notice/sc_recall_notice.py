@@ -88,6 +88,7 @@ class SCRecallNotice(Document):
           - Đã cấp phát qua SC Patient Dispensing → BN-specific
           - Đã chuyển qua SC Stock Entry Material Transfer → khoa khác
         """
+        self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 0:
             frappe.throw(_("Chỉ populate khi Draft"))
         if not self.batch_no:
@@ -145,6 +146,7 @@ class SCRecallNotice(Document):
     @frappe.whitelist()
     def notify_departments(self):
         """UC-30 step 5: group affected_items theo department cho Print Format."""
+        self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ gửi phiếu khi Recall Notice đã Issued"))
         by_dept = {}
@@ -173,6 +175,7 @@ class SCRecallNotice(Document):
     @frappe.whitelist()
     def notify_clinical_staff(self):
         """UC-30 3a: gửi alert Pharmacy Officer + SupplyCore Manager khi có BN bị ảnh hưởng."""
+        self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ notify khi Issued"))
         patient_rows = [r for r in self.affected_items if r.location_type == "Patient"]
@@ -216,6 +219,7 @@ class SCRecallNotice(Document):
     def update_recovery(self, row_name, recovered_qty=0, destroyed_qty=0,
                          status="In Progress", remarks=None):
         """UC-30 step 6: cập nhật recovery của 1 affected_item row (allow_on_submit)."""
+        self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ update khi Issued"))
         row = next((r for r in self.affected_items if r.name == row_name), None)
@@ -243,6 +247,7 @@ class SCRecallNotice(Document):
     @frappe.whitelist()
     def create_return_to_supplier(self):
         """UC-30 step 7: tạo SC Purchase Receipt is_return=1 cho qty thu hồi từ kho."""
+        self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ tạo Return PR khi Issued"))
         if self.return_pr:
@@ -281,6 +286,7 @@ class SCRecallNotice(Document):
     @frappe.whitelist()
     def create_write_off(self):
         """UC-30 7a: tạo SC Stock Entry Material Issue purpose 'Write Off — Recall'."""
+        self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ tạo Write Off khi Issued"))
         if self.write_off_entry:

@@ -221,6 +221,8 @@
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { useAccessStore } from '../../stores/access'
+import { useRouter } from 'vue-router'
 import { pushBack, popBack } from '../backHandler'
 import Icon from '../../components/Icon.vue'
 import MTopBar from '../ui/MTopBar.vue'
@@ -403,7 +405,14 @@ async function confirm() {
 
 // ─── Vòng đời ─────────────────────────────────────────────────────────────────
 
-onMounted(load)
+// UX-V34-06: không có quyền đọc phiếu nhập (vai Khoa) → mở thẳng tab Chuyển đến
+const router = useRouter()
+onMounted(async () => {
+  const acc = useAccessStore()
+  try { await acc.load?.() } catch (e) {}
+  if (acc.doctypes && !acc.canDoctype('SC Purchase Receipt')) { router.replace('/m/transfer-in'); return }
+  load()
+})
 
 // Nút Back cứng Android: khi đang xem chi tiết phiếu → đóng chi tiết (giữ dữ
 // liệu đang nhập) thay vì thoát app. Đăng ký handler khi current mở.

@@ -48,7 +48,7 @@ async function run() {
   } catch (e) { toast.error(e.message) } finally { loading.value = false }
 }
 function switchTab(t) { tab.value = t; data.value = null; run() }
-const report = computed(() => tab.value === 'card' ? 'stock_card' : 'stock_movement')
+const report = computed(() => ({ card: 'stock_card', movement: 'stock_movement', dept: 'department_usage', expiry: 'stock_by_expiry' })[tab.value])
 async function printIt() {
   try {
     const html = await call('supplycore.utils.stock_reports.print_html', { report: report.value, ...args() })
@@ -56,8 +56,12 @@ async function printIt() {
   } catch (e) { toast.error(e.message) }
 }
 function excel() {
+  // UX-V34-04: thẻ kho cần chọn vật tư trước
+  if (tab.value === 'card' && !f.item) { toast.error('Chọn vật tư trước khi xuất thẻ kho'); return }
   const q = new URLSearchParams({ report: report.value })
-  Object.entries(args()).forEach(([k, v]) => v !== undefined && v !== '' && q.append(k, v))
+  const a = tab.value === 'dept' ? { from_date: f.from_date, to_date: f.to_date, department: f.department, item_group: f.item_group }
+    : tab.value === 'expiry' ? { days: f.days, warehouse: f.warehouse } : args()
+  Object.entries(a).forEach(([k, v]) => v !== undefined && v !== '' && q.append(k, v))
   window.open(`/api/method/supplycore.utils.stock_reports.export_xlsx?${q}`, '_blank')
 }
 const totals = computed(() => {
@@ -73,8 +77,8 @@ const totals = computed(() => {
   <div>
     <PageHeader title="Báo cáo kho" icon="bar-chart" subtitle="Tính trực tiếp từ sổ kho, giá trị theo giá vốn bình quân. Kho tạm hiển thị riêng (có thể gộp vào kho chính).">
       <template #actions>
-        <button v-if="['card', 'movement'].includes(tab)" class="sc-btn-secondary text-sm" @click="printIt"><Icon name="printer" :size="14" /> In {{ tab === 'card' ? 'PF-07' : 'PF-17' }}</button>
-        <button v-if="['card', 'movement'].includes(tab)" class="sc-btn-secondary text-sm" @click="excel"><Icon name="download" :size="14" /> Excel</button>
+        <button v-if="['card', 'movement'].includes(tab)" class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="printIt"><Icon name="printer" :size="14" /> In {{ tab === 'card' ? 'PF-07' : 'PF-17' }}</button>
+        <button class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="excel"><Icon name="download" :size="14" /> Excel</button>
       </template>
     </PageHeader>
     <div class="flex gap-2 mb-3 flex-wrap" role="tablist">
@@ -148,7 +152,8 @@ const totals = computed(() => {
     <div v-else class="sc-card overflow-x-auto">
       <table class="sc-table w-full text-sm">
         <thead><tr><th>Vật tư</th><th>Lô</th><th>Hạn dùng</th><th class="text-right">Còn (ngày)</th><th>Trạng thái</th><th>Kho</th><th class="text-right">Tồn</th><th class="text-right">Giá trị</th></tr></thead>
-        <tbody><tr v-for="(r, i) in data || []" :key="i">
+        <tbody><tr v-if="Array.isArray(data) && !data.length"><td colspan="8" class="text-center text-sc-text-muted py-6">Không có lô nào còn hạn ≤ {{ f.days }} ngày{{ f.warehouse ? ' ở kho đã chọn' : '' }} — tăng số ngày ở bộ lọc để xem thêm.</td></tr>
+          <tr v-for="(r, i) in data || []" :key="i">
           <td>{{ r.item_name }}</td><td class="font-mono text-xs">{{ r.batch }}</td><td>{{ fmtDate(r.expiry_date) }}</td>
           <td class="text-right" :class="r.days_left < 0 ? 'text-sc-critical font-semibold' : r.days_left < 90 ? 'text-amber-600' : ''">{{ r.days_left }}</td>
           <td>{{ r.sc_batch_status }}</td><td>{{ r.warehouse }}</td><td class="text-right">{{ fmtNumber(r.qty) }}</td><td class="text-right">{{ fmtVND(r.value) }}</td></tr></tbody>

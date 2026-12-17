@@ -8,11 +8,15 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAccessStore } from '../../stores/access'
 const route = useRoute()
-const tabs = [
-  { to: '/m/receiving', label: 'Hàng NCC' },
+const access = useAccessStore()
+// UX-V34-06: vai không đọc được phiếu nhập (khoa) không thấy tab Hàng NCC
+const tabs = computed(() => [
+  access.canDoctype('SC Purchase Receipt') && { to: '/m/receiving', label: 'Hàng NCC' },
   { to: '/m/transfer-in', label: 'Chuyển đến' },
   { to: '/m/temperature', label: 'Nhiệt độ' },
-]
+].filter(Boolean))
 </script>

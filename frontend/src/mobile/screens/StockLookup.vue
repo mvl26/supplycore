@@ -213,7 +213,9 @@ const availQty = computed(() =>
 
 function fmtQty(v) {
   if (v == null) return '0'
-  return Number(v).toLocaleString('vi-VN')
+  let n = Math.round(Number(v) * 1e6) / 1e6
+  if (Math.abs(n) < 1e-9) n = 0  // UX-V34-16: không hiện "-0"
+  return n.toLocaleString('vi-VN')
 }
 
 function fmtDate(d) {

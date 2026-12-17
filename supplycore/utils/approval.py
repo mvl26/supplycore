@@ -62,7 +62,10 @@ REGISTRY = {
     "SC Supplier Quotation": {"label": "Báo giá", "amount": "grand_total", "items": ("items", "item"),
                               "auto_submit": True, "party": "supplier"},  # F17
     "SC Disposal Request": {"label": "Đề nghị hủy", "amount": "total_amount", "items": ("items", "item"),
-                            "warehouse": "warehouse", "party": "reason_type"},  # F24: duyệt xong còn bước hội đồng hủy
+                            "warehouse": "warehouse", "party": "reason_type",  # F24: duyệt xong còn bước hội đồng hủy
+                            # UX-V34-01: sau khi duyệt vẫn nhập được hồ sơ thực hiện hủy (không làm mất lượt duyệt)
+                            "post_approval_fields": ("council", "disposal_date", "disposal_location", "waste_manifest_no",
+                                                     "council_minutes", "onsite_permit", "disposal_vendor")},
     "SC Consumption Norm": {"label": "Định mức tiêu hao", "auto_submit": True, "party": "service_name"},  # F30
     "SC Supplier Scorecard": {"label": "Phiếu đánh giá NCC", "amount": "total_score", "auto_submit": True,
                               "party": "supplier"},  # F13: Trưởng phòng VT duyệt
@@ -559,6 +562,8 @@ def on_validate(doc, method=None):
         return
     if doc.docstatus != 0 or doc.get("approval_status") not in (PENDING, APPROVED):
         return
+    if doc.get("approval_status") == APPROVED and _only_post_approval_fields(doc):
+        return  # UX-V34-01
     _guard_reviewer_edit(doc)
     before = doc.get_doc_before_save()
     # UX-V15-02: đã trình duyệt thì khóa nội dung khi sửa qua form — kể cả người lập. Muốn sửa: "Rút lại để sửa"
@@ -586,6 +591,19 @@ def on_validate(doc, method=None):
 _APPROVAL_FIELDS = {"approval_status", "current_step", "approval_rule", "approval_steps", "step_started_at", "approval_log",
                     "approval_stage", "manager_approved_by", "manager_approved_at", "manager_comment", "executive_approved_by",
                     "executive_approved_at", "executive_comment", "rejection_reason", "modified", "modified_by"}
+
+
+def _only_post_approval_fields(doc) -> bool:
+    """UX-V34-01: chứng từ đã duyệt chỉ đổi các trường bước thực hiện (cfg post_approval_fields) → không khóa, không trình lại."""
+    allowed = set(cfg(doc.doctype).get("post_approval_fields") or ())
+    before = doc.get_doc_before_save()
+    if not allowed or not before:
+        return False
+    from frappe.core.doctype.version.version import get_diff
+    diff = get_diff(before, doc, for_child=False) or {}
+    if diff.get("added") or diff.get("removed") or diff.get("row_changed"):
+        return False
+    return all(f in allowed or f in _APPROVAL_FIELDS for f, _o, _n in diff.get("changed") or [])
 
 
 def _content_changed(before, doc) -> bool:
