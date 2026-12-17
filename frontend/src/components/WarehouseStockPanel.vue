@@ -205,9 +205,9 @@ const isBelowSafety = (r) => r.safety_stock > 0 && r.qty < r.safety_stock
                 <span v-if="r.qc_status" :class="['sc-badge',
                   r.qc_status === 'Accepted' ? 'sc-badge-success' :
                   r.qc_status === 'Rejected' ? 'sc-badge-critical' : 'sc-badge-warning']">
-                  {{ r.qc_status === 'Accepted' ? 'Đạt' : r.qc_status === 'Rejected' ? 'Không đạt' : r.qc_status }}
+                  {{ r.qc_status === 'Accepted' ? 'Đạt' : r.qc_status === 'Rejected' ? 'Không đạt' : r.qc_status === 'Pending' ? 'Chờ KCS' : r.qc_status }}
                 </span>
-                <span v-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khoá</span>
+                <span v-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khóa</span>
               </td>
               <td class="text-xs">{{ r.received_date ? fmtDate(r.received_date) : '—' }}</td>
               <td class="text-xs">{{ r.expiry_date ? fmtDate(r.expiry_date) : '—' }}</td>

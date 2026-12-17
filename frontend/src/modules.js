@@ -8,7 +8,7 @@ export const MODULES = [
   { id: 'm3',  code: 'M3',  name: 'Tiếp nhận',            icon: 'truck',            route: '/m3',  group: 'Vận hành' },
   { id: 'm4',  code: 'M4',  name: 'Quản lý kho',          icon: 'warehouse',        route: '/m4',  group: 'Vận hành' },
   { id: 'm5',  code: 'M5',  name: 'Quản lý lô vật tư',    icon: 'layers',           route: '/m5',  group: 'Vận hành' },
-  { id: 'm6',  code: 'M6',  name: 'Chuyển kho',           icon: 'arrow-left-right', route: '/m6',  group: 'Vận hành' },
+  { id: 'm6',  code: 'M6',  name: 'Xuất nhập chuyển kho', icon: 'arrow-left-right', route: '/m6',  group: 'Vận hành' },
   { id: 'm7',  code: 'M7',  name: 'Cấp phát',             icon: 'syringe',          route: '/m7',  group: 'Vận hành' },
   { id: 'm8',  code: 'M8',  name: 'Kế toán',              icon: 'wallet',           route: '/m8',  group: 'Tài chính' },
   { id: 'm9',  code: 'M9',  name: 'Kiểm kê',              icon: 'clipboard-check',  route: '/m9',  group: 'Chất lượng' },

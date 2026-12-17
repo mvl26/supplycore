@@ -1,4 +1,5 @@
 <script setup>
+import { doctypeLabel } from '../i18n'
 import { computed, ref, onMounted } from 'vue'
 import { roleLabel } from '../i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,7 +13,11 @@ const auth = useAuthStore()
 const access = useAccessStore()
 
 const reason = computed(() => route.query.r || 'Bạn không có phận sự để truy cập khu vực này')
-const target = computed(() => route.query.from || '')
+// UX-V40-08: hiện tên chứng từ tiếng Việt thay cho tên DocType trong đường dẫn
+const target = computed(() => {
+  const t = decodeURIComponent(String(route.query.from || ''))
+  return t.replace(/\/(list|doc)\/(SC [A-Za-z ]+|Framework Contract)/, (_m, k, dt) => `/${k === 'list' ? 'danh sách' : 'chứng từ'} ${doctypeLabel(dt)}`)
+})
 // UX-V30-01: chưa tải được quyền (máy chủ chậm) → không phải thiếu quyền: tự thử lại rồi quay về trang cần mở
 const loading = computed(() => route.query.loading === '1')
 const busy = ref(false)

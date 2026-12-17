@@ -335,7 +335,7 @@ onMounted(() => {
           @imported="load" />
         <ListImportExport v-else :doctype="doctype" :list-columns="columns"
           :filters="buildFilters()" :order-by="buildOrderBy()"
-          :can-import="canCreate"
+          :can-import="canCreate && (!access.doctypes?.[doctype] || !!access.doctypes[doctype].import)"
           @imported="load" />
         <button v-if="canCreate"
           @click="newDoc" class="sc-btn-primary text-sm"><Icon name="plus" :size="14" /> Tạo mới</button>

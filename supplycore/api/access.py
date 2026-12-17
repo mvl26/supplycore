@@ -177,6 +177,7 @@ def menu() -> dict:
                 "delete": 1 if frappe.has_permission(dt, "delete", user=user) else 0,
                 # UX-V33-09: quyền xóa chỉ áp cho chứng từ do mình lập (DocPerm if_owner)
                 "delete_own": 1 if _if_owner_perm(meta, "delete", user) else 0,
+                "import": 1 if frappe.has_permission(dt, "import", user=user) else 0,  # UX-V40-08
                 "is_submittable": int(meta.is_submittable or 0),
             }
         except Exception:

@@ -1887,6 +1887,10 @@ export const FORM_SCHEMAS = {
       { title: 'Kho', fields: [
         { name: 'from_warehouse', label: 'Kho nguồn', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
         { name: 'to_warehouse', label: 'Kho đích', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 }, required: true },
+        // UX-V40-04: cách chuyển — để trống thì hệ thống tự chọn (khác kho chính → hai bước qua kho Đang chuyển)
+        { name: 'sc_transfer_mode', label: 'Cách chuyển', type: 'Select', options: ['', 'Một bước', 'Hai bước'],
+          hint: 'Để trống: hệ thống tự chọn (khác kho chính → Hai bước, bên nhận xác nhận)' },
+        { name: 'sc_in_transit_wh', label: 'Kho đang chuyển', type: 'Link', linkTo: 'SC Warehouse', readonly: true },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
@@ -2390,6 +2394,19 @@ export const FORM_SCHEMAS = {
 // Field tối thiểu = field bắt buộc của doctype (để insert thành công).
 // ============================================================
 export const QUICK_CREATE = {
+  // UX-V40-03: tạo lô ngay trên phiếu (không rời trang), điền sẵn mã lô đã gõ và vật tư của dòng
+  'SC Batch': {
+    title: 'Tạo nhanh lô',
+    prefillField: 'batch_id',
+    rowPrefill: { item: 'item' },
+    fields: [
+      { name: 'batch_id', label: 'Mã lô', type: 'Data', required: true },
+      { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', required: true },
+      { name: 'expiry_date', label: 'Hạn dùng', type: 'Date', required: true },
+      { name: 'manufacturing_date', label: 'Ngày sản xuất', type: 'Date' },
+      { name: 'supplier_batch_no', label: 'Số lô NCC', type: 'Data' },
+    ],
+  },
   'SC Supplier': {
     title: 'Tạo nhanh Nhà cung cấp',
     prefillField: 'supplier_name',

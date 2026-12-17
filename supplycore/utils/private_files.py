@@ -39,12 +39,27 @@ def make_private(url, doc=None, fieldname=None):
     # bản công khai không còn dùng ở đâu (chưa gắn chứng từ nào) → xóa để không mở được khi chưa đăng nhập.
     # Xóa sau khi commit: xóa File xóa luôn tệp trên đĩa, không hoàn tác được nếu giao dịch bị rollback.
     if not frappe.db.get_value("File", pub.name, "attached_to_name"):
-        def _drop(name=pub.name):
+        def _drop(name=pub.name, public_url=url):
             if frappe.db.exists("File", name) and not frappe.db.get_value("File", name, "attached_to_name"):
                 frappe.delete_doc("File", name, ignore_permissions=True, force=True)
                 frappe.db.commit()
+            _remove_public_disk_file(public_url)
         frappe.db.after_commit.add(_drop)
     return new_url
+
+
+def _remove_public_disk_file(url):
+    """UX-V40-01: Frappe giữ tệp trên đĩa khi còn File khác cùng nội dung — tệp công khai không còn bản ghi nào trỏ tới
+    thì xóa hẳn khỏi /public/files để không mở được khi chưa đăng nhập."""
+    import os
+    if not url or not url.startswith("/files/") or frappe.db.exists("File", {"file_url": url}):
+        return
+    path = frappe.get_site_path("public", "files", os.path.basename(url))
+    try:
+        if os.path.isfile(path):
+            os.remove(path)
+    except OSError:
+        frappe.log_error(frappe.get_traceback(), "private_files remove public")
 
 
 def privatize(doc, method=None):

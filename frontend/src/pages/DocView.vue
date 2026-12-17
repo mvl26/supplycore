@@ -187,6 +187,10 @@ async function onCreateNewLink(payload) {
   if (qc) {
     const prefill = {}
     if (searchText && qc.prefillField) prefill[qc.prefillField] = searchText
+    if (qc.rowPrefill && payload?.childField != null) {  // UX-V40-03: lấy giá trị từ dòng đang nhập (vd vật tư của lô)
+      const row = (doc.value?.[payload.childField] || [])[payload.rowIdx] || {}
+      for (const [k, src] of Object.entries(qc.rowPrefill)) if (row[src]) prefill[k] = row[src]
+    }
     quickCreate.value = {
       doctype: field.linkTo,
       prefill,
@@ -386,6 +390,12 @@ const statusBadge = computed(() => {
   // UX-V39-05: đề nghị hủy — tránh trùng chữ "Đã hủy" giữa tiêu hủy hàng và hủy chứng từ
   if (doctype.value === 'SC Disposal Request' && ds === 1)
     return { text: doc.value.status === 'Đã hủy' ? 'Đã tiêu hủy' : (doc.value.status || 'Đã ghi sổ'), cls: 'sc-badge-success' }
+  // UX-V40-04: yêu cầu chuyển kho — hiện đúng bước (Đã duyệt / Đang chuyển / Đã nhận / Nhận có chênh lệch)
+  if (doctype.value === 'SC Transfer Request' && ds === 1) {
+    const rs = doc.value.sc_receive_status
+    if (rs && rs !== 'Chờ nhận') return { text: rs, cls: rs === 'Đã nhận đủ' ? 'sc-badge-success' : 'sc-badge-warning' }
+    return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-info' }
+  }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: doctype.value === 'SC Disposal Request' ? 'Hủy chứng từ' : 'Đã hủy', cls: 'sc-badge-critical' }
   // UX-V34-15: đợt kiểm kê đang chạy — hiện giai đoạn (Đang đếm, Đếm lại, Chờ ký biên bản…) thay cho "Nháp"
@@ -642,6 +652,13 @@ async function doSubmit() {
 }
 
 const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign', 'SC Batch Status Change']  // UX-V37-03, V39-07: không hủy theo thiết kế
+// UX-V40-07: chứng từ đã ghi sổ bị chặn hủy theo thiết kế (vd kho nhận đã xác nhận) → ẩn nút Hủy, hiện lý do ở tooltip
+const cancelBlockedMsg = ref(null)
+watch(() => [doc.value?.name, doc.value?.docstatus, doc.value?.modified], async () => {
+  cancelBlockedMsg.value = null
+  if (doc.value?.docstatus !== 1 || !doc.value?.name || NO_CANCEL.includes(doctype.value)) return
+  try { cancelBlockedMsg.value = await call('supplycore.api.frontend.cancel_block', { doctype: doctype.value, name: doc.value.name }) } catch (e) {}
+}, { immediate: true })
 // UX-Q07: chứng từ ghi sổ qua luồng riêng (dự trù khoa: qua bảng tổng hợp hoặc Duyệt dự trù bổ sung) — không có nút Ghi sổ
 const NO_MANUAL_SUBMIT = ['SC Department Forecast', 'SC Item Request']  // UX-V12-04: đề nghị mã đóng qua các bước (hội đồng / dùng mã hiện có)
 async function doCancel() {
@@ -879,7 +896,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="doc.docstatus === 2 && isSubmittable(doctype) && can('create')" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
             <Icon name="copy" :size="14" /> Tạo bản sửa đổi
           </button>
-          <button v-if="doc.docstatus === 1 && can('cancel') && isSubmittable(doctype) && !NO_CANCEL.includes(doctype)" @click="doCancel"
+          <span v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" class="text-xs text-sc-text-muted max-w-xs" :title="cancelBlockedMsg"><Icon name="lock" :size="12" /> Không hủy được</span>
+          <button v-if="doc.docstatus === 1 && can('cancel') && isSubmittable(doctype) && !NO_CANCEL.includes(doctype) && !cancelBlockedMsg" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy
           </button>

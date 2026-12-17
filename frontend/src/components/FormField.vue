@@ -177,7 +177,9 @@ function getCsrf() {
 async function uploadOne(file) {
   const fd = new FormData()
   fd.append('file', file)
-  fd.append('is_private', '0')
+  // UX-V40-01: tải thẳng vào thư mục riêng tư — không bao giờ có bản công khai (kể cả khi lưu lỗi / bỏ ngang).
+  // Khi lưu, Frappe gắn tệp vào chứng từ nên người đọc được chứng từ mở được tệp. field.publicFile: ảnh cần công khai.
+  fd.append('is_private', props.field?.publicFile ? '0' : '1')
   fd.append('folder', 'Home/Attachments')
   const r = await fetch('/api/method/upload_file', {
     method: 'POST',

@@ -249,3 +249,21 @@ class TestUxV39(FrappeTestCase):
     def test_v39_03_disposal_attach_private(self):
         from supplycore.hooks import doc_events
         self.assertIn("supplycore.utils.private_files.privatize", doc_events["SC Disposal Request"]["validate"])
+
+
+class TestUxV40(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v40_07_cancel_block_for_received_transfer(self):
+        from supplycore.api.frontend import cancel_block
+        tr = frappe.db.sql("""SELECT tr.name FROM `tabSC Transfer Request` tr JOIN `tabSC Transfer Receipt` r
+            ON r.name = tr.sc_transfer_receipt AND r.docstatus = 1 WHERE tr.docstatus = 1 LIMIT 1""")
+        if not tr:
+            self.skipTest("Không có yêu cầu chuyển đã nhận")
+        self.assertTrue(cancel_block("SC Transfer Request", tr[0][0]))
+
+    def test_v40_08_access_exposes_import(self):
+        from supplycore.api.access import menu
+        self.assertIn("import", menu()["doctypes"]["SC Stock Entry"])

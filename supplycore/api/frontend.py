@@ -259,7 +259,26 @@ def _roles_with(doctype, ptype):
     return ", ".join(role_label(r) for r in roles) or _("Quản trị hệ thống")
 
 
+def _tr_received(tr):
+    rc = frappe.db.get_value("SC Transfer Request", tr, "sc_transfer_receipt") if tr else None
+    return rc if rc and frappe.db.get_value("SC Transfer Receipt", rc, "docstatus") == 1 else None
+
+
+@frappe.whitelist()
+def cancel_block(doctype, name):
+    """UX-V40-07: chứng từ bị chặn hủy theo thiết kế → giao diện ẩn nút Hủy và hiện lý do."""
+    frappe.has_permission(doctype, "read", doc=name, throw=True)
+    return _cancel_block(doctype, frappe.get_doc(doctype, name))
+
+
 def _cancel_block(doctype, doc):
+    # UX-V40-07: kho nhận đã xác nhận nhận hàng → cả phiếu xuất chuyển và yêu cầu chuyển đều không hủy
+    if doctype == "SC Stock Entry" and _tr_received(doc.get("transfer_request")):
+        return _("Kho nhận đã xác nhận nhận hàng ({0}) — không hủy; chênh lệch xử lý bằng phiếu điều chỉnh hoặc phiếu chuyển trả.").format(
+            _tr_received(doc.transfer_request))
+    if doctype == "SC Transfer Request" and _tr_received(doc.name):
+        return _("Kho nhận đã xác nhận nhận hàng ({0}) — yêu cầu chuyển kho đã hoàn tất, không hủy; muốn trả lại hàng thì lập yêu cầu chuyển ngược.").format(
+            _tr_received(doc.name))
     if doctype == "SC Stock Entry":
         for dt, label in (("SC Transfer Receipt", _("phiếu xác nhận nhận hàng")),
                           ("SC Receiving Inspection Record", _("biên bản kiểm nhập"))):

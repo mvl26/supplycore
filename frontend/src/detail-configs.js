@@ -445,6 +445,11 @@ export const DETAIL_CONFIGS = {
         { label: 'Loại', value: (d) => d.transfer_type ? statusLabel(d.transfer_type) : '—' },
         { label: 'Kho nguồn', value: (d) => d.from_warehouse },
         { label: 'Kho đích', value: (d) => d.to_warehouse },
+        // UX-V40-04: cách chuyển và kho trung gian
+        { label: 'Cách chuyển', value: (d) => d.sc_transfer_mode || 'Một bước' },
+        { label: 'Kho đang chuyển', value: (d) => d.sc_transfer_mode === 'Hai bước' ? (d.sc_in_transit_wh || '—') : '—' },
+        { label: 'Nhận hàng', value: (d) => d.sc_receive_status || '—',
+          link: (d) => d.sc_transfer_receipt ? `/doc/SC Transfer Receipt/${d.sc_transfer_receipt}` : null },
         { label: 'Khoa', value: (d) => d.requested_for_department },
         { label: 'Phiếu kho', value: (d) => d.stock_entry,
           link: (d) => d.stock_entry ? `/doc/SC Stock Entry/${d.stock_entry}` : null },
@@ -756,7 +761,7 @@ export const DETAIL_CONFIGS = {
     meta: [
       { icon: 'calendar', text: (d) => d.count_date ? `Đếm ${fmtDate(d.count_date)}` : null },
       { icon: 'user', text: (d) => d.counted_by ? `Thủ kho ${d.counted_by}` : null },
-      { icon: 'tag', text: (d) => d.count_scope ? `Phạm vi ${d.count_scope}` : null },
+      { icon: 'tag', text: (d) => d.count_scope ? `Phạm vi ${({ 'All Items': 'toàn bộ vật tư', 'By Item Group': 'theo nhóm vật tư', 'By Zone': 'theo khu' })[d.count_scope] || d.count_scope}` : null },
       { icon: 'package', text: (d) => d.item_group ? `Nhóm ${d.item_group}` : null },
     ],
     status: (d) => {
@@ -808,7 +813,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Lô', accessor: 'batch', mono: true },
         { label: 'Vị trí', accessor: 'bin_location', mono: true },
         { label: 'Hệ thống', accessor: 'system_qty', align: 'right', fmt: 'number' },
-        { label: 'Thực', accessor: 'actual_qty', align: 'right', fmt: 'number' },
+        { label: 'Thực (chốt)', accessor: (r) => Number(r.final_qty) || (r.counted_by_2 ? Number(r.recount_actual_qty) : Number(r.actual_qty || 0)), align: 'right', fmt: 'number' },  // UX-V40-02
         { label: 'Δ', accessor: 'difference', align: 'right', fmt: 'number', anchor: 'navy' },
         { label: '%', accessor: 'variance_pct', align: 'right', fmt: 'pct' },
       ],
