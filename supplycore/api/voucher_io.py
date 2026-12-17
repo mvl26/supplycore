@@ -131,6 +131,26 @@ CONFIGS: dict[str, dict] = {
         "link_item": {"item": "SC Item", "uom": "SC UOM", "batch": "SC Batch"},
         "editable_stage_field": None, "editable_stages": None,
     },
+    # UX-V41-04: phiếu kho (nhập / xuất / chuyển) — nhập dòng chi tiết từ Excel
+    "SC Stock Entry": {
+        "label": "Phiếu kho",
+        "sheet_parent": "Phiếu",
+        "header_cols": [
+            ("Mã phiếu", "name"), ("Ngày", "posting_date"), ("Loại", "entry_type"),
+            ("Kho xuất", "from_warehouse"), ("Kho nhận", "to_warehouse"), ("Ghi chú", "remarks"),
+        ],
+        "header_writable": {"posting_date", "entry_type", "from_warehouse", "to_warehouse", "remarks"},
+        "child_field": "items", "child_doctype": "SC Stock Entry Item", "item_key": "item",
+        "item_cols": [
+            ("Mã phiếu", "parent"), ("STT", "idx"), ("Mã VT", "item"), ("Tên VT", "item_name"),
+            ("UOM", "uom"), ("SL", "qty"), ("Đơn giá (nhập kho)", "valuation_rate"), ("Lô", "batch"),
+        ],
+        "item_writable": {"item", "uom", "qty", "valuation_rate", "batch"},
+        "required_create": ["posting_date", "entry_type"],
+        "link_header": {"from_warehouse": "SC Warehouse", "to_warehouse": "SC Warehouse"},
+        "link_item": {"item": "SC Item", "uom": "SC UOM", "batch": "SC Batch"},
+        "editable_stage_field": None, "editable_stages": None,
+    },
     "SC Purchase Receipt": {
         "label": "Phiếu nhập (tiếp nhận)",
         "sheet_parent": "Phiếu",
@@ -291,6 +311,7 @@ ITEM_QTY_FIELD = {
     "SC Material Request": "qty",
     "SC Purchase Order": "qty",
     "SC Purchase Receipt": "qty",
+    "SC Stock Entry": "qty",
     "SC Transfer Request": "requested_qty",
     "SC Dispensing Request": "requested_qty",
     "SC Patient Dispensing": "qty",
@@ -373,7 +394,26 @@ def _coerce_num(value: Any) -> float:
         return 0.0
     if isinstance(value, (int, float)):
         return float(value)
-    s = str(value).strip().replace(" ", "").replace(",", "")
+    return parse_vn_number(value)
+
+
+def parse_vn_number(value) -> float:
+    """UX-V41-02: số gõ tay kiểu Việt Nam / quốc tế.
+    "12.500" / "1.234.567" → nghìn (dấu chấm ngăn nghìn); "12,5" → 12,5; "1.234,5" / "1,234.5" → dấu cuối là thập phân;
+    "1,234" / "12,345,678" (nhóm 3 chữ số) → nghìn."""
+    import re
+    s = str(value).strip().replace(" ", "").replace("\u00a0", "").replace("₫", "").replace("đ", "")
+    if not s:
+        return 0.0
+    if "." in s and "," in s:
+        dec = "." if s.rfind(".") > s.rfind(",") else ","
+        thou = "," if dec == "." else "."
+        s = s.replace(thou, "").replace(dec, ".")
+    elif "." in s:
+        if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+            s = s.replace(".", "")
+    elif "," in s:
+        s = s.replace(",", "") if re.fullmatch(r"-?\d{1,3}(,\d{3})+", s) else s.replace(",", ".")
     return flt(s)
 
 

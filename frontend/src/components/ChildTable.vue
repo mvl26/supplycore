@@ -357,8 +357,8 @@ function loadIntoGrid() {
             <Icon name="download" :size="13" /> Tải mẫu
           </button>
           <button @click="openImport" :disabled="ioBusy" type="button"
-            class="sc-btn-secondary text-xs" title="Nhập danh mục từ Excel/CSV">
-            <Icon name="download" :size="13" /> Nhập từ Excel
+            class="sc-btn-secondary text-xs" title="Nhập dòng chi tiết từ Excel/CSV">
+            <Icon name="upload" :size="13" /> Nhập từ Excel
           </button>
           <button @click="exportGrid" :disabled="!rows.length" type="button"
             class="sc-btn-secondary text-xs" title="Xuất danh mục đang có ra CSV">
@@ -445,7 +445,7 @@ function loadIntoGrid() {
     </div>
 
     <!-- CR-02: modal Import danh mục vào lưới (chưa lưu DB) -->
-    <Modal :open="importOpen" :title="`Nhập danh mục: ${schema.label}`" size="lg" @close="importOpen = false">
+    <Modal :open="importOpen" :title="`Nhập dòng chi tiết từ Excel: ${schema.label}`" size="lg" @close="importOpen = false">
       <div class="space-y-4 text-sm">
         <div class="bg-amber-50 border border-amber-200 rounded p-2 text-xs text-amber-800">
           Tải mẫu → điền → chọn file (.xlsx/.csv) → kiểm tra → <b>nạp vào lưới</b>. Dữ liệu chỉ

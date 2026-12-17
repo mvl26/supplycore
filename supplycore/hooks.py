@@ -311,4 +311,12 @@ jinja = {
 }
 
 # UX-V34-07: vai chỉ đọc không chạy nút hành động làm đổi dữ liệu (Frappe chỉ kiểm quyền đọc)
-override_whitelisted_methods = {"run_doc_method": "supplycore.api.doc_method.run_doc_method"}
+override_whitelisted_methods = {"run_doc_method": "supplycore.api.doc_method.run_doc_method",
+                                "upload_file": "supplycore.api.doc_method.upload_file"}  # UX-V41-07
+
+# UX-V41-01: tệp ở ô nhiều tệp / ô đính kèm của bảng con → gắn vào chứng từ cha để người đọc chứng từ mở được
+_star = doc_events.setdefault("*", {})
+_cur = _star.get("on_update")
+_star["on_update"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.private_files.attach_extra"]
+_cur = _star.get("on_update_after_submit")
+_star["on_update_after_submit"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.private_files.attach_extra"]

@@ -19,6 +19,7 @@ import io
 import json
 from typing import Any
 
+import re
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, get_datetime
@@ -68,7 +69,7 @@ def _check_perm(doctype: str, perm: str) -> None:
 def _serialize_df(df) -> dict:
     return {
         "fieldname": df.fieldname,
-        "label": df.label or df.fieldname,
+        "label": _vi_label(df),
         "fieldtype": df.fieldtype,
         "options": df.options,
         "reqd": int(df.reqd or 0),
@@ -140,6 +141,7 @@ def _fieldname_map(doctype: str) -> dict[str, str]:
         m[df.fieldname.lower()] = df.fieldname
         if df.label:
             m[df.label.strip().lower()] = df.fieldname
+        m[_vi_label(df).strip().lower()] = df.fieldname  # UX-V41-06: tiêu đề mẫu mới
     return m
 
 
@@ -252,7 +254,7 @@ def _label_for_fields(doctype: str, fields: list[str]) -> list[str]:
     fieldname (dòng 2) giữ nguyên nên import round-trip không bị ảnh hưởng.
     """
     meta = frappe.get_meta(doctype)
-    label_map = {df.fieldname: (df.label or df.fieldname) for df in meta.fields}
+    label_map = {df.fieldname: _vi_label(df) for df in meta.fields}
     reqd_set = {df.fieldname for df in meta.fields if df.reqd}  # 'name' không tính (autoname)
     label_map.setdefault("name", _("Mã / ID"))
     return [(label_map.get(f, f) + " *") if f in reqd_set else label_map.get(f, f)
@@ -415,7 +417,7 @@ def get_list_columns(doctype: str) -> dict:
             continue
         cols.append({
             "fieldname": df.fieldname,
-            "label": df.label or df.fieldname,
+            "label": _vi_label(df),
             "in_list_view": int(df.in_list_view or 0),
             "fieldtype": df.fieldtype,
         })
@@ -521,6 +523,18 @@ def _parse_payload(content_b64: str, file_type: str,
     return headers, data, (3 if two_row else 2)
 
 
+_LABEL_VI = {"Disabled": "Ngừng sử dụng", "Enabled": "Đang dùng", "Description": "Mô tả", "Image": "Ảnh"}
+
+
+def _vi_label(df) -> str:
+    """UX-V41-06: tiêu đề mẫu nhập tiếng Việt, bỏ mã đặc tả nội bộ (— F22, (F17)…)."""
+    lbl = (df.label or df.fieldname or "").strip()
+    lbl = _LABEL_VI.get(lbl, lbl)
+    lbl = re.sub(r"\s*[—-]\s*F\d+[\w-]*\s*$", "", lbl)
+    lbl = re.sub(r"\s*\(F\d+[\w-]*\)\s*$", "", lbl)
+    return lbl or df.fieldname
+
+
 def _coerce_value(value: Any, df) -> Any:
     if value is None:
         return None
@@ -534,6 +548,9 @@ def _coerce_value(value: Any, df) -> Any:
     if ft in ("Int", "Long Int"):
         return int(float(s)) if not isinstance(s, int) else s
     if ft in ("Float", "Currency", "Percent"):
+        if isinstance(s, str):  # UX-V41-02: "12.500" kiểu Việt Nam = 12500
+            from supplycore.api.voucher_io import parse_vn_number
+            return parse_vn_number(s)
         return flt(s)
     if ft == "Check":
         if isinstance(s, (int, float)):
@@ -651,9 +668,13 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
             action = "create"
 
         if is_dry:
+            # UX-V41-06: mã hiển thị = name, hoặc trường đặt tên (autoname field:…) khi tạo mới; đếm trường có giá trị
+            _an = (frappe.get_meta(doctype).autoname or "")
+            _key = _an[6:] if _an.startswith("field:") else None
             preview_entry = {
                 "line": i, "action": "error" if has_errors else action,
-                "name": name, "fields_count": len([k for k in doc_dict.keys() if k != "doctype"]),
+                "name": name or (doc_dict.get(_key) if _key else None) or doc_dict.get("item_code"),
+                "fields_count": len([k for k, v in doc_dict.items() if k != "doctype" and v not in (None, "", 0)]),
             }
             preview.append(preview_entry)
             if not has_errors:

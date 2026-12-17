@@ -93,7 +93,7 @@ const totalsRow = computed(() => {
   for (const r of items.value.rows) {
     for (const col of items.value.cfg.totals) {
       if (!col) continue
-      const n = Number(r[col]) || 0
+      const n = Number(typeof col === 'function' ? col(r) : r[col]) || 0  // UX-V41-03: tổng theo hàm (vd số chốt)
       sums[col] = (sums[col] || 0) + n
     }
   }

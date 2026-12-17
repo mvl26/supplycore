@@ -267,3 +267,21 @@ class TestUxV40(FrappeTestCase):
     def test_v40_08_access_exposes_import(self):
         from supplycore.api.access import menu
         self.assertIn("import", menu()["doctypes"]["SC Stock Entry"])
+
+
+class TestUxV41(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v41_02_vn_number(self):
+        from supplycore.api.voucher_io import parse_vn_number as p
+        self.assertEqual([p("12.500"), p("12,5"), p("1.234,5"), p("1,234")], [12500, 12.5, 1234.5, 1234])
+
+    def test_v41_01_multi_attach_linked_to_doc(self):
+        from supplycore.utils.private_files import attach_extra
+        f = frappe.get_doc({"doctype": "File", "file_name": "v41_test.txt", "is_private": 1, "content": b"x"}).insert(ignore_permissions=True)
+        pr = frappe.get_last_doc("SC Purchase Receipt")
+        pr.attachments = '[{"url": "%s", "name": "v41_test.txt"}]' % f.file_url
+        attach_extra(pr)
+        self.assertEqual(frappe.db.get_value("File", f.name, "attached_to_name"), pr.name)

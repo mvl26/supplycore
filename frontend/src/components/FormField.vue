@@ -348,7 +348,7 @@ function removeAttachAt(idx) {
           <Icon :name="uploading ? 'clock' : 'paperclip'" :size="14" />
           {{ uploading ? 'Đang tải...' : 'Chọn tệp' }}
           <input type="file" class="hidden"
-            :accept="field.accept || '.pdf,.doc,.docx,.png,.jpg,.jpeg'"
+            :accept="field.accept || (field.type === 'Attach Image' ? 'image/*' : '.pdf,.doc,.docx,.png,.jpg,.jpeg')"
             :disabled="uploading" @change="handleAttach" />
         </label>
         <span v-else class="text-sm text-sc-text-muted italic">— chưa đính kèm —</span>

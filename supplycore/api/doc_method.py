@@ -23,3 +23,16 @@ def run_doc_method(method, docs=None, dt=None, dn=None, arg=None, args=None):
         frappe.throw(_("Tài khoản chỉ có quyền xem — không thực hiện được thao tác này."), frappe.PermissionError,
                      title=_("Chỉ xem"))
     return _run(method, docs=docs, dt=dt, dn=dn, arg=arg, args=args)
+
+
+@frappe.whitelist(allow_guest=True)
+def upload_file():
+    """UX-V41-07: PDF hỏng làm Frappe ném PdfReadError (HTTP 500, ghi Error Log) — đổi thành lỗi kiểm tra (417)."""
+    from frappe.handler import upload_file as _upload
+    try:
+        return _upload()
+    except Exception as e:
+        if type(e).__name__ in ("PdfReadError", "PdfStreamError", "EmptyFileError"):
+            frappe.throw(_("Tệp PDF bị hỏng hoặc không đọc được — xuất lại tệp PDF (hoặc chụp lại) rồi tải lên. (Mã: SC-E121)"),
+                         title=_("Tệp không hợp lệ"))
+        raise

@@ -817,7 +817,8 @@ export const DETAIL_CONFIGS = {
         { label: 'Δ', accessor: 'difference', align: 'right', fmt: 'number', anchor: 'navy' },
         { label: '%', accessor: 'variance_pct', align: 'right', fmt: 'pct' },
       ],
-      totals: [null, null, null, null, null, 'system_qty', 'actual_qty', 'difference', null],
+      totals: [null, null, null, null, null, 'system_qty',
+        (r) => Number(r.final_qty) || (r.counted_by_2 ? Number(r.recount_actual_qty) : Number(r.actual_qty || 0)), 'difference', null],
     },
   },
 }

@@ -74,3 +74,36 @@ def privatize(doc, method=None):
                 v = row.get(df.fieldname)
                 if v and v.startswith("/files/"):
                     row.set(df.fieldname, make_private(v, doc))
+
+
+_URL_RE = None
+
+
+def attach_extra(doc, method=None):
+    """UX-V41-01: tệp ở ô nhiều tệp (Long Text JSON / AttachMultiple) và ô Attach / Attach Image của bảng con không được
+    Frappe tự gắn vào chứng từ → người đọc được chứng từ vẫn bị 403. Sau khi lưu, gắn các tệp riêng tư chưa gắn vào chứng từ cha."""
+    import json
+    import re
+    global _URL_RE
+    if not (doc.doctype or "").startswith("SC ") and doc.doctype not in ("Framework Contract",):
+        return
+    _URL_RE = _URL_RE or re.compile(r'(/private/files/[^"\'\s,\]\}]+)')
+    urls = set()
+    for df in doc.meta.fields:
+        v = doc.get(df.fieldname)
+        if df.fieldtype in ("Long Text", "Small Text", "Text", "Code", "JSON") and isinstance(v, str) and "/private/files/" in v:
+            urls |= set(_URL_RE.findall(v))
+    for tf in doc.meta.get_table_fields():
+        cmeta = frappe.get_meta(tf.options)
+        afs = [f.fieldname for f in cmeta.fields if f.fieldtype in ("Attach", "Attach Image")]
+        for row in doc.get(tf.fieldname) or []:
+            for fn in afs:
+                v = row.get(fn)
+                if v and v.startswith("/private/files/"):
+                    urls.add(v)
+    if not urls:
+        return
+    for name in frappe.get_all("File", filters={"file_url": ["in", list(urls)], "is_private": 1,
+                                                "attached_to_name": ["is", "not set"]}, pluck="name"):
+        frappe.db.set_value("File", name, {"attached_to_doctype": doc.doctype, "attached_to_name": doc.name},
+                            update_modified=False)
