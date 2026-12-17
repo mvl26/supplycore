@@ -338,10 +338,16 @@ def _self_ok(doc):
 # ---------------------------------------------------------------------------
 def _log(doc, action, comment=None, step=None, user=None, on_behalf_of=None, persist=True):
     step = step or current_step(doc) or {}
+    comment = (comment or "").strip()
+    from supplycore.api.test_mode import impersonator
+    by = impersonator()
+    if by and not user:  # môi trường thử: Administrator thao tác thay — ghi rõ trong lịch sử duyệt
+        note = _("{0} thao tác thay cho {1}").format(by, _full_name(frappe.session.user))
+        comment = f"{comment} ({note})" if comment else note
     row = doc.append("approval_log", {
         "step_no": cint(step.get("step_no")) or None, "role": step.get("role"), "action": action,
         "user": user or frappe.session.user, "on_behalf_of": on_behalf_of, "at": now(),
-        "comment": (comment or "").strip() or None,
+        "comment": comment or None,
     })
     if persist:
         row.db_insert()

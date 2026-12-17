@@ -344,3 +344,32 @@ class TestUxV28(FrappeTestCase):
     def test_v28_02_council_pending_rows(self):
         from supplycore.api.approval import _council_rows
         self.assertIsInstance(_council_rows("test.quanly2@sc.local"), list)
+
+
+class TestTestModeImpersonation(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_disabled_without_site_flag(self):
+        from supplycore.api import test_mode
+
+        old = frappe.local.conf.get("sc_test_impersonation")
+        frappe.local.conf["sc_test_impersonation"] = 0
+        try:
+            self.assertFalse(test_mode.status()["enabled"])
+            self.assertRaises(frappe.PermissionError, test_mode.start, "test.manager@sc.local")
+        finally:
+            frappe.local.conf["sc_test_impersonation"] = old
+
+    def test_only_administrator_starts(self):
+        from supplycore.api import test_mode
+
+        old = frappe.local.conf.get("sc_test_impersonation")
+        frappe.local.conf["sc_test_impersonation"] = 1
+        try:
+            frappe.set_user("test.manager@sc.local")
+            self.assertRaises(frappe.PermissionError, test_mode.start, "test.ward@sc.local")
+            self.assertRaises(frappe.ValidationError, test_mode.stop)
+        finally:
+            frappe.local.conf["sc_test_impersonation"] = old

@@ -12,6 +12,7 @@ import { call, count } from '../api'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import OfflineBanner from './OfflineBanner.vue'
+import ImpersonateBar from './ImpersonateBar.vue'
 import { APP_VERSION, BUILD_DATE, RELEASE_NOTES } from '../version'
 
 const route = useRoute()
@@ -114,6 +115,7 @@ watch(() => route.fullPath, () => { sidebarOpen.value = false })
     <OfflineBanner />
 
     <!-- ============ Thanh trên ============ -->
+    <ImpersonateBar />
     <header class="sc-topbar">
       <button class="sc-tb-btn sc-menu-btn" aria-label="Mở menu" @click="sidebarOpen = !sidebarOpen">
         <Icon name="menu" :size="20" />

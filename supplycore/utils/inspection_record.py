@@ -350,6 +350,9 @@ def confirm(name, opinion=None, dissent=0):
     doc.flags.sc_council_action = True
     row.confirmed, row.confirmed_on = 1, now()
     row.opinion = (opinion or "").strip() or None
+    from supplycore.api.test_mode import impersonator
+    if impersonator():  # môi trường thử: ghi rõ xác nhận do Administrator thao tác thay
+        doc.add_comment("Comment", _("{0} thao tác thay cho {1}: xác nhận biên bản").format(impersonator(), frappe.session.user))
     row.dissent = 1 if str(dissent).strip().lower() in ("1", "true", "bảo lưu ý kiến") else 0
     if row.dissent and not row.opinion:
         frappe.throw(_("Ghi nội dung ý kiến bảo lưu"))
