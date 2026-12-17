@@ -315,6 +315,8 @@ const missingLabel = {
           @click="goToDoc('SC Warehouse', w.warehouse)">
           <div class="text-xs text-sc-text-muted">{{ w.warehouse }}</div>
           <div class="font-mono font-semibold text-right">{{ fmtNumber(w.qty) }}</div>
+          <div v-for="b in w.bins || []" :key="b.bin" class="text-xs text-sc-text-muted flex justify-between">
+            <span><Icon name="map-pin" :size="11" /> {{ b.bin_code || b.bin }}</span><span class="font-mono">{{ fmtNumber(b.qty) }}</span></div>
         </div>
       </div>
     </div>

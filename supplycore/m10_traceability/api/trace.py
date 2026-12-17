@@ -123,6 +123,13 @@ def get_batch_trace(batch_no: str) -> dict:
         HAVING qty > 0
     """, batch_no, as_dict=True)
     by_wh = [{"warehouse": r["warehouse"], "qty": flt(r["qty"])} for r in by_wh_raw]
+    # UX-V17-02: vị trí đang cất lô trong từng kho
+    for w in by_wh:
+        w["bins"] = [{"bin": b[0], "bin_code": b[1], "qty": flt(b[2])} for b in frappe.db.sql("""
+            SELECT sle.bin_location, bl.bin_code, SUM(sle.qty_change) q FROM `tabSC Stock Ledger Entry` sle
+            LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
+            WHERE sle.batch = %s AND sle.warehouse = %s AND sle.is_cancelled = 0 AND IFNULL(sle.bin_location, '') != ''
+            GROUP BY sle.bin_location HAVING q > 0""", (batch_no, w["warehouse"]))]
     total_current = sum(r["qty"] for r in by_wh)
     current_stock = {"total_qty": total_current, "by_warehouse": by_wh}
 

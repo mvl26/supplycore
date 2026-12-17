@@ -25,8 +25,12 @@
     <td></td><td class="n">{{ sc_fmt_money(ns.xv) }}</td><td></td><td class="n">{{ sc_fmt_money(ns.cv) }}</td></tr>
   </tbody>
 </table>
+{#- UX-V17-03: dòng đối chiếu như màn hình — tồn cuối theo sổ = đầu + nhập − xuất; phần lệch với cộng cột là chênh lệch định giá #}
+{% set lc = ns.ov + ns.iv - ns.xv %}
+<div class="meta"><i>Theo sổ kho: đầu {{ sc_fmt_money(ns.ov) }} + nhập {{ sc_fmt_money(ns.iv) }} − xuất {{ sc_fmt_money(ns.xv) }} = cuối {{ sc_fmt_money(lc) }} đ.
+  {% if (ns.cv - lc)|abs >= 1 %}Cộng cột Tồn cuối {{ sc_fmt_money(ns.cv) }} đ — khác {{ sc_fmt_money(ns.cv - lc) }} đ là chênh lệch định giá ở các dòng đã hết hàng.{% endif %}</i></div>
 <div class="date">{{ sc_date_line(data.to_date) }}</div>
 <div class="sig"><div><div class="t">Người lập</div><div class="h">(Ký, ghi rõ họ tên)</div></div>
-  <div><div class="t">Thủ kho</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Thủ kho') }}</div></div>
-  <div><div class="t">Kế toán trưởng</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Kế toán trưởng') }}</div></div></div>
+  <div><div class="t">Kế toán trưởng</div><div class="h">(Ký, ghi rõ họ tên)</div><div class="nm">{{ sc_signer('Kế toán trưởng') }}</div></div>
+  <div><div class="t">Thủ trưởng đơn vị</div><div class="h">(Ký, họ tên, đóng dấu)</div><div class="nm">{{ sc_signer('Giám đốc') }}</div></div></div>
 </div>

@@ -423,6 +423,18 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         # F23-BR03: hàng ở kho tạm vẫn trong tồn kế toán nhưng là cột Không khả dụng
         r["available"] = 1 if (r.get("qc_status") == "Accepted" and not r.get("blocked")
                                and r.get("warehouse_role") == "Bình thường") else 0
+    # UX-V17-02: vị trí (kệ) đang cất theo lô-kho
+    if rows:
+        bins = {}
+        for it, wh, bt, code, q in frappe.db.sql("""
+                SELECT sle.item, sle.warehouse, IFNULL(sle.batch, ''), IFNULL(bl.bin_code, sle.bin_location), SUM(sle.qty_change) q
+                FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
+                WHERE sle.is_cancelled = 0 AND IFNULL(sle.bin_location, '') != '' AND sle.item IN %(items)s
+                GROUP BY sle.item, sle.warehouse, sle.batch, sle.bin_location HAVING q > 0""",
+                {"items": tuple({r["item"] for r in rows})}):
+            bins.setdefault((it, wh, bt), []).append(f"{code} ({flt(q):g})")
+        for r in rows:
+            r["bins"] = ", ".join(bins.get((r["item"], r["warehouse"], r.get("batch") or ""), []))
     return rows
 
 
@@ -563,23 +575,28 @@ def fefo_pick_guide(item, warehouse, qty_needed):
 
 
 @frappe.whitelist()
-def pending_putaway(warehouse=None, limit=50):
+def pending_putaway(warehouse=None, limit=50, placed=0):
     """List SLE recent (PR/SE Material Receipt) chưa có bin_location.
     UC: phiếu xếp hàng lên kệ.
+    UX-V17-02: chỉ kho có khai vị trí (kho tạm / đang chuyển không xếp kệ); placed=1 → dòng đã xếp để xem / đổi vị trí.
+    UX-V17-01: mỗi dòng hóa chất kèm blocked_bins {vị trí: lý do tương kỵ}.
     """
+    from frappe.utils import cint
     conds = ["sle.qty_change > 0", "sle.is_cancelled = 0" + warehouse_condition("sle.warehouse"),
-              "(sle.bin_location IS NULL OR sle.bin_location = '')",
-              "sle.voucher_type IN ('SC Purchase Receipt', 'SC Stock Entry')"]
+              "(sle.bin_location IS NOT NULL AND sle.bin_location != '')" if cint(placed)
+              else "(sle.bin_location IS NULL OR sle.bin_location = '')",
+              "sle.voucher_type IN ('SC Purchase Receipt', 'SC Stock Entry')",
+              "EXISTS (SELECT 1 FROM `tabBin Location` bl WHERE bl.warehouse = sle.warehouse AND bl.enabled = 1)"]
     params = {}
     if warehouse:
         conds.append("sle.warehouse = %(wh)s")
         params["wh"] = warehouse
-    return frappe.db.sql(f"""
+    rows = frappe.db.sql(f"""
         SELECT sle.name AS sle_name, sle.posting_date,
                sle.item, i.item_name, sle.warehouse, sle.batch,
                sle.qty_change AS qty,
-               sle.voucher_type, sle.voucher_no,
-               b.expiry_date, b.qc_status
+               sle.voucher_type, sle.voucher_no, sle.bin_location,
+               b.expiry_date, b.qc_status, i.sc_is_chemical
         FROM `tabSC Stock Ledger Entry` sle
         LEFT JOIN `tabSC Item` i ON i.name = sle.item
         LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
@@ -587,6 +604,21 @@ def pending_putaway(warehouse=None, limit=50):
         ORDER BY sle.creation DESC
         LIMIT %(lim)s
     """, {**params, "lim": int(limit)}, as_dict=True)
+    from supplycore.utils.chemical import bin_conflicts
+    bins_of = {}
+    for r in rows:
+        r.blocked_bins = {}
+        if not r.sc_is_chemical:
+            continue
+        if r.warehouse not in bins_of:
+            bins_of[r.warehouse] = frappe.get_all("Bin Location", filters={"warehouse": r.warehouse, "enabled": 1}, pluck="name")
+        for b in bins_of[r.warehouse]:
+            if b == r.bin_location:
+                continue
+            c = bin_conflicts(r.item, b)
+            if c:
+                r.blocked_bins[b] = _("tương kỵ với {0}").format("; ".join(f"{o} ({', '.join(cls)})" for o, cls in c))
+    return rows
 
 
 @frappe.whitelist()
@@ -597,7 +629,7 @@ def assign_bin(assignments):
     import json
     if isinstance(assignments, str):
         assignments = json.loads(assignments)
-    updated = 0
+    updated, touched = 0, set()
     for a in assignments or []:
         if not (a.get("sle_name") and a.get("bin_location")):
             continue
@@ -611,15 +643,26 @@ def assign_bin(assignments):
             frappe.throw(_("Bin {0} không thuộc kho {1}").format(
                 a["bin_location"], sle.warehouse))
         from supplycore.utils.item_master import check_storage  # F08-BR04
-        check_storage([(a["sle_name"], frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "item"),
-                        sle.warehouse, a["bin_location"])])
+        item = frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "item")
+        check_storage([(a["sle_name"], item, sle.warehouse, a["bin_location"])])
+        # UX-V17-01 (F37-AC02): không cất hóa chất vào vị trí đang chứa nhóm tương kỵ
+        from supplycore.utils.chemical import bin_conflicts
+        clash = bin_conflicts(item, a["bin_location"])
+        if clash:
+            frappe.throw(_("{0} không cất được vào {1} — tương kỵ với {2}").format(
+                item, frappe.db.get_value("Bin Location", a["bin_location"], "bin_code") or a["bin_location"],
+                "; ".join(f"{o} ({', '.join(cls)})" for o, cls in clash)), title=_("Hóa chất tương kỵ"))
+        old = frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "bin_location")
         frappe.db.sql("""
             UPDATE `tabSC Stock Ledger Entry`
             SET bin_location = %s
             WHERE name = %s
         """, (a["bin_location"], a["sle_name"]))
+        touched.update(b for b in (old, a["bin_location"]) if b)
         updated += 1
-    frappe.db.commit()
+    # UX-V17-02: cập nhật SL đang chứa / tỷ lệ đầy / trạng thái của vị trí
+    for b in touched:
+        frappe.get_doc("Bin Location", b).recompute_occupancy()
     return {"updated": updated}
 
 

@@ -682,6 +682,10 @@ function displayField(value, key, type = null) {
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
   if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(value) : fmtQty(value)
   if (type === 'Check') return value ? 'Có' : 'Không'
+  // UX-V17-05: giờ không in phần triệu giây (9:32:42.682996 → 09:32:42)
+  if (typeof value === 'string' && (type === 'Time' || /_time$/.test(key)) && /^\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$/.test(value)) {
+    const [h, m, s] = value.split('.')[0].split(':'); return `${h.padStart(2, '0')}:${m}${s ? ':' + s : ''}`
+  }
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(value)) return fmtDateTime(value)
   if (typeof value === 'string' && value.startsWith('[')) {
     try { const a = JSON.parse(value); if (Array.isArray(a)) return a.join(', ') } catch (e) { /* giữ nguyên */ }

@@ -372,9 +372,7 @@ export const ACTIONS = {
     { method: 'reject', label: 'Manager từ chối', icon: 'x', variant: 'danger',
       when: (d) => d.docstatus === 0 && d.status !== 'Rejected',
       args: [{ key: 'reason', label: 'Lý do', type: 'textarea', required: true }] },
-    { method: 'get_reconciliation_minutes_data', label: 'Xem biên bản đối soát',
-      icon: 'file', variant: 'secondary',
-      when: (d) => d.docstatus === 1 },
+    // UX-V17-03: biên bản đối soát in qua nút In (PF-24), nút cũ chỉ trả dữ liệu nên không mở gì
   ],
 
   // === M10 Recall Notice — UC-30 ===

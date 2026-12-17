@@ -57,6 +57,7 @@ export const STATUS_LABEL = {
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',
+  Empty: 'Trống', 'In Use': 'Đang dùng', Full: 'Đầy',  // UX-V17-05: vị trí lưu trữ
   Investigating: 'Đang điều tra', Closed: 'Đã đóng',
   Paid: 'Đã thanh toán', Unpaid: 'Chưa thanh toán',
   // QC outcomes
@@ -245,14 +246,14 @@ export const DT = {
     listColumns: [
       { key: 'name', label: 'Mã vị trí', mono: true },
       { key: 'warehouse', label: 'Kho' },
-      { key: 'bin_code', label: 'Code', mono: true },
-      { key: 'barcode', label: 'Barcode', mono: true },
+      { key: 'bin_code', label: 'Mã vị trí', mono: true },
+      { key: 'barcode', label: 'Mã vạch', mono: true },
       { key: 'zone', label: 'Khu' },
       { key: 'aisle', label: 'Hàng' },
       { key: 'rack', label: 'Kệ' },
       { key: 'shelf', label: 'Tầng' },
       { key: 'level', label: 'Mức' },
-      { key: 'status', label: 'Trạng thái' },
+      { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: { Empty: 'sc-badge-neutral', 'In Use': 'sc-badge-info', Full: 'sc-badge-warning' } },
       { key: 'is_quarantine', label: 'Cách ly', type: 'check' },
       { key: 'enabled', label: 'Hiệu lực', type: 'check' },
     ],

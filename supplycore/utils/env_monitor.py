@@ -158,14 +158,27 @@ def validate_reading(doc):
         frappe.throw(_("Ngoài ngưỡng ({0}) — bắt buộc ghi hành động đã làm").format(_range_text(point)), title=_("F25-AC01"))
 
 
+def _vn(x):
+    return f"{x:g}".replace(".", ",")
+
+
+def _bound(lo, hi, unit, prefix=""):
+    """UX-V17-05: "2–8 °C", "RH ≤ 75%", "≥ 15 °C" — không in "–75" khi thiếu cận dưới; số kiểu Việt."""
+    if lo is not None and hi is not None:
+        return f"{prefix}{_vn(lo)}–{_vn(hi)}{unit}"
+    if hi is not None:
+        return f"{prefix}≤ {_vn(hi)}{unit}"
+    return f"{prefix}≥ {_vn(lo)}{unit}"
+
+
 def _range_text(p):
     parts = []
     lo, hi = temp_range(p)
     if lo is not None or hi is not None:
-        parts.append(f"{'' if lo is None else f'{lo:g}'}–{'' if hi is None else f'{hi:g}'} °C")
+        parts.append(_bound(lo, hi, " °C"))
     rlo, rhi = rh_range(p)
     if rlo is not None or rhi is not None:
-        parts.append(f"RH {'' if rlo is None else f'{rlo:g}'}–{'' if rhi is None else f'{rhi:g}'} %")
+        parts.append(_bound(rlo, rhi, "%", "RH "))
     return ", ".join(parts)
 
 

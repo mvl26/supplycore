@@ -53,8 +53,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onDoc))
 <template>
   <div v-if="formats.length" ref="root" class="relative">
     <div class="flex">
-      <button class="sc-btn-secondary text-sm rounded-r-none" :title="`In ${def}`" @click="printHtml(def)">
-        <Icon name="printer" :size="14" /> In
+      <!-- UX-V17-03: có nhiều mẫu thì nút In mở danh sách mẫu (trước đây mẫu thứ 2 nằm ẩn sau mũi tên) -->
+      <button class="sc-btn-secondary text-sm rounded-r-none" :title="formats.length > 1 ? 'Chọn mẫu in' : `In ${def}`"
+        @click="formats.length > 1 ? (open = !open) : printHtml(def)">
+        <Icon name="printer" :size="14" /> In{{ formats.length > 1 ? ` (${formats.length} mẫu)` : '' }}
       </button>
       <button class="sc-btn-secondary text-sm rounded-l-none border-l-0 px-2" aria-label="Chọn mẫu in" :aria-expanded="open" @click="open = !open">
         <Icon name="chevron-down" :size="14" />

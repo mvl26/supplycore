@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 // Dùng cho phần xem chi tiết DocView khi không có schema label sẵn.
 
 const FIELD_LABEL = {
+  value: 'Giá trị', balance_qty: 'Tồn sau', qty_change: 'SL thay đổi',  // UX-V17-05
   substitute_for: 'Thay cho',
   confirmed_on: 'Xác nhận lúc',
   confirmed: 'Đã xác nhận',

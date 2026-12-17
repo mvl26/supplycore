@@ -92,6 +92,34 @@ def item_validate(doc, method=None):
                          title=_("Thiếu thông tin hóa chất"))
     if doc.sc_signal_word == "Nguy hiểm" and not doc.get("sc_ghs_classes"):
         frappe.throw(_("Từ cảnh báo 'Nguy hiểm' cần khai báo phân loại GHS"), title=_("F37"))
+    # UX-V17-04 (E2): nhắc ngay khi lưu — không đợi job hằng ngày
+    years = cint(frappe.db.get_single_value("SupplyCore Settings", "sds_max_age_years") or 5)
+    if doc.get("sc_sds_file") and doc.get("sc_sds_version_date") and \
+            getdate(doc.sc_sds_version_date) < getdate(add_years(nowdate(), -years)):
+        frappe.msgprint(_("SDS của {0} ban hành {1}, đã quá {2} năm — cập nhật bản mới").format(
+            doc.name or doc.item_code, frappe.utils.formatdate(doc.sc_sds_version_date, "dd/MM/yyyy"), years),
+            indicator="orange", alert=True)
+        if not doc.is_new():
+            _alert("sds_outdated", "Warning", "SC Item", doc.name, _("SDS hóa chất {0} đã cũ — cập nhật bản mới").format(doc.name),
+                   _("Cập nhật phiếu an toàn hóa chất trên danh mục vật tư"))
+
+
+def receipt_sds_reminder(doc, method=None):
+    """UX-V17-04: phiếu nhập nháp có hóa chất SDS cũ / thiếu → nhắc khi lưu (chặn thật ở bước ghi nhập)."""
+    if doc.docstatus != 0 or doc.get("is_return"):
+        return
+    seen = set()
+    for r in doc.get("items") or []:
+        item = r.get("item") or r.get("item_code")
+        if not item or item in seen or not is_chem(item):
+            continue
+        seen.add(item)
+        p = sds_problem(item)
+        if p == "outdated":
+            frappe.msgprint(_("Hóa chất {0}: SDS đã quá hạn cập nhật — cập nhật bản mới trên danh mục").format(item),
+                            indicator="orange", alert=True)
+        elif p == "missing":
+            frappe.msgprint(_("Hóa chất {0}: chưa có SDS — sẽ không ghi nhập kho được").format(item), indicator="red", alert=True)
 
 
 def item_classes(item):

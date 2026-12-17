@@ -76,6 +76,16 @@ def net_loose(rows, qty="qty", value="value", expiry="expiry_date"):
     return [r for r in out if abs(flt(r.get(qty))) > 1e-9 or abs(flt(r.get(value))) > 0.5]
 
 
+# UX-V17-05: diễn giải điều chỉnh kiểm kê cũ ghi tiếng Anh
+_SR_REASON = {"Theft": "Mất cắp", "Damage": "Hư hỏng", "System Error": "Lỗi hệ thống", "Counting Error": "Đếm sai",
+              "Expired/Discarded": "Hết hạn / loại bỏ", "Receiving Error": "Sai khi nhận hàng", "Other": "Khác",
+              "unspecified": "chưa rõ nguyên nhân"}
+
+
+def sr_remark(reason):
+    return _("Điều chỉnh kiểm kê: {0}").format(_SR_REASON.get(reason or "unspecified", reason))
+
+
 def _describe(r):
     """Diễn giải thẻ kho: chứng từ cũ ghi "Transfer Request …" / "Đổi trạng thái lô" chung chung → dùng lời tiếng Việt / ghi chú cụ thể."""
     p = r.purpose or ""
@@ -83,7 +93,10 @@ def _describe(r):
         return _("Chuyển kho theo yêu cầu {0}").format(p[len("Transfer Request "):])
     if p == "Đổi trạng thái lô" and r.remarks:
         return r.remarks
-    return p or r.remarks or ""
+    rm = r.remarks or ""
+    if rm.startswith("Stocktake adjustment: "):
+        rm = sr_remark(rm[len("Stocktake adjustment: "):])
+    return p or rm
 
 
 @frappe.whitelist()

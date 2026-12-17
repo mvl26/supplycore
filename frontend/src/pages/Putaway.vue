@@ -7,6 +7,7 @@ import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { useToastStore } from '../stores/toast'
 import { fmtDate, fmtNumber } from '../utils'
+import { doctypeLabel } from '../i18n'
 
 const router = useRouter()
 const route = useRoute()
@@ -23,6 +24,9 @@ const sortKey = ref('posting_date')
 const sortDir = ref('desc')
 const page = ref(1)
 const pageSize = ref(20)
+// UX-V17-02: xem / đổi vị trí của dòng đã xếp
+const showPlaced = ref(false)
+const QC_LABEL = { Accepted: 'Đạt', Rejected: 'Không đạt', Pending: 'Chờ kiểm', 'Under Inspection': 'Đang kiểm', Quarantine: 'Biệt trữ' }
 
 // Map: sle_name → bin_location
 const assignments = ref({})
@@ -52,10 +56,10 @@ async function loadPending() {
   loading.value = true
   try {
     items.value = await call('supplycore.api.frontend.pending_putaway', {
-      warehouse: filterWh.value || null, limit: 100,
+      warehouse: filterWh.value || null, limit: 100, placed: showPlaced.value ? 1 : 0,
     })
-    // Reset assignments
-    assignments.value = {}
+    // Reset assignments (dòng đã xếp: điền sẵn vị trí hiện tại)
+    assignments.value = Object.fromEntries(items.value.map(r => [r.sle_name, r.bin_location || '']))
   } catch (e) {
     toast.error(`Lỗi: ${e.message}`)
   } finally {
@@ -63,7 +67,7 @@ async function loadPending() {
   }
 }
 
-watch(filterWh, () => {
+watch([filterWh, showPlaced], () => {
   loadPending()
 })
 
@@ -77,8 +81,9 @@ onMounted(async () => {
   await loadPending()
 })
 
+const changed = (sle, v) => v && v !== (items.value.find(r => r.sle_name === sle)?.bin_location || '')
 const selectedCount = computed(() =>
-  Object.values(assignments.value).filter(v => v).length)
+  Object.entries(assignments.value).filter(([k, v]) => changed(k, v)).length)
 
 const filteredItems = computed(() => {
   const q = searchText.value.trim().toLowerCase()
@@ -122,17 +127,17 @@ function sortIcon(key) {
 
 async function saveAll() {
   const pairs = Object.entries(assignments.value)
-    .filter(([k, v]) => v)
+    .filter(([k, v]) => changed(k, v))
     .map(([sle_name, bin_location]) => ({ sle_name, bin_location }))
   if (!pairs.length) {
-    toast.warning('Chưa chọn bin nào')
+    toast.warning('Chưa chọn vị trí nào')
     return
   }
   saving.value = true
   try {
     const result = await call('supplycore.api.frontend.assign_bin',
       { assignments: pairs })
-    toast.success(`Đã xếp ${result.updated} dòng lên kệ`)
+    toast.success(showPlaced.value ? `Đã đổi vị trí ${result.updated} dòng` : `Đã xếp ${result.updated} dòng lên kệ`)
     await loadPending()
   } catch (e) {
     toast.error(e.message)
@@ -145,7 +150,7 @@ async function saveAll() {
 <template>
   <PageHeader title="Phiếu xếp hàng lên kệ" icon="package"
     code="Gán vị trí"
-    :subtitle="`${items.length} dòng chờ xếp${filterWh ? ` tại ${filterWh}` : ''}`">
+    :subtitle="`${items.length} dòng ${showPlaced ? 'đã xếp' : 'chờ xếp'}${filterWh ? ` tại ${filterWh}` : ''} — chỉ các kho có khai vị trí`">
     <template #actions>
       <button @click="loadPending" class="sc-btn-secondary text-sm">
         <Icon name="rotate-cw" :size="14" /> Tải lại
@@ -166,7 +171,7 @@ async function saveAll() {
       </select>
     </div>
     <div class="flex-1 min-w-[200px] max-w-sm">
-      <label class="text-xs text-sc-text-muted block mb-1">Tìm trong DS</label>
+      <label class="text-xs text-sc-text-muted block mb-1">Tìm trong danh sách</label>
       <div class="relative">
         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sc-text-muted">
           <Icon name="search" :size="14" />
@@ -175,6 +180,9 @@ async function saveAll() {
           class="sc-input pl-8" placeholder="Mã chứng từ / VT / lô..." />
       </div>
     </div>
+    <label class="flex items-center gap-2 text-sm pb-2">
+      <input type="checkbox" v-model="showPlaced" /> Xem dòng đã xếp (đổi vị trí)
+    </label>
     <div>
       <label class="text-xs text-sc-text-muted block mb-1">Sắp xếp</label>
       <div class="flex gap-1">
@@ -196,7 +204,7 @@ async function saveAll() {
   <div v-if="loading" class="sc-card p-10 text-center text-sc-text-muted">Đang tải...</div>
   <div v-else-if="!items.length" class="sc-card p-10 text-center text-sc-text-muted">
     <Icon name="check" :size="16" /> Không có hàng chờ xếp lên kệ
-    <div class="text-xs mt-1">(Hàng vừa nhận qua PR/SE chưa được gán vị trí)</div>
+    <div class="text-xs mt-1">(Hàng vừa nhập kho chưa được gán vị trí)</div>
   </div>
   <div v-else class="sc-card overflow-x-auto">
     <table class="sc-table">
@@ -212,7 +220,7 @@ async function saveAll() {
             Mã VT <span class="text-xs text-sc-royal"><Icon :name="sortIcon('item')" :size="12" /></span>
           </th>
           <th @click="setSort('item_name')" class="cursor-pointer select-none hover:bg-sc-bg">
-            Tên SP <span class="text-xs text-sc-royal"><Icon :name="sortIcon('item_name')" :size="12" /></span>
+            Tên vật tư <span class="text-xs text-sc-royal"><Icon :name="sortIcon('item_name')" :size="12" /></span>
           </th>
           <th @click="setSort('warehouse')" class="cursor-pointer select-none hover:bg-sc-bg">
             Kho <span class="text-xs text-sc-royal"><Icon :name="sortIcon('warehouse')" :size="12" /></span>
@@ -221,9 +229,9 @@ async function saveAll() {
             Lô <span class="text-xs text-sc-royal"><Icon :name="sortIcon('batch')" :size="12" /></span>
           </th>
           <th @click="setSort('expiry_date')" class="cursor-pointer select-none hover:bg-sc-bg">
-            HD <span class="text-xs text-sc-royal"><Icon :name="sortIcon('expiry_date')" :size="12" /></span>
+            Hạn dùng <span class="text-xs text-sc-royal"><Icon :name="sortIcon('expiry_date')" :size="12" /></span>
           </th>
-          <th>KCS</th>
+          <th>Kiểm nhập</th>
           <th @click="setSort('qty')" class="text-right cursor-pointer select-none hover:bg-sc-bg">
             SL <span class="text-xs text-sc-royal"><Icon :name="sortIcon('qty')" :size="12" /></span>
           </th>
@@ -234,7 +242,7 @@ async function saveAll() {
         <tr v-for="r in pagedItems" :key="r.sle_name">
           <td>
             <span class="font-mono text-xs text-sc-royal">{{ r.voucher_no }}</span>
-            <div class="text-xs text-sc-text-muted">{{ r.voucher_type.replace('SC ', '') }}</div>
+            <div class="text-xs text-sc-text-muted">{{ doctypeLabel(r.voucher_type) }}</div>
           </td>
           <td class="text-xs">{{ fmtDate(r.posting_date) }}</td>
           <td class="font-mono text-xs">{{ r.item }}</td>
@@ -245,7 +253,7 @@ async function saveAll() {
           <td>
             <span v-if="r.qc_status" :class="['sc-badge',
               r.qc_status === 'Accepted' ? 'sc-badge-success' : 'sc-badge-warning']">
-              {{ r.qc_status === 'Accepted' ? 'Đạt' : r.qc_status === 'Rejected' ? 'Không đạt' : r.qc_status }}
+              {{ QC_LABEL[r.qc_status] || r.qc_status }}
             </span>
           </td>
           <td class="text-right font-mono font-semibold">{{ fmtNumber(r.qty) }}</td>
@@ -254,8 +262,9 @@ async function saveAll() {
               v-model="assignments[r.sle_name]" class="sc-input py-1 text-xs">
               <option value="">— Chọn vị trí —</option>
               <option v-for="b in binsByWh[r.warehouse] || []"
-                :key="b.name" :value="b.name">
-                {{ b.bin_code || b.name }}
+                :key="b.name" :value="b.name" :disabled="!!(r.blocked_bins || {})[b.name]"
+                :title="(r.blocked_bins || {})[b.name] || ''">
+                {{ b.bin_code || b.name }}{{ (r.blocked_bins || {})[b.name] ? ' — không cất được (' + r.blocked_bins[b.name] + ')' : '' }}
               </option>
             </select>
             <span v-else class="text-xs text-sc-text-muted italic">

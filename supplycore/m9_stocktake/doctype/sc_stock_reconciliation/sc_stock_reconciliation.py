@@ -198,7 +198,7 @@ class SCStockReconciliation(Document):
                 voucher_no=self.name, voucher_detail_no=r.name,
                 batch=r.batch, bin_location=r.bin_location,
                 posting_date=self.posting_date, posting_time=self.posting_time,
-                remarks=f"Stocktake adjustment: {r.reason or 'unspecified'}",
+                remarks=__import__("supplycore.utils.stock_reports", fromlist=["sr_remark"]).sr_remark(r.reason),
             )
 
     def _reverse_stock_ledger(self):

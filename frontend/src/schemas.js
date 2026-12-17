@@ -802,25 +802,25 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Vị trí lưu trữ', fields: [
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', required: true },
-        { name: 'bin_code', label: 'Mã vị trí (code)', type: 'Data', required: true,
+        { name: 'bin_code', label: 'Mã vị trí', type: 'Data', required: true,
           hint: 'VD: A-01-03-02 (Khu-Hàng-Kệ-Tầng)' },
         { name: 'description', label: 'Mô tả', type: 'Data' },
         { name: 'enabled', label: 'Hiệu lực', type: 'Check', default: 1 },
-        { name: 'is_quarantine', label: 'Vị trí cách ly (Quarantine)', type: 'Check',
+        { name: 'is_quarantine', label: 'Vị trí cách ly', type: 'Check',
           hint: 'Hàng QC chưa duyệt' },
       ]},
       { title: 'Sơ đồ kho (tuỳ chọn)', fields: [
-        { name: 'zone', label: 'Khu (Zone)', type: 'Data' },
-        { name: 'aisle', label: 'Hàng (Aisle)', type: 'Data' },
-        { name: 'rack', label: 'Kệ (Rack)', type: 'Data' },
-        { name: 'shelf', label: 'Tầng (Shelf)', type: 'Data' },
-        { name: 'level', label: 'Mức (Level)', type: 'Data' },
+        { name: 'zone', label: 'Khu', type: 'Data' },
+        { name: 'aisle', label: 'Lối (hàng)', type: 'Data' },
+        { name: 'rack', label: 'Giá', type: 'Data' },
+        { name: 'shelf', label: 'Kệ', type: 'Data' },
+        { name: 'level', label: 'Tầng', type: 'Data' },
       ]},
       { title: 'Sức chứa & sử dụng', fields: [
         { name: 'capacity_qty', label: 'Sức chứa', type: 'Float' },
         { name: 'capacity_uom', label: 'ĐVT sức chứa', type: 'Link', linkTo: 'SC UOM' },
         { name: 'current_qty', label: 'Hiện đang chứa', type: 'Float', readonly: true,
-          hint: 'Tự cập nhật từ Stock Ledger' },
+          hint: 'Tự cập nhật theo sổ kho khi xếp hàng lên kệ' },
         { name: 'occupancy_pct', label: 'Tỷ lệ đầy (%)', type: 'Percent', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Select',
           options: [
@@ -837,7 +837,7 @@ export const FORM_SCHEMAS = {
           dependOn: 'temperature_controlled' },
       ]},
       { title: 'Khác', fields: [
-        { name: 'barcode', label: 'Barcode', type: 'Data' },
+        { name: 'barcode', label: 'Mã vạch', type: 'Data' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],

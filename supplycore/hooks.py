@@ -44,7 +44,8 @@ doc_events = {
         "validate": ["supplycore.utils.legal.block_lines",  # F06-BR01
                      "supplycore.utils.item_master.check_doc_storage",  # F08-BR04
                      "supplycore.utils.supplier_docs.warn_pr",  # F11-E1
-                     "supplycore.utils.supplier_onboarding.warn_pr"],  # F12-AC02
+                     "supplycore.utils.supplier_onboarding.warn_pr",  # F12-AC02
+                     "supplycore.utils.chemical.receipt_sds_reminder"],  # UX-V17-04: SDS cũ / thiếu
         "before_submit": ["supplycore.utils.legal.block_lines_on_submit",
                           "supplycore.utils.receipt_docs.before_submit",  # F20: thiếu chặn
                           "supplycore.utils.chemical.receipt_check"],  # F37: SDS, ngưỡng, Bin tương kỵ
