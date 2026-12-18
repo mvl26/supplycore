@@ -29,12 +29,25 @@ Nguyên tắc:
 """
 
 
-def _client():
-    import anthropic
+KEY_DT = "SupplyCore Settings"
+KEY_FIELD = "anthropic_api_key"
+
+
+def api_key():
+    """Khóa API: ưu tiên site_config (anthropic_api_key), sau đó khóa quản trị nhập ở Cấu hình hệ thống (lưu mã hóa trong __Auth)."""
     key = (frappe.conf.get("anthropic_api_key") or "").strip()
+    if key:
+        return key, "site_config"
+    from frappe.utils.password import get_decrypted_password
+    key = (get_decrypted_password(KEY_DT, KEY_DT, KEY_FIELD, raise_exception=False) or "").strip()
+    return (key, "settings") if key else (None, None)
+
+
+def _client(key=None):
+    import anthropic
+    key = key or api_key()[0]
     if not key:
-        frappe.throw(_("Chưa cấu hình khóa API Claude. Quản trị chạy: bench --site {0} set-config anthropic_api_key <khóa>").format(
-            frappe.local.site))
+        frappe.throw(_("Chưa cấu hình khóa API Claude. Quản trị nhập khóa ở Cấu hình hệ thống → Trợ lý AI."))
     return anthropic.Anthropic(api_key=key)
 
 

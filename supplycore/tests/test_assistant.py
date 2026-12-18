@@ -128,3 +128,34 @@ class TestAssistant(FrappeTestCase):
         frappe.set_user("Guest")
         with self.assertRaises(frappe.PermissionError):
             api._own(conv)
+
+
+class TestAssistantKey(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_key_only_sysman(self):
+        from supplycore.api import assistant as api
+        frappe.set_user("Guest")
+        with self.assertRaises(frappe.PermissionError):
+            api.key_status()
+
+    def test_set_and_clear_key_never_returned(self):
+        from supplycore.api import assistant as api
+        from supplycore.assistant import agent
+        from frappe.utils.password import get_decrypted_password
+        had = get_decrypted_password(agent.KEY_DT, agent.KEY_DT, agent.KEY_FIELD, raise_exception=False)
+        if had or frappe.conf.get("anthropic_api_key"):
+            self.skipTest("đã có khóa thật — không ghi đè")
+        try:
+            st = api.set_key("sk-ant-test-0000000000000000000000000000abcd")
+            self.assertTrue(st["configured"])
+            self.assertNotIn("0000000000000000", json.dumps(st))
+            self.assertEqual(agent.api_key()[1], "settings")
+        finally:
+            api.set_key(clear=1)
+            frappe.db.delete("Comment", {"reference_doctype": agent.KEY_DT, "content": ["like", "Khóa API Trợ lý AI%"],
+                                         "creation": [">=", frappe.utils.add_to_date(None, minutes=-2)]})
+            frappe.db.commit()
+        self.assertFalse(api.key_status()["configured"])

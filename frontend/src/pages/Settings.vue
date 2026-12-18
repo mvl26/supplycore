@@ -7,6 +7,7 @@ import { useToastStore } from '../stores/toast'
 import { useAccessStore } from '../stores/access'
 import Icon from '../components/Icon.vue'
 import LinkAutocomplete from '../components/LinkAutocomplete.vue'
+import AssistantKeyCard from '../components/AssistantKeyCard.vue'
 
 const toast = useToastStore()
 const access = useAccessStore()
@@ -150,6 +151,7 @@ onMounted(load)
     <div v-else-if="err" class="sc-card p-6 text-sc-danger">{{ err }}</div>
 
     <template v-else>
+      <AssistantKeyCard />
       <div class="sc-tabs" role="tablist">
         <button v-for="(t, i) in tabs" :key="t.label" role="tab" :aria-selected="activeTab === i"
           :class="{ on: activeTab === i }" @click="activeTab = i">{{ t.label }}</button>

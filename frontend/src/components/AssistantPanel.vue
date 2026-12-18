@@ -134,7 +134,9 @@ function fmtVals(v) { return v ? JSON.stringify(v, null, 1).slice(0, 800) : '' }
     <div v-else ref="scroller" class="sc-as-body">
       <div v-if="info && !info.ready" class="sc-as-warn">
         <Icon name="alert-triangle" :size="16" />
-        <span>Trợ lý chưa được bật: quản trị cần nhập khóa API Claude vào cấu hình máy chủ. Trong lúc chờ, anh/chị vẫn xem được các hội thoại cũ.</span>
+        <span>Trợ lý chưa được bật: Quản trị hệ thống cần nhập khóa API Claude ở
+          <router-link v-if="info.can_rebuild" to="/settings" class="underline font-semibold" @click="open = false">Cấu hình hệ thống → Trợ lý AI</router-link>
+          <b v-else>Cấu hình hệ thống → Trợ lý AI</b>. Trong lúc chờ, anh/chị vẫn xem được các hội thoại cũ.</span>
       </div>
       <template v-if="!conv">
         <div class="sc-as-hello">

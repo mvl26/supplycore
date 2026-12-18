@@ -25,7 +25,8 @@ def _view(conv):
 def status():
     """Trợ lý đã sẵn sàng chưa (có khóa API chưa) + kho tri thức."""
     from supplycore.assistant import kb
-    has_key = bool((frappe.conf.get("anthropic_api_key") or "").strip())
+    from supplycore.assistant.agent import api_key
+    has_key = bool(api_key()[0])
     data = kb._load()
     return {"ready": has_key, "kb_chunks": data["n"], "kb_sources": len(data["sources"]), "kb_built_at": data.get("built_at"),
             "can_rebuild": "System Manager" in frappe.get_roles() or frappe.session.user == "Administrator"}
@@ -111,3 +112,59 @@ def rebuild_kb():
         frappe.throw(_("Chỉ quản trị dựng lại kho tri thức"), frappe.PermissionError)
     from supplycore.assistant import kb
     return kb.rebuild()
+
+
+# ---------------------------------------------------------------------------
+# Khóa API — chỉ System Manager; không bao giờ trả khóa về giao diện
+# ---------------------------------------------------------------------------
+def _sysman():
+    if "System Manager" not in frappe.get_roles() and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ Quản trị hệ thống (System Manager) quản lý khóa API"), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def key_status():
+    _sysman()
+    from supplycore.assistant.agent import api_key
+    key, source = api_key()
+    return {"configured": bool(key), "source": source,
+            "hint": (key[:7] + "…" + key[-4:]) if key and len(key) > 16 else None}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_key(key=None, clear=0):
+    """Lưu (mã hóa) hoặc xóa khóa nhập trên giao diện. Khóa trong site_config vẫn được ưu tiên."""
+    _sysman()
+    from frappe.utils.password import remove_encrypted_password, set_encrypted_password
+    from supplycore.assistant.agent import KEY_DT, KEY_FIELD
+    if frappe.utils.cint(clear):
+        remove_encrypted_password(KEY_DT, KEY_DT, KEY_FIELD)
+    else:
+        key = (key or "").strip()
+        if len(key) < 20 or " " in key:
+            frappe.throw(_("Khóa API không hợp lệ"))
+        set_encrypted_password(KEY_DT, KEY_DT, key, KEY_FIELD)
+    frappe.get_doc({"doctype": "Comment", "comment_type": "Info", "reference_doctype": KEY_DT, "reference_name": KEY_DT,
+                    "content": _("Khóa API Trợ lý AI đã {0} bởi {1}").format(
+                        _("xóa") if frappe.utils.cint(clear) else _("cập nhật"), frappe.session.user)}).insert(ignore_permissions=True)
+    frappe.db.commit()
+    return key_status()
+
+
+@frappe.whitelist(methods=["POST"])
+def test_key():
+    """Gọi thử danh sách mô hình (không tốn phí) để biết khóa dùng được."""
+    _sysman()
+    import anthropic
+    from supplycore.assistant.agent import _client, MODEL
+    try:
+        m = _client().models.retrieve(MODEL)
+        return {"ok": 1, "message": _("Khóa dùng được — mô hình {0} sẵn sàng").format(getattr(m, "display_name", MODEL))}
+    except anthropic.AuthenticationError:
+        return {"ok": 0, "message": _("Khóa không đúng hoặc đã bị thu hồi")}
+    except anthropic.PermissionDeniedError:
+        return {"ok": 0, "message": _("Khóa không có quyền dùng mô hình {0}").format(MODEL)}
+    except anthropic.APIConnectionError:
+        return {"ok": 0, "message": _("Máy chủ không kết nối được tới api.anthropic.com")}
+    except anthropic.APIStatusError as e:
+        return {"ok": 0, "message": _("Lỗi từ máy chủ Claude ({0})").format(e.status_code)}
