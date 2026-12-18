@@ -23,7 +23,7 @@
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
     <td>{{ r.batch_no or '' }}{% if r.supplier_batch_no and r.supplier_batch_no != r.batch_no %}<br><small>Lô NCC: {{ r.supplier_batch_no }}</small>{% endif %}</td>
     <td class="c">{{ sc_fmt_date(r.expiry_date) }}</td>
-    <td class="n">{{ sc_fmt_qty(r.po_qty or r.qty) }}</td><td class="n">{{ sc_fmt_qty(nhap) if acc_rej else sc_qty(r) }}</td>
+    <td class="n">{{ sc_fmt_qty(r.qty) }}{# UX-V58-07: SL theo chứng từ giao hàng của lần nhập này (không phải SL đặt cả đơn) #}</td><td class="n">{{ sc_fmt_qty(nhap) if acc_rej else sc_qty(r) }}</td>
     {% if insp %}<td class="n">{{ sc_fmt_qty(acc_rej[1]) if acc_rej and acc_rej[1] else '' }}</td>{% endif %}
     <td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(amt) }}</td></tr>
   {% endfor %}

@@ -646,3 +646,23 @@ class TestUxV57(FrappeTestCase):
         for r in rows:
             if r.get("batch"):
                 self.assertAlmostEqual(float(r["qty"]), led[(r["warehouse"], r["batch"])], places=3)
+
+
+class TestUxV58(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v58_05_sheet_cancel_blocked_in_active_campaign(self):
+        from supplycore.api.frontend import _cancel_block
+        r = frappe.db.sql("""SELECT s.name FROM `tabSC Inventory Count Sheet` s JOIN `tabSC Stock Count Campaign` c ON c.name = s.campaign
+            WHERE s.docstatus = 1 AND c.status != 'Đã hủy' LIMIT 1""")
+        if r:
+            self.assertTrue(_cancel_block("SC Inventory Count Sheet", frappe.get_doc("SC Inventory Count Sheet", r[0][0])))
+
+    def test_v58_02_aging_rows_net_of_offsets(self):
+        from supplycore.m8_accounting.api.financial_reports import ap_aging_report
+        out = ap_aging_report()
+        rows = out.get("rows") or out.get("details") or []
+        for r in rows:
+            self.assertGreater(abs(float(r.get("outstanding_amount") or 0)), 0.5)

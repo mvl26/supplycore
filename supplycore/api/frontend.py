@@ -300,6 +300,10 @@ def cancel_block(doctype, name):
 
 
 def _cancel_block(doctype, doc):
+    # UX-V58-05: phiếu đếm thuộc đợt còn hiệu lực — hủy qua đợt
+    if doctype == "SC Inventory Count Sheet" and doc.get("campaign") \
+            and frappe.db.get_value("SC Stock Count Campaign", doc.campaign, "status") != "Đã hủy":
+        return _("Phiếu đếm thuộc đợt kiểm kê {0} — hủy qua nút \"Hủy đợt\" trên đợt.").format(doc.campaign)
     # UX-V49-06: phiếu nhập còn biên bản kiểm nhập hiệu lực → báo ngay trong hộp thoại
     if doctype == "SC Purchase Receipt" and not doc.get("is_return"):
         rir = (frappe.db.sql("""SELECT r.name FROM `tabSC Receiving Inspection Record` r
@@ -563,6 +567,8 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     for r in rows:
         if not r.get("batch") and flt(r.get("qty")) < 0:
             r["loose_negative"] = 1
+        elif not r.get("batch") and abs(flt(r.get("qty"))) <= 1e-6:
+            r["value_residual"] = 1  # UX-V58-10: còn chênh lệch giá trị, không còn số lượng
     # L21/T09: đánh dấu tồn KHẢ DỤNG = đã QC Đạt và KHÔNG bị khoá. Lô chưa QC
     # (Pending/NULL), Không đạt (Rejected), Có điều kiện (Conditional) hoặc bị
     # khoá KHÔNG tính vào tồn khả dụng — frontend cộng riêng để không thổi phồng

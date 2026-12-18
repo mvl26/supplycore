@@ -104,8 +104,17 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
         ORDER BY supplier, due_date ASC LIMIT %(lim)s
     """
     rows = frappe.db.sql(sql, params, as_dict=True)
+    # UX-V58-02: phần giấy báo nợ đã cấn trừ vào hóa đơn (phiếu chi đã ghi sổ đến ngày báo cáo)
+    import json as _j
+    inv_cred, dn_cred = {}, {}
+    for raw in frappe.db.sql("""SELECT sc_credit_offsets FROM `tabSC Payment Entry`
+            WHERE docstatus = 1 AND IFNULL(sc_credit_offsets, '') != '' AND payment_date <= %(asof)s""", params, pluck=True):
+        for o in _j.loads(raw or "[]"):
+            inv_cred[o["inv"]] = inv_cred.get(o["inv"], 0) + flt(o["amt"])
+            dn_cred[o["dn"]] = dn_cred.get(o["dn"], 0) + flt(o["amt"])
     for r in rows:
-        r["outstanding_amount"] = flt(r["grand_total"]) - flt(r["paid_amount"])
+        r["outstanding_amount"] = flt(r["grand_total"]) - flt(r["paid_amount"]) - inv_cred.get(r["name"], 0) + dn_cred.get(r["name"], 0)
+    rows = [r for r in rows if abs(flt(r["outstanding_amount"])) > 0.5]
 
     buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}
     for r in rows:

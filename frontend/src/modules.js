@@ -396,8 +396,11 @@ export const DT = {
       { key: 'supplier_name', label: 'NCC' },
       { key: 'purchase_order', label: 'PO', mono: true },
       { key: 'is_return', label: 'Trả', type: 'check' },
-      { key: 'qc_status', label: 'KCS', type: 'badge', badgeMap: STATUS_BADGE },
-      { key: 'sc_doc_complete', label: 'Chứng từ', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'qc_status', label: 'KCS', type: 'badge', badgeMap: STATUS_BADGE, value: (r) => r.docstatus === 2 ? null : r.qc_status },
+      { key: 'sc_doc_complete', label: 'Hồ sơ', type: 'badge', badgeMap: STATUS_BADGE, value: (r) => r.docstatus === 2 ? null : r.sc_doc_complete },
+      // UX-V58-03: phân biệt chứng từ đã hủy / nháp
+      { key: 'docstatus', label: 'Chứng từ', type: 'badge', value: (r) => ['Nháp', 'Đã ghi sổ', 'Đã hủy'][r.docstatus] || '',
+        badgeMap: { 'Nháp': 'sc-badge-neutral', 'Đã ghi sổ': 'sc-badge-success', 'Đã hủy': 'sc-badge-critical' } },
     ],
     listFields: ['name', 'posting_date', 'supplier', 'supplier_name', 'purchase_order', 'is_return', 'qc_status', 'sc_doc_complete', 'docstatus'],
     actions: ['submit', 'cancel', 'make_debit_note', 'make_credit_note'],
@@ -483,6 +486,9 @@ export const DT = {
       { key: 'from_warehouse', label: 'Từ' },
       { key: 'to_warehouse', label: 'Đến' },
       { key: 'total_qty', label: 'Tổng SL', type: 'int', align: 'right' },
+      // UX-V58-03: phân biệt chứng từ đã hủy / nháp
+      { key: 'docstatus', label: 'Chứng từ', type: 'badge', value: (r) => ['Nháp', 'Đã ghi sổ', 'Đã hủy'][r.docstatus] || '',
+        badgeMap: { 'Nháp': 'sc-badge-neutral', 'Đã ghi sổ': 'sc-badge-success', 'Đã hủy': 'sc-badge-critical' } },
     ],
     listFields: ['name', 'posting_date', 'entry_type', 'from_warehouse', 'to_warehouse',
                   'total_qty', 'total_value', 'docstatus'],
@@ -529,7 +535,7 @@ export const DT = {
       { key: 'purchase_receipt', label: 'Phiếu nhập', mono: true },
       // UX-V36-05: giấy báo nợ (trả hàng) hiện số âm — giảm công nợ
       { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right', value: (r) => r.is_debit_note ? -Math.abs(r.grand_total || 0) : r.grand_total },
-      { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right', value: (r) => r.is_debit_note ? null : r.outstanding_amount },  // UX-V54-10
+      { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right', value: (r) => (r.is_debit_note || r.docstatus === 2) ? null : r.outstanding_amount },  // UX-V54-10, V58-09 (đã hủy)
       { key: 'three_way_match_status', label: 'Đối chiếu 3 bên', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
       // UX-V31-01/04: cùng nhãn với trang chi tiết hóa đơn

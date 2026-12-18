@@ -2159,7 +2159,7 @@ export const FORM_SCHEMAS = {
         { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '18%' },
         { name: 'item_name', label: 'Tên', type: 'Data', readonly: true, width: '15%' },
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', width: '7%',
-          scope: { itemField: 'item' } },
+          scope: { itemField: 'item' }, fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },  // UX-V58-06
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '12%',
           scope: { itemField: 'item' } },
         { name: 'bin_location', label: 'Vị trí', type: 'Link', linkTo: 'Bin Location', width: '10%' },

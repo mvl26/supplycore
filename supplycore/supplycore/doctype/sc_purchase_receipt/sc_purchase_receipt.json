@@ -99,7 +99,7 @@
   {
    "fieldname": "section_qc",
    "fieldtype": "Section Break",
-   "label": "QC (M3)"
+   "label": "Kiểm tra chất lượng"
   },
   {
    "fieldname": "qc_required",
@@ -111,7 +111,7 @@
    "fieldname": "qc_status",
    "fieldtype": "Select",
    "options": "\nPending\nPass\nFail\nPartial Pass",
-   "label": "QC Status",
+   "label": "Trạng thái KCS",
    "default": "Pending",
    "read_only": 1,
    "in_list_view": 1,
@@ -169,7 +169,7 @@
    "fieldname": "debit_note",
    "fieldtype": "Link",
    "options": "SC Purchase Invoice",
-   "label": "Debit Note",
+   "label": "Giấy báo nợ",
    "read_only": 1,
    "depends_on": "is_return"
   },
@@ -177,7 +177,7 @@
    "fieldname": "credit_note",
    "fieldtype": "Link",
    "options": "SC Purchase Invoice",
-   "label": "Credit Note",
+   "label": "Giấy báo có",
    "read_only": 1,
    "depends_on": "is_return"
   },
@@ -224,14 +224,14 @@
   {
    "fieldname": "section_items",
    "fieldtype": "Section Break",
-   "label": "Items"
+   "label": "Chi tiết"
   },
   {
    "fieldname": "items",
    "fieldtype": "Table",
    "options": "SC Purchase Receipt Item",
    "reqd": 1,
-   "label": "Items"
+   "label": "Chi tiết"
   },
   {
    "fieldname": "section_total",
@@ -271,7 +271,7 @@
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "options": "SC Purchase Receipt",
-   "label": "Amended From",
+   "label": "Sửa đổi từ",
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
@@ -439,7 +439,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 20:57:29.007236",
+ "modified": "2026-12-18 09:51:44.437632",
  "module": "Supplycore",
  "name": "SC Purchase Receipt",
  "sort_field": "modified",

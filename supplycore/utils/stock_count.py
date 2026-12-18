@@ -354,14 +354,13 @@ def cancel_campaign(c, reason=None):
             sh = frappe.get_doc("SC Inventory Count Sheet", s.sheet)
             sh.flags.ignore_permissions = True
             sh.flags.ignore_links = True
+            sh.flags.sc_campaign_cancel = True
             sh.cancel()
-    # UX-V57-05: giữ số liệu tổng kết lúc hủy làm hồ sơ (không tính lại về 0)
-    keep = {k: c.get(k) for k in ("diff_lines", "surplus_value", "shortage_value", "total_abs_diff_value")}
-    c.status = "Đã hủy"
-    c.remarks = "\n".join(filter(None, [c.remarks, _("Hủy: {0}").format(reason or "")]))
-    c.save()
-    c.db_set(keep, update_modified=False)
-    return c.status
+    # UX-V57-05 / V58-01: ghi thẳng trạng thái — không lưu lại cả đợt (bảng phiếu đếm trỏ tới phiếu vừa hủy sẽ bị
+    # kiểm tra liên kết chặn; số liệu tổng kết giữ nguyên làm hồ sơ)
+    c.db_set({"status": "Đã hủy",
+              "remarks": "\n".join(filter(None, [c.remarks, _("Hủy: {0}").format(reason or "")]))})
+    return "Đã hủy"
 
 
 # ---------------------------------------------------------------------------

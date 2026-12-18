@@ -123,7 +123,7 @@
    "fieldname": "purchase_order",
    "fieldtype": "Link",
    "options": "SC Purchase Order",
-   "label": "Purchase Order",
+   "label": "Đơn mua",
    "in_standard_filter": 1,
    "search_index": 1
   },
@@ -131,14 +131,14 @@
    "fieldname": "purchase_receipt",
    "fieldtype": "Link",
    "options": "SC Purchase Receipt",
-   "label": "Purchase Receipt",
+   "label": "Phiếu nhập",
    "in_standard_filter": 1,
    "search_index": 1
   },
   {
    "fieldname": "is_debit_note",
    "fieldtype": "Check",
-   "label": "Debit Note (UC-11)",
+   "label": "Giấy báo nợ (trả hàng)",
    "default": "0",
    "in_standard_filter": 1,
    "description": "Giảm công nợ NCC từ Return PR"
@@ -146,7 +146,7 @@
   {
    "fieldname": "is_credit_note",
    "fieldtype": "Check",
-   "label": "Credit Note (UC-11 refund)",
+   "label": "Giấy báo có (hoàn tiền)",
    "default": "0",
    "in_standard_filter": 1,
    "description": "NCC hoàn tiền cho Return PR"
@@ -155,20 +155,20 @@
    "fieldname": "return_against_pr",
    "fieldtype": "Link",
    "options": "SC Purchase Receipt",
-   "label": "Return PR (UC-11)",
+   "label": "Phiếu trả NCC",
    "depends_on": "eval:doc.is_debit_note || doc.is_credit_note"
   },
   {
    "fieldname": "section_items",
    "fieldtype": "Section Break",
-   "label": "Items"
+   "label": "Chi tiết"
   },
   {
    "fieldname": "items",
    "fieldtype": "Table",
    "options": "SC PI Item",
    "reqd": 1,
-   "label": "Items"
+   "label": "Chi tiết"
   },
   {
    "fieldname": "section_totals",
@@ -231,13 +231,13 @@
   {
    "fieldname": "section_match",
    "fieldtype": "Section Break",
-   "label": "3-Way Match"
+   "label": "Đối chiếu 3 chiều"
   },
   {
    "fieldname": "three_way_match_status",
    "fieldtype": "Select",
    "options": "\nPending\nMatch\nMismatch\nForce Approved\nNot Applicable",
-   "label": "Trạng thái 3-way",
+   "label": "Đối chiếu 3 chiều",
    "default": "Pending",
    "read_only": 1,
    "in_list_view": 1,
@@ -300,7 +300,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "options": "Draft\nPending Approval\nApproved\nPartly Paid\nPaid\nOverdue\nCancelled",
-   "label": "Status",
+   "label": "Trạng thái",
    "default": "Draft",
    "read_only": 1,
    "in_list_view": 1,
@@ -310,7 +310,7 @@
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "options": "SC Purchase Invoice",
-   "label": "Amended From",
+   "label": "Sửa đổi từ",
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1
@@ -503,7 +503,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-18 01:22:08.244905",
+ "modified": "2026-12-18 09:51:44.436897",
  "module": "M8 Accounting",
  "name": "SC Purchase Invoice",
  "search_fields": "supplier,supplier_invoice_no,purchase_order",

@@ -125,6 +125,14 @@ class SCInventoryCountSheet(Document):
             "url": f"/app/sc-inventory-count-sheet/{self.name}",
         }
 
+    def before_cancel(self):
+        # UX-V58-05: phiếu đếm thuộc đợt còn hiệu lực chỉ hủy qua "Hủy đợt"
+        if self.get("campaign") and not self.flags.get("sc_campaign_cancel") \
+                and frappe.db.get_value("SC Stock Count Campaign", self.campaign, "status") not in ("Đã hủy",):
+            frappe.throw(_("Phiếu đếm thuộc đợt kiểm kê {0} — hủy qua nút \"Hủy đợt\" trên đợt.").format(self.campaign),
+                         title=_("Không hủy được"))
+        self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Stock Count Campaign"})
+
     def on_cancel(self):
         self.db_set("status", "Cancelled")
 

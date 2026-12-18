@@ -60,7 +60,7 @@
    "fieldname": "uom",
    "fieldtype": "Link",
    "options": "SC UOM",
-   "label": "UOM",
+   "label": "ĐVT",
    "reqd": 1,
    "columns": 1
   },
@@ -151,12 +151,12 @@
    "fieldname": "target_bin",
    "fieldtype": "Link",
    "options": "Bin Location",
-   "label": "Target Bin"
+   "label": "Vị trí cất"
   },
   {
    "fieldname": "po_item_ref",
    "fieldtype": "Data",
-   "label": "PO Item ref name",
+   "label": "Dòng đơn mua (tham chiếu)",
    "read_only": 1
   },
   {
@@ -182,7 +182,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:54:04",
+ "modified": "2026-12-18 09:51:44.438066",
  "module": "Supplycore",
  "name": "SC Purchase Receipt Item",
  "permissions": [],
