@@ -671,7 +671,7 @@ async function doSubmit() {
   }
 }
 
-const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign', 'SC Batch Status Change']  // UX-V37-03, V39-07: không hủy theo thiết kế
+const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign', 'SC Batch Status Change', 'SC Item Request']  // UX-V61-04: đề nghị mã đã quyết định không hủy  // UX-V37-03, V39-07: không hủy theo thiết kế
 // UX-V40-07: chứng từ đã ghi sổ bị chặn hủy theo thiết kế (vd kho nhận đã xác nhận) → ẩn nút Hủy, hiện lý do ở tooltip
 const cancelBlockedMsg = ref(null)
 watch(() => [doc.value?.name, doc.value?.docstatus, doc.value?.modified], async () => {

@@ -138,6 +138,7 @@ CONFIGS: dict[str, dict] = {
         "header_cols": [
             ("Mã phiếu", "name"), ("Ngày", "posting_date"), ("Loại", "entry_type"),
             ("Kho xuất", "from_warehouse"), ("Kho nhận", "to_warehouse"), ("Ghi chú", "remarks"),
+            ("Tổng SL", "total_qty"), ("Tổng giá trị", "total_value"),  # UX-V61-06: như danh sách (chỉ xuất, không nhập)
         ],
         "header_writable": {"posting_date", "entry_type", "from_warehouse", "to_warehouse", "remarks"},
         "child_field": "items", "child_doctype": "SC Stock Entry Item", "item_key": "item",

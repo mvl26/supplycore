@@ -200,8 +200,11 @@ def _check_access():
 def check(list_type="04", on_date=None):
     _check_access()
     rows, errors = catalog_rows(list_type, on_date)
+    # UX-V61-03: vật tư có BHYT nhưng chưa gán mẫu danh mục — gợi ý để gán
+    unassigned = frappe.get_all("SC Item", filters={"has_bhyt": 1, "disabled": 0, "bhyt_list_type": ["in", ["", None]]},
+                                fields=["name", "item_name", "bhyt_code"], limit=50) if not rows else []
     return {"rows": len(rows), "items": len({r["item"] for r in rows}), "errors": errors,
-            "preview": rows[:20], "columns": [c[0] for c in COLUMNS]}
+            "preview": rows[:20], "columns": [c[0] for c in COLUMNS], "unassigned": unassigned}
 
 
 @frappe.whitelist()

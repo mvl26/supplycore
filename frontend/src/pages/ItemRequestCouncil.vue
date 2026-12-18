@@ -72,7 +72,7 @@ async function printList() {
             <td>{{ [r.brand, r.model].filter(Boolean).join(' / ') }}</td>
             <td class="text-right">{{ fmtNumber(r.est_annual_qty) }} {{ r.uom }}</td><td class="text-right">{{ fmtMoney(r.est_price) }}</td>
             <td class="text-right" :class="r.max_score >= 0.95 ? 'text-sc-critical font-semibold' : r.max_score >= 0.8 ? 'text-amber-600' : ''">
-              {{ (r.max_score || 0).toFixed(2) }}</td>
+              {{ Math.round((r.max_score || 0) * 100) }}%</td>
           </tr>
         </tbody>
       </table>

@@ -1869,6 +1869,7 @@ export const FORM_SCHEMAS = {
         // UX-V54-02: trạng thái lô và ghi chú phần đang ở kho tạm (Chờ hủy, Biệt trữ…)
         { name: 'sc_batch_status', label: 'Trạng thái lô', type: 'Data', readonly: true },
         { name: 'sc_status_reason', label: 'Ghi chú trạng thái', type: 'Small Text', readonly: true, dependsOn: 'sc_status_reason' },
+        { name: 'disabled', label: 'Đã tắt (không dùng nữa)', type: 'Check', readonly: true, dependsOn: 'disabled' },  // UX-V61-07
         { name: 'short_expiry_ack', label: 'Xác nhận nhập lô hạn ngắn', type: 'Check' },
       ]},
     ],

@@ -72,6 +72,16 @@ function reset() { result.value = null }
       </div>
       <div v-else-if="!result.rows" class="sc-card p-6 text-sm text-sc-text-muted">
         Không có vật tư BHYT nào gán mẫu này. Gán "Mẫu danh mục" ở tab BHYT trên form vật tư.
+        <!-- UX-V61-03: gợi ý các vật tư có BHYT chưa gán mẫu -->
+        <div v-if="result.unassigned?.length" class="mt-3">
+          <div class="font-medium text-sc-text">Vật tư có BHYT chưa gán mẫu danh mục ({{ result.unassigned.length }}):</div>
+          <ul class="mt-1 space-y-0.5">
+            <li v-for="it in result.unassigned" :key="it.name">
+              <router-link :to="`/doc/SC Item/${encodeURIComponent(it.name)}`" class="text-sc-royal hover:underline font-mono">{{ it.name }}</router-link>
+              — {{ it.item_name }}<span v-if="it.bhyt_code" class="text-xs"> ({{ it.bhyt_code }})</span>
+            </li>
+          </ul>
+        </div>
       </div>
       <div v-else class="sc-card p-0 overflow-hidden">
         <div class="px-5 py-3 border-b border-sc-border bg-emerald-50 text-sm text-emerald-800">

@@ -124,7 +124,7 @@ function columnsFor(rows) {
                 <td v-for="c in columnsFor(rows)" :key="c"
                   :class="[typeof r[c] === 'number' ? 'font-mono text-right' : '',
                             c === 'name' ? 'font-mono text-xs' : '']">
-                  {{ fmt(r[c], c) }}
+                  {{ r.docstatus === 2 && STATUS_KEYS.has(c) ? 'Đã hủy' : fmt(r[c], c) }}
                 </td>
                 <td v-if="SECTION_LABELS[key]?.dt && r.name" class="text-right">
                   <span class="text-sc-royal"><Icon name="arrow-right" :size="12" /></span>

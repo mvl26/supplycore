@@ -42,7 +42,10 @@ class TestF12SupplierOnboarding(FrappeTestCase):
         for c in ob.checklist:
             c.result = "Đạt"
         ob.save()
-        ob.submit()  # Administrator: bỏ qua quy trình duyệt
+        # UX-V61-02: mục "Hồ sơ giấy tờ" chỉ ghi Đạt khi hồ sơ đủ — giả lập NCC thử đã đủ giấy tờ
+        from unittest.mock import patch
+        with patch("supplycore.utils.supplier_docs.compute_status", return_value=("Đủ", False, [])):
+            ob.submit()  # Administrator: bỏ qua quy trình duyệt
         s = frappe.get_doc("SC Supplier", self.sup.name)
         self.assertEqual(s.sc_supplier_status, so.APPROVED)
         self.assertEqual([r.item_group for r in s.supplied_item_groups], [self.group])
@@ -105,3 +108,14 @@ class TestF12SupplierOnboarding(FrappeTestCase):
         finally:
             frappe.db.set_single_value("SupplyCore Settings", "supplier_group_check", "Cảnh báo")
             frappe.cache.delete_value("supplycore:settings")
+
+    def test_v61_02_docs_missing_blocks_pass(self):
+        ob = frappe.get_doc({"doctype": "SC Supplier Onboarding", "supplier": self.sup.name, "recommendation": "Đề nghị duyệt",
+                             "approved_groups": [{"item_group": self.group}]}).insert()
+        for c in ob.checklist:
+            c.result = "Đạt"
+        ob.save()
+        from unittest.mock import patch
+        with patch("supplycore.utils.supplier_docs.compute_status", return_value=("Thiếu", True, ["GCN ĐKDN"])):
+            with self.assertRaises(frappe.ValidationError):
+                ob.submit()

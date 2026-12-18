@@ -181,6 +181,19 @@ def before_submit(doc):
                      title=_("Chưa thẩm định xong"))
     if not doc.approved_groups:
         frappe.throw(_("Chọn nhóm hàng NCC được phép cung cấp"))
+    # UX-V61-02: mục "Hồ sơ giấy tờ bắt buộc" không được ghi Đạt khi hệ thống tính hồ sơ còn thiếu / hết hạn
+    from supplycore.utils.supplier_docs import compute_status
+    st, _blocked, missing = compute_status(frappe.get_doc("SC Supplier", doc.supplier))
+    if st != "Đủ":
+        hit = [c for c in doc.checklist if c.check_item == DEFAULT_CHECKS[0] and c.result == "Đạt"]
+        if hit:
+            frappe.throw(_("Hồ sơ giấy tờ của NCC đang \"{0}\"{1} — không ghi \"Đạt\" cho mục \"{2}\". "
+                           "Bổ sung giấy tờ ở trang NCC trước khi trình.").format(
+                               st, f" (thiếu {', '.join(missing)})" if missing else "", DEFAULT_CHECKS[0]),
+                         title=_("Hồ sơ giấy tờ chưa đủ"))
+    # UX-V61-02: trong lúc chờ duyệt NCC ở trạng thái "Đang thẩm định"
+    if doc.docstatus == 0 and status_of(doc.supplier) in (PROPOSED, STOPPED):
+        set_status(doc.supplier, REVIEW, _("Trình thẩm định"), doc)
 
 
 def on_submit(doc):

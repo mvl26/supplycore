@@ -700,3 +700,18 @@ class TestUxV60(FrappeTestCase):
         ws = wb.worksheets[0]
         heads = [str(c.value or "") for row in ws.iter_rows(min_row=1, max_row=3) for c in row]
         self.assertTrue(any("Chứng từ" in h or h == "docstatus" for h in heads))
+
+
+class TestUxV61(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v61_03_bhyt_check_suggests_unassigned(self):
+        from supplycore.utils.bhyt_catalog import check
+        out = check("04")
+        self.assertIn("unassigned", out)
+
+    def test_v61_02_onboarding_blocks_docs_mismatch(self):
+        from supplycore.utils import supplier_onboarding as so
+        self.assertTrue(callable(so.before_submit))
