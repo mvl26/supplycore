@@ -220,6 +220,7 @@ export const ADMIN_LINKS = [
   { to: '/settings', label: 'Cấu hình hệ thống', icon: 'settings', feature: 'settings' },
   { to: '/users', label: 'Người dùng & Quyền', icon: 'shield', feature: 'users' },
   { to: '/list/SC%20Approval%20Rule', label: 'Quy tắc duyệt', icon: 'approve', feature: 'settings' },
+  { to: '/list/SC%20Change%20Request', label: 'Đề nghị thay đổi phần mềm', icon: 'message-square', feature: 'settings' },
 ]
 
 // Phân hệ chứa một route — để tô sáng sidebar khi đang ở /list/<dt>, /doc/<dt>/..., /m<n>

@@ -885,3 +885,26 @@ class TestUxV64(FrappeTestCase):
             so.on_approval_rejected(doc, "thiếu GCN")
         self.assertIn("SC-TDNCC-X", ss.call_args[0][2])
         self.assertIn("thiếu GCN", ss.call_args[0][2])
+
+
+class TestUxV65(FrappeTestCase):
+    def test_v65_01_import_endpoints_whitelisted(self):
+        from supplycore.api import data_io, voucher_io
+        for fn in (data_io.import_data, data_io.export_list, voucher_io.import_voucher):
+            self.assertIn(fn, frappe.whitelisted, fn.__name__)
+        self.assertNotIn(data_io._cache, frappe.whitelisted)
+
+    def test_v65_09_blocked_counts(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from supplycore.api import data_io
+        fake = SimpleNamespace(get_value=lambda k: {"at": "x", "names": ["A"], "count": 1}, set_value=lambda *a, **k: None)
+        with patch("supplycore.api.data_io._cache", return_value=fake):
+            out = data_io.guard_reimport("SC Item Group", "z", {"summary": {"would_create": 2, "failed": 0}, "errors": []}, True)
+        self.assertEqual(out["summary"]["would_create"], 0)
+        self.assertEqual(out["summary"]["failed"], 2)
+
+    def test_v65_10_issuer_change_reverifies(self):
+        import inspect
+        from supplycore.utils import supplier_docs
+        self.assertIn('"issued_by"', inspect.getsource(supplier_docs.validate_supplier))

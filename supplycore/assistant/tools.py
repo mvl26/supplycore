@@ -36,6 +36,13 @@ TOOLS = [
         "strict": True,
     },
     {
+        "name": "my_pending_approvals",
+        "description": "Danh sách việc đang chờ chính người dùng duyệt — đúng như trang \"Chờ tôi duyệt\" (mục riêng trên thanh bên). "
+                       "Dùng khi được hỏi có gì chờ duyệt / phải duyệt gì.",
+        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "strict": True,
+    },
+    {
         "name": "my_context",
         "description": "Thông tin người đang hỏi: tài khoản, họ tên, vai trò, phạm vi kho / khoa được giao.",
         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
@@ -90,7 +97,7 @@ TOOLS = [
     },
     {
         "name": "create_change_request",
-        "description": "Lập phiếu ĐỀ NGHỊ THAY ĐỔI PHẦN MỀM (không sửa mã) khi người dùng muốn đổi cách hệ thống hoạt động. "
+        "description": "Đưa phiếu ĐỀ NGHỊ THAY ĐỔI PHẦN MỀM (không sửa mã) để người dùng bấm Đồng ý thì mới lập, khi người dùng muốn đổi cách hệ thống hoạt động. "
                        "Trước khi lập phải phân tích: quy trình / tài liệu hiện tại nói gì, hệ thống đang chạy thế nào, lợi / hại, "
                        "rồi kết luận Nên làm / Cần cân nhắc / Không nên làm. Đội phát triển sẽ xem và quyết định.",
         "input_schema": {"type": "object", "properties": {
@@ -183,6 +190,18 @@ def _vi_values(d):
     return out
 
 
+def my_rights(dt):
+    """UX-V65-02: quyền THẬT của người đang hỏi trên màn hình (không suy từ bảng quyền theo vai)."""
+    if not frappe.db.exists("DocType", dt):
+        return ""
+    meta = frappe.get_meta(dt)
+    rights = [lab for pt, lab in (("read", "xem"), ("create", "lập mới"), ("write", "sửa"), ("submit", "ghi sổ"),
+                                  ("cancel", "hủy"), ("delete", "xóa")) if frappe.has_permission(dt, pt)
+              and (pt not in ("submit", "cancel") or meta.is_submittable)]
+    return "Quyền của người đang hỏi trên màn hình này: " + (", ".join(rights) if rights else "không có quyền") + \
+        ". (Đây là quyền thật của tài khoản; dùng thông tin này khi nói người dùng có làm được không.)"
+
+
 def run_read_tool(name, inp, conversation=None):
     if name == "search_knowledge":
         hits = kb.search(inp.get("query") or "", inp.get("limit") or 6)
@@ -194,7 +213,22 @@ def run_read_tool(name, inp, conversation=None):
         if not dt:
             names = ", ".join(sorted(e["label"] for e in kb.ui_map().get("doctypes", {}).values()))
             return f"Không có màn hình tên \"{inp.get('screen')}\". Các màn hình hiện có: {names}"
-        return kb.screen_text(dt)
+        return kb.screen_text(dt) + "\n" + my_rights(dt)
+    if name == "my_pending_approvals":
+        from supplycore.api.approval import my_pending
+        rows = my_pending().get("rows") or []
+        if not rows:
+            return "Trang \"Chờ tôi duyệt\" hiện không có chứng từ nào chờ người dùng này duyệt."
+        keep = ("doctype", "name", "party", "amount", "step_no", "steps_total", "role", "overdue", "warehouse", "owner_name", "due_at")
+        out = []
+        for r in rows[:40]:
+            d = {k: r.get(k) for k in keep if r.get(k) not in (None, "")}
+            d["screen"] = kb.ui_map().get("doctypes", {}).get(r.get("doctype"), {}).get("label") or r.get("label") or r.get("doctype")
+            d.pop("doctype", None)
+            if d.get("role"):
+                d["role"] = kb.role_label(d["role"])
+            out.append(d)
+        return _clip({"count": len(rows), "rows": out, "note": "Mở trang Chờ tôi duyệt để duyệt."})
     if name == "my_context":
         from supplycore.utils.scope import allowed_warehouses
         u = frappe.session.user
@@ -238,6 +272,8 @@ def run_read_tool(name, inp, conversation=None):
 # Thực hiện đề xuất đã được người dùng đồng ý
 # ---------------------------------------------------------------------------
 def validate_proposal(p):
+    if p.get("action") == "change_request":
+        return
     meta = _app_doctype(p.get("doctype"))
     if p["action"] != "create" and not p.get("name"):
         frappe.throw(_("Đề xuất thiếu số chứng từ"))
@@ -251,6 +287,8 @@ def execute_proposal(p):
     """Chạy dưới quyền người dùng hiện tại; lỗi quyền / nghiệp vụ trả về nguyên văn để trợ lý giải thích."""
     validate_proposal(p)
     dt, act = p["doctype"], p["action"]
+    if act == "change_request":
+        return run_read_tool("create_change_request", p.get("values") or {}, conversation=p.get("conversation"))
     if act == "create":
         doc = frappe.get_doc({"doctype": dt, **(p.get("values") or {})})
         doc.insert()

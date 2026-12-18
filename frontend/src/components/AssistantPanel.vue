@@ -27,7 +27,7 @@ const SUGGEST = [
   'Vì sao tôi không hủy được phiếu nhập kho đã ghi sổ?',
   'Tra tồn kho các lô sắp hết hạn trong 90 ngày',
 ]
-const ACT = { create: 'Lập mới', update: 'Sửa', submit: 'Ghi sổ', cancel: 'Hủy chứng từ', run_method: 'Thao tác' }
+const ACT = { create: 'Lập mới', update: 'Sửa', submit: 'Ghi sổ', cancel: 'Hủy chứng từ', run_method: 'Thao tác', change_request: 'Lập' }
 
 async function toggle() {
   open.value = !open.value
@@ -178,7 +178,7 @@ function fmtVals(v) {
               <pre>{{ fmtVals(pendingById[m.id].values || pendingById[m.id].args) }}</pre>
             </details>
             <div v-if="pendingById[m.id].status === 'Chờ xác nhận'" class="sc-as-prop-a">
-              <button class="sc-btn sc-btn-primary" :disabled="busy" @click="decide(pendingById[m.id], true)"><Icon name="check" :size="14" /> Đồng ý thực hiện</button>
+              <button class="sc-btn sc-btn-primary" :disabled="busy" @click="decide(pendingById[m.id], true)"><Icon name="check" :size="14" /> {{ pendingById[m.id].action === 'change_request' ? 'Đồng ý lập phiếu' : 'Đồng ý thực hiện' }}</button>
               <button class="sc-btn" :disabled="busy" @click="decide(pendingById[m.id], false)">Từ chối</button>
             </div>
             <div v-else class="sc-as-prop-s">{{ pendingById[m.id].status }}{{ pendingById[m.id].result ? ': ' + pendingById[m.id].result : '' }}</div>
@@ -260,5 +260,7 @@ function fmtVals(v) {
 <style>
 /* UX-V64-03: môi trường thử — thanh "Thao tác thay" ở đáy màn hình; đẩy nút trợ lý lên trên thanh (style không scoped) */
 body.sc-impersonating .sc-as-fab { bottom: 76px !important; }
+/* UX-V65-07: màn hẹp dùng giao diện thường — thanh môi trường thử cao hơn, nằm trên thanh tab */
+@media (max-width: 640px) { body.sc-impersonating .sc-as-fab { bottom: calc(212px + var(--m-safe-b, 0px)) !important; z-index: 61; } }
 body.sc-impersonating .sc-as-fab.sc-as-fab--m { bottom: calc(212px + var(--m-safe-b, 0px)) !important; z-index: 61; }
 </style>

@@ -202,6 +202,14 @@ def screen_text(dt):
             lines.append(f"Phần \"{sec.get('title') or ''}\": " + "; ".join(fs))
     for t in e.get("tables") or []:
         lines.append(f"Bảng \"{t['label']}\": cột " + ", ".join(t.get("columns") or []))
+    if not e.get("tables") and frappe.db.exists("DocType", dt):  # UX-V65-06: form tự sinh — lấy bảng dòng từ cấu trúc chứng từ
+        for tf in frappe.get_meta(dt).get_table_fields():
+            if tf.hidden or tf.fieldname in ("approval_log",):
+                continue
+            cols = [f.label for f in frappe.get_meta(tf.options).fields
+                    if f.label and not f.hidden and f.fieldtype not in ("Section Break", "Column Break")][:10]
+            tlabel = tf.label if tf.label and not re.match(r"^[A-Za-z ]+$", tf.label) else "Chi tiết"
+            lines.append(f"Bảng \"{tlabel}\" (nút \"+ Thêm dòng\", có thể \"Nhập từ Excel\"): cột " + ", ".join(cols))
     if e.get("buttons"):
         lines.append("Nút thao tác riêng: " + "; ".join(
             b["label"] + (f" (chỉ {', '.join(b['roles'])})" if b.get("roles") else "") for b in e["buttons"]))
@@ -216,10 +224,14 @@ def screen_text(dt):
                 continue
             rights = [k for k, v in (("xem", p.read), ("lập", p.create), ("sửa", p.write), ("ghi sổ", p.submit),
                                      ("hủy", p.cancel), ("xóa", p.delete)) if v]
-            if rights:
-                roles[role_label(p.role)] = ", ".join(rights) + (" (chỉ chứng từ của mình)" if p.if_owner else "")
+            if rights:  # UX-V65-02: một vai có thể có nhiều dòng quyền — gộp, không ghi đè
+                lab = role_label(p.role)
+                cur = roles.setdefault(lab, [])
+                txt = ", ".join(rights) + (" (với chứng từ của mình)" if p.if_owner else "")
+                if txt not in cur:
+                    cur.append(txt)
         if roles:
-            lines.append("Quyền theo vai: " + "; ".join(f"{r}: {v}" for r, v in sorted(roles.items())))
+            lines.append("Quyền theo vai: " + "; ".join(f"{r}: {' + '.join(v)}" for r, v in sorted(roles.items())))
     return "\n".join(lines)
 
 

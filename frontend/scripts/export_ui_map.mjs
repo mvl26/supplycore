@@ -16,7 +16,8 @@ const names = new Set([...Object.keys(FORM_SCHEMAS), ...Object.keys(ACTIONS), ..
 for (const dt of names) {
   const s = FORM_SCHEMAS[dt]
   const d = DT[dt]
-  const e = { label: doctypeLabel(dt), list_route: `/list/${dt}`, new_route: `/doc/${dt}/new` }
+  // UX-V65-05: nhãn đúng như menu / tiêu đề trang (DT.label), sau đó mới tới i18n
+  const e = { label: d?.label || doctypeLabel(dt), list_route: `/list/${dt}`, new_route: `/doc/${dt}/new` }
   // cột danh sách: ghi rõ hiện tên hay mã (bot không suy từ dữ liệu thô)
   const LINKISH = /^(supplier|item|warehouse|from_warehouse|to_warehouse|department|customer|batch|purchase_order|framework_contract)$/
   if (d?.listColumns) e.list_columns = d.listColumns.filter(c => txt(c.label)).map(c =>
@@ -38,7 +39,7 @@ for (const dt of names) {
   out.doctypes[dt] = e
 }
 for (const w of WORKSPACES) {
-  out.menus.push({ menu: w.title, desc: w.desc, items: (w.items || []).map(i => doctypeLabel(i.dt)),
+  out.menus.push({ menu: w.title, desc: w.desc, items: (w.items || []).map(i => DT[i.dt]?.label || doctypeLabel(i.dt)),
     tools: (w.tools || []).map(t => ({ label: t.label, route: t.to })) })
 }
 for (const r of ['System Manager', 'SupplyCore Manager', 'SupplyCore Executive', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper',

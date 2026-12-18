@@ -1582,6 +1582,26 @@ export const FORM_SCHEMAS = {
   },
 
   // F09 — Đề nghị mã vật tư (form đơn giản cho khoa)
+  // UX-V65-08: phiếu đề nghị thay đổi phần mềm (trợ lý AI lập sau khi người dùng đồng ý); Trưởng phòng / quản trị ghi quyết định
+  'SC Change Request': {
+    sections: [
+      { title: 'Đề nghị', fields: [
+        { name: 'title', label: 'Tiêu đề', type: 'Data', readonly: true },
+        { name: 'area', label: 'Phân hệ / màn hình', type: 'Data', readonly: true },
+        { name: 'requested_by', label: 'Người đề nghị', type: 'Link', linkTo: 'User', readonly: true },
+        { name: 'recommendation', label: 'Kết luận của trợ lý', type: 'Data', readonly: true },
+        { name: 'status', label: 'Trạng thái', type: 'Select', options: ['Đề xuất', 'Đã duyệt', 'Từ chối', 'Đã thực hiện'] },
+      ]},
+      { title: 'Nội dung', fields: [
+        { name: 'problem', label: 'Vấn đề / nhu cầu', type: 'Small Text', readonly: true },
+        { name: 'proposal', label: 'Đề xuất thay đổi', type: 'Small Text', readonly: true },
+        { name: 'analysis', label: 'Phân tích của trợ lý', type: 'Small Text', readonly: true },
+        { name: 'impact', label: 'Ảnh hưởng', type: 'Small Text', readonly: true },
+        { name: 'risks', label: 'Rủi ro', type: 'Small Text', readonly: true },
+        { name: 'decision_note', label: 'Ghi chú quyết định', type: 'Small Text' },
+      ]},
+    ],
+  },
   'SC Item Request': {
     sections: [
       { title: 'Đề nghị', fields: [

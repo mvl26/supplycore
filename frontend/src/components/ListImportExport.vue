@@ -106,6 +106,7 @@ const updateExisting = ref(false)
 const importBusy = ref(false)
 const dryResult = ref(null)
 const commitDone = ref(null)
+const importErr = ref('')  // UX-V65-01: lỗi máy chủ hiện ngay trong hộp, không chỉ toast
 const tplBusy = ref(false)
 const tplFileType = ref('csv')
 
@@ -149,6 +150,7 @@ async function runDryRun() {
   importBusy.value = true
   dryResult.value = null
   commitDone.value = null
+  importErr.value = ''
   try {
     const content_b64 = await fileToBase64(importFile.value)
     dryResult.value = await dataIo.importData(props.doctype, {
@@ -165,7 +167,8 @@ async function runDryRun() {
       toast.success(`Sẵn sàng: ${s.would_create} tạo · ${s.would_update} cập nhật`)
     }
   } catch (e) {
-    toast.error(`Kiểm tra lỗi: ${e.message}`)
+    importErr.value = `Kiểm tra lỗi: ${e.message}`
+    toast.error(importErr.value)
   } finally {
     importBusy.value = false
   }
@@ -187,7 +190,8 @@ async function runCommit() {
     toast.success(`Tạo ${s.created} · Cập nhật ${s.updated} · Bỏ qua ${s.skipped} · Lỗi ${s.failed}`)
     emit('imported')
   } catch (e) {
-    toast.error(`Nhập lỗi: ${e.message}`)
+    importErr.value = `Nhập lỗi: ${e.message}`
+    toast.error(importErr.value)
   } finally {
     importBusy.value = false
   }
@@ -347,6 +351,7 @@ const actionLabel = (a) => ({
             <Icon name="check" :size="14" /> {{ commitDone ? 'Đã nhập xong' : 'Nhập vào hệ thống' }}
           </button>
         </div>
+        <div v-if="importErr" class="mt-2 text-sm text-sc-danger bg-red-50 border border-red-200 rounded px-3 py-2" role="alert">{{ importErr }}</div>
       </div>
 
       <!-- Result -->

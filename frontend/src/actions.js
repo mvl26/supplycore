@@ -150,8 +150,10 @@ export const ACTIONS = {
   ],
   // === F09: đề nghị mã — gửi chuẩn hóa → chuyên viên chuẩn hóa → hội đồng quyết định ===
   'SC Item Request': [
+    // UX-V65-12: chỉ người lập gửi phiếu của mình (máy chủ cũng chặn)
     { method: 'send', label: 'Gửi chuẩn hóa', icon: 'check', variant: 'primary',
-      when: (d) => d.docstatus === 0 && ['Nháp', 'Yêu cầu bổ sung'].includes(d.status) && d.name && !d.__islocal },
+      when: (d, me) => d.docstatus === 0 && ['Nháp', 'Yêu cầu bổ sung'].includes(d.status) && d.name && !d.__islocal
+        && (me === d.owner || me === 'Administrator') },
     { method: 'standardize', label: 'Chuẩn hóa xong, trình hội đồng', icon: 'check', variant: 'primary',
       roles: ['SupplyCore Item Master', 'SupplyCore Manager', 'System Manager'],  // UX-V61-01: chỉ chuyên viên danh mục / Trưởng phòng
       when: (d) => d.docstatus === 0 && d.status === 'Chờ chuẩn hóa',
@@ -245,7 +247,9 @@ export const ACTIONS = {
   ],
   // === F11: kế toán xác nhận tài khoản ngân hàng NCC sau khi đổi ===
   'SC Supplier': [
+    // UX-V65-14: thao tác liên quan tiền — hộp xác nhận nêu lại số tài khoản
     { method: 'confirm_bank_account', label: 'Xác nhận tài khoản ngân hàng', icon: 'check', variant: 'primary',
+      note: (d) => `Xác nhận đã đối chiếu tài khoản nhận tiền của NCC với chứng từ gốc (giấy đề nghị, hợp đồng):\n\nNgân hàng: ${d.bank_name || '—'}\nSố tài khoản: ${d.bank_account_no}\nChủ tài khoản: ${d.bank_account_holder || '—'}\n\nSau khi xác nhận, phiếu chi sẽ chuyển tiền vào tài khoản này.`,
       when: (d) => !!d.bank_account_no && !d.bank_verified },
     // F12: hồ sơ thẩm định, tạm ngừng / mở lại / ngừng NCC (có lý do — BR03)
     { apiMethod: 'supplycore.utils.supplier_onboarding.start_onboarding', apiNameArg: 'supplier', label: 'Lập hồ sơ thẩm định',

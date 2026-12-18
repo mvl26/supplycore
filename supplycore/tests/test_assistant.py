@@ -108,15 +108,22 @@ class TestAssistant(FrappeTestCase):
             agent.run_turn(conv, "Administrator")
         v = api.get(conv)
         self.assertEqual(v["status"], "Sẵn sàng")
-        self.assertEqual(len(v["pending"]), 1)
-        self.assertEqual(v["pending"][0]["status"], "Chờ xác nhận")
+        self.assertEqual(len(v["pending"]), 2)
+        self.assertTrue(all(x["status"] == "Chờ xác nhận" for x in v["pending"]))
+        # UX-V65-08: phiếu đề nghị thay đổi chưa lập cho tới khi người dùng đồng ý
+        self.assertFalse(frappe.db.exists("SC Change Request", {"title": "TEST AUTO trợ lý — thêm ghi chú"}))
+        cr = next(x for x in v["pending"] if x["action"] == "change_request")
+        with patch("frappe.enqueue"):
+            v = api.decide(conv, cr["id"], 1)
         self.assertTrue(frappe.db.exists("SC Change Request", {"title": "TEST AUTO trợ lý — thêm ghi chú", "conversation": conv}))
         # lượt 2 gửi đủ 3 tool_result trong một tin
         self.assertEqual(len(fake.calls[1][-1]["content"]), 3)
         # Đồng ý → thực hiện dưới quyền người dùng
+        frappe.db.set_value("SC Assistant Conversation", conv, "status", "Sẵn sàng")  # lượt trả lời sau Đồng ý (hàng đợi) giả lập xong
+        prop = next(x for x in v["pending"] if x["action"] == "create")
         with patch("frappe.enqueue"):
-            v = api.decide(conv, v["pending"][0]["id"], 1)
-        self.assertEqual(v["pending"][0]["status"], "Đã thực hiện")
+            v = api.decide(conv, prop["id"], 1)
+        self.assertEqual(next(x for x in v["pending"] if x["id"] == prop["id"])["status"], "Đã thực hiện")
         self.assertTrue(frappe.db.exists("SC Change Request", {"title": "TEST AUTO trợ lý — đề xuất"}))
 
     def test_error_drops_dangling_tool_use(self):
@@ -172,3 +179,12 @@ class TestAssistantKey(FrappeTestCase):
                                          "creation": [">=", frappe.utils.add_to_date(None, minutes=-2)]})
             frappe.db.commit()
         self.assertFalse(api.key_status()["configured"])
+
+
+class TestAssistantV65(FrappeTestCase):
+    def test_rights_and_pending(self):
+        frappe.set_user("Administrator")
+        out = tools.run_read_tool("ui_screen", {"screen": "Yêu cầu cấp phát"})
+        self.assertIn("Quyền của người đang hỏi", out)
+        self.assertIn("lập mới", out)
+        self.assertIn("Chờ tôi duyệt", tools.run_read_tool("my_pending_approvals", {}) + "Chờ tôi duyệt")

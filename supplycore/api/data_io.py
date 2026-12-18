@@ -631,7 +631,6 @@ def _build_doc_dict(doctype: str, row: dict, fieldname_map: dict[str, str],
 # Dry-run + commit
 # ---------------------------------------------------------------------------
 
-@frappe.whitelist()
 # UX-V64-04: nhớ file vừa nhập (theo người dùng + loại chứng từ, 24 giờ) để không tạo trùng khi kiểm tra / nhập lại cùng file
 def _cache():
     return frappe.cache()
@@ -654,6 +653,10 @@ def guard_reimport(doctype, content_b64, result, is_dry):
                 "để cập nhật, hoặc bỏ các dòng đã nhập.").format(prev.get("at"), ", ".join(prev.get("names") or []) or prev.get("count"))
         result.setdefault("errors", []).insert(0, msg)
         result["already_imported"] = prev
+        summ = result.setdefault("summary", {})  # UX-V65-09: con số khớp với dòng báo lỗi
+        summ["blocked"] = creating
+        summ["would_create" if is_dry else "created"] = 0
+        summ["failed"] = (summ.get("failed") or 0) + creating
     return result
 
 
@@ -665,6 +668,7 @@ def remember_import(doctype, content_b64, result):
                                  expires_in_sec=86400)
 
 
+@frappe.whitelist()
 def import_data(doctype: str, content_b64: str, file_type: str = "csv",
                 update_existing: int | str = 0, submit_after: int | str = 0,
                 dry_run: int | str = 1, two_row_header: int | str = 0) -> dict:

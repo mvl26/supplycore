@@ -124,6 +124,8 @@ def send(doc):
     """(1) Gửi chuẩn hóa (cả khi bổ sung xong)."""
     if doc.status not in (DRAFT, MORE):
         frappe.throw(_("Phiếu đang ở {0}").format(doc.status))
+    if frappe.session.user not in (doc.owner, "Administrator"):  # UX-V65-12
+        frappe.throw(_("Chỉ người lập gửi chuẩn hóa phiếu của mình"), frappe.PermissionError)
     doc.status = STD
     if doc.decision == "Bổ sung":  # UX-V62-09: gửi lại sau bổ sung — bỏ quyết định cũ
         doc.decision = None

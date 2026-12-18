@@ -84,7 +84,7 @@ def decide(name, proposal_id, approve):
     approve = frappe.utils.cint(approve)
     if approve:
         try:
-            result = execute_proposal(p)
+            result = execute_proposal({**p, "conversation": conv.name})
             frappe.db.commit()
             p["status"], p["result"] = "Đã thực hiện", result
         except Exception as e:

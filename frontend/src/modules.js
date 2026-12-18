@@ -644,6 +644,19 @@ export const DT = {
     listFields: ['name', 'alert_date', 'severity', 'alert_type', 'title',
                   'resolved', 'escalated', 'assigned_to', 'reference_doctype', 'reference_name'],
   },
+  // Trợ lý AI: phiếu đề nghị thay đổi phần mềm (UX-V65-08)
+  'SC Change Request': {
+    module: 'm11', label: 'Đề nghị thay đổi phần mềm', icon: 'message-square',
+    listColumns: [
+      { key: 'name', label: 'Số phiếu', mono: true },
+      { key: 'title', label: 'Tiêu đề' },
+      { key: 'recommendation', label: 'Kết luận của trợ lý' },
+      { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+      { key: 'requested_by', label: 'Người đề nghị' },
+      { key: 'creation', label: 'Ngày lập', type: 'date' },
+    ],
+    listFields: ['name', 'title', 'recommendation', 'status', 'requested_by', 'creation', 'area'],
+  },
   'SC Alert Rule': {
     module: 'm11', label: 'Cấu hình rule', icon: 'sliders',
     listColumns: [

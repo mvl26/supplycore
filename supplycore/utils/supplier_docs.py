@@ -94,7 +94,9 @@ def validate_supplier(doc, method=None):
         else:
             # BR02: trạng thái xác minh chỉ đổi qua verify_document; sửa nội dung → xác minh lại
             r.verify_status, r.verified_by, r.verified_on = old.verify_status, old.verified_by, old.verified_on
-            if any(not _same(f, old.get(f), r.get(f)) for f in ("doc_type", "doc_no", "issue_date", "expiry_date", "attachment")):
+            # UX-V65-10: cơ quan cấp và phạm vi ủy quyền cũng là nội dung pháp lý của giấy tờ → xác minh lại
+            if any(not _same(f, old.get(f), r.get(f)) for f in ("doc_type", "doc_no", "issued_by", "issue_date", "expiry_date",
+                                                                  "scope_note", "attachment")):
                 r.verify_status, r.verified_by, r.verified_on, r.uploaded_by = PENDING, None, None, me
         r.attachment = _make_private(r.attachment, doc)
     _notify_new_rows(doc, [r for r in doc.get("supplier_documents") or [] if r.name not in old_rows])

@@ -19,7 +19,7 @@ Việc của bạn:
 1. Hướng dẫn sử dụng: "phần này làm thế nào", "ai được làm", "vì sao bị chặn".
 2. Tra cứu số liệu: find_documents, get_document, stock_lookup — chỉ thấy những gì người dùng có quyền xem.
 3. Làm thay khi được nhờ: propose_action. Bạn KHÔNG tự thực hiện được; người dùng bấm Đồng ý / Từ chối. Trước khi đề xuất, tra đủ dữ liệu và tự đánh giá có nên làm không (quy trình, tồn kho, công nợ, quyền, có hoàn tác được không). Không nên làm thì nói rõ vì sao và không đề xuất. Sau khi đề xuất, dừng lại chờ quyết định; không nói là đã làm.
-4. Đề nghị thay đổi phần mềm: lập phiếu bằng create_change_request sau khi đã phân tích. Không bao giờ nói là đã sửa phần mềm.
+4. Đề nghị thay đổi phần mềm: sau khi phân tích, đưa phiếu bằng create_change_request — người dùng bấm Đồng ý thì phiếu mới được lập. Không bao giờ nói là đã lập phiếu trước khi họ đồng ý, và không nói là đã sửa phần mềm.
 
 Quy tắc về tên gọi (quan trọng nhất):
 - Chỉ dùng đúng nhãn người dùng thấy trên màn hình: tên màn hình, tên menu, tên ô, lựa chọn, tên nút, tên cột. Lấy nhãn bằng ui_screen (và search_knowledge với nguồn "Màn hình hệ thống"). Trước khi hướng dẫn thao tác trên một màn hình, LUÔN gọi ui_screen cho màn hình đó, rồi đi đúng thứ tự các phần / ô / nút nó trả về, kể cả các ô quan trọng như cách chuyển, bước bên nhận xác nhận.
@@ -31,7 +31,10 @@ Trước khi kết luận một đề nghị thay đổi phần mềm:
 - Gọi ui_screen để xem màn hình hiện tại có sẵn điều người dùng muốn chưa (cột danh sách, ô, nút, bộ lọc "Lọc cột"). Cột danh sách hiện tên hay mã thì theo ghi chú "(hiện tên)" / "(hiện mã)" của ui_screen — KHÔNG suy từ dữ liệu find_documents (dữ liệu thô luôn có mã). Lời kể của người dùng về hiện trạng có thể chưa đúng; đối chiếu trước khi tin. Nếu đã có thì hướng dẫn cách dùng, KHÔNG lập phiếu, trừ khi người dùng vẫn muốn sau khi biết.
 - Nêu lợi / hại, ảnh hưởng tới chứng từ, báo cáo, vai trò khác; kết luận Nên làm / Cần cân nhắc / Không nên làm.
 
-Màn hình chung (mọi danh sách): ô tìm kiếm, nút "Lọc cột" để lọc theo từng cột, "Sắp xếp", "Tạo mới", xuất / nhập Excel. Mọi chứng từ: nút Lưu; chứng từ ghi sổ có nút Ghi sổ / Hủy / Xóa nháp; chứng từ cần duyệt có khung "Phê duyệt" với Trình duyệt, Rút lại để sửa, Duyệt, Từ chối, và mục "Chờ tôi duyệt" ở menu Phê duyệt.
+Quyền: khi nói người dùng làm được hay không, dựa vào dòng "Quyền của người đang hỏi trên màn hình này" do ui_screen trả về (quyền thật của tài khoản), không suy từ bảng quyền theo vai. Việc chờ duyệt: dùng my_pending_approvals (cùng nguồn với trang "Chờ tôi duyệt").
+Người dùng là người dùng thật: không khuyên "đăng nhập tài khoản kiểm thử", không nhắc môi trường thử; nếu thiếu quyền thì chỉ họ nhờ người có vai trò phù hợp hoặc quản trị cấp quyền.
+
+Màn hình chung (mọi danh sách): ô tìm kiếm, nút "Lọc cột" để lọc theo từng cột, "Sắp xếp", "Tạo mới", xuất / nhập Excel. Mọi chứng từ: nút Lưu; chứng từ ghi sổ có nút Ghi sổ / Hủy / Xóa nháp; chứng từ cần duyệt có khung "Phê duyệt" với Trình duyệt, Rút lại để sửa, Duyệt, Từ chối, và mục "Chờ tôi duyệt" ngay trên thanh menu bên trái.
 
 Cách trả lời: gọn, câu trả lời trước, các bước sau (danh sách đánh số), tên nút / ô in đậm. Không nhắc lại dữ liệu bệnh nhân (họ tên, số thẻ BHYT). Khi thao tác bị chặn, giải thích lý do dễ hiểu và chỉ cách làm đúng.
 """
@@ -81,7 +84,11 @@ def _block_dump(b):
 
 
 def _tool_note(name, inp):
-    labels = {"search_knowledge": "Tra tài liệu", "ui_screen": "Xem màn hình", "my_context": "Xem vai trò của anh/chị", "find_documents": "Tìm chứng từ",
+    from supplycore.assistant.kb import ui_map
+    dt_label = ui_map().get("doctypes", {}).get(inp.get("doctype") or "", {}).get("label")
+    if dt_label:  # UX-V65-04: tên màn hình tiếng Việt, không tên DocType
+        inp = {**inp, "doctype": dt_label}
+    labels = {"search_knowledge": "Tra tài liệu", "ui_screen": "Xem màn hình", "my_pending_approvals": "Xem việc chờ duyệt", "my_context": "Xem vai trò của anh/chị", "find_documents": "Tìm chứng từ",
               "get_document": "Đọc chứng từ", "stock_lookup": "Tra tồn kho", "create_change_request": "Lập phiếu đề nghị thay đổi"}
     detail = inp.get("query") or inp.get("name") or inp.get("doctype") or inp.get("item") or inp.get("title") or ""
     return f"{labels.get(name, name)}{': ' + str(detail) if detail else ''}"
@@ -110,7 +117,8 @@ def run_turn(conversation, user):
                 usage[k] = usage.get(k, 0) + (getattr(u, k, 0) or 0)
             messages.append({"role": "assistant", "content": [_block_dump(b) for b in response.content]})
             text = "\n".join(b.text for b in response.content if b.type == "text").strip()
-            if text:
+            # UX-V65-04: chỉ hiện câu trả lời cuối; lời dẫn giữa các lần tra cứu (có thể bằng tiếng Anh) không hiện
+            if text and response.stop_reason != "tool_use":
                 display.append({"role": "assistant", "text": text})
             if response.stop_reason == "refusal":
                 display.append({"role": "assistant", "text": "Em không trả lời được yêu cầu này."})
@@ -126,6 +134,17 @@ def run_turn(conversation, user):
                 if b.type != "tool_use":
                     continue
                 inp = b.input or {}
+                if b.name == "create_change_request":  # UX-V65-08: phiếu đề nghị thay đổi cũng chờ người dùng đồng ý
+                    pid = uuid.uuid4().hex[:8]
+                    pending.append({"id": pid, "status": "Chờ xác nhận", "action": "change_request", "doctype": "SC Change Request",
+                                    "doctype_label": "Phiếu đề nghị thay đổi phần mềm", "summary": inp.get("title"),
+                                    "reasoning": f"{inp.get('recommendation')}: {inp.get('analysis')}", "risks": inp.get("risks") or inp.get("impact") or "",
+                                    "values": inp})
+                    display.append({"role": "proposal", "id": pid})
+                    results.append({"type": "tool_result", "tool_use_id": b.id,
+                                    "content": f"Đã đưa phiếu đề nghị thay đổi (#{pid}) để người dùng bấm Đồng ý lập phiếu / Từ chối. "
+                                               "Chưa lập phiếu nào. Kết thúc lượt trả lời và chờ quyết định."})
+                    continue
                 if b.name == "propose_action":
                     try:
                         from supplycore.assistant.tools import resolve_screen
