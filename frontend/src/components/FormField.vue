@@ -81,7 +81,17 @@ async function resolveScope() {
   // UX-V27-07: hóa đơn của NCC ở đầu phiếu, còn nợ
   if (scope.supplierFromParent) {
     const sup = props.parentDoc?.[scope.supplierFromParent]
-    extraFilters.value = [['outstanding_amount', '>', 0], ...(sup ? [['supplier', '=', sup]] : [])]
+    const base = [['outstanding_amount', '>', 0], ...(sup ? [['supplier', '=', sup]] : [])]
+    // UX-V53-05: phiếu chi theo đề nghị thanh toán — chỉ gợi ý hóa đơn của đề nghị
+    const req = props.parentDoc?.sc_payment_request
+    if (req) {
+      try {
+        const r = await call('frappe.client.get', { doctype: 'SC Payment Request', name: req })
+        const invs = (r?.invoices || []).map(x => x.purchase_invoice).filter(Boolean)
+        if (invs.length) base.push(['name', 'in', invs])
+      } catch (e) { /* không đọc được đề nghị → giữ lọc theo NCC; máy chủ vẫn chặn khi lưu */ }
+    }
+    extraFilters.value = base
     return
   }
   // UX-V22-02: HĐ khung chỉ gợi ý hợp đồng có vật tư của đơn (bảng dòng ở đầu phiếu, hoặc vật tư của chính dòng)

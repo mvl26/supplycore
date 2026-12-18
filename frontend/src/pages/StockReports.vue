@@ -19,6 +19,7 @@ const f = reactive({ from_date: first, to_date: today, warehouse: '', item: '', 
 const data = ref(null)
 const loading = ref(false)
 const warehouses = ref([]), items = ref([]), groups = ref([]), depts = ref([])
+const noScope = ref(false)
 // UX-V47-08: kho chính theo chữ cái, kho tạm (… - Đang chuyển / Chờ hủy / Biệt trữ…) ngay dưới kho chính của nó
 const whSorted = computed(() => {
   const base = (n) => n.split(' - ')[0]
@@ -35,7 +36,8 @@ onMounted(async () => {
   if (['card', 'movement', 'dept', 'expiry'].includes(_q.tab)) tab.value = _q.tab
   if (_q.days) f.days = Number(_q.days) || f.days
   ;[warehouses.value, items.value, groups.value, depts.value] = await Promise.all([
-    getList('SC Warehouse', { fields: ['name'], filters: { is_group: 0, disabled: 0 }, limit: 200 }).catch(() => []),
+    // UX-V53-07: chỉ kho trong phạm vi của người dùng
+    call('supplycore.utils.stock_reports.report_warehouses').then(r => { noScope.value = !!r?.empty; return r?.warehouses || [] }).catch(() => []),
     getList('SC Item', { fields: ['name', 'item_name'], filters: { disabled: 0 }, limit: 500 }).catch(() => []),
     getList('SC Item Group', { fields: ['name'], limit: 200 }).catch(() => []),
     getList('SC Department', { fields: ['name'], limit: 200 }).catch(() => []),
@@ -95,6 +97,8 @@ const totals = computed(() => {
         <button class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="excel"><Icon name="download" :size="14" /> Excel</button>
       </template>
     </PageHeader>
+    <div v-if="noScope" class="sc-card p-3 mb-3 text-sm bg-amber-50 border-amber-200">
+      Tài khoản chưa được gán kho / khoa nên báo cáo không có số liệu. Liên hệ quản trị viên để gán phạm vi.</div>
     <div class="flex gap-2 mb-3 flex-wrap" role="tablist">
       <button v-for="t in TABS" :key="t[0]" role="tab" :aria-selected="tab === t[0]" class="px-3 py-1.5 rounded-full text-sm border"
         :class="tab === t[0] ? 'bg-sc-royal text-white border-sc-royal' : 'bg-white'" @click="switchTab(t[0])">{{ t[1] }}</button>

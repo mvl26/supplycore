@@ -224,6 +224,8 @@ export const DETAIL_CONFIGS = {
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       if (d.docstatus === 0) return approvalDraft(d)
+      // UX-V53-01: giấy báo nợ — khoản giảm công nợ, không phải đã / chờ thanh toán
+      if (d.is_debit_note) return { label: 'Giảm công nợ', cls: 'sc-badge-info', icon: 'rotate-ccw' }
       const out = Number(d.outstanding_amount) || 0
       if (out <= 0) return { label: 'Đã thanh toán', cls: 'sc-badge-success', icon: 'check-circle-2' }
       if (d.payment_hold) return { label: 'Tạm giữ thanh toán', cls: 'sc-badge-warning', icon: 'pause-circle' }
@@ -234,12 +236,15 @@ export const DETAIL_CONFIGS = {
     },
     tiles: [
       { icon: 'wallet', label: 'Tổng cộng', value: (d) => d.grand_total, fmt: 'moneyShort', sublabel: (d) => fmtVND(d.grand_total) },  // UX-V29-03: kèm số chính xác
-      { icon: 'check', label: 'Đã trả', value: (d) => d.paid_amount, fmt: 'moneyShort',
+      { icon: 'rotate-ccw', label: 'Giảm công nợ NCC', when: (d) => !!d.is_debit_note,  // UX-V53-01
+        value: (d) => Math.abs(Number(d.outstanding_amount) || Number(d.grand_total) || 0), fmt: 'moneyShort',
+        sublabel: () => 'Trừ vào số phải trả NCC (lịch thanh toán, đề nghị)' },
+      { icon: 'check', label: 'Đã trả', when: (d) => !d.is_debit_note, value: (d) => d.paid_amount, fmt: 'moneyShort',
         sublabel: (d) => {
           const g = Number(d.grand_total) || 0, p = Number(d.paid_amount) || 0
           return g > 0 ? `${((p / g) * 100).toFixed(1).replace('.', ',')}% tổng` : null
         } },
-      { icon: 'hourglass', label: 'Còn phải trả', value: (d) => d.outstanding_amount, fmt: 'moneyShort',
+      { icon: 'hourglass', label: 'Còn phải trả', when: (d) => !d.is_debit_note, value: (d) => d.outstanding_amount, fmt: 'moneyShort',
         accent: (d) => Number(d.outstanding_amount) > 0 ? 'amber' : 'emerald' },
       { icon: 'scale', label: 'Đối chiếu 3 chiều',
         value: (d) => d.three_way_match_status ? statusLabel(d.three_way_match_status, 'three_way_match_status') : '—',
@@ -259,7 +264,7 @@ export const DETAIL_CONFIGS = {
       { title: 'Thanh toán', icon: 'credit-card', fields: [
         { label: 'Điều khoản', value: (d) => d.payment_terms },
         { label: 'Cấp duyệt', value: (d) => ({ Executive: 'Giám đốc', Manager: 'Trưởng phòng VT / Trưởng khoa Dược', Auto: 'Không cần duyệt thêm' })[d.approval_required_by] || d.approval_required_by || '—' },
-        { label: 'Đã duyệt', value: (d) => d.approved_by },
+        { label: 'Đã duyệt', value: (d) => userFullName(d.approved_by) },
         { label: 'Lúc', value: (d) => d.approved_at ? fmtDateTime(d.approved_at) : '—' },
       ]},
     ],

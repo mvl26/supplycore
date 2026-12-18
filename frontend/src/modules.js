@@ -534,8 +534,9 @@ export const DT = {
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
       // UX-V31-01/04: cùng nhãn với trang chi tiết hóa đơn
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
+        value: (r) => (r.is_debit_note && r.docstatus === 1) ? 'DebitNote' : r.status,  // UX-V53-01
         labels: { Draft: 'Nháp', 'Pending Approval': 'Chờ duyệt', Approved: 'Chờ thanh toán', 'Partly Paid': 'Thanh toán một phần',
-                  Paid: 'Đã thanh toán', Overdue: 'Quá hạn', Cancelled: 'Đã hủy' } },
+                  Paid: 'Đã thanh toán', Overdue: 'Quá hạn', Cancelled: 'Đã hủy', DebitNote: 'Giảm công nợ' } },
       { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
     listFields: ['name', 'invoice_date', 'supplier', 'supplier_name', 'purchase_receipt', 'grand_total', 'is_debit_note',

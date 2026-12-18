@@ -282,7 +282,7 @@ def suggestions(warehouse=None):
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Batch` b ON b.name = sle.batch
         JOIN `tabSC Item` i ON i.name = sle.item JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         WHERE sle.is_cancelled = 0 AND (b.expiry_date < CURDATE() OR b.sc_batch_status = 'Thu hồi'
-            OR (b.sc_batch_status = 'Chờ hủy' AND (b.blocked = 1 OR w.sc_warehouse_role = 'Chờ hủy')))
+            OR w.sc_warehouse_role = 'Chờ hủy' OR (b.sc_batch_status = 'Chờ hủy' AND b.blocked = 1))
         {cond}{warehouse_condition('sle.warehouse')}
         GROUP BY sle.item, sle.batch, sle.warehouse HAVING qty > 0 ORDER BY b.expiry_date""", params, as_dict=True)
     open_rows = set(frappe.db.sql("""SELECT CONCAT(i.batch_no, '|', d.warehouse) FROM `tabSC Disposal Request Item` i
@@ -292,6 +292,7 @@ def suggestions(warehouse=None):
         r.amount = flt(r.qty) * r.valuation_rate
         r.in_request = f"{r.batch_no}|{r.warehouse}" in open_rows
         r.reason = "Thu hồi" if r.sc_batch_status == bs.RECALLED else ("Hết hạn" if (r.days_expired or 0) > 0 else "Khác")
+        r.in_to_destroy = bs.wh_role(r.warehouse) == bs.TO_DESTROY  # UX-V53-04
     return rows
 
 

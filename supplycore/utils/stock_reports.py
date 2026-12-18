@@ -119,6 +119,19 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
             ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
         WHERE {base} AND sle.posting_date BETWEEN %(f)s AND %(t)s
         ORDER BY sle.posting_date, sle.posting_time, sle.creation""", params, as_dict=True)
+    if cint(merge_temp):
+        # UX-V53-06: gộp kho tạm vào kho chính — bút toán chuyển nội bộ kho chính ↔ kho con triệt tiêu, kho hiện là kho chính
+        parent = {w.name: (w.sc_parent_store or w.name) for w in frappe.get_all(
+            "SC Warehouse", fields=["name", "sc_parent_store"], filters={"name": ["in", list({r.warehouse for r in rows}) or [""]]})}
+        merged, order = {}, []
+        for r in rows:
+            k = (r.voucher_type, r.voucher_no, parent.get(r.warehouse, r.warehouse), r.batch)
+            if k not in merged:
+                merged[k] = frappe._dict(r, warehouse=k[2], qty_change=0, stock_value_difference=0)
+                order.append(k)
+            merged[k].qty_change += flt(r.qty_change)
+            merged[k].stock_value_difference += flt(r.stock_value_difference)
+        rows = [merged[k] for k in order if abs(flt(merged[k].qty_change)) > 1e-9 or abs(flt(merged[k].stock_value_difference)) > 0.5]
     bal_q, bal_v = flt(o[0]), flt(o[1])
     out = []
     for r in rows:
@@ -302,3 +315,17 @@ def export_xlsx(report, **filters):
     frappe.response["filename"] = f"{report}_{nowdate()}.xlsx"
     frappe.response["filecontent"] = buf.getvalue()
     frappe.response["type"] = "binary"
+
+
+@frappe.whitelist()
+def report_warehouses():
+    """UX-V53-07: kho cho ô chọn của báo cáo kho — theo phạm vi người dùng (None trong scope = toàn viện)."""
+    from supplycore.utils.scope import allowed_warehouses
+    whs = allowed_warehouses()
+    filters = {"is_group": 0, "disabled": 0}
+    if whs is not None:
+        if not whs:
+            return {"warehouses": [], "restricted": True, "empty": True}
+        filters["name"] = ["in", whs + [w.name for w in frappe.get_all("SC Warehouse", filters={"sc_parent_store": ["in", whs]})]]
+    return {"warehouses": frappe.get_all("SC Warehouse", filters=filters, fields=["name"], limit=500, ignore_permissions=True),
+            "restricted": whs is not None, "empty": False}

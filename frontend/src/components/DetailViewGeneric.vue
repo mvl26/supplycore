@@ -2,7 +2,7 @@
 import { statusLabel } from '../modules'
 import { computed } from 'vue'
 import Icon from './Icon.vue'
-import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime } from '../utils'
+import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, userFullName } from '../utils'
 import { DETAIL_CONFIGS } from '../detail-configs'
 
 const props = defineProps({
@@ -38,6 +38,8 @@ function fmt(value, kind) {
   if (kind === 'date') return fmtDate(value)
   if (kind === 'datetime') return fmtDateTime(value)
   if (kind === 'check') return value ? 'Có' : '—'
+  // UX-V53-03: email người dùng → họ tên
+  if (typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return userFullName(value)
   // UX-V33-07: giá trị lựa chọn tiếng Anh (Voluntary, Class II (High), Pending…) → nhãn tiếng Việt nếu có
   if (typeof value === 'string' && /^[A-Z][A-Za-z ()-]+$/.test(value)) {
     const t = statusLabel(value)
@@ -223,7 +225,7 @@ const tileCardClass = {
               {{ s.title }}
             </div>
             <div v-if="s.done && (s.by || s.at)" class="mt-0.5 text-xs text-sc-text-muted">
-              <span v-if="s.by" class="font-medium text-sc-text">{{ s.by }}</span>
+              <span v-if="s.by" class="font-medium text-sc-text">{{ userFullName(s.by) }}</span>
               <span v-if="s.at"> · {{ fmtDateTime(s.at) }}</span>
             </div>
             <div v-if="s.comment" class="mt-1.5 text-xs text-sc-text bg-sc-bg rounded-md

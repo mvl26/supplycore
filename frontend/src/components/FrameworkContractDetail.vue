@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import { call } from '../api'
-import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, fmtPct } from '../utils'
+import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, fmtPct, userFullName } from '../utils'
 
 const props = defineProps({
   doc: { type: Object, required: true },
@@ -366,7 +366,7 @@ const fcFiles = computed(() => {
               {{ s.title }}
             </div>
             <div v-if="s.done" class="mt-0.5 text-xs text-sc-text-muted">
-              <span class="font-medium text-sc-text">{{ s.by || '—' }}</span>
+              <span class="font-medium text-sc-text">{{ s.by ? userFullName(s.by) : '—' }}</span>
               <span v-if="s.at"> · {{ fmtDateTime(s.at) }}</span>
             </div>
             <div v-if="s.comment" class="mt-1.5 text-xs text-sc-text bg-sc-bg rounded-md px-2.5 py-1.5 border-l-2 border-sc-royal">

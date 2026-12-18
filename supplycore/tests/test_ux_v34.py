@@ -537,3 +537,23 @@ class TestUxV52(FrappeTestCase):
     def test_v52_04_partial_to_destroy_keeps_rest_usable(self):
         from supplycore.utils import batch_status as bs
         self.assertTrue(callable(bs.usable_qty))
+
+
+class TestUxV53(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v53_06_stock_card_merge_temp(self):
+        from supplycore.utils.stock_reports import stock_card
+        b = frappe.db.get_value("SC Batch", "VTTH-SYR-5ML-202811-013", "item")
+        if not b:
+            return
+        a = stock_card(b, batch="VTTH-SYR-5ML-202811-013", from_date="2026-12-01", to_date="2026-12-31")
+        m = stock_card(b, batch="VTTH-SYR-5ML-202811-013", from_date="2026-12-01", to_date="2026-12-31", merge_temp=1)
+        self.assertLess(len(m["rows"]), len(a["rows"]))
+        self.assertAlmostEqual(a["closing_qty"], m["closing_qty"])
+
+    def test_v53_07_report_warehouses_scoped(self):
+        from supplycore.utils.stock_reports import report_warehouses
+        self.assertFalse(report_warehouses()["restricted"])

@@ -124,6 +124,24 @@ def stock_by_wh(batch):
         WHERE batch = %s AND is_cancelled = 0 GROUP BY warehouse HAVING qty > 0.0000001""", batch, as_dict=True)
 
 
+def _set_partial(batch, reason=None):
+    """UX-V53-02: lô một phần ở kho tạm (Chờ hủy / Biệt trữ…) — trạng thái lô theo phần còn dùng được,
+    ghi chú phần đang ở kho tạm (R-04 / thẻ kho hiện theo từng kho)."""
+    parts = {}
+    for s in stock_by_wh(batch):
+        role = wh_role(s.warehouse)
+        if role != NORMAL:
+            parts[role] = parts.get(role, 0) + flt(s.qty)
+    note = "; ".join(f"{_fq(q)} ở kho {r}" for r, q in parts.items())
+    frappe.db.set_value("SC Batch", batch, {
+        "sc_batch_status": AVAILABLE, "sc_status_since": now(), "blocked": 0, "block_reason": None,
+        "sc_status_reason": ((_("Một phần: {0}").format(note) if note else "") + (f" — {reason}" if reason else ""))[:500]})
+
+
+def _fq(v):
+    return f"{flt(v):,.3f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def usable_qty(batch):
     """Tồn của lô ở các kho dùng được (không phải kho tạm)."""
     return sum(flt(s.qty) for s in stock_by_wh(batch) if is_usable(s.warehouse))
@@ -165,8 +183,7 @@ def refresh(batch, reason=None):
     if st != cur:
         if st in LOCK_STATUSES and usable_qty(batch) > 1e-9:
             # UX-V52-04: trạng thái theo vị trí (một phần ở kho Chờ hủy) — không khóa phần còn dùng được
-            frappe.db.set_value("SC Batch", batch, {"sc_batch_status": st, "sc_status_since": now(),
-                                                    "sc_status_reason": (reason or "")[:500]})
+            _set_partial(batch, reason)
         else:
             set_status(batch, st, reason)
     return st
@@ -345,8 +362,7 @@ def apply_change(doc):
     if doc.to_status == TO_DESTROY and doc.target_warehouse and usable_qty(doc.batch) > 1e-9:
         # UX-V52-04: chỉ một phần lô sang kho Chờ hủy — phần còn ở kho dùng được không bị khóa
         # (phần đã chuyển nằm ở kho Chờ hủy, kho không khả dụng nên tự loại khỏi tồn khả dụng)
-        frappe.db.set_value("SC Batch", doc.batch, {"sc_batch_status": TO_DESTROY, "sc_status_since": now(),
-                                                    "sc_status_reason": reason[:500], "blocked": 0, "block_reason": None})
+        _set_partial(doc.batch, reason)
     elif doc.to_status in LOCK_STATUSES:
         set_status(doc.batch, doc.to_status, reason)
     else:
