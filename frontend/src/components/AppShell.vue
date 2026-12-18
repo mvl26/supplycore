@@ -13,6 +13,7 @@ import Icon from './Icon.vue'
 import Modal from './Modal.vue'
 import OfflineBanner from './OfflineBanner.vue'
 import ImpersonateBar from './ImpersonateBar.vue'
+import AssistantPanel from './AssistantPanel.vue'
 import { APP_VERSION, BUILD_DATE, RELEASE_NOTES } from '../version'
 
 const route = useRoute()
@@ -253,6 +254,7 @@ watch(() => route.fullPath, () => { sidebarOpen.value = false })
         </div>
       </div>
     </Modal>
+    <AssistantPanel />
   </div>
 </template>
 

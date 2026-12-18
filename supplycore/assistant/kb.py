@@ -1,0 +1,264 @@
+"""Kho tri thức của trợ lý AI SupplyCore.
+
+Nguồn (tự gom khi dựng chỉ mục):
+  1. Tài liệu trong apps/supplycore/docs (*.md, *.docx, nội dung HDSD _manual_build/content/*.dsl)
+  2. Thư mục docs/kb/ — tài liệu BA / tài liệu kiểm thử anh bỏ thêm vào (md, txt, docx)
+  3. Mô tả hệ thống sinh tự động từ phiên bản đang chạy: chứng từ, trường, trạng thái, nút thao tác, quyền theo vai
+
+Chỉ mục lưu ở sites/<site>/private/assistant_kb.json; tìm kiếm theo từ khóa (không dấu) kiểu BM25, không cần thư viện ngoài.
+"""
+
+import json
+import math
+import os
+import re
+import unicodedata
+import zipfile
+from collections import Counter
+
+import frappe
+
+CHUNK_CHARS = 1800
+APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # apps/supplycore
+DOCS_DIR = os.path.join(APP_DIR, "docs")
+KB_DIR = os.path.join(DOCS_DIR, "kb")
+SKIP_FILES = {"SupplyCore_Master_Data_Import.xlsx", "AssetCore_HuongDanSuDung_v2.0.docx"}  # AssetCore là sản phẩm khác
+
+
+def _index_path():
+    return frappe.get_site_path("private", "assistant_kb.json")
+
+
+def norm(text):
+    """Bỏ dấu tiếng Việt, chữ thường — để tìm 'phieu nhap' khớp 'Phiếu nhập'."""
+    t = unicodedata.normalize("NFD", (text or "").replace("đ", "d").replace("Đ", "D"))
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return t.lower()
+
+
+def tokens(text):
+    return [w for w in re.findall(r"[a-z0-9_\-]+", norm(text)) if len(w) > 1]
+
+
+# ---------------------------------------------------------------------------
+# Đọc tài liệu
+# ---------------------------------------------------------------------------
+def _docx_text(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            xml = z.read("word/document.xml").decode("utf-8", "ignore")
+    except Exception:
+        return ""
+    xml = re.sub(r"</w:p>", "\n", xml)
+    xml = re.sub(r"<w:tab/>", "\t", xml)
+    text = re.sub(r"<[^>]+>", "", xml)
+    import html
+    return html.unescape(text)
+
+
+def _read(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".docx":
+        return _docx_text(path)
+    if ext in (".md", ".txt", ".dsl", ".csv"):
+        try:
+            return open(path, encoding="utf-8", errors="ignore").read()
+        except Exception:
+            return ""
+    if ext == ".html":
+        try:
+            raw = open(path, encoding="utf-8", errors="ignore").read()
+        except Exception:
+            return ""
+        raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", "", raw)
+        import html
+        return html.unescape(re.sub(r"<[^>]+>", " ", raw))
+    return ""
+
+
+def _chunks(text, source, title=None):
+    """Cắt theo đoạn / tiêu đề, mỗi khúc ≤ CHUNK_CHARS, giữ tiêu đề gần nhất làm ngữ cảnh."""
+    out, buf, head = [], "", title or ""
+    for para in re.split(r"\n\s*\n", text):
+        p = para.strip()
+        if not p:
+            continue
+        m = re.match(r"^(#{1,4})\s+(.+)", p)
+        if m:
+            if buf:
+                out.append({"source": source, "heading": head, "text": buf.strip()})
+                buf = ""
+            head = m.group(2).strip()[:160]
+        if len(buf) + len(p) > CHUNK_CHARS and buf:
+            out.append({"source": source, "heading": head, "text": buf.strip()})
+            buf = ""
+        buf += p + "\n\n"
+        while len(buf) > CHUNK_CHARS * 1.5:
+            out.append({"source": source, "heading": head, "text": buf[:CHUNK_CHARS]})
+            buf = buf[CHUNK_CHARS:]
+    if buf.strip():
+        out.append({"source": source, "heading": head, "text": buf.strip()})
+    return out
+
+
+def _doc_files():
+    files = []
+    for root, _dirs, names in os.walk(DOCS_DIR):
+        if "/img" in root or "/superpowers/plans" in root or "/bug" in root:
+            continue
+        for n in sorted(names):
+            if n in SKIP_FILES:
+                continue
+            if os.path.splitext(n)[1].lower() in (".md", ".docx", ".dsl", ".txt", ".html"):
+                files.append(os.path.join(root, n))
+    return files
+
+
+# ---------------------------------------------------------------------------
+# Mô tả hệ thống sinh tự động
+# ---------------------------------------------------------------------------
+def _app_doctypes():
+    mods = frappe.get_all("Module Def", filters={"app_name": "supplycore"}, pluck="name")
+    return frappe.get_all("DocType", filters={"module": ["in", mods], "istable": 0}, fields=["name", "module", "is_submittable"],
+                          order_by="name")
+
+
+def _action_labels():
+    """Nhãn nút thao tác theo chứng từ, đọc từ frontend/src/actions.js."""
+    path = os.path.join(APP_DIR, "frontend", "src", "actions.js")
+    try:
+        src = open(path, encoding="utf-8").read()
+    except Exception:
+        return {}
+    out, cur = {}, None
+    for line in src.splitlines():
+        m = re.match(r"\s*'((?:SC |Framework Contract|FC |Bin Location)[^']*)':\s*\[", line)
+        if m:
+            cur = m.group(1)
+            out.setdefault(cur, [])
+            continue
+        if cur:
+            for lab in re.findall(r"label:\s*'([^']+)'", line):
+                if lab not in out[cur] and not lab.startswith(("Số ", "Lý do", "Ghi chú")) and len(out[cur]) < 25:
+                    out[cur].append(lab)
+    return out
+
+
+def system_description():
+    actions = _action_labels()
+    chunks = []
+    for dt in _app_doctypes():
+        meta = frappe.get_meta(dt.name)
+        lines = [f"Chứng từ / danh mục: {dt.name} (phân hệ {dt.module}){' — có ghi sổ / hủy' if dt.is_submittable else ''}."]
+        fields = []
+        for f in meta.fields:
+            if f.fieldtype in ("Section Break", "Column Break", "Tab Break", "HTML") or f.hidden:
+                continue
+            s = f"{f.label or f.fieldname}"
+            if f.fieldtype == "Select" and f.options:
+                s += " [" + " / ".join(o for o in f.options.split("\n") if o)[:200] + "]"
+            elif f.fieldtype in ("Link", "Table") and f.options:
+                s += f" (→ {f.options})"
+            if f.reqd:
+                s += " *bắt buộc"
+            fields.append(s)
+        if fields:
+            lines.append("Trường: " + "; ".join(fields[:60]))
+        if actions.get(dt.name):
+            lines.append("Nút thao tác trên màn hình: " + "; ".join(actions[dt.name]))
+        roles = {}
+        for p in meta.permissions:
+            if p.permlevel:
+                continue
+            rights = [k for k, v in (("đọc", p.read), ("lập", p.create), ("sửa", p.write), ("ghi sổ", p.submit),
+                                     ("hủy", p.cancel), ("xóa", p.delete)) if v]
+            if rights:
+                roles[p.role] = ", ".join(rights) + (" (chỉ chứng từ của mình)" if p.if_owner else "")
+        if roles:
+            lines.append("Quyền theo vai: " + "; ".join(f"{r}: {v}" for r, v in sorted(roles.items())))
+        chunks.append({"source": "Mô tả hệ thống (tự sinh)", "heading": dt.name, "text": "\n".join(lines)})
+    return chunks
+
+
+# ---------------------------------------------------------------------------
+# Dựng chỉ mục / tìm kiếm
+# ---------------------------------------------------------------------------
+def rebuild():
+    chunks = []
+    for path in _doc_files():
+        text = _read(path)
+        if text.strip():
+            rel = os.path.relpath(path, APP_DIR)
+            chunks.extend(_chunks(text, rel, os.path.basename(path)))
+    chunks.extend(system_description())
+    df = Counter()
+    for c in chunks:
+        toks = tokens(c["heading"] + " " + c["text"])
+        c["len"] = len(toks)
+        c["tf"] = dict(Counter(toks))
+        df.update(set(toks))
+    data = {"chunks": chunks, "df": dict(df), "n": len(chunks),
+            "avglen": (sum(c["len"] for c in chunks) / len(chunks)) if chunks else 1,
+            "sources": sorted({c["source"] for c in chunks}), "built_at": frappe.utils.now()}
+    os.makedirs(os.path.dirname(_index_path()), exist_ok=True)
+    with open(_index_path(), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    frappe.cache().delete_value("sc_assistant_kb")
+    return {"chunks": len(chunks), "sources": len(data["sources"])}
+
+
+def _load():
+    data = frappe.cache().get_value("sc_assistant_kb")
+    if data:
+        return data
+    if not os.path.exists(_index_path()):
+        rebuild()
+    with open(_index_path(), encoding="utf-8") as f:
+        data = json.load(f)
+    frappe.cache().set_value("sc_assistant_kb", data, expires_in_sec=3600)
+    return data
+
+
+def search(query, limit=6):
+    data = _load()
+    q = tokens(query)
+    if not q:
+        return []
+    n, avg, df = data["n"], data["avglen"] or 1, data["df"]
+    k1, b = 1.4, 0.75
+    scored = []
+    for i, c in enumerate(data["chunks"]):
+        tf, s = c["tf"], 0.0
+        for w in q:
+            f = tf.get(w)
+            if not f:
+                continue
+            idf = math.log(1 + (n - df.get(w, 0) + 0.5) / (df.get(w, 0) + 0.5))
+            s += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * c["len"] / avg))
+        if s > 0:
+            # cụm từ khớp nguyên văn (không dấu) được cộng điểm
+            if norm(query) in norm(c["heading"] + " " + c["text"]):
+                s *= 1.5
+            scored.append((s, i))
+    scored.sort(reverse=True)
+    out = []
+    for s, i in scored[:max(1, min(int(limit or 6), 12))]:
+        c = data["chunks"][i]
+        out.append({"source": c["source"], "heading": c["heading"], "text": c["text"], "score": round(s, 2)})
+    return out
+
+
+def overview():
+    """Tóm tắt ngắn đưa vào lời nhắc hệ thống (ổn định để cache)."""
+    data = _load()
+    dts = [c["heading"] for c in data["chunks"] if c["source"] == "Mô tả hệ thống (tự sinh)"]
+    docs = [s for s in data["sources"] if s != "Mô tả hệ thống (tự sinh)"]
+    return ("Tài liệu trong kho tri thức: " + "; ".join(docs[:80]) +
+            "\nChứng từ / danh mục của hệ thống: " + ", ".join(dts))
+
+
+def rebuild_safe():
+    try:
+        rebuild()
+    except Exception:
+        frappe.log_error(title="SC Assistant KB rebuild", message=frappe.get_traceback())

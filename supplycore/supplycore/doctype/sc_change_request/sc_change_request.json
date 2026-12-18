@@ -1,0 +1,328 @@
+{
+ "doctype": "DocType",
+ "name": "SC Change Request",
+ "module": "Supplycore",
+ "custom": 0,
+ "istable": 0,
+ "editable_grid": 0,
+ "autoname": "format:SC-CR-{YYYY}-{#####}",
+ "naming_rule": "Expression",
+ "track_changes": 1,
+ "engine": "InnoDB",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "title_field": "title",
+ "field_order": [
+  "title",
+  "status",
+  "recommendation",
+  "area",
+  "requested_by",
+  "conversation",
+  "sec_detail",
+  "problem",
+  "proposal",
+  "analysis",
+  "impact",
+  "risks",
+  "decision_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Tiêu đề",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Trạng thái",
+   "options": "Đề xuất\nĐã duyệt\nTừ chối\nĐã thực hiện",
+   "default": "Đề xuất",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "recommendation",
+   "fieldtype": "Select",
+   "label": "Kết luận của trợ lý",
+   "options": "Nên làm\nCần cân nhắc\nKhông nên làm",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "area",
+   "fieldtype": "Data",
+   "label": "Phân hệ / màn hình"
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Người đề nghị",
+   "read_only": 1
+  },
+  {
+   "fieldname": "conversation",
+   "fieldtype": "Link",
+   "options": "SC Assistant Conversation",
+   "label": "Hội thoại",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_detail",
+   "fieldtype": "Section Break",
+   "label": "Nội dung"
+  },
+  {
+   "fieldname": "problem",
+   "fieldtype": "Small Text",
+   "label": "Vấn đề / nhu cầu"
+  },
+  {
+   "fieldname": "proposal",
+   "fieldtype": "Small Text",
+   "label": "Đề xuất thay đổi"
+  },
+  {
+   "fieldname": "analysis",
+   "fieldtype": "Text",
+   "label": "Phân tích của trợ lý"
+  },
+  {
+   "fieldname": "impact",
+   "fieldtype": "Small Text",
+   "label": "Ảnh hưởng (chứng từ, báo cáo, vai trò)"
+  },
+  {
+   "fieldname": "risks",
+   "fieldtype": "Small Text",
+   "label": "Rủi ro"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú quyết định"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Storekeeper",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "Warehouse Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Accountant",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Chief Accountant",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Executive",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "Pharmacy Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "QC Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "BHYT Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Tender Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Chemical Safety",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Auditor",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "SupplyCore Item Master",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  },
+  {
+   "role": "Department Requester",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "permlevel": 0,
+   "if_owner": 1
+  }
+ ],
+ "creation": "2026-12-18 14:43:39.911088",
+ "modified": "2026-12-18 14:43:39.911088",
+ "owner": "Administrator",
+ "modified_by": "Administrator"
+}

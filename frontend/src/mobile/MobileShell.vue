@@ -26,6 +26,7 @@
 
     <!-- Overlay camera quét mã (hiện khi đang quét; teleport ra body) -->
     <ScanOverlay />
+    <AssistantPanel mobile />
     <ImpersonateBar /><!-- UX-V58-04: dải "Môi trường thử" cả trên di động -->
   </div>
 </template>
@@ -37,6 +38,7 @@ import { useRouter, useRoute } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import ScanOverlay from './ui/ScanOverlay.vue'
 import ImpersonateBar from '../components/ImpersonateBar.vue'
+import AssistantPanel from '../components/AssistantPanel.vue'
 import { useNetwork } from './useNetwork'
 import { tapLight } from './native'
 import { clearToken } from '../platform'

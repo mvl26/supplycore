@@ -1,0 +1,138 @@
+"""Vòng lặp trợ lý AI (Claude Messages API, tool use). Chạy trong hàng đợi nền, dưới quyền người dùng đã hỏi."""
+
+import json
+import uuid
+
+import frappe
+from frappe import _
+
+from supplycore.assistant import kb
+from supplycore.assistant.tools import TOOLS, run_read_tool, validate_proposal
+
+MODEL = "claude-opus-5-5"
+MAX_STEPS = 14
+
+SYSTEM_PROMPT = """Bạn là Trợ lý SupplyCore — trợ lý của phần mềm quản lý cung ứng vật tư y tế bệnh viện SupplyCore (Frappe v15, giao diện tiếng Việt).
+Người dùng là cán bộ bệnh viện hoặc người đang kiểm thử phần mềm. Luôn trả lời bằng tiếng Việt, xưng "em", gọi người dùng là "anh/chị" trừ khi họ xưng khác.
+
+Việc của bạn:
+1. Hướng dẫn sử dụng: trả lời "phần này làm thế nào", "ai được làm", "vì sao bị chặn". Luôn tra kho tri thức (search_knowledge) trước, dẫn nguồn ngắn gọn (tên tài liệu). Hướng dẫn từng bước theo đúng tên màn hình, tên nút như trong hệ thống. Nếu kho tri thức không có, nói rõ là không có trong tài liệu và trả lời dựa trên mô tả hệ thống, ghi rõ là suy luận.
+2. Tra cứu số liệu: dùng find_documents, get_document, stock_lookup. Chỉ thấy những gì người dùng có quyền xem.
+3. Làm thay khi được nhờ: dùng propose_action. Bạn KHÔNG tự thực hiện được — người dùng sẽ bấm Đồng ý / Từ chối. Trước khi đề xuất, tra đủ dữ liệu, tự đánh giá có nên làm không (quy trình, tồn kho, công nợ, phân quyền, có hoàn tác được không). Nếu không nên làm, nói rõ vì sao và đừng đề xuất. Sau khi đề xuất, dừng lại chờ người dùng quyết định; không nói là đã làm.
+4. Thay đổi phần mềm: khi người dùng muốn đổi cách hệ thống chạy (thêm trường, đổi quy trình, đổi quyền…), phân tích theo tài liệu và hệ thống hiện tại, nêu lợi / hại, kết luận Nên làm / Cần cân nhắc / Không nên làm, rồi lập phiếu bằng create_change_request. Không bao giờ nói là đã sửa phần mềm.
+
+Nguyên tắc:
+- Không bịa tên màn hình, nút, trường, số chứng từ hay số liệu. Không chắc thì tra.
+- Dữ liệu bệnh nhân (họ tên, số thẻ BHYT) không được nhắc lại.
+- Trả lời gọn: câu trả lời trước, các bước sau; dùng danh sách đánh số cho các bước.
+- Khi một thao tác bị hệ thống chặn, giải thích lý do bằng lời dễ hiểu và chỉ cách làm đúng.
+"""
+
+
+def _client():
+    import anthropic
+    key = (frappe.conf.get("anthropic_api_key") or "").strip()
+    if not key:
+        frappe.throw(_("Chưa cấu hình khóa API Claude. Quản trị chạy: bench --site {0} set-config anthropic_api_key <khóa>").format(
+            frappe.local.site))
+    return anthropic.Anthropic(api_key=key)
+
+
+def _system():
+    return [{"type": "text", "text": SYSTEM_PROMPT + "\n\n" + kb.overview(), "cache_control": {"type": "ephemeral"}}]
+
+
+def _load(conv):
+    return (json.loads(conv.messages_json or "[]"), json.loads(conv.display_json or "[]"),
+            json.loads(conv.pending_json or "[]"), json.loads(conv.usage_json or "{}"))
+
+
+def _save(conv, messages, display, pending, usage, status="Sẵn sàng", error=None):
+    conv.db_set({"messages_json": json.dumps(messages, ensure_ascii=False, default=str),
+                 "display_json": json.dumps(display, ensure_ascii=False, default=str),
+                 "pending_json": json.dumps(pending, ensure_ascii=False, default=str),
+                 "usage_json": json.dumps(usage), "status": status, "last_error": error}, update_modified=True)
+    frappe.db.commit()
+
+
+def _block_dump(b):
+    return b.model_dump(exclude_none=True) if hasattr(b, "model_dump") else b
+
+
+def _tool_note(name, inp):
+    labels = {"search_knowledge": "Tra tài liệu", "my_context": "Xem vai trò của anh/chị", "find_documents": "Tìm chứng từ",
+              "get_document": "Đọc chứng từ", "stock_lookup": "Tra tồn kho", "create_change_request": "Lập phiếu đề nghị thay đổi"}
+    detail = inp.get("query") or inp.get("name") or inp.get("doctype") or inp.get("item") or inp.get("title") or ""
+    return f"{labels.get(name, name)}{': ' + str(detail) if detail else ''}"
+
+
+def run_turn(conversation, user):
+    frappe.set_user(user)
+    conv = frappe.get_doc("SC Assistant Conversation", conversation)
+    messages, display, pending, usage = _load(conv)
+    try:
+        client = _client()
+        for _step in range(MAX_STEPS):
+            response = client.beta.messages.create(
+                model=MODEL,
+                max_tokens=16000,
+                system=_system(),
+                tools=TOOLS,
+                messages=messages,
+                thinking={"type": "adaptive"},
+                output_config={"effort": "medium"},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            )
+            u = response.usage
+            for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+                usage[k] = usage.get(k, 0) + (getattr(u, k, 0) or 0)
+            messages.append({"role": "assistant", "content": [_block_dump(b) for b in response.content]})
+            text = "\n".join(b.text for b in response.content if b.type == "text").strip()
+            if text:
+                display.append({"role": "assistant", "text": text})
+            if response.stop_reason == "refusal":
+                display.append({"role": "assistant", "text": "Em không trả lời được yêu cầu này."})
+                break
+            if response.stop_reason == "pause_turn":
+                continue
+            if response.stop_reason != "tool_use":
+                if response.stop_reason == "max_tokens":
+                    display.append({"role": "assistant", "text": "(Câu trả lời bị cắt vì quá dài — anh/chị hỏi tiếp để em trả lời phần còn lại.)"})
+                break
+            results = []
+            for b in response.content:
+                if b.type != "tool_use":
+                    continue
+                inp = b.input or {}
+                if b.name == "propose_action":
+                    try:
+                        validate_proposal(inp)
+                        pid = uuid.uuid4().hex[:8]
+                        pending.append({"id": pid, "status": "Chờ xác nhận", **inp})
+                        display.append({"role": "proposal", "id": pid})
+                        out, err = (f"Đã gửi đề xuất #{pid} để người dùng bấm Đồng ý / Từ chối. Chưa có gì được thực hiện. "
+                                    "Kết thúc lượt trả lời và chờ quyết định của họ."), False
+                    except Exception as e:
+                        out, err = f"Đề xuất không hợp lệ: {e}", True
+                else:
+                    display.append({"role": "tool", "text": _tool_note(b.name, inp)})
+                    try:
+                        out, err = run_read_tool(b.name, inp, conversation=conv.name), False
+                    except Exception as e:
+                        frappe.db.rollback()
+                        out, err = f"Lỗi: {frappe.utils.strip_html(str(e))[:1500]}", True
+                results.append({"type": "tool_result", "tool_use_id": b.id, "content": out, **({"is_error": True} if err else {})})
+            messages.append({"role": "user", "content": results})
+            _save(conv, messages, display, pending, usage, status="Đang trả lời")
+        _save(conv, messages, display, pending, usage)
+    except Exception as e:
+        frappe.db.rollback()
+        frappe.log_error(title="SC Assistant", message=frappe.get_traceback())
+        # lượt dở dang (gọi công cụ mà chưa có kết quả) không được giữ, nếu không lần hỏi sau sẽ lỗi
+        if messages and messages[-1]["role"] == "assistant" and any(
+                (c.get("type") == "tool_use") for c in messages[-1]["content"] if isinstance(c, dict)):
+            messages.pop()
+        display.append({"role": "error", "text": f"Trợ lý gặp lỗi: {frappe.utils.strip_html(str(e))[:500]}"})
+        _save(frappe.get_doc("SC Assistant Conversation", conversation), messages, display, pending, usage,
+              status="Lỗi", error=str(e)[:1000])
