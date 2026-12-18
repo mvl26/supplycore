@@ -164,11 +164,16 @@ export const ACTIONS = {
                options: (d) => (d.duplicate_check || []).map(r => ({ value: r.item, label: `${r.item} — ${r.item_name} (${Math.round((r.score || 0) * 100)}%)` })),
                default: (d) => (d.duplicate_check || [])[0]?.item },
              { key: 'note', label: 'Ghi chú', type: 'text' }] },
+    // UX-V62-02: chỉ hội đồng / Trưởng phòng VT (máy chủ cũng chặn)
     { method: 'decide', label: 'Quyết định', icon: 'check', variant: 'primary',
+      roles: ['SupplyCore Council Member', 'SupplyCore Manager', 'System Manager'],
       when: (d, me) => d.docstatus === 0 && me !== d.owner && (d.status === 'Chờ hội đồng' || (d.is_urgent && d.status === 'Chờ chuẩn hóa')),
       args: [{ key: 'decision', label: 'Quyết định', type: 'select', options: ['Đồng ý', 'Không đồng ý', 'Bổ sung'], required: true },
              { key: 'note', label: 'Ý kiến', type: 'text' }] },
+    // UX-V62-07: chỉ thành viên hội đồng; có hộp xác nhận
     { method: 'ratify', label: 'Hội đồng phê chuẩn', icon: 'shield', variant: 'secondary',
+      roles: ['SupplyCore Council Member', 'System Manager'],
+      note: 'Phê chuẩn mã đã được Trưởng phòng VT duyệt tạm (khẩn cấp). Sau khi phê chuẩn, phiếu được ghi nhận là đã qua hội đồng.',
       when: (d) => d.docstatus === 1 && d.is_urgent && d.provisional_by && !d.ratified_on },
   ],
   // === F28: quản lý kho xử lý phần thiếu khi chuyển kho ===

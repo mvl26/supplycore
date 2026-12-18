@@ -405,6 +405,12 @@ const statusBadge = computed(() => {
     return { text: 'Đã chốt đếm', cls: 'sc-badge-info' }
   if (ds === 1 && doctype.value === 'SC Supplier Quotation') return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-success' }
   if (ds === 1 && doctype.value === 'SC Quotation Comparison') return { text: 'Đã chọn báo giá', cls: 'sc-badge-success' }
+  // UX-V62-05: vật tư ngừng sử dụng
+  if (doctype.value === 'SC Item' && doc.value.is_discontinued)
+    return { text: `Ngừng sử dụng${doc.value.discontinue_from ? ' từ ' + doc.value.discontinue_from.split('-').reverse().join('/') : ''}`, cls: 'sc-badge-critical' }
+  // UX-V62-09: đề nghị mã kết thúc — hiện kết quả (Từ chối / Đã duyệt / Dùng mã hiện có)
+  if (ds === 1 && doctype.value === 'SC Item Request' && doc.value.status)
+    return { text: doc.value.status, cls: /Từ chối|Không/.test(doc.value.status) ? 'sc-badge-critical' : 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
   if (ds === 2) return { text: doctype.value === 'SC Disposal Request' ? 'Hủy chứng từ' : 'Đã hủy', cls: 'sc-badge-critical' }
   // UX-V34-15: đợt kiểm kê đang chạy — hiện giai đoạn (Đang đếm, Đếm lại, Chờ ký biên bản…) thay cho "Nháp"

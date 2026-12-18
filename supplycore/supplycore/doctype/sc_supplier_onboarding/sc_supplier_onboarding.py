@@ -35,3 +35,11 @@ class SCSupplierOnboarding(Document):
     def on_approval_rejected(self, comment=None):
         from supplycore.utils.supplier_onboarding import on_approval_rejected
         on_approval_rejected(self, comment)
+
+    def after_approval_set(self):
+        from supplycore.utils.supplier_onboarding import after_approval_set
+        after_approval_set(self)
+
+    def on_trash(self):
+        from supplycore.utils.supplier_onboarding import on_trash
+        on_trash(self)

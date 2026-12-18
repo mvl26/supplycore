@@ -268,7 +268,7 @@ async function runOnChange(name, value) {
     const patch = {}
     for (const [k, v] of Object.entries(res)) {
       if (Array.isArray(v)) { if (f.onChange.replace || !(doc.value[k] || []).length) patch[k] = v }
-      else patch[k] = v
+      else if (!f.onChange.fillEmptyOnly || [null, undefined, '', 0].includes(doc.value[k])) patch[k] = v  // UX-V62-04
     }
     if (Object.keys(patch).length) emit('update:modelValue', { ...doc.value, ...patch })
   } catch (e) { toast.error(e.message) }

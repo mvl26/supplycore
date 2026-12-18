@@ -237,7 +237,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-18 14:58:22.631099",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Supplier Onboarding",
@@ -340,6 +340,38 @@
    "report": 1,
    "role": "SupplyCore Auditor",
    "share": 1
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Purchase Officer",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Accountant",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Chief Accountant",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
   }
  ],
  "sort_field": "modified",

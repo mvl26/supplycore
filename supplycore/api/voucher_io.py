@@ -366,6 +366,24 @@ def _ftypes(doctype: str) -> dict[str, str]:
     return {df.fieldname: df.fieldtype for df in frappe.get_meta(doctype).fields}
 
 
+# UX-V62-11: giá trị lựa chọn xuất bằng tiếng Việt; khi nhập chấp nhận cả tiếng Việt lẫn mã gốc
+VALUE_VI = {
+    "entry_type": {"Material Receipt": "Nhập kho", "Material Issue": "Xuất kho", "Material Transfer": "Chuyển kho",
+                   "Manufacture": "Sản xuất", "Repack": "Đóng gói lại"},
+}
+
+
+def _vi_value(field: str, value: Any) -> Any:
+    return VALUE_VI.get(field, {}).get(value, value) if isinstance(value, str) else value
+
+
+def _from_vi_value(field: str, value: Any) -> Any:
+    if not isinstance(value, str) or field not in VALUE_VI:
+        return value
+    rev = {v.lower(): k for k, v in VALUE_VI[field].items()}
+    return rev.get(value.strip().lower(), value)
+
+
 def _fmt_cell(value: Any) -> Any:
     if value is None:
         return ""
@@ -504,7 +522,7 @@ def _guide_lines(cfg: dict) -> list[str]:
         f"HƯỚNG DẪN NHẬP: {cfg['label'].upper()}",
         "",
         f"File gồm 2 sheet: '{parent}' và '{SHEET_ITEM}', nối nhau bằng cột '{key_label}'.",
-        "GIỮ NGUYÊN 2 dòng đầu mỗi sheet (dòng 1 = tên cột, dòng 2 = mã trường). Dữ liệu từ dòng 3.",
+        "GIỮ NGUYÊN 2 dòng đầu mỗi sheet (dòng 1 = tên cột, dòng 2 = mã trường, đang ẩn). Dữ liệu từ dòng 3.",
         "(Nếu bạn tự gõ file 1 dòng tiêu đề tiếng Việt cũng được — hệ thống tự nhận diện.)",
         "",
         f"► CỘT '{key_label}' — quan trọng:",
@@ -565,7 +583,7 @@ def _build_workbook(doctype: str, cfg: dict, parents: list[dict],
     for c in ws_p[1]:
         c.font = bold
     for p in parents:
-        ws_p.append([_fmt_cell(p.get(f)) for _l, f in cfg["header_cols"]])
+        ws_p.append([_fmt_cell(_vi_value(f, p.get(f))) for _l, f in cfg["header_cols"]])
 
     ws_i.append(_mark_required(cfg["item_cols"], req_item))
     ws_i.append([f for _l, f in cfg["item_cols"]])
@@ -580,6 +598,9 @@ def _build_workbook(doctype: str, cfg: dict, parents: list[dict],
             ws_i.append(row)
             item_count += 1
 
+    # UX-V62-11: dòng 2 (mã trường, cần cho nhập lại) ẩn đi — người đọc chỉ thấy tên cột tiếng Việt
+    ws_p.row_dimensions[2].hidden = True
+    ws_i.row_dimensions[2].hidden = True
     # Định dạng tiền tệ VND cho các cột Currency (dữ liệu từ dòng 3; dòng 1-2 là header).
     _apply_vnd_format(ws_p, _currency_cols(doctype, cfg["header_cols"]), 3)
     _apply_vnd_format(ws_i, _currency_cols(cfg["child_doctype"], cfg["item_cols"]), 3)
@@ -666,7 +687,7 @@ def _build_payload(cfg: dict, ft_p: dict, ft_c: dict, header: dict | None,
     header = header or {}
     for fn in cfg["header_writable"]:
         if fn in header:
-            v = _coerce(header.get(fn), ft_p.get(fn, "Data"))
+            v = _coerce(_from_vi_value(fn, header.get(fn)), ft_p.get(fn, "Data"))
             if v is not None:
                 payload[fn] = v
     keyf = cfg["item_key"]

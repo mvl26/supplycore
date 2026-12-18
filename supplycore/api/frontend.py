@@ -409,7 +409,7 @@ def related_docs(doctype, name):
             fields=["parent"], limit=10) if frappe.db.has_column("SC Material Request Item", "po") else []
         out["purchase_receipts"] = _scoped_list("SC Purchase Receipt",
             filters={"purchase_order": name},
-            fields=["name", "posting_date", "supplier", "is_return", "qc_status", "docstatus"],
+            fields=["name", "posting_date", "supplier_name", "is_return", "qc_status", "docstatus"],  # UX-V62-08
             order_by="posting_date desc", limit=20)
 
     elif doctype == "SC Purchase Receipt":

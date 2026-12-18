@@ -715,3 +715,71 @@ class TestUxV61(FrappeTestCase):
     def test_v61_02_onboarding_blocks_docs_mismatch(self):
         from supplycore.utils import supplier_onboarding as so
         self.assertTrue(callable(so.before_submit))
+
+
+class TestUxV62(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def _onboarding(self, result1="Không áp dụng"):
+        from unittest.mock import MagicMock
+        from supplycore.utils import supplier_onboarding as so
+        doc = MagicMock()
+        doc.recommendation = "Đề nghị duyệt"
+        doc.approved_groups = [1]
+        doc.supplier = frappe.get_all("SC Supplier", limit=1, pluck="name")[0]
+        doc.docstatus = 0
+        rows = []
+        for i, c in enumerate(so.DEFAULT_CHECKS):
+            r = MagicMock(); r.check_item = c; r.result = result1 if i == 0 else "Đạt"; rows.append(r)
+        doc.checklist = rows
+        return so, doc
+
+    def test_v62_01_not_applicable_blocked(self):
+        from unittest.mock import patch
+        so, doc = self._onboarding("Không áp dụng")
+        with patch("supplycore.utils.supplier_docs.compute_status", return_value=("Đủ", False, [])):
+            with self.assertRaises(frappe.ValidationError):
+                so.before_submit(doc)
+
+    def test_v62_01_docs_missing_blocks_regardless(self):
+        from unittest.mock import patch
+        so, doc = self._onboarding("Đạt")
+        with patch("supplycore.utils.supplier_docs.compute_status", return_value=("Thiếu", True, ["GCN ĐKDN"])):
+            with self.assertRaisesRegex(frappe.ValidationError, "GCN ĐKDN"):
+                so.before_submit(doc)
+
+    def test_v62_02_decide_role_message(self):
+        from supplycore.utils import item_request as ir
+        from unittest.mock import MagicMock, patch
+        doc = MagicMock(); doc.owner = "x@example.com"; doc.status = "Chờ chuẩn hóa"; doc.is_urgent = 1
+        frappe.set_user("Guest")
+        with patch.object(ir, "_roles", return_value={"SupplyCore Storekeeper"}):
+            with self.assertRaisesRegex(frappe.PermissionError, "hội đồng hoặc Trưởng phòng"):
+                ir.decide(doc, "Bổ sung")
+
+    def test_v62_04_item_defaults_and_optional_qty(self):
+        from supplycore.utils.item_request import item_defaults
+        it = frappe.get_all("SC Item", filters={"disabled": 0}, limit=1, pluck="name")[0]
+        d = item_defaults(it)
+        self.assertEqual(d["uom"], frappe.db.get_value("SC Item", it, "uom"))
+        meta = frappe.get_meta("SC Item Request")
+        self.assertFalse(meta.get_field("est_price").reqd)
+        self.assertIn("Mã mới", meta.get_field("est_price").mandatory_depends_on)
+
+    def test_v62_06_status_follows_approval(self):
+        from supplycore.utils import supplier_onboarding as so
+        name = frappe.get_all("SC Supplier Onboarding", filters={"docstatus": 0}, limit=1, pluck="name")
+        if not name:
+            self.skipTest("không có hồ sơ nháp")
+        doc = frappe.get_doc("SC Supplier Onboarding", name[0])
+        doc.approval_status = "Chờ duyệt"
+        so.after_approval_set(doc)
+        self.assertEqual(frappe.db.get_value("SC Supplier Onboarding", doc.name, "status"), "Chờ duyệt")
+
+    def test_v62_11_entry_type_vi_roundtrip(self):
+        from supplycore.api.voucher_io import _vi_value, _from_vi_value
+        self.assertEqual(_vi_value("entry_type", "Material Transfer"), "Chuyển kho")
+        self.assertEqual(_from_vi_value("entry_type", "chuyển kho"), "Material Transfer")
+        self.assertEqual(_from_vi_value("entry_type", "Material Issue"), "Material Issue")

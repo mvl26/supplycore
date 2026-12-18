@@ -33,6 +33,13 @@ export const FORM_SCHEMAS = {
         { name: 'reorder_level', label: 'Mức tái đặt', type: 'Float' },
         { name: 'disabled', label: 'Vô hiệu hoá', type: 'Check' },
       ]},
+      // UX-V62-05: vật tư ngừng sử dụng (qua phiếu đề nghị mã)
+      { title: 'Ngừng sử dụng', fields: [
+        { name: 'is_discontinued', label: 'Đã ngừng sử dụng', type: 'Check', readonly: true },
+        { name: 'discontinue_from', label: 'Ngừng từ ngày', type: 'Date', readonly: true, dependsOn: 'eval:doc.is_discontinued' },
+        { name: 'replaced_by', label: 'Mã thay thế', type: 'Link', linkTo: 'SC Item', readonly: true, dependsOn: 'eval:doc.is_discontinued' },
+        { name: 'sc_item_request', label: 'Phiếu đề nghị mã gần nhất', type: 'Link', linkTo: 'SC Item Request', readonly: true },
+      ]},
       // F08 — bảo quản, lô, tài liệu (quy đổi ĐVT nhiều cấp ở bảng bên dưới)
       { title: 'Bảo quản, lô và tài liệu', fields: [
         { name: 'storage_condition', label: 'Điều kiện bảo quản', type: 'Link', linkTo: 'SC Storage Condition' },
@@ -1577,11 +1584,14 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Đề nghị', fields: [
         { name: 'request_type', label: 'Loại đề nghị', type: 'Select', options: ['Mã mới', 'Sửa thông tin', 'Ngừng sử dụng'], required: true, default: 'Mã mới' },
-        { name: 'ref_item', label: 'Mã cần sửa / ngừng', type: 'Link', linkTo: 'SC Item', dependsOn: "eval:doc.request_type !== 'Mã mới'" },
+        // UX-V62-04: chọn mã → điền sẵn thông tin vật tư hiện có (chỉ ô còn trống)
+        { name: 'ref_item', label: 'Mã cần sửa / ngừng', type: 'Link', linkTo: 'SC Item', dependsOn: "eval:doc.request_type !== 'Mã mới'",
+          onChange: { method: 'supplycore.utils.item_request.item_defaults', arg: 'item', fillEmptyOnly: true } },
         { name: 'requested_by_dept', label: 'Khoa đề nghị', type: 'Link', linkTo: 'SC Department', required: true },
         { name: 'is_urgent', label: 'Khẩn cấp', type: 'Check' },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
-        { name: 'created_item', label: 'Mã vật tư kết quả (tạo mới / dùng mã hiện có)', type: 'Link', linkTo: 'SC Item', readonly: true },
+        // UX-V62-09: nhãn theo loại đề nghị
+        { name: 'created_item', label: 'Mã vật tư kết quả (tạo mới / dùng mã hiện có / mã được sửa, ngừng)', type: 'Link', linkTo: 'SC Item', readonly: true },
         { name: 'max_score', label: 'Độ giống cao nhất với mã hiện có', type: 'Percent', readonly: true,
           hint: 'Chi tiết ở bảng "Mã gần giống" cuối phiếu' },
       ]},
@@ -1602,8 +1612,11 @@ export const FORM_SCHEMAS = {
         { name: 'tbyt_class', label: 'Loại TBYT', type: 'Select', options: ['', 'A', 'B', 'C', 'D', 'Không phải TBYT'] },
         { name: 'reg_no', label: 'Số lưu hành / GPNK', type: 'Data' },
         { name: 'common_code', label: 'Mã dùng chung BHYT', type: 'Data' },
-        { name: 'est_annual_qty', label: 'Dự kiến SL/năm', type: 'Float', required: true },
-        { name: 'est_price', label: 'Giá dự kiến', type: 'Currency', required: true },
+        // UX-V62-04: SL/năm và giá chỉ bắt buộc với mã mới
+        { name: 'est_annual_qty', label: 'Dự kiến SL/năm', type: 'Float', required: true, requiredWhen: (d) => d.request_type === 'Mã mới',
+          dependsOn: "eval:doc.request_type !== 'Ngừng sử dụng'" },
+        { name: 'est_price', label: 'Giá dự kiến', type: 'Currency', required: true, requiredWhen: (d) => d.request_type === 'Mã mới',
+          dependsOn: "eval:doc.request_type !== 'Ngừng sử dụng'" },
         { name: 'replaces_item', label: 'Thay thế mã', type: 'Link', linkTo: 'SC Item' },
         { name: 'photo', label: 'Ảnh', type: 'Attach', accept: 'image/*' },  // UX-V42-03
       ]},

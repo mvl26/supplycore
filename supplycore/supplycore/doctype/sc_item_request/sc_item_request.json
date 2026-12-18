@@ -125,7 +125,7 @@
    "allow_on_submit": 1,
    "fieldname": "created_item",
    "fieldtype": "Link",
-   "label": "Mã đã tạo",
+   "label": "Mã vật tư kết quả",
    "no_copy": 1,
    "options": "SC Item",
    "read_only": 1
@@ -149,13 +149,15 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Tên đề xuất",
-   "reqd": 1
+   "reqd": 0,
+   "mandatory_depends_on": "eval:doc.request_type!='Ngừng sử dụng'"
   },
   {
    "fieldname": "technical_spec",
    "fieldtype": "Text",
    "label": "Thông số kỹ thuật",
-   "reqd": 1
+   "reqd": 0,
+   "mandatory_depends_on": "eval:doc.request_type!='Ngừng sử dụng'"
   },
   {
    "fieldname": "brand",
@@ -186,14 +188,16 @@
    "fieldtype": "Link",
    "label": "Nhóm hàng",
    "options": "SC Item Group",
-   "reqd": 1
+   "reqd": 0,
+   "mandatory_depends_on": "eval:doc.request_type!='Ngừng sử dụng'"
   },
   {
    "fieldname": "uom",
    "fieldtype": "Link",
    "label": "Đơn vị tính",
    "options": "SC UOM",
-   "reqd": 1
+   "reqd": 0,
+   "mandatory_depends_on": "eval:doc.request_type!='Ngừng sử dụng'"
   },
   {
    "fieldname": "tbyt_class",
@@ -215,14 +219,16 @@
    "fieldname": "est_annual_qty",
    "fieldtype": "Float",
    "label": "Dự kiến SL/năm",
-   "reqd": 1
+   "reqd": 0,
+   "mandatory_depends_on": "eval:doc.request_type=='Mã mới'"
   },
   {
    "fieldname": "est_price",
    "fieldtype": "Currency",
    "label": "Giá dự kiến",
    "options": "VND",
-   "reqd": 1
+   "reqd": 0,
+   "mandatory_depends_on": "eval:doc.request_type=='Mã mới'"
   },
   {
    "fieldname": "replaces_item",
@@ -352,7 +358,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-15 16:44:43",
+ "modified": "2026-12-18 14:59:06.163137",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Item Request",

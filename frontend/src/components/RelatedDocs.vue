@@ -88,12 +88,23 @@ function fmt(value, key) {
   return value
 }
 
+// UX-V62-08: cột số chứng từ đầu tiên; trạng thái chứng từ (Nháp / Đã ghi sổ / Đã hủy) ở cột riêng, không đè cột KCS
 function columnsFor(rows) {
   if (!rows.length) return []
   const skip = new Set(['name', 'doctype', 'parent', 'idx', 'creation', 'modified',
                           'modified_by', 'owner', 'docstatus'])
-  const keys = Object.keys(rows[0]).filter(k => !skip.has(k))
-  return keys.slice(0, 6)
+  const keys = Object.keys(rows[0]).filter(k => !skip.has(k)).slice(0, 5)
+  const lead = 'name' in rows[0] ? ['name'] : []
+  return [...lead, ...keys, ...('docstatus' in rows[0] ? ['docstatus'] : [])]
+}
+function colLabel(c) {
+  if (c === 'name') return 'Số chứng từ'
+  if (c === 'docstatus') return 'Chứng từ'
+  return fieldLabel(c)
+}
+function cell(r, c) {
+  if (c === 'docstatus') return ['Nháp', 'Đã ghi sổ', 'Đã hủy'][r.docstatus] || '—'
+  return fmt(r[c], c)
 }
 </script>
 
@@ -113,7 +124,7 @@ function columnsFor(rows) {
           <table class="sc-table text-sm">
             <thead>
               <tr>
-                <th v-for="c in columnsFor(rows)" :key="c">{{ fieldLabel(c) }}</th>
+                <th v-for="c in columnsFor(rows)" :key="c">{{ colLabel(c) }}</th>
                 <th v-if="SECTION_LABELS[key]?.dt" class="w-12"></th>
               </tr>
             </thead>
@@ -124,7 +135,8 @@ function columnsFor(rows) {
                 <td v-for="c in columnsFor(rows)" :key="c"
                   :class="[typeof r[c] === 'number' ? 'font-mono text-right' : '',
                             c === 'name' ? 'font-mono text-xs' : '']">
-                  {{ r.docstatus === 2 && STATUS_KEYS.has(c) ? 'Đã hủy' : fmt(r[c], c) }}
+                  <span v-if="c === 'docstatus' && r.docstatus === 2" class="text-sc-danger font-medium">Đã hủy</span>
+                  <template v-else>{{ cell(r, c) }}</template>
                 </td>
                 <td v-if="SECTION_LABELS[key]?.dt && r.name" class="text-right">
                   <span class="text-sc-royal"><Icon name="arrow-right" :size="12" /></span>

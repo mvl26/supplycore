@@ -62,9 +62,37 @@ def similar(name, brand=None, model=None, reg_no=None):
 # ---------------------------------------------------------------------------
 # Phiếu
 # ---------------------------------------------------------------------------
+@frappe.whitelist()
+def item_defaults(item):
+    """UX-V62-04: đề nghị Sửa thông tin / Ngừng sử dụng — điền sẵn từ vật tư đã chọn."""
+    it = frappe.get_doc("SC Item", item)
+    it.check_permission("read")
+    out = {"proposed_name": it.item_name, "technical_spec": it.get("specification") or it.get("description"),
+           "brand": it.get("brand_name") or it.get("manufacturer"), "model": it.get("model"), "item_group": it.item_group,
+           "uom": it.uom, "reg_no": it.get("registration_no"), "common_code": it.get("common_code"), "item_type": it.get("item_type"),
+           "tbyt_class": it.get("risk_class")}
+    return {k: v for k, v in out.items() if v not in (None, "")}
+
+
+def _fill_from_item(doc):
+    if doc.request_type == "Mã mới" or not doc.ref_item:
+        return
+    for k, v in item_defaults(doc.ref_item).items():
+        if doc.meta.has_field(k) and not doc.get(k):
+            doc.set(k, v)
+
+
 def validate(doc):
     if doc.request_type != "Mã mới" and not doc.ref_item:
         frappe.throw(_("Chọn mã hiện có cần sửa / ngừng"))
+    _fill_from_item(doc)
+    # UX-V62-12: mã đã vô hiệu — không sửa thông tin; ngừng thì đã ngừng sẵn
+    if doc.docstatus == 0 and doc.ref_item and doc.request_type != "Mã mới":
+        dis, disc = frappe.db.get_value("SC Item", doc.ref_item, ["disabled", "is_discontinued"]) or (0, 0)
+        if doc.request_type == "Sửa thông tin" and dis:
+            frappe.throw(_("Mã {0} đang bị vô hiệu — bật lại mã ở danh mục vật tư trước khi đề nghị sửa thông tin").format(doc.ref_item))
+        if doc.request_type == "Ngừng sử dụng" and disc:
+            frappe.throw(_("Mã {0} đã ngừng sử dụng").format(doc.ref_item))
     if doc.request_type == "Mã mới" and (doc.est_annual_qty or 0) <= 0:
         frappe.throw(_("Dự kiến số lượng/năm phải > 0"))
     if doc.docstatus == 0:
@@ -97,6 +125,8 @@ def send(doc):
     if doc.status not in (DRAFT, MORE):
         frappe.throw(_("Phiếu đang ở {0}").format(doc.status))
     doc.status = STD
+    if doc.decision == "Bổ sung":  # UX-V62-09: gửi lại sau bổ sung — bỏ quyết định cũ
+        doc.decision = None
     doc.save()
     return doc.status
 
@@ -129,11 +159,12 @@ def decide(doc, decision, note=None):
         frappe.throw(_("Quyết định không hợp lệ"))
     _not_requester(doc)
     roles = _roles()
-    urgent_ok = doc.is_urgent and "SupplyCore Manager" in roles
+    # UX-V62-02: kiểm quyền trước, câu báo nêu đúng lý do
+    if not (COUNCIL_ROLES & roles) and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ hội đồng hoặc Trưởng phòng VT (phiếu khẩn cấp) được quyết định đề nghị mã"), frappe.PermissionError)
+    urgent_ok = doc.is_urgent and bool({"SupplyCore Manager", "System Manager"} & roles or frappe.session.user == "Administrator")
     if doc.status != COUNCIL and not (urgent_ok and doc.status == STD):
         frappe.throw(_("Phiếu chưa tới bước hội đồng"))
-    if not (COUNCIL_ROLES & roles) and frappe.session.user != "Administrator":
-        frappe.throw(_("Chỉ thành viên hội đồng quyết định"), frappe.PermissionError)
     doc.decision_note = note
     if decision == "Bổ sung":
         doc.decision, doc.status = decision, MORE

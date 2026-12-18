@@ -184,13 +184,14 @@ def before_submit(doc):
     # UX-V61-02: mục "Hồ sơ giấy tờ bắt buộc" không được ghi Đạt khi hệ thống tính hồ sơ còn thiếu / hết hạn
     from supplycore.utils.supplier_docs import compute_status
     st, _blocked, missing = compute_status(frappe.get_doc("SC Supplier", doc.supplier))
+    # UX-V62-01: mục giấy tờ bắt buộc luôn áp dụng; hồ sơ chưa "Đủ" thì không trình / duyệt được dù mục 1 chọn gì
+    if any(c.check_item == DEFAULT_CHECKS[0] and c.result == "Không áp dụng" for c in doc.checklist):
+        frappe.throw(_("Mục \"{0}\" là bắt buộc với mọi NCC — không chọn \"Không áp dụng\".").format(DEFAULT_CHECKS[0]),
+                     title=_("Hồ sơ giấy tờ chưa đủ"))
     if st != "Đủ":
-        hit = [c for c in doc.checklist if c.check_item == DEFAULT_CHECKS[0] and c.result == "Đạt"]
-        if hit:
-            frappe.throw(_("Hồ sơ giấy tờ của NCC đang \"{0}\"{1} — không ghi \"Đạt\" cho mục \"{2}\". "
-                           "Bổ sung giấy tờ ở trang NCC trước khi trình.").format(
-                               st, f" (thiếu {', '.join(missing)})" if missing else "", DEFAULT_CHECKS[0]),
-                         title=_("Hồ sơ giấy tờ chưa đủ"))
+        frappe.throw(_("Hồ sơ giấy tờ của NCC đang \"{0}\"{1}. Bổ sung giấy tờ ở trang NCC rồi mới trình / duyệt hồ sơ thẩm định.").format(
+                         st, f" (thiếu {', '.join(missing)})" if missing else ""),
+                     title=_("Hồ sơ giấy tờ chưa đủ"))
     # UX-V61-02: trong lúc chờ duyệt NCC ở trạng thái "Đang thẩm định"
     if doc.docstatus == 0 and status_of(doc.supplier) in (PROPOSED, STOPPED):
         set_status(doc.supplier, REVIEW, _("Trình thẩm định"), doc)
@@ -217,6 +218,32 @@ def on_cancel(doc):
     doc.db_set("status", "Đã hủy")
     if status_of(doc.supplier) == APPROVED and frappe.db.get_value("SC Supplier", doc.supplier, "sc_onboarding") == doc.name:
         set_status(doc.supplier, REVIEW, _("Hủy hồ sơ thẩm định {0}").format(doc.name), doc)
+    elif status_of(doc.supplier) == REVIEW:  # UX-V62-10: không còn hồ sơ đang thẩm định
+        set_status(doc.supplier, PROPOSED, _("Hủy hồ sơ thẩm định {0}").format(doc.name), doc)
+
+
+def after_approval_set(doc):
+    """UX-V62-06: cột trạng thái theo bước duyệt (engine ghi approval_status bằng db_set, không qua validate).
+    UX-V62-10: rút lại về Nháp → NCC trở lại "Đề nghị"."""
+    if doc.docstatus != 0:
+        return
+    st = {"Chờ duyệt": "Chờ duyệt", "Từ chối": "Từ chối"}.get(doc.get("approval_status"), "Nháp")
+    if doc.status != st:
+        doc.db_set("status", st, update_modified=False)
+    if st == "Nháp" and status_of(doc.supplier) == REVIEW:
+        set_status(doc.supplier, PROPOSED, _("Rút hồ sơ thẩm định {0} về nháp").format(doc.name), doc)
+
+
+def on_trash(doc):
+    """UX-V62-03: xóa hồ sơ nháp — gỡ liên kết trong lịch sử trạng thái NCC (giữ dòng lịch sử) để không chặn nhau."""
+    if doc.docstatus != 0:
+        return
+    frappe.db.sql("""update `tabSC Supplier Status Log` set reference=null, reference_doctype=null,
+                     reason=concat(coalesce(reason, ''), %s)
+                     where reference_doctype='SC Supplier Onboarding' and reference=%s""",
+                  (_(" (hồ sơ {0} đã xóa)").format(doc.name), doc.name))
+    if status_of(doc.supplier) == REVIEW:
+        set_status(doc.supplier, PROPOSED, _("Xóa hồ sơ thẩm định nháp {0}").format(doc.name))
 
 
 def on_approval_rejected(doc, comment=None):

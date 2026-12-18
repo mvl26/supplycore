@@ -139,6 +139,7 @@ export function friendlyError(rawMsg) {
   if (/ngoài phạm vi|Không tìm thấy chứng từ/.test(txt)) return vnNumbers(humanizeDoctypes(txt))
   // UX-R07: câu liên kết của Frappe bằng tiếng Anh → tiếng Việt, giữ số chứng từ
   // UX-Q03: số chứng từ luôn có chữ số (tên doctype như "SC Tender Plan" thì không) — tránh cắt sai "SC Tender" + "Plan"
+  txt = txt.replace(/\s+at Row:?\s*\d+/gi, '')  // UX-V62-03: bỏ "at Row: 1" của Frappe
   txt = txt.replace(/Cannot (delete or )?cancel because ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*) is linked with ([A-Za-z ]+?) ([\w.\-/]*\d[\w.\-/]*)\.?/g,
     (_m, del, dt1, n1, dt2, n2) => `Không ${del ? 'xóa / hủy' : 'hủy'} được ${doctypeLabel(dt1)} ${n1} vì ${doctypeLabel(dt2)} ${n2} đang liên kết — xử lý chứng từ đó trước.`)
   // UX-V42-01: MandatoryError "[SC Purchase Invoice, new-…]: supplier_invoice_no, due_date" → nêu tên ô
