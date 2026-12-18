@@ -148,6 +148,11 @@ def get_doc(doctype, name):
             ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", name)}
         out["sc_pos"] = [{"name": p, "status_label": "nháp" if frappe.db.get_value("SC Purchase Order", p, "docstatus") == 0 else "đã duyệt"}
                          for p in sorted(pos)]
+    # UX-V63-10: hồ sơ thẩm định nháp — tình trạng giấy tờ tính lại theo NCC hiện tại
+    if doctype == "SC Supplier Onboarding" and out.get("docstatus") == 0 and out.get("supplier"):
+        from supplycore.utils.supplier_docs import compute_status
+        st, _b, miss = compute_status(frappe.get_doc("SC Supplier", out["supplier"]))
+        out["doc_status"], out["doc_missing"] = st, ", ".join(miss) or None
     # UX-V43-09: gói thầu thuộc kế hoạch đã hủy → giao diện khóa sửa
     if doctype == "SC Tender Package" and out.get("tender_plan"):
         out["sc_plan_cancelled"] = 1 if frappe.db.get_value("SC Tender Plan", out["tender_plan"], "docstatus") == 2 else 0
@@ -400,7 +405,7 @@ def related_docs(doctype, name):
     if doctype == "Framework Contract":
         out["purchase_orders"] = _scoped_list("SC Purchase Order",
             filters={"framework_contract": name},
-            fields=["name", "transaction_date", "supplier", "grand_total", "status", "docstatus"],
+            fields=["name", "transaction_date", "supplier_name", "grand_total", "status", "docstatus"],  # UX-V63-08
             order_by="transaction_date desc", limit=20)
 
     elif doctype == "SC Purchase Order":
@@ -524,6 +529,12 @@ def related_docs(doctype, name):
                      "recovered_qty", "destroyed_qty", "status"],
             limit=50)
 
+    # UX-V63-08: khối liên quan hiện tên NCC thay cho mã
+    for rows in out.values():
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict) and "supplier" in rows[0] and "supplier_name" not in rows[0]:
+            for r in rows:
+                sup = r.pop("supplier", None)
+                r["supplier_name"] = frappe.get_cached_value("SC Supplier", sup, "supplier_name") if sup else None
     return out
 
 

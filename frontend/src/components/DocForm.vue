@@ -300,6 +300,12 @@ function isVisible(field) {
 
 // Field bị khoá khi field nguồn (readonlyWhenSet) đã có giá trị — vd PO tạo từ
 // HĐ khung: chọn framework_contract xong thì khoá luôn supplier + framework_contract.
+// UX-V63-05: ô "bắt buộc có điều kiện" chỉ hiện dấu * khi điều kiện đúng
+function shownField(f) {
+  let x = doc.value.is_return && f.returnLabel ? { ...f, label: f.returnLabel } : f
+  if (x.required && x.requiredWhen && !x.requiredWhen(doc.value)) x = { ...x, required: false }
+  return x
+}
 function fieldReadonly(field) {
   if (props.readonly || field.readonly) return true
   if (props.editableOnly && !props.editableOnly.includes(field.name)) return true
@@ -325,7 +331,7 @@ function fieldReadonly(field) {
               isFieldInvalid(f) ? 'sc-field-invalid' : '',
             ]">
             <FormField :model-value="doc[f.name]"
-              :field="doc.is_return && f.returnLabel ? { ...f, label: f.returnLabel } : f" :context="doc" :readonly="fieldReadonly(f)"
+              :field="shownField(f)" :context="doc" :readonly="fieldReadonly(f)"
               @update:model-value="v => updateField(f.name, v)"
               @selected="linked => handleLinkSelected(f, linked)"
               @create-new="(payload) => emit('createNew', payload?.field ? payload : { field: f, ...(payload || {}) })" />

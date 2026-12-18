@@ -47,6 +47,7 @@ function cellField(r, c) {
   let f = c
   if (props.parentDoc?.is_return && c.returnLabel) f = { ...f, label: c.returnLabel }
   if (props.readonly || (c.readonlyWhen && c.readonlyWhen(r, props.parentDoc))) f = { ...f, readonly: true }  // UX-V35-10: bảng khóa thì ô cũng khóa
+  if (c.optionsFor) f = { ...f, options: c.optionsFor(r, props.parentDoc) }  // UX-V63-04: lựa chọn theo dòng
   return f
 }
 function cellValue(r, c) {
@@ -373,7 +374,7 @@ function loadIntoGrid() {
     </div>
 
     <div v-if="rows.length === 0" class="border border-dashed border-sc-border rounded-md p-6 text-center text-sm text-sc-text-muted">
-      {{ schema.emptyText || (schema.noAdd ? 'Chưa có dòng — chọn chứng từ nguồn để hệ thống điền sẵn' : 'Chưa có dòng nào — bấm "+ Thêm dòng" để bắt đầu') }}
+      {{ schema.emptyText || ((readonly || schema.readonly) ? 'Chưa có dòng nào' : schema.noAdd ? 'Chưa có dòng — chọn chứng từ nguồn để hệ thống điền sẵn' : 'Chưa có dòng nào — bấm "+ Thêm dòng" để bắt đầu') }}
     </div>
 
     <div v-else class="overflow-x-auto">

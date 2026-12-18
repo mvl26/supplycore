@@ -783,3 +783,56 @@ class TestUxV62(FrappeTestCase):
         self.assertEqual(_vi_value("entry_type", "Material Transfer"), "Chuyển kho")
         self.assertEqual(_from_vi_value("entry_type", "chuyển kho"), "Material Transfer")
         self.assertEqual(_from_vi_value("entry_type", "Material Issue"), "Material Issue")
+
+
+class TestUxV63(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v63_03_approved_status_not_withdraw(self):
+        from unittest.mock import MagicMock, patch
+        from supplycore.utils import supplier_onboarding as so
+        doc = MagicMock(); doc.docstatus = 0; doc.status = "Chờ duyệt"; doc.supplier = "X"
+        doc.get = lambda k, d=None: "Đã duyệt" if k == "approval_status" else d
+        with patch.object(so, "set_status") as ss, patch.object(so, "status_of", return_value=so.REVIEW):
+            so.after_approval_set(doc)
+        ss.assert_not_called()
+        doc.db_set.assert_not_called()
+
+    def test_v63_01_cancel_approved_back_to_proposed(self):
+        from unittest.mock import MagicMock, patch
+        from supplycore.utils import supplier_onboarding as so
+        doc = MagicMock(); doc.name = "SC-TDNCC-X"; doc.supplier = "SUP-X"
+        with patch.object(so, "status_of", return_value=so.APPROVED), \
+                patch.object(so, "set_status") as ss, \
+                patch("frappe.db.get_value", return_value="SC-TDNCC-X"), patch("frappe.db.set_value") as sv:
+            so.on_cancel(doc)
+        self.assertEqual(ss.call_args[0][1], so.PROPOSED)
+        self.assertTrue(ss.call_args[1].get("force"))
+        sv.assert_called_once()
+
+    def test_v63_04_not_applicable_blocked_on_save(self):
+        from unittest.mock import MagicMock
+        from supplycore.utils import supplier_onboarding as so
+        doc = MagicMock()
+        r = MagicMock(); r.check_item = so.DEFAULT_CHECKS[0]; r.result = "Không áp dụng"
+        doc.checklist = [r]
+        with self.assertRaises(frappe.ValidationError):
+            so.validate(doc)
+
+    def test_v63_08_related_supplier_name(self):
+        from supplycore.api.frontend import related_docs
+        fc = frappe.db.sql("""select fc.name from `tabFramework Contract` fc join `tabSC Purchase Order` po
+                              on po.framework_contract = fc.name limit 1""")
+        if not fc:
+            self.skipTest("không có HĐ khung có đơn mua")
+        out = related_docs("Framework Contract", fc[0][0])
+        row = out["purchase_orders"][0]
+        self.assertIn("supplier_name", row)
+        self.assertNotIn("supplier", row)
+
+    def test_v63_09_cancelled_message(self):
+        import inspect
+        from supplycore.api import voucher_io
+        self.assertNotIn("docstatus={0}", inspect.getsource(voucher_io))

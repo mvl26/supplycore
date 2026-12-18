@@ -341,9 +341,10 @@ const actionLabel = (a) => ({
             {{ importBusy && !commitDone ? 'Đang kiểm tra...' : 'Kiểm tra (dry-run)' }}
           </button>
           <button @click="runCommit"
-            :disabled="!dryResult || importBusy || (dryResult?.errors?.length)"
+            :disabled="!dryResult || importBusy || (dryResult?.errors?.length) || !!commitDone"
+            :title="commitDone ? 'File này vừa được nhập — chọn file khác hoặc bấm Kiểm tra lại để nhập tiếp' : ''"
             class="sc-btn-primary text-sm">
-            <Icon name="check" :size="14" /> Nhập vào hệ thống
+            <Icon name="check" :size="14" /> {{ commitDone ? 'Đã nhập xong' : 'Nhập vào hệ thống' }}
           </button>
         </div>
       </div>

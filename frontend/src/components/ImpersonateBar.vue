@@ -97,4 +97,6 @@ async function stop() {
 </style>
 <style>
 body.sc-impersonating .sc-toasts { bottom: 64px; }
+/* Di động: nút thao tác thay không đè tab dưới */
+.m-app ~ .sc-imp-btn, body:has(.m-tabbar) .sc-imp-btn { bottom: calc(76px + var(--m-safe-b, 0px)); }
 </style>

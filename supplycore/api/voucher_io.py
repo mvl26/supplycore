@@ -725,7 +725,7 @@ def _validate_links(cfg: dict, payload: dict, errors: list[str], key: str):
 
 def _editable(cfg: dict, db: dict) -> tuple[bool, str]:
     if cint(db.get("docstatus")) != 0:
-        return False, _("đã submit/ghi sổ (docstatus={0})").format(db.get("docstatus"))
+        return False, _("đã hủy") if cint(db.get("docstatus")) == 2 else _("đã ghi sổ")  # UX-V63-09
     sf = cfg.get("editable_stage_field")
     if sf and (db.get(sf) or "") not in cfg["editable_stages"]:
         return False, _("đang ở stage {0}").format(db.get(sf))

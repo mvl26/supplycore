@@ -250,4 +250,7 @@ function fmtVals(v) { return v ? JSON.stringify(v, null, 1).slice(0, 800) : '' }
 .sc-as-send { padding: 0 14px; border-radius: 10px; background: var(--sc-royal); color: #fff; }
 .sc-as-send:disabled { opacity: .45; }
 @media print { .sc-as-fab, .sc-as { display: none !important; } }
+/* Môi trường thử: thanh "Thao tác thay" nằm đáy màn hình — đẩy nút trợ lý lên trên thanh */
+:global(body.sc-impersonating) .sc-as-fab { bottom: 76px; }
+:global(body.sc-impersonating) .sc-as-fab--m { bottom: calc(150px + var(--m-safe-b, 0px)); }
 </style>

@@ -1568,7 +1568,9 @@ export const FORM_SCHEMAS = {
       { field: 'checklist', label: 'Checklist thẩm định',
         columns: [
           { name: 'check_item', label: 'Nội dung', type: 'Data', required: true, width: '50%' },
-          { name: 'result', label: 'Kết quả', type: 'Select', options: ['Chưa kiểm', 'Đạt', 'Không đạt', 'Không áp dụng'], width: '18%' },
+          // UX-V63-04: mục "Hồ sơ giấy tờ bắt buộc" không có "Không áp dụng"
+          { name: 'result', label: 'Kết quả', type: 'Select', options: ['Chưa kiểm', 'Đạt', 'Không đạt', 'Không áp dụng'], width: '18%',
+            optionsFor: (r) => /^Hồ sơ giấy tờ bắt buộc/.test(r.check_item || '') ? ['Chưa kiểm', 'Đạt', 'Không đạt'] : ['Chưa kiểm', 'Đạt', 'Không đạt', 'Không áp dụng'] },
           { name: 'note', label: 'Ghi chú', type: 'Data', width: '32%' },
         ] },
       { field: 'approved_groups', label: 'Nhóm hàng được phép cung cấp',
@@ -1597,7 +1599,7 @@ export const FORM_SCHEMAS = {
       ]},
       { title: 'Vật tư đề xuất', fields: [
         { name: 'proposed_name', label: 'Tên đề xuất', type: 'Data', required: true },
-        { name: 'technical_spec', label: 'Thông số kỹ thuật', type: 'Small Text', required: true },
+        { name: 'technical_spec', label: 'Thông số kỹ thuật', type: 'Small Text', required: true, requiredWhen: (d) => d.request_type !== 'Ngừng sử dụng' },  // UX-V63-06
         { name: 'brand', label: 'Hãng', type: 'Data' },
         { name: 'model', label: 'Model / mã sản phẩm', type: 'Data' },
         { name: 'origin', label: 'Nước sản xuất', type: 'Data' },
@@ -1622,7 +1624,7 @@ export const FORM_SCHEMAS = {
       ]},
       { title: 'Lý do và quyết định', fields: [
         { name: 'reason', label: 'Lý do cần dùng', type: 'Small Text', required: true },
-        { name: 'discontinue_from', label: 'Ngừng từ ngày', type: 'Date' },
+        { name: 'discontinue_from', label: 'Ngừng từ ngày', type: 'Date', dependsOn: "eval:doc.request_type === 'Ngừng sử dụng'" },  // UX-V63-07
         { name: 'decision', label: 'Quyết định', type: 'Data', readonly: true },
         { name: 'decision_note', label: 'Ý kiến', type: 'Small Text', readonly: true },
       ]},

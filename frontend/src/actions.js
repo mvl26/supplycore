@@ -250,6 +250,9 @@ export const ACTIONS = {
     // F12: hồ sơ thẩm định, tạm ngừng / mở lại / ngừng NCC (có lý do — BR03)
     { apiMethod: 'supplycore.utils.supplier_onboarding.start_onboarding', apiNameArg: 'supplier', label: 'Lập hồ sơ thẩm định',
       icon: 'shield', variant: 'primary', when: (d) => ['Đề nghị', 'Ngừng'].includes(d.sc_supplier_status) },
+    // UX-V63-01: đang thẩm định — mở hồ sơ đang mở (hoặc lập mới nếu hồ sơ cũ đã hủy / xóa)
+    { apiMethod: 'supplycore.utils.supplier_onboarding.start_onboarding', apiNameArg: 'supplier', label: 'Mở hồ sơ thẩm định',
+      icon: 'shield', variant: 'secondary', when: (d) => d.sc_supplier_status === 'Đang thẩm định' },
     { apiMethod: 'supplycore.utils.supplier_onboarding.suspend', apiNameArg: 'supplier', label: 'Tạm ngừng NCC', icon: 'alert-triangle',
       variant: 'secondary', when: (d) => d.sc_supplier_status === 'Đã duyệt',
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true }] },

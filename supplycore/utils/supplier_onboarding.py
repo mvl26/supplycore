@@ -156,6 +156,9 @@ def validate(doc):
     if not doc.checklist:
         for c in DEFAULT_CHECKS:
             doc.append("checklist", {"check_item": c, "result": "Chưa kiểm"})
+    for c in doc.checklist:  # UX-V63-04: mục giấy tờ bắt buộc không có "Không áp dụng"
+        if c.check_item == DEFAULT_CHECKS[0] and c.result == "Không áp dụng":
+            frappe.throw(_("Mục \"{0}\" là bắt buộc với mọi NCC — không chọn \"Không áp dụng\".").format(DEFAULT_CHECKS[0]))
     from supplycore.utils.supplier_docs import compute_status
     sup = frappe.get_doc("SC Supplier", doc.supplier)
     st, blocked, missing = compute_status(sup)
@@ -216,10 +219,12 @@ def on_submit(doc):
 
 def on_cancel(doc):
     doc.db_set("status", "Đã hủy")
-    if status_of(doc.supplier) == APPROVED and frappe.db.get_value("SC Supplier", doc.supplier, "sc_onboarding") == doc.name:
-        set_status(doc.supplier, REVIEW, _("Hủy hồ sơ thẩm định {0}").format(doc.name), doc)
-    elif status_of(doc.supplier) == REVIEW:  # UX-V62-10: không còn hồ sơ đang thẩm định
-        set_status(doc.supplier, PROPOSED, _("Hủy hồ sơ thẩm định {0}").format(doc.name), doc)
+    # UX-V63-01: hủy hồ sơ (kể cả đã duyệt) → NCC về "Đề nghị", bỏ liên kết hồ sơ đã hủy, để lập hồ sơ mới được
+    st = status_of(doc.supplier)
+    if (st == APPROVED and frappe.db.get_value("SC Supplier", doc.supplier, "sc_onboarding") == doc.name) or st == REVIEW:
+        set_status(doc.supplier, PROPOSED, _("Hủy hồ sơ thẩm định {0}").format(doc.name), doc, force=True)
+    if frappe.db.get_value("SC Supplier", doc.supplier, "sc_onboarding") == doc.name:
+        frappe.db.set_value("SC Supplier", doc.supplier, "sc_onboarding", None, update_modified=False)
 
 
 def after_approval_set(doc):
@@ -227,7 +232,10 @@ def after_approval_set(doc):
     UX-V62-10: rút lại về Nháp → NCC trở lại "Đề nghị"."""
     if doc.docstatus != 0:
         return
-    st = {"Chờ duyệt": "Chờ duyệt", "Từ chối": "Từ chối"}.get(doc.get("approval_status"), "Nháp")
+    ap = doc.get("approval_status") or "Nháp"
+    if ap not in ("Nháp", "Chờ duyệt", "Từ chối"):  # UX-V63-03: "Đã duyệt" — on_submit xử lý, không coi là rút về nháp
+        return
+    st = ap
     if doc.status != st:
         doc.db_set("status", st, update_modified=False)
     if st == "Nháp" and status_of(doc.supplier) == REVIEW:
