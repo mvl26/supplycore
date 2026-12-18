@@ -894,8 +894,8 @@ def summary(doc, user=None) -> dict:
                   and frappe.has_permission(doc.doctype, "submit" if c.get("post_submit") else "write", doc=doc, user=user)
                   and (user in (doc.owner, "Administrator") or "System Manager" in frappe.get_roles(user)
                        or _owner_cannot_write(doc)))  # UX-V28-01; UX-V36-05
-    if can_submit and doc.doctype == "SC Stock Count Campaign" and doc.get("status") == "Đã hủy":
-        can_submit = False  # UX-V48-06
+    if can_submit and doc.doctype == "SC Stock Count Campaign" and doc.get("status") != "Chờ duyệt xử lý":
+        can_submit = False  # UX-V48-06 / V56-10: chỉ trình khi đã ký biên bản (Chờ duyệt xử lý)
     if doc.doctype == "SC Supplier Quotation" and doc.get("status") == "Hết hạn" and doc.docstatus == 0:
         can_submit = False  # UX-V47-09: báo giá hết hạn không trình duyệt
         status = "Hết hạn"  # UX-V48-04

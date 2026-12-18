@@ -18,11 +18,18 @@ const target = computed(() => {
   const t = decodeURIComponent(String(route.query.from || ''))
   return t
 })
+const PAGE_NAMES = { '/stock-balance': 'Tồn kho', '/stock-reports': 'Báo cáo kho', '/financial-reports': 'Báo cáo tài chính',
+  '/payment-schedule': 'Lịch thanh toán', '/alerts': 'Cảnh báo', '/approvals': 'Phê duyệt', '/disposal': 'Hủy vật tư', '/contract-execution': 'Tình hình thực hiện hợp đồng' }
 // UX-V55-11: diễn đạt thành câu, không ghép thành đường dẫn giả
 const targetLabel = computed(() => {
   const t = target.value
   const m = t.match(/^\/(list|doc)\/([^/?]+)(?:\/([^/?]+))?/)
-  if (!m) return t
+  if (!m) {
+    // UX-V56-09: trang chức năng → tên trang theo menu
+    const page = t.split('?')[0]
+    const hit = router.getRoutes().find(r => r.path === page)
+    return hit?.meta?.title || PAGE_NAMES[page] || t
+  }
   const dt = doctypeLabel(m[2])
   if (m[1] === 'list') return `danh sách ${dt}`
   return m[3] === 'new' ? `tạo mới ${dt}` : `${dt} ${m[3] || ''}`.trim()

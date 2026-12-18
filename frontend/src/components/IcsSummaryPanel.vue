@@ -1,5 +1,5 @@
 <script setup>
-import { fmtVND } from '@/utils'
+import { fmtVND, userFullName } from '@/utils'
 import { computed, ref } from 'vue'
 import { runDocMethod } from '../api'
 import { useToastStore } from '../stores/toast'
@@ -133,13 +133,14 @@ const fmtVal = (v) => fmtVND(v)
       <div class="border rounded p-3"
         :class="stats.recount > stats.recounted2 ? 'border-amber-300 bg-amber-50' : ''">
         <!-- UX-V37-08: số dòng phải đếm lại; chỉ tô vàng khi còn dòng chưa đếm lại -->
-        <div class="text-xs text-sc-text-muted">Dòng phải đếm lại</div>
+        <!-- UX-V56-08: cùng nghĩa với cột "Chờ đếm lại" của đợt — số dòng còn chờ; dưới ghi đã đếm lại bao nhiêu -->
+        <div class="text-xs text-sc-text-muted">Chờ đếm lại</div>
         <div class="text-2xl font-bold font-mono"
           :class="stats.recount > stats.recounted2 ? 'text-amber-700' : ''">
-          {{ stats.recount }}
+          {{ Math.max(0, stats.recount - stats.recounted2) }}
         </div>
         <div v-if="stats.recount > 0" class="text-xs">
-          Đã đếm lần 2: <strong>{{ stats.recounted2 }}</strong> · lần 3: <strong>{{ stats.recounted3 }}</strong>
+          Đã đếm lại {{ stats.recounted2 }}/{{ stats.recount }} · lần 3: <strong>{{ stats.recounted3 }}</strong>
         </div>
       </div>
       <div class="border rounded p-3"
@@ -202,7 +203,7 @@ const fmtVal = (v) => fmtVND(v)
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
-          <div>Người đếm: {{ doc.counted_by || '___________' }}</div>
+          <div>Người đếm: {{ doc.counted_by ? userFullName(doc.counted_by) : '___________' }}</div>
           <div>Ngày: {{ doc.count_date }}</div>
         </div>
         <table class="text-xs w-full border-collapse">

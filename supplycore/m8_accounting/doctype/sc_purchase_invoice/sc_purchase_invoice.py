@@ -138,12 +138,14 @@ class SCPurchaseInvoice(Document):
 
     # ------------------------------------------------------------------
     def _compute_totals(self):
+        # UX-V56-01: tiền VND làm tròn tới đồng (đơn giá giữ 2 số lẻ)
         subtotal = 0
         for r in self.items:
-            r.amount = flt(r.qty) * flt(r.rate)
+            r.rate = flt(r.rate, 2)
+            r.amount = round(flt(r.qty) * flt(r.rate))
             subtotal += flt(r.amount)
         self.subtotal = subtotal
-        self.vat_amount = flt(subtotal) * flt(self.vat_rate or 0) / 100
+        self.vat_amount = round(flt(subtotal) * flt(self.vat_rate or 0) / 100)
         self.grand_total = self.subtotal + self.vat_amount
         # outstanding = grand_total - paid_amount
         self.outstanding_amount = flt(self.grand_total) - flt(self.paid_amount or 0)
@@ -373,7 +375,7 @@ def make_invoice_from_pr(pr_name: str) -> str:
         if len(set(vat_of.values())) > 1:
             pi.remarks += " " + _("Các dòng có thuế suất khác nhau — kiểm tra lại VAT theo hóa đơn NCC.")
     for r in pr.items:
-        rate = flt(r.rate) / (1 + vat_of[r.name] / 100) if r.name in vat_of else flt(r.rate)
+        rate = flt(flt(r.rate) / (1 + vat_of[r.name] / 100), 2) if r.name in vat_of else flt(r.rate)
         pi.append("items", {
             "item": r.item,
             "item_name": getattr(r, "item_name", None) or

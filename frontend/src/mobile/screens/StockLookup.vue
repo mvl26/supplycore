@@ -193,6 +193,8 @@ const refreshing   = ref(false)
 const mode         = ref('idle')
 const items        = ref([])          // kết quả getList SC Item
 const stockRows    = ref([])          // kết quả stock_balance
+// UX-V56-02: dòng số lượng 0 (chỉ còn chênh giá trị sau khi trừ xuất không lô) không hiện trên di động
+const _nz = (rows) => (rows || []).filter(r => Math.abs(Number(r.qty) || 0) > 1e-6)
 const selectedItem = ref(null)        // { name, item_name[, _isBatch: true] }
 const errorTitle   = ref('')
 const errorMsg     = ref('')
@@ -300,7 +302,7 @@ async function doSearch(text, { showLoading = true } = {}) {
           batch: null,
         })
         if (myId !== reqId) return
-        stockRows.value = rows || []
+        stockRows.value = _nz(rows)
         mode.value = 'stock'
       } else {
         items.value = found
@@ -316,7 +318,7 @@ async function doSearch(text, { showLoading = true } = {}) {
       if (myId !== reqId) return
       if (rows && rows.length > 0) {
         selectedItem.value = { name: text, item_name: `Lô: ${text}`, _isBatch: true }
-        stockRows.value = rows
+        stockRows.value = _nz(rows)
         mode.value = 'stock'
       } else {
         items.value = []
@@ -371,7 +373,7 @@ async function loadStock(item) {
     warehouse: null,
     batch: null,
   })
-  stockRows.value = rows || []
+  stockRows.value = _nz(rows)
   mode.value = 'stock'
 }
 
@@ -405,7 +407,7 @@ async function onPullRefresh() {
         const rows = await call('supplycore.api.frontend.stock_balance', {
           item: null, warehouse: null, batch: s.name,
         })
-        stockRows.value = rows || []
+        stockRows.value = _nz(rows)
       } else {
         await loadStock(s)
       }

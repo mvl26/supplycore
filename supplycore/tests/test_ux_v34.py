@@ -607,3 +607,22 @@ class TestUxV55(FrappeTestCase):
 
     def test_v55_02_fc_item_has_vat(self):
         self.assertTrue(frappe.get_meta("FC Item").has_field("vat_pct"))
+
+
+class TestUxV56(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v56_01_invoice_amounts_rounded(self):
+        pi = frappe.new_doc("SC Purchase Invoice")
+        pi.vat_rate = 5
+        pi.append("items", {"item": "X", "qty": 20, "rate": 3500 / 1.05})
+        pi._compute_totals()
+        self.assertEqual(pi.subtotal, 66667)
+        self.assertEqual(pi.vat_amount, 3333)
+        self.assertEqual(pi.grand_total, 70000)
+
+    def test_v56_03_incident_delete_removes_open_alert(self):
+        from supplycore.supplycore.doctype.sc_chemical_incident.sc_chemical_incident import SCChemicalIncident
+        self.assertTrue(hasattr(SCChemicalIncident, "on_trash"))

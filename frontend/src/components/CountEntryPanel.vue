@@ -231,11 +231,12 @@ function reloadDoc() {
       <table class="sc-table text-xs">
         <thead class="sticky top-0 bg-white z-10">
           <tr>
-            <th class="w-10">#</th>
-            <th>Mã VT</th>
+            <!-- UX-V56-05: màn hẹp (di động) ẩn cột phụ để ô SL đếm nằm trong màn hình -->
+            <th class="w-10 hidden sm:table-cell">#</th>
+            <th class="hidden sm:table-cell">Mã VT</th>
             <th>Tên</th>
             <th>Lô</th>
-            <th>Vị trí</th>
+            <th class="hidden sm:table-cell">Vị trí</th>
             <th v-if="!hideSys" class="text-right">SL HT</th>
             <th class="text-right">SL đếm</th>
             <th class="text-right">% lệch</th>
@@ -247,11 +248,11 @@ function reloadDoc() {
         <tbody>
           <tr v-for="(r, idx) in filtered" :key="r.name"
             :class="rowCls(r)">
-            <td class="text-sc-text-muted font-mono">{{ idx + 1 }}</td>
-            <td class="font-mono">{{ r.item }}</td>
+            <td class="text-sc-text-muted font-mono hidden sm:table-cell">{{ idx + 1 }}</td>
+            <td class="font-mono hidden sm:table-cell">{{ r.item }}</td>
             <td>{{ r.item_name }}</td>
             <td class="font-mono">{{ r.batch || '—' }}</td>
-            <td class="font-mono text-xs">{{ r.bin_location || '—' }}</td>
+            <td class="font-mono text-xs hidden sm:table-cell">{{ r.bin_location || '—' }}</td>
             <td v-if="!hideSys" class="text-right font-mono">{{ fmtNumber(r.system_qty) }}</td>
             <td class="text-right">
               <input :id="`count-input-${r.name}`"

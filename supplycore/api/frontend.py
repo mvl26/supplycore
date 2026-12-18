@@ -915,6 +915,11 @@ def pd_item_autofetch(item=None, warehouse=None):
         LIMIT 1
     """, (item, warehouse), as_dict=True)
     batch = batch_row[0].batch if batch_row else None
+    # UX-V56-04: cùng cách tính với máy chủ khi lưu (giá vốn của lô tại kho)
+    from supplycore.utils.disposal import _valuation
+    v = _valuation(item, warehouse, batch) if batch else 0
+    if v > 0:
+        unit_cost = v
 
     return {
         "uom": uom,

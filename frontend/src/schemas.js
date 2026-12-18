@@ -2138,7 +2138,7 @@ export const FORM_SCHEMAS = {
         { name: 'bin_zone', label: 'Khu vực kệ', type: 'Data',
           hint: 'VD: A1, B2 — dùng khi phạm vi = Theo khu vực kệ' },
         { name: 'recount_threshold_pct', label: 'Ngưỡng đếm lại (%)', type: 'Percent',
-          hint: 'Mặt hàng lệch quá ngưỡng → đếm lại lần 2 (mặc định 5%)' },
+          hint: 'Mặt hàng lệch quá ngưỡng → người khác đếm lại lần 2 (ngưỡng lấy theo đợt kiểm kê, mặc định 2%)' },  // UX-V56-06
         { name: 'hide_system_qty', label: 'In phiếu ẩn SL hệ thống', type: 'Check',
           hint: 'Chỉ áp dụng cho bản in phiếu đếm. Đếm mù trên màn hình: lập Đợt kiểm kê có bật "Đếm mù"' },  // UX-V33-03
       ]},

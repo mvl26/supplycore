@@ -939,7 +939,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     <ActionPanel v-if="!isNew && doc?.name" :doctype="doctype" :doc="doc" @after="load" />
 
     <!-- F03: khối Phê duyệt dùng chung -->
-    <ApprovalCard v-if="usesApproval && !isNew && doc?.name" :doctype="doctype" :name="doc.name"
+    <ApprovalCard v-if="usesApproval && !isNew && doc?.name && !(doctype === 'SC Stock Count Campaign' && doc.status === 'Đã hủy')" :doctype="doctype" :name="doc.name"
       :reload-key="doc.modified" :dirty="dirty" @changed="load" />
 
     <!-- Mã vạch quét được — SC Batch / Bin Location -->
