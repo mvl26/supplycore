@@ -155,8 +155,8 @@ const fmtVal = (v) => fmtVND(v)
       </div>
     </div>
 
-    <!-- Workflow hint -->
-    <div v-if="doc.docstatus === 0" class="mt-4 text-sm">
+    <!-- Workflow hint (UX-V59-06: phiếu đã hủy không nhắc đếm) -->
+    <div v-if="doc.docstatus === 0 && doc.status !== 'Cancelled'" class="mt-4 text-sm">
       <div v-if="stats.counted === 0"
         class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
         <!-- UX-V34-15: đã có vật tư (vd phiếu sinh từ đợt kiểm kê) thì chỉ nhắc nhập SL đếm -->

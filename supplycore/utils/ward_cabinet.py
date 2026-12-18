@@ -163,6 +163,17 @@ def fill_lines(doc):
 
 
 def validate_replenishment(doc):
+    # UX-V59-11: tủ đã có phiếu bù đang mở (nháp / chờ) → cảnh báo, tránh bù đôi khi ghi sổ cả hai
+    if doc.cabinet and doc.docstatus == 0:
+        other = frappe.db.get_value("SC Cabinet Replenishment",
+                                    {"cabinet": doc.cabinet, "docstatus": 0, "name": ["!=", doc.name or ""]}, "name")
+        if other and doc.is_new():
+            frappe.msgprint(_("Tủ {0} đang có phiếu bù chưa ghi sổ {1} — kiểm tra tránh bù hai lần (xóa phiếu thừa).").format(
+                doc.cabinet, other), indicator="orange", alert=True)
+    _validate_replenishment(doc)
+
+
+def _validate_replenishment(doc):
     if not is_cabinet(doc.cabinet):
         frappe.throw(_("{0} không phải tủ trực").format(doc.cabinet))
     doc.supplying_store = doc.supplying_store or frappe.get_cached_value("SC Warehouse", doc.cabinet, "sc_supplying_store")

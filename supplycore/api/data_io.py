@@ -388,11 +388,26 @@ def export_list(doctype: str, columns=None, filters=None,
     valid = {df.fieldname for df in meta.fields} | {"name"}
     columns = [c for c in columns if c in valid]
 
+    # UX-V59-02: chứng từ nộp sổ (submittable) luôn có cột trạng thái chứng từ; phiếu trả NCC / giấy báo nợ mang dấu âm
+    if meta.is_submittable and "docstatus" not in columns:
+        columns = columns + ["docstatus"]
     label_row = _label_for_fields(doctype, columns)
+    if "docstatus" in columns:
+        label_row[columns.index("docstatus")] = _("Chứng từ (0 nháp · 1 đã ghi sổ · 2 đã hủy)")
+    sign_flag = {"SC Purchase Invoice": "is_debit_note", "SC Purchase Receipt": "is_return"}.get(doctype)
+    sign_fields = {"SC Purchase Invoice": ("subtotal", "vat_amount", "grand_total"),
+                   "SC Purchase Receipt": ("total_qty", "total_value")}.get(doctype, ())
+    fetch = list(columns) + ([sign_flag] if sign_flag and sign_flag not in columns and meta.has_field(sign_flag) else [])
 
-    records = frappe.get_all(doctype, fields=columns, filters=filters or {},
+    records = frappe.get_all(doctype, fields=fetch, filters=filters or {},
                               order_by=order_by or "modified desc",
                               limit=cint(limit) or 10000)
+    if sign_flag:
+        for r in records:
+            if cint(r.get(sign_flag)):
+                for f in sign_fields:
+                    if r.get(f) not in (None, ""):
+                        r[f] = -abs(flt(r[f]))
     cur_set = _currency_fields(doctype)
     rows = [_row_to_strings(r, columns, cur_set) for r in records]
     out = _build_file(_safe_filename(doctype), columns, rows, file_type,

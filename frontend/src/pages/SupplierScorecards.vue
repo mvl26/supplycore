@@ -1,4 +1,8 @@
 <script setup>
+import { useAccessStore as _useAccess } from '../stores/access'
+// UX-V59-07: nút ghi / tạo chỉ hiện cho vai được lập
+const _acc = _useAccess()
+const canRecord = computed(() => !_acc.doctypes?.['SC Supplier Scorecard'] || _acc.canDoctype('SC Supplier Scorecard', 'create'))
 // F13 — Đánh giá NCC theo kỳ: tạo phiếu nháp cho NCC có giao dịch, theo dõi chấm điểm và xếp hạng.
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -51,7 +55,7 @@ onMounted(load)
       <template #actions>
         <select v-model="period" class="sc-input w-32" aria-label="Kỳ"><option value="H1">6 tháng đầu</option><option value="H2">6 tháng cuối</option><option value="Y">Cả năm</option></select>
         <input v-model.number="year" type="number" class="sc-input w-24" aria-label="Năm" />
-        <button class="sc-btn-primary" :disabled="busy" @click="generate"><Icon name="plus" :size="14" /> Tạo phiếu cho NCC có giao dịch</button>
+        <button v-if="canRecord" class="sc-btn-primary" :disabled="busy" @click="generate"><Icon name="plus" :size="14" /> Tạo phiếu cho NCC có giao dịch</button>
       </template>
     </PageHeader>
     <div class="sc-card overflow-x-auto">

@@ -400,6 +400,9 @@ const statusBadge = computed(() => {
   // UX-V52-06: giấy báo nợ (trả hàng NCC) là khoản giảm công nợ, không phải "Đã thanh toán"
   if (doctype.value === 'SC Purchase Invoice' && doc.value.is_debit_note && doc.value.docstatus === 1)
     return { text: 'Giảm công nợ', cls: 'sc-badge-info' }
+  // UX-V59-06: phiếu đếm thuộc đợt — ghi sổ khi chốt đếm, chưa phải điều chỉnh kho
+  if (ds === 1 && doctype.value === 'SC Inventory Count Sheet' && doc.value.campaign && doc.value.status !== 'Reconciled')
+    return { text: 'Đã chốt đếm', cls: 'sc-badge-info' }
   if (ds === 1 && doctype.value === 'SC Supplier Quotation') return { text: statusLabel(doc.value.status, 'status') || 'Đã duyệt', cls: 'sc-badge-success' }
   if (ds === 1 && doctype.value === 'SC Quotation Comparison') return { text: 'Đã chọn báo giá', cls: 'sc-badge-success' }
   if (ds === 1) return { text: 'Đã ghi sổ', cls: 'sc-badge-success' }
@@ -736,7 +739,7 @@ const fieldGroups = computed(() => {
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
-    'naming_series', 'min_members_required', 'council_replaced_by',
+    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets',  // UX-V59-04
     // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
     'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
   if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }

@@ -291,7 +291,8 @@
    "amend": 1,
    "report": 1,
    "print": 1,
-   "email": 1
+   "email": 1,
+   "delete": 1
   },
   {
    "role": "SupplyCore Executive",
@@ -341,7 +342,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 16:28:30.005413",
+ "modified": "2026-12-18 10:24:35.842937",
  "module": "M10 Traceability",
  "name": "SC Recall Notice",
  "search_fields": "batch_no,item,recall_type",

@@ -1229,8 +1229,9 @@ export const FORM_SCHEMAS = {
       { title: 'Ngưỡng và lịch đo', fields: [
         { name: 'temp_min', label: 'Nhiệt độ tối thiểu (°C)', type: 'Float' },
         { name: 'temp_max', label: 'Nhiệt độ tối đa (°C)', type: 'Float' },
-        { name: 'rh_min', label: 'Độ ẩm tối thiểu (%)', type: 'Float' },
-        { name: 'rh_max', label: 'Độ ẩm tối đa (%)', type: 'Float' },
+        // UX-V59-09: 0 / 0 (hoặc để trống) = không theo dõi độ ẩm — loại Tủ lạnh / Tủ âm mặc định không xét; loại Kho mặc định ≤ 75%
+        { name: 'rh_min', label: 'Độ ẩm tối thiểu (%)', type: 'Float', hint: 'Để 0 = không đặt ngưỡng dưới' },
+        { name: 'rh_max', label: 'Độ ẩm tối đa (%)', type: 'Float', hint: 'Để 0 = không theo dõi độ ẩm (tủ lạnh / tủ âm mặc định không xét)' },
         { name: 'reading_times', label: 'Giờ đo', type: 'Data', default: '08:00, 15:00' },
         { name: 'sensor_id', label: 'Mã cảm biến (nếu có)', type: 'Data' },
       ]},
@@ -2264,7 +2265,7 @@ export const FORM_SCHEMAS = {
       ]},
     ],
     items: {
-      field: 'affected_items', label: 'Vị trí ảnh hưởng (auto populate)',
+      field: 'affected_items', label: 'Vị trí ảnh hưởng (tự điền)',
       readonly: true,
       columns: [
         { name: 'location_type', label: 'Loại', type: 'Data', width: '10%' },

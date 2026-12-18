@@ -236,7 +236,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-18 10:24:35.834210",
  "modified_by": "Administrator",
  "module": "SupplyCore",
  "name": "SC Supplier Scorecard",
@@ -301,7 +301,8 @@
    "report": 1,
    "role": "QC Officer",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "delete": 1
   },
   {
    "email": 1,

@@ -599,7 +599,8 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
                 {"items": tuple({r["item"] for r in rows})}):
             bins.setdefault((it, wh, bt), []).append(f"{code} ({flt(q):g})")
         for r in rows:
-            r["bins"] = ", ".join(bins.get((r["item"], r["warehouse"], r.get("batch") or ""), []))
+            # UX-V59-10: dòng không còn số lượng / xuất không ghi lô — không hiện vị trí
+            r["bins"] = "" if flt(r.get("qty")) <= 1e-6 else ", ".join(bins.get((r["item"], r["warehouse"], r.get("batch") or ""), []))
     return rows
 
 

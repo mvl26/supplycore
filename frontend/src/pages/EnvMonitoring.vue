@@ -1,4 +1,8 @@
 <script setup>
+import { useAccessStore as _useAccess } from '../stores/access'
+// UX-V59-07: nút ghi / tạo chỉ hiện cho vai được lập
+const _acc = _useAccess()
+const canRecord = computed(() => !_acc.doctypes?.['SC Environment Reading'] || _acc.canDoctype('SC Environment Reading', 'create'))
 // F25 — Theo dõi nhiệt độ, độ ẩm: điểm đo, nhập nhanh (QR dán tại tủ mở ?point=…), biểu đồ 30 ngày, sổ tháng PF-23.
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -17,6 +21,12 @@ const points = ref([])
 const sel = ref(route.query.point || '')
 const rows = ref([])
 const f = ref({ temperature: '', humidity: '', action_taken: '' })
+// UX-V59-01: nhận dấu phẩy thập phân (5,2 = 5.2); ký tự khác số → không hợp lệ
+const num = (v) => {
+  const t = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.')
+  if (t === '') return null
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN
+}
 const month = ref(new Date().toISOString().slice(0, 7))
 const busy = ref(false)
 
@@ -29,8 +39,8 @@ const range = (p) => {
 const tRange = computed(() => cur.value && (cur.value.temp_min || cur.value.temp_max) ? [cur.value.temp_min, cur.value.temp_max] : [null, null])
 const outNow = computed(() => {
   const p = cur.value; if (!p) return false
-  const t = f.value.temperature === '' ? null : Number(f.value.temperature)
-  const h = f.value.humidity === '' ? null : Number(f.value.humidity)
+  const t = num(f.value.temperature)
+  const h = num(f.value.humidity)
   if (t !== null && tRange.value[0] !== null && (t < p.temp_min || t > p.temp_max)) return true
   if (h && ((p.rh_max && h > p.rh_max) || (p.rh_min && h < p.rh_min))) return true
   return false
@@ -52,11 +62,14 @@ onMounted(async () => { await load(); loadSeries() })
 watch(sel, () => { router.replace({ query: { point: sel.value } }); loadSeries() })
 
 async function save() {
+  if (Number.isNaN(num(f.value.temperature)) || Number.isNaN(num(f.value.humidity))) {
+    toast.error('Nhiệt độ / độ ẩm chỉ gồm số, dấu phẩy thập phân (vd 5,2)'); return
+  }
   busy.value = true
   try {
     await call('frappe.client.insert', { doc: { doctype: 'SC Environment Reading', point: sel.value, source: 'Tay',
-      temperature: f.value.temperature === '' ? null : Number(f.value.temperature),
-      humidity: f.value.humidity === '' ? null : Number(f.value.humidity), action_taken: f.value.action_taken || null } })
+      temperature: num(f.value.temperature),
+      humidity: num(f.value.humidity), action_taken: f.value.action_taken || null } })
     toast.success(outNow.value ? 'Đã ghi — ngoài ngưỡng, đã mở sự cố' : 'Đã ghi lần đo')
     f.value = { temperature: '', humidity: '', action_taken: '' }
     await load(); loadSeries()
@@ -102,13 +115,14 @@ async function printMonth() {
       <div class="sc-card p-4">
         <h3 class="font-semibold text-sc-navy mb-3">Ghi lần đo — {{ cur.point_name }}</h3>
         <div class="grid grid-cols-2 gap-3">
-          <label class="text-sm">Nhiệt độ (°C)<input v-model="f.temperature" type="number" step="0.1" inputmode="decimal" class="sc-input w-full text-lg" /></label>
-          <label class="text-sm">Độ ẩm (%)<input v-model="f.humidity" type="number" step="1" inputmode="decimal" class="sc-input w-full text-lg" /></label>
+          <label class="text-sm">Nhiệt độ (°C)<input v-model="f.temperature" type="text" inputmode="decimal" placeholder="vd 5,2" class="sc-input w-full text-lg" /></label>
+          <label class="text-sm">Độ ẩm (%)<input v-model="f.humidity" type="text" inputmode="decimal" placeholder="vd 55" class="sc-input w-full text-lg" /></label>
         </div>
         <div v-if="outNow" class="mt-3 rounded-lg bg-red-50 text-red-800 text-sm p-2"><Icon name="alert-triangle" :size="14" /> Ngoài ngưỡng {{ range(cur) }} — bắt buộc ghi hành động</div>
         <label class="text-sm block mt-3">Hành động đã làm<textarea v-model="f.action_taken" rows="2" class="sc-input w-full"
           :placeholder="outNow ? 'Ví dụ: đóng cửa tủ, chuyển hàng sang tủ dự phòng, báo kỹ thuật' : ''" /></label>
-        <button class="sc-btn-primary w-full mt-3" :disabled="busy || (f.temperature === '' && f.humidity === '') || (outNow && !f.action_taken.trim())" @click="save">Ghi</button>
+        <button v-if="canRecord" class="sc-btn-primary w-full mt-3" :disabled="busy || (f.temperature === '' && f.humidity === '') || (outNow && !f.action_taken.trim())" @click="save">Ghi</button>
+        <p v-else class="text-xs text-sc-text-muted mt-3">Vai trò của anh/chị chỉ xem lần đo, không ghi được.</p>
         <div class="mt-4 pt-3 border-t border-sc-border flex items-end gap-2">
           <label class="text-sm flex-1">Sổ theo dõi tháng<MonthInput v-model="month" class="block" /></label>
           <button class="sc-btn-secondary text-sm" @click="printMonth"><Icon name="printer" :size="14" /> In PF-23</button>

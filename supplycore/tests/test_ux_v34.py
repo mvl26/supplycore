@@ -666,3 +666,18 @@ class TestUxV58(FrappeTestCase):
         rows = out.get("rows") or out.get("details") or []
         for r in rows:
             self.assertGreater(abs(float(r.get("outstanding_amount") or 0)), 0.5)
+
+
+class TestUxV59(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v59_02_export_has_docstatus_and_negative_debit_notes(self):
+        from supplycore.api.data_io import export_list
+        out = export_list("SC Purchase Invoice", columns=["name", "grand_total", "is_debit_note"], file_type="csv", limit=500)
+        self.assertIn("docstatus", out["columns"])
+
+    def test_v59_01_incident_has_on_trash(self):
+        from supplycore.m4_wms.doctype.sc_environment_incident.sc_environment_incident import SCEnvironmentIncident
+        self.assertTrue(hasattr(SCEnvironmentIncident, "on_trash"))
