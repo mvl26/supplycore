@@ -38,6 +38,7 @@ const SECTION_LABELS = {
   quality_inspections:  { title: 'Kiểm tra QC (QI)',  icon: 'flask-conical', dt: 'SC Quality Inspection' },
   batches:              { title: 'Lô đã nhập',         icon: 'tag', dt: 'SC Batch' },
   purchase_invoices:    { title: 'Hóa đơn mua (PI)',  icon: 'receipt', dt: 'SC Purchase Invoice' },
+  payment_entries:      { title: 'Phiếu chi',         icon: 'banknote', dt: 'SC Payment Entry' },
   stock_balance:        { title: 'Tồn kho hiện tại',  icon: 'bar-chart', dt: null },
   recent_movements:     { title: 'Sổ kho gần đây',    icon: 'trending-up', dt: 'SC Stock Ledger Entry' },
   movements:            { title: 'Lịch sử SLE',       icon: 'trending-up', dt: 'SC Stock Ledger Entry' },
@@ -49,7 +50,7 @@ const SECTION_LABELS = {
 }
 
 const STATUS_KEYS = new Set(['status', 'qc_status', 'overall_status', 'severity',
-  'request_type', 'warehouse_type', 'entry_type', 'alert_type', 'bhyt_type'])
+  'request_type', 'warehouse_type', 'entry_type', 'alert_type', 'bhyt_type', 'payment_method'])
 
 // Per-section item navigation override (vd stock_balance click → batch detail)
 const NAV_OVERRIDE = {

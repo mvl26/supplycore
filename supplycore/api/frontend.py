@@ -424,7 +424,7 @@ def related_docs(doctype, name):
             order_by="inspection_date desc", limit=50)
         # Batches từ PR Item
         out["batches"] = frappe.db.sql("""
-            SELECT DISTINCT pri.batch_no AS name, b.item, b.expiry_date, b.qc_status
+            SELECT DISTINCT pri.batch_no AS name, b.item, b.supplier, b.expiry_date, b.qc_status
             FROM `tabSC Purchase Receipt Item` pri
             LEFT JOIN `tabSC Batch` b ON b.name = pri.batch_no
             WHERE pri.parent = %s AND pri.batch_no IS NOT NULL
@@ -433,6 +433,15 @@ def related_docs(doctype, name):
             filters={"purchase_receipt": name},
             fields=["name", "invoice_date", "supplier", "grand_total", "outstanding_amount", "status", "docstatus"],
             limit=10)
+
+    elif doctype == "SC Purchase Invoice":  # UX-V64-10
+        pr = frappe.db.get_value("SC Purchase Invoice", name, "purchase_receipt")
+        out["purchase_receipts"] = _scoped_list("SC Purchase Receipt", filters={"name": pr},
+            fields=["name", "posting_date", "supplier_name", "is_return", "qc_status", "docstatus"], limit=5) if pr else []
+        pes = frappe.get_all("SC Payment Reference", filters={"purchase_invoice": name, "parenttype": "SC Payment Entry"},
+                             pluck="parent", distinct=True)
+        out["payment_entries"] = _scoped_list("SC Payment Entry", filters={"name": ["in", pes]},
+            fields=["name", "payment_date", "amount", "payment_method", "status", "docstatus"], limit=20) if pes else []
 
     elif doctype == "SC Quality Inspection":
         # Trả PR + Item info qua get_doc

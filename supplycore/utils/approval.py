@@ -917,6 +917,7 @@ def summary(doc, user=None) -> dict:
     return {
         "warnings": approval_warnings(doc), "can_return": bool(can_return), "can_withdraw": bool(can_withdraw),
         "enabled": True, "label": c.get("label"), "status": status, "current_step": cint(doc.get("current_step")),
+        "docstatus": doc.docstatus,  # UX-V64-08
         "rule": doc.get("approval_rule") if steps else None, "steps": steps,  # UX-V27-07: không ghi quy tắc khi không bậc nào áp dụng "post_submit": bool(c.get("post_submit")),
         "auto_submit": bool(c.get("auto_submit")), "step_started_at": doc.get("step_started_at"),
         "can_submit_for_approval": bool(can_submit), "can_approve": bool(can_approve),

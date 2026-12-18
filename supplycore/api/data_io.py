@@ -632,6 +632,39 @@ def _build_doc_dict(doctype: str, row: dict, fieldname_map: dict[str, str],
 # ---------------------------------------------------------------------------
 
 @frappe.whitelist()
+# UX-V64-04: nhớ file vừa nhập (theo người dùng + loại chứng từ, 24 giờ) để không tạo trùng khi kiểm tra / nhập lại cùng file
+def _cache():
+    return frappe.cache()
+
+
+def _import_key(doctype, content_b64):
+    import hashlib
+    h = hashlib.sha256((content_b64 or "").encode()).hexdigest()[:32]
+    return f"sc_import_done:{frappe.session.user}:{doctype}:{h}"
+
+
+def guard_reimport(doctype, content_b64, result, is_dry):
+    """Dry-run: báo lỗi nếu file này vừa được nhập và lần này lại tạo mới. Commit: từ chối luôn."""
+    prev = _cache().get_value(_import_key(doctype, content_b64))
+    if not prev:
+        return result
+    creating = (result.get("summary") or {}).get("would_create" if is_dry else "created", 0)
+    if creating:
+        msg = _("File này vừa được nhập lúc {0} (đã tạo {1}). Nhập lại sẽ tạo bản trùng — điền mã / số chứng từ đã tạo vào file "
+                "để cập nhật, hoặc bỏ các dòng đã nhập.").format(prev.get("at"), ", ".join(prev.get("names") or []) or prev.get("count"))
+        result.setdefault("errors", []).insert(0, msg)
+        result["already_imported"] = prev
+    return result
+
+
+def remember_import(doctype, content_b64, result):
+    created = [p.get("name") for p in (result.get("preview") or []) if p.get("action") == "created" and p.get("name")]
+    if created:
+        _cache().set_value(_import_key(doctype, content_b64),
+                                 {"at": frappe.utils.now_datetime().strftime("%H:%M %d/%m"), "names": created[:10], "count": len(created)},
+                                 expires_in_sec=86400)
+
+
 def import_data(doctype: str, content_b64: str, file_type: str = "csv",
                 update_existing: int | str = 0, submit_after: int | str = 0,
                 dry_run: int | str = 1, two_row_header: int | str = 0) -> dict:
@@ -667,6 +700,8 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
     is_submittable = bool(frappe.get_meta(doctype).is_submittable)
 
     is_dry = bool(cint(dry_run))
+    if not is_dry and _cache().get_value(_import_key(doctype, content_b64)):  # UX-V64-04
+        frappe.throw(_("File này vừa được nhập — nhập lại sẽ tạo bản trùng. Bấm Kiểm tra để xem chi tiết."))
 
     for i, row in enumerate(rows, start=data_start):  # data_start = 2 hoặc 3
         row_errors_before = len(errors)
@@ -749,7 +784,7 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
         # Commit OK rows; failed ones already rolled back via savepoint
         frappe.db.commit()
 
-    return {
+    out = {
         "dry_run": is_dry,
         "summary": summary,
         "preview": preview,
@@ -757,6 +792,10 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
         "unmapped_headers": unmapped,
         "headers": headers,
     }
+    if is_dry:
+        return guard_reimport(doctype, content_b64, out, True)
+    remember_import(doctype, content_b64, out)
+    return out
 
 
 # ---------------------------------------------------------------------------

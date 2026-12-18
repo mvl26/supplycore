@@ -1588,6 +1588,7 @@ export const FORM_SCHEMAS = {
         { name: 'request_type', label: 'Loại đề nghị', type: 'Select', options: ['Mã mới', 'Sửa thông tin', 'Ngừng sử dụng'], required: true, default: 'Mã mới' },
         // UX-V62-04: chọn mã → điền sẵn thông tin vật tư hiện có (chỉ ô còn trống)
         { name: 'ref_item', label: 'Mã cần sửa / ngừng', type: 'Link', linkTo: 'SC Item', dependsOn: "eval:doc.request_type !== 'Mã mới'",
+          required: true, requiredWhen: (d) => d.request_type !== 'Mã mới',  // UX-V64-06
           onChange: { method: 'supplycore.utils.item_request.item_defaults', arg: 'item', fillEmptyOnly: true } },
         { name: 'requested_by_dept', label: 'Khoa đề nghị', type: 'Link', linkTo: 'SC Department', required: true },
         { name: 'is_urgent', label: 'Khẩn cấp', type: 'Check' },
@@ -1598,13 +1599,13 @@ export const FORM_SCHEMAS = {
           hint: 'Chi tiết ở bảng "Mã gần giống" cuối phiếu' },
       ]},
       { title: 'Vật tư đề xuất', fields: [
-        { name: 'proposed_name', label: 'Tên đề xuất', type: 'Data', required: true },
+        { name: 'proposed_name', label: 'Tên đề xuất', type: 'Data', required: true, requiredWhen: (d) => d.request_type !== 'Ngừng sử dụng' },
         { name: 'technical_spec', label: 'Thông số kỹ thuật', type: 'Small Text', required: true, requiredWhen: (d) => d.request_type !== 'Ngừng sử dụng' },  // UX-V63-06
         { name: 'brand', label: 'Hãng', type: 'Data' },
         { name: 'model', label: 'Model / mã sản phẩm', type: 'Data' },
         { name: 'origin', label: 'Nước sản xuất', type: 'Data' },
-        { name: 'item_group', label: 'Nhóm hàng', type: 'Link', linkTo: 'SC Item Group', required: true },
-        { name: 'uom', label: 'Đơn vị tính', type: 'Link', linkTo: 'SC UOM', required: true },
+        { name: 'item_group', label: 'Nhóm hàng', type: 'Link', linkTo: 'SC Item Group', required: true, requiredWhen: (d) => d.request_type !== 'Ngừng sử dụng' },
+        { name: 'uom', label: 'Đơn vị tính', type: 'Link', linkTo: 'SC UOM', required: true, requiredWhen: (d) => d.request_type !== 'Ngừng sử dụng' },
         { name: 'item_type', label: 'Loại hàng', type: 'Select', options: ['', ...ITEM_TYPES] },
         { name: 'chem_cas_nos', label: 'Số CAS (mỗi dòng: CAS; thành phần; %)', type: 'Small Text', dependsOn: "eval:(doc.item_type || '').startsWith('Hóa chất')", required: true },
         { name: 'chem_ghs_classes', label: 'Phân loại GHS', type: 'MultiLink', linkTo: 'SC GHS Class', childField: 'ghs_class', dependsOn: "eval:(doc.item_type || '').startsWith('Hóa chất')" },

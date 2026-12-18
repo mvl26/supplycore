@@ -4,6 +4,7 @@ import { ref, computed, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { call, friendlyError } from '../api'
 import Icon from './Icon.vue'
+import { doctypeLabel, fieldLabel } from '../i18n'
 
 const props = defineProps({ mobile: { type: Boolean, default: false } })
 const route = useRoute()
@@ -104,7 +105,11 @@ function md(text) {
   return html
 }
 function userText(t) { return t.replace(/\n\n\(Tôi đang ở màn hình:[^)]*\)$/, '') }
-function fmtVals(v) { return v ? JSON.stringify(v, null, 1).slice(0, 800) : '' }
+// UX-V64-05: dữ liệu sẽ ghi — nhãn ô tiếng Việt, không tên trường kỹ thuật
+function fmtVals(v) {
+  if (!v) return ''
+  return Object.entries(v).map(([k, x]) => `${fieldLabel(k)}: ${Array.isArray(x) ? x.length + ' dòng' : typeof x === 'object' ? JSON.stringify(x) : x}`).join('\n').slice(0, 1200)
+}
 </script>
 
 <template>
@@ -163,7 +168,7 @@ function fmtVals(v) { return v ? JSON.stringify(v, null, 1).slice(0, 800) : '' }
           <div v-else-if="m.role === 'proposal' && pendingById[m.id]" class="sc-as-prop" :class="'st-' + pendingById[m.id].status.replace(/\s/g, '')">
             <div class="sc-as-prop-h">
               <Icon name="zap" :size="15" />
-              <b>Đề xuất: {{ ACT[pendingById[m.id].action] || pendingById[m.id].action }} — {{ pendingById[m.id].doctype }}{{ pendingById[m.id].name ? ' ' + pendingById[m.id].name : '' }}</b>
+              <b>Đề xuất: {{ ACT[pendingById[m.id].action] || pendingById[m.id].action }} — {{ pendingById[m.id].doctype_label || doctypeLabel(pendingById[m.id].doctype) }}{{ pendingById[m.id].name ? ' ' + pendingById[m.id].name : '' }}</b>
             </div>
             <p>{{ pendingById[m.id].summary }}</p>
             <p><span class="sc-as-k">Lý do:</span> {{ pendingById[m.id].reasoning }}</p>
@@ -250,7 +255,10 @@ function fmtVals(v) { return v ? JSON.stringify(v, null, 1).slice(0, 800) : '' }
 .sc-as-send { padding: 0 14px; border-radius: 10px; background: var(--sc-royal); color: #fff; }
 .sc-as-send:disabled { opacity: .45; }
 @media print { .sc-as-fab, .sc-as { display: none !important; } }
-/* Môi trường thử: thanh "Thao tác thay" nằm đáy màn hình — đẩy nút trợ lý lên trên thanh */
-:global(body.sc-impersonating) .sc-as-fab { bottom: 76px; }
-:global(body.sc-impersonating) .sc-as-fab--m { bottom: calc(150px + var(--m-safe-b, 0px)); }
+</style>
+
+<style>
+/* UX-V64-03: môi trường thử — thanh "Thao tác thay" ở đáy màn hình; đẩy nút trợ lý lên trên thanh (style không scoped) */
+body.sc-impersonating .sc-as-fab { bottom: 76px !important; }
+body.sc-impersonating .sc-as-fab.sc-as-fab--m { bottom: calc(212px + var(--m-safe-b, 0px)) !important; z-index: 61; }
 </style>

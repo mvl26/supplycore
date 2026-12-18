@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "NODE_OPTIONS=--experimental-global-webcrypto vite build",
+    "build": "vite-node scripts/export_ui_map.mjs && NODE_OPTIONS=--experimental-global-webcrypto vite build",
     "preview": "vite preview",
     "test": "node tests/sandbox/runner.mjs",
     "test:login": "node tests/sandbox/runner.mjs 00_login",

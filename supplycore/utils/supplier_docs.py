@@ -61,6 +61,13 @@ def compute_status(sup, on_date=None):
     return status, 1 if (missing or expired) else 0, labels
 
 
+def _same(f, a, b):
+    """UX-V64-01: so sánh theo giá trị — ngày từ giao diện là chuỗi, trong CSDL là date."""
+    if f in ("issue_date", "expiry_date"):
+        return (getdate(a) if a else None) == (getdate(b) if b else None)
+    return (str(a).strip() if a not in (None, "") else None) == (str(b).strip() if b not in (None, "") else None)
+
+
 def validate_supplier(doc, method=None):
     me = frappe.session.user
     today = getdate(nowdate())
@@ -77,7 +84,7 @@ def validate_supplier(doc, method=None):
             frappe.throw(_("Dòng {0}: ngày hết hạn phải sau ngày cấp").format(r.idx))
         old = old_rows.get(r.name)
         # UX-V10-08: giấy tờ thêm mới hoặc sửa nội dung phải kèm tệp (dòng chuyển từ hồ sơ cũ chưa có tệp vẫn giữ nguyên)
-        changed = not old or any((old.get(f) or None) != (r.get(f) or None) for f in ("doc_type", "doc_no", "issue_date", "expiry_date"))
+        changed = not old or any(not _same(f, old.get(f), r.get(f)) for f in ("doc_type", "doc_no", "issue_date", "expiry_date"))
         if changed and not r.attachment and not doc.flags.ignore_mandatory:
             frappe.throw(_("Dòng {0}: {1} phải đính kèm tệp (bản chụp giấy tờ)").format(r.idx, r.doc_type or ""), title=_("Thiếu tệp giấy tờ"))
         if not old:
@@ -87,7 +94,7 @@ def validate_supplier(doc, method=None):
         else:
             # BR02: trạng thái xác minh chỉ đổi qua verify_document; sửa nội dung → xác minh lại
             r.verify_status, r.verified_by, r.verified_on = old.verify_status, old.verified_by, old.verified_on
-            if any((old.get(f) or None) != (r.get(f) or None) for f in ("doc_type", "doc_no", "issue_date", "expiry_date", "attachment")):
+            if any(not _same(f, old.get(f), r.get(f)) for f in ("doc_type", "doc_no", "issue_date", "expiry_date", "attachment")):
                 r.verify_status, r.verified_by, r.verified_on, r.uploaded_by = PENDING, None, None, me
         r.attachment = _make_private(r.attachment, doc)
     _notify_new_rows(doc, [r for r in doc.get("supplier_documents") or [] if r.name not in old_rows])

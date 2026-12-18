@@ -836,3 +836,52 @@ class TestUxV63(FrappeTestCase):
         import inspect
         from supplycore.api import voucher_io
         self.assertNotIn("docstatus={0}", inspect.getsource(voucher_io))
+
+
+class TestUxV64(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v64_01_same_values_not_changed(self):
+        import datetime
+        from supplycore.utils.supplier_docs import _same
+        self.assertTrue(_same("issue_date", datetime.date(2026, 1, 5), "2026-01-05"))
+        self.assertTrue(_same("doc_no", "ABC ", "ABC"))
+        self.assertTrue(_same("attachment", None, ""))
+        self.assertFalse(_same("expiry_date", datetime.date(2027, 1, 5), "2027-01-06"))
+
+    def test_v64_01_save_keeps_verification(self):
+        sup = frappe.db.sql("""select parent from `tabSC Supplier Document` where verify_status='Đã xác minh' and issue_date is not null limit 1""")
+        if not sup:
+            self.skipTest("không có giấy tờ đã xác minh")
+        doc = frappe.get_doc("SC Supplier", sup[0][0])
+        for r in doc.supplier_documents:  # mô phỏng giao diện gửi ngày dạng chuỗi
+            r.issue_date = str(r.issue_date) if r.issue_date else None
+            r.expiry_date = str(r.expiry_date) if r.expiry_date else None
+        before = {r.name: r.verify_status for r in doc.supplier_documents}
+        doc.flags.ignore_permissions = True
+        doc.save()
+        self.assertEqual(before, {r.name: r.verify_status for r in doc.supplier_documents})
+
+    def test_v64_04_reimport_guard(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from supplycore.api import data_io
+        store = {}
+        fake = SimpleNamespace(get_value=lambda k: store.get(k), set_value=lambda k, v, expires_in_sec=None: store.__setitem__(k, v))
+        with patch("supplycore.api.data_io._cache", return_value=fake):
+            out = {"summary": {"would_create": 1}, "errors": []}
+            self.assertFalse(data_io.guard_reimport("SC Stock Entry", "abc", out, True)["errors"])
+            data_io.remember_import("SC Stock Entry", "abc", {"preview": [{"action": "created", "name": "SC-SE-X"}]})
+            out = data_io.guard_reimport("SC Stock Entry", "abc", {"summary": {"would_create": 1}, "errors": []}, True)
+            self.assertTrue(out["errors"] and "SC-SE-X" in out["errors"][0])
+
+    def test_v64_09_reject_log_names_onboarding(self):
+        from unittest.mock import MagicMock, patch
+        from supplycore.utils import supplier_onboarding as so
+        doc = MagicMock(); doc.name = "SC-TDNCC-X"; doc.supplier = "S"
+        with patch.object(so, "status_of", return_value=so.REVIEW), patch.object(so, "set_status") as ss:
+            so.on_approval_rejected(doc, "thiếu GCN")
+        self.assertIn("SC-TDNCC-X", ss.call_args[0][2])
+        self.assertIn("thiếu GCN", ss.call_args[0][2])

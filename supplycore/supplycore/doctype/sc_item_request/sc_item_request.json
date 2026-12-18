@@ -358,7 +358,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-18 14:59:06.163137",
+ "modified": "2026-12-18 16:11:40.414724",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Item Request",
@@ -507,6 +507,54 @@
    "report": 1,
    "role": "SupplyCore Executive",
    "share": 1
+  },
+  {
+   "role": "Purchase Officer",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Ward Staff",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "Pharmacy Officer",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "BHYT Officer",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
+  },
+  {
+   "role": "SupplyCore Storekeeper",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "if_owner": 1,
+   "permlevel": 0
   }
  ],
  "sort_field": "modified",

@@ -107,7 +107,9 @@ const lastLogs = computed(() => {
   <section v-if="info?.enabled" class="sc-appr" aria-label="Phê duyệt">
     <header>
       <h3><Icon name="approve" :size="18" /> Phê duyệt</h3>
-      <span class="sc-pill" :class="STATUS_CLASS[info.status]">{{ info.status }}</span>
+      <!-- UX-V64-08: chứng từ đã hủy — không hiện "Đã duyệt" như còn hiệu lực -->
+      <span v-if="info.docstatus === 2" class="sc-pill">Đã duyệt — chứng từ đã hủy</span>
+      <span v-else class="sc-pill" :class="STATUS_CLASS[info.status]">{{ info.status }}</span>
       <span v-if="info.rule" class="muted">Quy tắc: {{ info.rule }}</span>
       <div class="acts">
         <button v-if="info.can_submit_for_approval" class="sc-btn-primary text-sm" :disabled="busy" @click="submitForApproval">

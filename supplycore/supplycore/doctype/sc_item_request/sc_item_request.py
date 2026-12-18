@@ -18,6 +18,12 @@ class SCItemRequest(Document):
         from supplycore.utils.item_request import on_submit
         on_submit(self)
 
+    def on_trash(self):
+        # UX-V64-07: người lập xóa được phiếu của mình khi còn nháp / đang bổ sung; phiếu đã gửi chỉ Trưởng phòng / quản trị xóa
+        if self.status not in ("Nháp", "Yêu cầu bổ sung") and not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) \
+                and frappe.session.user != "Administrator":
+            frappe.throw(_("Phiếu đã gửi chuẩn hóa — chỉ Trưởng phòng VT xóa được"), frappe.PermissionError)
+
     def on_cancel(self):
         frappe.throw(_("Không hủy phiếu đề nghị đã quyết định; lập phiếu mới"))
 

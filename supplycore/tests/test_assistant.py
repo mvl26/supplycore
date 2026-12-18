@@ -49,12 +49,25 @@ class TestAssistant(FrappeTestCase):
     def test_kb_search_unaccented(self):
         hits = kb.search("phieu nhap kho", 3)
         self.assertTrue(hits)
-        self.assertTrue(any("Receipt" in h["heading"] or "nhập" in h["text"].lower() for h in hits))
+        self.assertTrue(any("nhập" in (h["heading"] + h["text"]).lower() for h in hits))
 
     def test_kb_system_description_has_roles(self):
         chunks = kb.system_description()
-        pr = next(c for c in chunks if c["heading"] == "SC Purchase Receipt")
+        label = kb.ui_map()["doctypes"]["SC Purchase Receipt"]["label"]
+        pr = next(c for c in chunks if c["heading"] == label)
         self.assertIn("Quyền theo vai", pr["text"])
+        self.assertNotIn("SupplyCore Purchaser", pr["text"])  # vai trò bằng tên tiếng Việt
+
+    def test_ui_screen_vi_labels(self):
+        out = tools.run_read_tool("ui_screen", {"screen": "Yêu cầu chuyển kho"})
+        self.assertIn("Cần trước ngày", out)
+        self.assertIn("Cách chuyển", out)
+        self.assertEqual(tools.resolve_screen("yeu cau chuyen kho"), "SC Transfer Request")
+
+    def test_vi_values(self):
+        out = tools._vi_values({"role": "SupplyCore Purchaser", "supplier": frappe.get_all("SC Supplier", limit=1, pluck="name")[0]})
+        self.assertNotEqual(out["role"], "SupplyCore Purchaser")
+        self.assertIn("supplier_name", out)
 
     def test_read_tools_scoped_to_app(self):
         with self.assertRaises(frappe.ValidationError):

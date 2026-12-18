@@ -4,6 +4,7 @@ Công cụ đọc chạy ngay; công cụ ghi (propose_action) chỉ tạo đề
 """
 
 import json
+import os
 
 import frappe
 from frappe import _
@@ -22,6 +23,16 @@ TOOLS = [
             "query": {"type": "string", "description": "Từ khóa cần tìm, ví dụ 'kiểm nhập hội đồng ký biên bản'"},
             "limit": {"type": "integer", "description": "Số đoạn trả về (1-12)"}},
             "required": ["query"], "additionalProperties": False},
+        "strict": True,
+    },
+    {
+        "name": "ui_screen",
+        "description": "Xem đúng một màn hình như người dùng thấy: tên màn hình, menu, cột danh sách, các ô nhập (nhãn tiếng Việt, lựa chọn, ô bắt buộc), "
+                       "bảng dòng, nút thao tác và quyền theo vai. BẮT BUỘC gọi trước khi hướng dẫn thao tác trên một màn hình hoặc "
+                       "trước khi kết luận màn hình đang thiếu gì. Nhận tên tiếng Việt (vd 'Yêu cầu chuyển kho') hoặc tên DocType.",
+        "input_schema": {"type": "object", "properties": {
+            "screen": {"type": "string", "description": "Tên màn hình, ví dụ 'Phiếu nhập kho', 'Yêu cầu chuyển kho'"}},
+            "required": ["screen"], "additionalProperties": False},
         "strict": True,
     },
     {
@@ -121,18 +132,75 @@ def _filters(raw):
     return out
 
 
+SOURCE_NAMES = {
+    "docs/SupplyCore_HuongDanSuDung_v1.0.docx": "Hướng dẫn sử dụng SupplyCore v1.0",
+    kb.TEST_DOC: "Ghi chép kiểm thử nội bộ (chỉ để tham khảo, không trích dẫn cho người dùng)",
+}
+
+
+def _source_name(src):
+    if src in SOURCE_NAMES:
+        return SOURCE_NAMES[src]
+    if src == kb.SYS_SOURCE:
+        return "Màn hình hệ thống"
+    return "Tài liệu " + os.path.splitext(os.path.basename(src))[0].replace("_", " ")
+
+
+def resolve_screen(screen):
+    """Tên tiếng Việt hoặc DocType → DocType."""
+    m = kb.ui_map().get("doctypes", {})
+    if screen in m:
+        return screen
+    q = kb.norm(screen).strip()
+    for dt, e in m.items():
+        if kb.norm(e.get("label", "")) == q:
+            return dt
+    for dt, e in m.items():
+        if q and (q in kb.norm(e.get("label", "")) or kb.norm(e.get("label", "")) in q):
+            return dt
+    return None
+
+
+def _vi_values(d):
+    """Giá trị tiếng Anh (trạng thái, vai trò) → nhãn tiếng Việt như trên giao diện; thêm tên NCC cạnh mã."""
+    st = kb.ui_map().get("status_labels", {})
+    if isinstance(d, list):
+        return [_vi_values(x) for x in d]
+    if not isinstance(d, dict):
+        return d
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, (list, dict)):
+            v = _vi_values(v)
+        elif isinstance(v, str) and k in ("status", "qc_status", "overall_status", "sc_batch_status", "entry_type", "request_type",
+                                          "approval_status", "docstatus_label") and v in st:
+            v = st[v]
+        elif isinstance(v, str) and k in ("role", "approver_role"):
+            v = kb.role_label(v)
+        out[k] = v
+        if k == "supplier" and isinstance(v, str) and v and "supplier_name" not in d:
+            out["supplier_name"] = frappe.get_cached_value("SC Supplier", v, "supplier_name")
+    return out
+
+
 def run_read_tool(name, inp, conversation=None):
     if name == "search_knowledge":
         hits = kb.search(inp.get("query") or "", inp.get("limit") or 6)
         if not hits:
             return "Không tìm thấy đoạn nào khớp. Thử từ khóa khác (không cần dấu)."
-        return "\n\n---\n\n".join(f"[Nguồn: {h['source']}{' › ' + h['heading'] if h['heading'] else ''}]\n{h['text']}" for h in hits)
+        return "\n\n---\n\n".join(f"[Nguồn: {_source_name(h['source'])}{' › ' + h['heading'] if h['heading'] else ''}]\n{h['text']}" for h in hits)
+    if name == "ui_screen":
+        dt = resolve_screen(inp.get("screen") or "")
+        if not dt:
+            names = ", ".join(sorted(e["label"] for e in kb.ui_map().get("doctypes", {}).values()))
+            return f"Không có màn hình tên \"{inp.get('screen')}\". Các màn hình hiện có: {names}"
+        return kb.screen_text(dt)
     if name == "my_context":
         from supplycore.utils.scope import allowed_warehouses
         u = frappe.session.user
         whs = allowed_warehouses()
         return _clip({"user": u, "full_name": frappe.utils.get_fullname(u),
-                      "roles": [r for r in frappe.get_roles(u) if r not in ("All", "Guest", "Desk User")],
+                      "roles": [kb.role_label(r) for r in frappe.get_roles(u) if r not in ("All", "Guest", "Desk User")],
                       "warehouses": "toàn bộ" if whs is None else whs})
     if name == "find_documents":
         meta = _app_doctype(inp["doctype"])
@@ -141,7 +209,7 @@ def run_read_tool(name, inp, conversation=None):
         fields = [f for f in fields if f in ("name", "docstatus", "modified", "owner", "creation") or meta.has_field(f)]
         rows = frappe.get_list(inp["doctype"], filters=_filters(inp.get("filters")), fields=fields,
                                order_by=inp.get("order_by") or "modified desc", limit_page_length=min(int(inp.get("limit") or 20), 50))
-        return _clip({"count": len(rows), "rows": rows})
+        return _clip({"count": len(rows), "rows": _vi_values(rows)})
     if name == "get_document":
         _app_doctype(inp["doctype"])
         doc = frappe.get_doc(inp["doctype"], inp["name"])
@@ -150,13 +218,13 @@ def run_read_tool(name, inp, conversation=None):
         for k in list(d):
             if k.startswith("_") or k in ("confirm_token", "sc_ack_token"):
                 d.pop(k, None)
-        d["docstatus"] = doc.docstatus
-        return _clip(d)
+        d["docstatus"] = {0: "Nháp", 1: "Đã ghi sổ", 2: "Đã hủy"}.get(doc.docstatus)
+        return _clip(_vi_values(d))
     if name == "stock_lookup":
         from supplycore.api.frontend import stock_balance
         rows = stock_balance(item=inp.get("item"), warehouse=inp.get("warehouse"), batch=inp.get("batch"))
         keep = ("item", "item_name", "warehouse", "batch", "qty", "value", "expiry_date", "sc_batch_status", "available", "bins")
-        return _clip([{k: r.get(k) for k in keep} for r in rows[:60]])
+        return _clip(_vi_values([{k: r.get(k) for k in keep} for r in rows[:60]]))
     if name == "create_change_request":
         cr = frappe.get_doc({"doctype": "SC Change Request", "requested_by": frappe.session.user, "conversation": conversation,
                              **{k: inp.get(k) for k in ("title", "area", "problem", "proposal", "analysis", "recommendation",

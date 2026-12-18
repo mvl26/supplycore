@@ -24,7 +24,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, get_datetime
 
-from supplycore.api.data_io import _check_perm, _safe_filename
+from supplycore.api.data_io import _check_perm, _import_key, _safe_filename, guard_reimport, remember_import
 
 SHEET_GUIDE = "Hướng dẫn"
 SHEET_ITEM = "Vật tư"
@@ -745,6 +745,8 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
     _check_perm(doctype, "create")
     _check_perm(doctype, "write")
     is_dry = bool(cint(dry_run))
+    if not is_dry and frappe.cache().get_value(_import_key(doctype, content_b64)):  # UX-V64-04
+        frappe.throw(_("File này vừa được nhập — nhập lại sẽ tạo phiếu trùng. Bấm Kiểm tra để xem chi tiết."))
     can_create = bool(cint(allow_create))
     ft_p = _ftypes(doctype)
     ft_c = _ftypes(cfg["child_doctype"])
@@ -870,7 +872,11 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
     if not is_dry:
         frappe.db.commit()
 
-    return {"dry_run": is_dry, "summary": summary, "preview": preview, "errors": errors}
+    out = {"dry_run": is_dry, "summary": summary, "preview": preview, "errors": errors}
+    if is_dry:
+        return guard_reimport(doctype, content_b64, out, True)
+    remember_import(doctype, content_b64, out)
+    return out
 
 
 # ---------------------------------------------------------------------------

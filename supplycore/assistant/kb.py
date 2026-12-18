@@ -144,39 +144,96 @@ def _action_labels():
     return out
 
 
-def system_description():
-    actions = _action_labels()
-    chunks = []
-    for dt in _app_doctypes():
-        meta = frappe.get_meta(dt.name)
-        lines = [f"Chứng từ / danh mục: {dt.name} (phân hệ {dt.module}){' — có ghi sổ / hủy' if dt.is_submittable else ''}."]
-        fields = []
-        for f in meta.fields:
-            if f.fieldtype in ("Section Break", "Column Break", "Tab Break", "HTML") or f.hidden:
-                continue
-            s = f"{f.label or f.fieldname}"
-            if f.fieldtype == "Select" and f.options:
-                s += " [" + " / ".join(o for o in f.options.split("\n") if o)[:200] + "]"
-            elif f.fieldtype in ("Link", "Table") and f.options:
-                s += f" (→ {f.options})"
-            if f.reqd:
-                s += " *bắt buộc"
-            fields.append(s)
-        if fields:
-            lines.append("Trường: " + "; ".join(fields[:60]))
-        if actions.get(dt.name):
-            lines.append("Nút thao tác trên màn hình: " + "; ".join(actions[dt.name]))
+UI_MAP_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_map.json")
+SYS_SOURCE = "Mô tả màn hình (tự sinh từ giao diện)"
+TEST_DOC = "docs/kb/KIEM_THU_UX_VA_PHAN_HOI_DEV.md"
+
+
+def ui_map():
+    """Nhãn giao diện thật (xuất từ frontend lúc build: scripts/export_ui_map.mjs)."""
+    data = frappe.cache().get_value("sc_assistant_ui_map")
+    if data:
+        return data
+    try:
+        with open(UI_MAP_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        data = {"doctypes": {}, "menus": [], "roles": {}, "status_labels": {}}
+    frappe.cache().set_value("sc_assistant_ui_map", data, expires_in_sec=3600)
+    return data
+
+
+def role_label(r):
+    return ui_map().get("roles", {}).get(r, r)
+
+
+def menu_of(dt_label):
+    for m in ui_map().get("menus", []):
+        if dt_label in (m.get("items") or []):
+            return m["menu"]
+    return None
+
+
+def screen_text(dt):
+    """Mô tả một màn hình bằng đúng nhãn tiếng Việt người dùng thấy."""
+    e = ui_map().get("doctypes", {}).get(dt)
+    if not e:
+        return None
+    lines = [f"Màn hình \"{e['label']}\"" + (f" (menu {menu_of(e['label'])})" if menu_of(e["label"]) else "")
+             + f". Danh sách: {e['list_route']} — tạo mới bằng nút \"Tạo mới\" trên danh sách."]
+    if e.get("list_columns"):
+        lines.append("Cột trên danh sách: " + ", ".join(e["list_columns"]))
+    for sec in e.get("sections") or []:
+        fs = []
+        for f in sec.get("fields") or []:
+            t = f["label"]
+            if f.get("options"):
+                t += " [" + " / ".join(map(str, f["options"]))[:200] + "]"
+            if f.get("required") is True:
+                t += " (bắt buộc)"
+            elif f.get("required"):
+                t += " (bắt buộc tùy loại)"
+            if f.get("readonly"):
+                t += " (tự điền)"
+            if f.get("hint"):
+                t += f" — {f['hint']}"
+            fs.append(t)
+        if fs:
+            lines.append(f"Phần \"{sec.get('title') or ''}\": " + "; ".join(fs))
+    for t in e.get("tables") or []:
+        lines.append(f"Bảng \"{t['label']}\": cột " + ", ".join(t.get("columns") or []))
+    if e.get("buttons"):
+        lines.append("Nút thao tác riêng: " + "; ".join(
+            b["label"] + (f" (chỉ {', '.join(b['roles'])})" if b.get("roles") else "") for b in e["buttons"]))
+    meta = frappe.get_meta(dt) if frappe.db.exists("DocType", dt) else None
+    if meta and meta.is_submittable:
+        lines.append(f"Nút chung: Lưu; {e.get('submit_button') or 'Ghi sổ'} (chứng từ ghi sổ); Hủy; Xóa nháp. "
+                     "Nếu chứng từ có quy trình duyệt thì có khung \"Phê duyệt\" với nút Trình duyệt / Rút lại để sửa / Duyệt / Từ chối.")
+    if meta:
         roles = {}
         for p in meta.permissions:
             if p.permlevel:
                 continue
-            rights = [k for k, v in (("đọc", p.read), ("lập", p.create), ("sửa", p.write), ("ghi sổ", p.submit),
+            rights = [k for k, v in (("xem", p.read), ("lập", p.create), ("sửa", p.write), ("ghi sổ", p.submit),
                                      ("hủy", p.cancel), ("xóa", p.delete)) if v]
             if rights:
-                roles[p.role] = ", ".join(rights) + (" (chỉ chứng từ của mình)" if p.if_owner else "")
+                roles[role_label(p.role)] = ", ".join(rights) + (" (chỉ chứng từ của mình)" if p.if_owner else "")
         if roles:
             lines.append("Quyền theo vai: " + "; ".join(f"{r}: {v}" for r, v in sorted(roles.items())))
-        chunks.append({"source": "Mô tả hệ thống (tự sinh)", "heading": dt.name, "text": "\n".join(lines)})
+    return "\n".join(lines)
+
+
+def system_description():
+    chunks = []
+    for dt in sorted(ui_map().get("doctypes", {})):
+        t = screen_text(dt)
+        if t:
+            chunks.append({"source": SYS_SOURCE, "heading": ui_map()["doctypes"][dt]["label"], "text": t})
+    menus = ui_map().get("menus") or []
+    if menus:
+        chunks.append({"source": SYS_SOURCE, "heading": "Menu chính", "text": "\n".join(
+            f"Menu {m['menu']}: {', '.join(m.get('items') or [])}" + (f"; công cụ: {', '.join(x['label'] for x in m.get('tools') or [])}" if m.get('tools') else "")
+            for m in menus)})
     return chunks
 
 
@@ -239,6 +296,10 @@ def search(query, limit=6):
             # cụm từ khớp nguyên văn (không dấu) được cộng điểm
             if norm(query) in norm(c["heading"] + " " + c["text"]):
                 s *= 1.5
+            if c["source"] == SYS_SOURCE:
+                s *= 1.3  # nhãn giao diện thật ưu tiên
+            elif c["source"] == TEST_DOC:
+                s *= 0.4  # ghi chép kiểm thử nội bộ: chỉ tham khảo
             scored.append((s, i))
     scored.sort(reverse=True)
     out = []
@@ -251,8 +312,8 @@ def search(query, limit=6):
 def overview():
     """Tóm tắt ngắn đưa vào lời nhắc hệ thống (ổn định để cache)."""
     data = _load()
-    dts = [c["heading"] for c in data["chunks"] if c["source"] == "Mô tả hệ thống (tự sinh)"]
-    docs = [s for s in data["sources"] if s != "Mô tả hệ thống (tự sinh)"]
+    dts = [c["heading"] for c in data["chunks"] if c["source"] == SYS_SOURCE]
+    docs = [s for s in data["sources"] if s != SYS_SOURCE]
     return ("Tài liệu trong kho tri thức: " + "; ".join(docs[:80]) +
             "\nChứng từ / danh mục của hệ thống: " + ", ".join(dts))
 

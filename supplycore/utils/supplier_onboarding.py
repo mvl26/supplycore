@@ -256,7 +256,7 @@ def on_trash(doc):
 
 def on_approval_rejected(doc, comment=None):
     if status_of(doc.supplier) == REVIEW:
-        set_status(doc.supplier, PROPOSED, comment or _("Thẩm định không đạt"), doc)
+        set_status(doc.supplier, PROPOSED, _("Từ chối hồ sơ thẩm định {0}: {1}").format(doc.name, comment or _("không đạt")), doc)  # UX-V64-09
 
 
 # ---------------------------------------------------------------------------
