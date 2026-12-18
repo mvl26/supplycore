@@ -529,7 +529,7 @@ export const DT = {
       { key: 'purchase_receipt', label: 'Phiếu nhập', mono: true },
       // UX-V36-05: giấy báo nợ (trả hàng) hiện số âm — giảm công nợ
       { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right', value: (r) => r.is_debit_note ? -Math.abs(r.grand_total || 0) : r.grand_total },
-      { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right' },
+      { key: 'outstanding_amount', label: 'Còn lại', type: 'currency', align: 'right', value: (r) => r.is_debit_note ? null : r.outstanding_amount },  // UX-V54-10
       { key: 'three_way_match_status', label: 'Đối chiếu 3 bên', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'payment_hold', label: 'Khoá TT', type: 'check' },
       // UX-V31-01/04: cùng nhãn với trang chi tiết hóa đơn

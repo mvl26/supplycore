@@ -235,6 +235,10 @@ def on_cancel(doc):
     if pes:
         frappe.throw(_("Đề nghị đã chi {0} theo phiếu {1} — hủy phiếu chi trước (đề nghị sẽ về Đã duyệt), sau đó mới hủy đề nghị.").format(
             frappe.format(doc.paid_amount, {"fieldtype": "Currency"}), ", ".join(pes)))
+    # UX-V54-04: phiếu chi nháp lập theo đề nghị này không còn căn cứ → xóa theo
+    for pe in frappe.get_all("SC Payment Entry", filters={"sc_payment_request": doc.name, "docstatus": 0}, pluck="name"):
+        frappe.delete_doc("SC Payment Entry", pe, ignore_permissions=True, force=True)
+        frappe.msgprint(_("Đã xóa phiếu chi nháp {0} lập theo đề nghị này").format(pe), alert=True)
     doc.db_set("status", "Hủy")
 
 

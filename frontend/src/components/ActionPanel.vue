@@ -157,6 +157,15 @@ async function runAction(a, argsObj) {
         }, 600)
       }
     }
+    // UX-V54-08: thao tác tạo chứng từ (danh sách tên trả về) — mở chứng từ vừa tạo
+    else if (a.openCreated && Array.isArray(r?.message ?? r) && (r?.message ?? r).length) {
+      const names = (r?.message ?? r).map(x => x?.name || x)
+      const dt = encodeURIComponent(a.openCreated)
+      setTimeout(() => {
+        router.push(names.length === 1 ? `/doc/${dt}/${encodeURIComponent(names[0])}`
+          : `/list/${dt}?f=${encodeURIComponent(JSON.stringify([['name', 'in', names]]))}&fl=${encodeURIComponent('Vừa tạo')}`)
+      }, 600)
+    }
     // UX-V48-09: tạo đơn mua từ đề nghị — mở đơn vừa tạo (nhiều đơn: danh sách đơn mua)
     else if (Array.isArray(result.value?.created_pos) && result.value.created_pos.length) {
       const pos = result.value.created_pos.map(x => x?.name || x)

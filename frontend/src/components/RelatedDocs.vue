@@ -78,6 +78,8 @@ function fmt(value, key) {
   if (STATUS_KEYS.has(key) && typeof value === 'string') return statusLabel(value, key)
   // UX-V17-05: số lượng trước (balance_qty là tồn, không phải tiền)
   if (/qty/.test(key) && typeof value === 'number') return fmtNumber(value)
+  // UX-V54-10: giấy báo nợ — số âm "còn nợ" là khoản giảm công nợ
+  if (key === 'outstanding_amount' && typeof value === 'number' && value < 0) return `${fmtVND(-value)} (giảm công nợ)`
   if (/total|value|amount|cost|balance|pays/.test(key) && typeof value === 'number') {
     return fmtVND(value)
   }

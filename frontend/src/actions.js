@@ -105,16 +105,18 @@ export const ACTIONS = {
   'SC Tender Package': [
     { method: 'suggest_prices', label: 'Lấy giá từ báo giá / kết quả kỳ trước', icon: 'tag', variant: 'secondary',
       when: (d) => d.status === 'Dự kiến' },
-    { method: 'advance', label: 'Đã phát hành hồ sơ', icon: 'check', variant: 'primary',
+    { method: 'advance', label: 'Đã phát hành hồ sơ', icon: 'check', variant: 'primary', roles: ['SupplyCore Tender Officer', 'SupplyCore Manager', 'System Manager'],
       when: (d) => d.status === 'Đã phê duyệt KHLCNT' || (d.selection_method === 'Mua sắm tập trung' && d.status === 'Dự kiến'),
       args: [{ key: 'status', label: 'Trạng thái', type: 'select', options: ['Đã phát hành hồ sơ'], default: 'Đã phát hành hồ sơ', required: true },
              { key: 'egp_ref', label: 'Số TBMT trên mạng đấu thầu', type: 'text' }] },
-    { method: 'advance', label: 'Đang đánh giá', icon: 'check', variant: 'primary', when: (d) => d.status === 'Đã phát hành hồ sơ',
+    { method: 'advance', label: 'Đang đánh giá', icon: 'check', variant: 'primary', roles: ['SupplyCore Tender Officer', 'SupplyCore Manager', 'System Manager'], when: (d) => d.status === 'Đã phát hành hồ sơ',
       args: [{ key: 'status', label: 'Trạng thái', type: 'select', options: ['Đang đánh giá'], default: 'Đang đánh giá', required: true }] },
     { apiMethod: 'supplycore.utils.award.make_from_package', apiNameArg: 'package', label: 'Nhập kết quả trúng thầu', icon: 'check',
+      roles: ['SupplyCore Tender Officer', 'SupplyCore Manager', 'System Manager'],  // UX-V54-07
       variant: 'primary', when: (d) => d.status === 'Đang đánh giá' || (d.selection_method === 'Mua sắm tập trung' && !['Hủy thầu', 'Có kết quả'].includes(d.status)),
       navigateOnSuccess: { type: 'doc', dt: 'SC Award Decision', from: 'result' } },
     { method: 'cancel_tender', label: 'Hủy thầu', icon: 'alert-triangle', variant: 'secondary',
+      roles: ['SupplyCore Tender Officer', 'SupplyCore Manager', 'System Manager'],  // UX-V54-07
       when: (d) => !['Hủy thầu', 'Có kết quả'].includes(d.status),
       args: [{ key: 'reason', label: 'Lý do', type: 'text', required: true },
              { key: 'lots', label: 'Chỉ hủy các phần (số phần, cách nhau dấu phẩy; trống = cả gói)', type: 'text' }] },
@@ -123,7 +125,7 @@ export const ACTIONS = {
   'SC Award Decision': [
     { method: 'make_item_requests', label: 'Tạo đề nghị mã cho dòng chưa có mã', icon: 'tag', variant: 'secondary',
       when: (d) => (d.awards || []).some(r => !r.no_result && !r.item && !r.item_request) },
-    { method: 'make_contracts', label: 'Tạo hợp đồng', icon: 'file-text', variant: 'primary',
+    { method: 'make_contracts', label: 'Tạo hợp đồng', icon: 'file-text', variant: 'primary', openCreated: 'Framework Contract',  // UX-V54-08
       when: (d) => d.docstatus === 1 && (d.awards || []).some(r => !r.no_result && !r.framework_contract) },
     { label: 'Xuất file công khai kết quả', icon: 'download', variant: 'secondary', when: (d) => d.docstatus === 1,
       download: (d) => `/api/method/supplycore.utils.award.export_publication?decision=${encodeURIComponent(d.name)}` },

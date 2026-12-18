@@ -149,6 +149,8 @@
                 <span class="sl-badges">
                   <MBadge :status="r.qc_status" domain="qc" />
                   <MBadge v-if="r.blocked" status="Rejected" label="Khoá" />
+                  <!-- UX-V54-02: phần lô ở kho tạm (Chờ hủy, Biệt trữ…) — không dùng được -->
+                  <MBadge v-else-if="r.warehouse_role && r.warehouse_role !== 'Bình thường'" status="Rejected" :label="r.sc_batch_status || r.warehouse_role" />
                 </span>
               </div>
             </li>

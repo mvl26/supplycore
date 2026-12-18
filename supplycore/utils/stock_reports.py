@@ -36,7 +36,10 @@ def _wh_filter(warehouse, merge_temp, alias="sle"):
 
 
 def _check():
-    frappe.has_permission("SC Stock Ledger Entry", "read", throw=True)
+    # UX-V54-05: nói rõ vì sao không có số liệu
+    if not frappe.has_permission("SC Stock Ledger Entry", "read"):
+        frappe.throw(_("Vai trò của anh/chị không được xem sổ kho nên không chạy được báo cáo kho. "
+                       "Liên hệ quản trị viên nếu cần quyền này."), frappe.PermissionError, title=_("Không có quyền xem báo cáo kho"))
 
 
 # ---------------------------------------------------------------------------
@@ -243,11 +246,16 @@ def stock_by_expiry(days=180, warehouse=None):
     _check()
     wcond, params = _wh_filter(warehouse, 1)
     params["d"] = cint(days)
-    return frappe.db.sql(f"""SELECT sle.item, i.item_name, i.uom, sle.batch, b.expiry_date, b.sc_batch_status, sle.warehouse,
+    rows = frappe.db.sql(f"""SELECT sle.item, i.item_name, i.uom, sle.batch, b.expiry_date, b.sc_batch_status, sle.warehouse,
             DATEDIFF(b.expiry_date, CURDATE()) days_left, SUM(sle.qty_change) qty, SUM(sle.stock_value_difference) value
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Batch` b ON b.name = sle.batch JOIN `tabSC Item` i ON i.name = sle.item
         WHERE sle.is_cancelled = 0 AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL %(d)s DAY){wcond}{warehouse_condition('sle.warehouse')}
         GROUP BY sle.item, sle.batch, sle.warehouse HAVING qty > 0 ORDER BY b.expiry_date""", params, as_dict=True)
+    # UX-V54-02: trạng thái theo vị trí — phần ở kho tạm (Chờ hủy, Biệt trữ…) ghi trạng thái của kho tạm
+    from supplycore.utils.batch_status import status_at
+    for r in rows:
+        r.sc_batch_status = status_at(r.batch, r.warehouse)
+    return rows
 
 
 # ---------------------------------------------------------------------------

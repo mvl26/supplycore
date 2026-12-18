@@ -446,7 +446,7 @@ def contract_execution(framework_contract=None, supplier=None):
     """Báo cáo "Tình hình thực hiện hợp đồng" theo HĐ, vật tư."""
     if not frappe.has_permission("Framework Contract", "read"):
         frappe.throw(_("Không có quyền"), frappe.PermissionError)
-    cond, params = ["fc.docstatus = 1"], {}
+    cond, params = ["fc.docstatus = 1", "IFNULL(fc.status, '') NOT IN ('Terminated', 'Liquidated')"], {}  # UX-V54-03: bỏ hợp đồng đã chấm dứt / thanh lý
     if framework_contract:
         cond.append("fc.name = %(fc)s"); params["fc"] = framework_contract
     if supplier:

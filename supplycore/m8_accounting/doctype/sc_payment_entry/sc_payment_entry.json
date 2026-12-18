@@ -307,7 +307,8 @@
    "create": 1,
    "submit": 1,
    "report": 1,
-   "print": 1
+   "print": 1,
+   "delete": 1
   },
   {
    "role": "SupplyCore Chief Accountant",
@@ -316,7 +317,8 @@
    "create": 1,
    "submit": 1,
    "report": 1,
-   "print": 1
+   "print": 1,
+   "delete": 1
   },
   {
    "role": "SupplyCore Auditor",
@@ -327,7 +329,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 16:49:41.083499",
+ "modified": "2026-12-18 07:43:51.102840",
  "module": "M8 Accounting",
  "name": "SC Payment Entry",
  "search_fields": "supplier,reference_no",

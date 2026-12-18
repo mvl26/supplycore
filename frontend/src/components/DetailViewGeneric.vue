@@ -67,12 +67,13 @@ const tiles = computed(() => (cfg.value?.tiles || []).filter(t => !t.when || cal
   sublabel: call(t.sublabel, props.doc),
   accent: (typeof t.accent === 'function' ? call(t.accent, props.doc) : t.accent) || 'default',
 })))
+const _person = (v) => (typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) ? userFullName(v) : v
 const sections = computed(() => (cfg.value?.sections || []).map(s => ({
   title: s.title,
   icon: s.icon,
   fields: (s.fields || []).map(f => ({
     label: f.label,
-    value: call(f.value, props.doc),
+    value: _person(call(f.value, props.doc)),  // UX-V54-06: email người dùng → họ tên
     link: call(f.link, props.doc),
     pre: f.pre,
   })),

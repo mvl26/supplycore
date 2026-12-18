@@ -20,6 +20,7 @@ const data = ref(null)
 const loading = ref(false)
 const warehouses = ref([]), items = ref([]), groups = ref([]), depts = ref([])
 const noScope = ref(false)
+const runError = ref('')  // UX-V54-05: lỗi (vd không có quyền) hiện ngay trên trang
 // UX-V47-08: kho chính theo chữ cái, kho tạm (… - Đang chuyển / Chờ hủy / Biệt trữ…) ngay dưới kho chính của nó
 const whSorted = computed(() => {
   const base = (n) => n.split(' - ')[0]
@@ -53,7 +54,7 @@ function args() {
 }
 async function run() {
   if (tab.value === 'card' && !f.item) { data.value = null; return }
-  loading.value = true
+  loading.value = true; runError.value = ""
   try {
     const m = 'supplycore.utils.stock_reports.'
     if (tab.value === 'card') data.value = await call(m + 'stock_card', args())
@@ -61,7 +62,7 @@ async function run() {
     else if (tab.value === 'dept') data.value = await call(m + 'department_usage',
       { from_date: f.from_date, to_date: f.to_date, department: f.department || undefined, item_group: f.item_group || undefined })
     else data.value = await call(m + 'stock_by_expiry', { days: f.days, warehouse: f.warehouse || undefined })
-  } catch (e) { toast.error(e.message) } finally { loading.value = false }
+  } catch (e) { toast.error(e.message); runError.value = e.message } finally { loading.value = false }
 }
 function switchTab(t) { tab.value = t; data.value = null; run() }
 const report = computed(() => ({ card: 'stock_card', movement: 'stock_movement', dept: 'department_usage', expiry: 'stock_by_expiry' })[tab.value])
@@ -97,6 +98,7 @@ const totals = computed(() => {
         <button class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="excel"><Icon name="download" :size="14" /> Excel</button>
       </template>
     </PageHeader>
+    <div v-if="runError" class="sc-card p-3 mb-3 text-sm bg-red-50 border-red-200" role="alert">{{ runError }}</div>
     <div v-if="noScope" class="sc-card p-3 mb-3 text-sm bg-amber-50 border-amber-200">
       Tài khoản chưa được gán kho / khoa nên báo cáo không có số liệu. Liên hệ quản trị viên để gán phạm vi.</div>
     <div class="flex gap-2 mb-3 flex-wrap" role="tablist">

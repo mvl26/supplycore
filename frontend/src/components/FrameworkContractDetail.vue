@@ -336,7 +336,7 @@ const fcFiles = computed(() => {
           </div>
           <div class="flex gap-3">
             <dt class="w-32 text-sc-text-muted flex-shrink-0">Người tạo</dt>
-            <dd class="text-sc-text">{{ doc.owner || '—' }}</dd>
+            <dd class="text-sc-text">{{ doc.owner ? userFullName(doc.owner) : '—' }}</dd>
           </div>
           <div v-if="doc.remarks" class="flex gap-3">
             <dt class="w-32 text-sc-text-muted flex-shrink-0">Ghi chú</dt>

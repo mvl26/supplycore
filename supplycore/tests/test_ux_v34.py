@@ -557,3 +557,29 @@ class TestUxV53(FrappeTestCase):
     def test_v53_07_report_warehouses_scoped(self):
         from supplycore.utils.stock_reports import report_warehouses
         self.assertFalse(report_warehouses()["restricted"])
+
+
+class TestUxV54(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v54_02_expiry_report_positional_status(self):
+        from supplycore.utils.stock_reports import stock_by_expiry
+        from supplycore.utils.batch_status import wh_role, NORMAL
+        for r in stock_by_expiry(3000):
+            if wh_role(r.warehouse) == "Chờ hủy":
+                self.assertEqual(r.sc_batch_status, "Chờ hủy")
+
+    def test_v54_03_contract_execution_hides_ended(self):
+        from supplycore.utils.po_source import contract_execution
+        st = {r.get("status") for r in contract_execution()}
+        self.assertFalse(st & {"Terminated", "Liquidated"})
+
+    def test_v54_05_report_permission_message(self):
+        from supplycore.utils.stock_reports import stock_by_expiry
+        frappe.set_user(_user_with("SupplyCore Ward Staff"))
+        if frappe.has_permission("SC Stock Ledger Entry", "read"):
+            return
+        with self.assertRaises(frappe.PermissionError):
+            stock_by_expiry(30)

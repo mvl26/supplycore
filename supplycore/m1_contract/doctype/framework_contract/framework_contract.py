@@ -423,10 +423,15 @@ class FrameworkContract(Document):
         if not warehouse:
             warehouse = frappe.db.get_single_value("SupplyCore Settings", "default_warehouse")
             if not warehouse:
-                warehouse = frappe.db.get_value("SC Warehouse",
-                    {"is_group": 0, "disabled": 0}, "name")
+                # UX-V54-01: chỉ kho chính dùng được (không kho tạm Đang chuyển / Chờ hủy…), trong phạm vi người lập
+                from supplycore.utils.scope import allowed_warehouses
+                f = {"is_group": 0, "disabled": 0, "sc_is_usable": 1, "sc_warehouse_role": "Bình thường"}
+                whs = allowed_warehouses()
+                if whs is not None:
+                    f["name"] = ["in", whs or [""]]
+                warehouse = frappe.db.get_value("SC Warehouse", f, "name", order_by="name asc")
         if not warehouse:
-            frappe.throw(_("Cần chọn warehouse"))
+            frappe.throw(_("Chọn kho nhận cho yêu cầu mua hàng"))
 
         sched = schedule_date or frappe.utils.add_days(today(), 14)
         mr = frappe.new_doc("SC Material Request")

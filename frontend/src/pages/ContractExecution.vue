@@ -1,4 +1,5 @@
 <script setup>
+import { statusLabel } from '../modules'
 // F17 — Tình hình thực hiện hợp đồng: theo HĐ, vật tư — số lượng HĐ, đã đặt, đã nhận, còn lại, % , hết hạn.
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -62,7 +63,9 @@ const n = (v) => Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits:
             <td class="text-right" :class="r.unpaid > 0.5 ? 'font-semibold' : 'text-sc-text-muted'">{{ fmtVND(r.unpaid) }}</td>
             <td class="text-right">{{ r.advance_open ? fmtVND(r.advance_open) : '—' }}</td>
             <td class="text-right">{{ fmtVND(r.remaining) }}</td>
-            <td>{{ fmtDate(r.valid_to) }}</td>
+            <td>{{ fmtDate(r.valid_to) }}
+              <!-- UX-V54-03: hợp đồng không còn chạy thì ghi trạng thái -->
+              <div v-if="['Terminated', 'Liquidated', 'Expired', 'Exhausted'].includes(r.status)" class="text-xs text-sc-text-muted">{{ statusLabel(r.status) }}</div></td>
           </tr>
           <tr v-if="!vshown.length"><td colspan="10" class="p-6 text-sm text-sc-text-muted">Không có hợp đồng nào.</td></tr>
         </tbody>
