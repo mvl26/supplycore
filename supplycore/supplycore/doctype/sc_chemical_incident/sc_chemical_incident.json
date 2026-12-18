@@ -126,7 +126,7 @@
    "label": "Hình ảnh / biên bản"
   }
  ],
- "modified": "2026-12-16 16:00:00.000000",
+ "modified": "2026-12-18 08:14:36.656068",
  "modified_by": "Administrator",
  "module": "SupplyCore",
  "name": "SC Chemical Incident",
@@ -148,7 +148,9 @@
    "read": 1,
    "report": 1,
    "role": "SupplyCore Chemical Safety",
-   "share": 1
+   "share": 1,
+   "write": 1,
+   "create": 1
   },
   {
    "email": 1,

@@ -2005,8 +2005,9 @@ export const FORM_SCHEMAS = {
         { name: 'encounter_id', label: 'Mã lượt khám (HIS)', type: 'Data', required: true },
         { name: 'ward', label: 'Khoa', type: 'Link', linkTo: 'SC Department' },
         { name: 'dispensing_request', label: 'DR liên quan', type: 'Link', linkTo: 'SC Dispensing Request' },
-        { name: 'bhyt_payment_rate', label: 'Tỷ lệ BHYT (%)', type: 'Percent',
-          hint: 'Theo thẻ BHYT do HIS gửi; không có thẻ thì 0% (người bệnh tự trả)' },  // UX-V35-08
+        // UX-V55-04: tỷ lệ chỉ đến từ thẻ BHYT do HIS gửi (SupplyCore không nhập số thẻ — F31) → phiếu nhập tay chỉ xem
+        { name: 'bhyt_payment_rate', label: 'Tỷ lệ BHYT (%)', type: 'Percent', readonly: true,
+          hint: 'Theo thẻ BHYT do HIS gửi. Phiếu nhập tay không có thẻ → 0% (người bệnh tự trả); cấp phát có BHYT phải đi qua HIS.' },  // UX-V35-08
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],
@@ -2024,7 +2025,7 @@ export const FORM_SCHEMAS = {
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '10%',
           scope: { itemField: 'item' } },
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '10%' },
-        { name: 'unit_cost', label: 'Đơn giá', type: 'Currency', required: true, width: '14%' },
+        { name: 'unit_cost', label: 'Đơn giá (giá vốn lô)', type: 'Currency', readonly: true, width: '14%' },  // UX-V55-01: máy chủ tính theo giá vốn
         { name: 'batch', label: 'Lô (FEFO)', type: 'Link', linkTo: 'SC Batch', width: '18%',
           scope: { itemField: 'item', warehouseField: 'warehouse' } },  // UX-V36-06
       ],

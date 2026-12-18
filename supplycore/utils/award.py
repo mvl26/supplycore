@@ -222,6 +222,7 @@ def make_contracts(doc):
                              "award_decision_no": doc.decision_no, "award_decision_date": doc.decision_date,
                              "contract_type": pkg.contract_type if pkg and pkg.get("contract_type") else None,
                              "items": [{"item_code": r.item, "uom": r.uom, "contract_qty": r.qty, "unit_price": r.rate,
+                                        "vat_pct": flt(r.get("vat_pct")),  # UX-V55-02: đơn giá trúng thầu đã gồm VAT
                                         "option_pct": flt(pkg.option_pct) if pkg else 0, "award_row": r.name,
                                         "trade_name": r.awarded_name, "model": r.model, "reg_no": r.reg_no,
                                         "brand": r.brand, "origin": r.origin} for r in rows]})

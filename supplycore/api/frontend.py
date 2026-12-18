@@ -216,6 +216,11 @@ def cancel_impact(doctype, name):
     blocked = _cancel_block(doctype, doc)
     if blocked:
         return ["⛔ " + blocked]
+    if doctype == "SC Payment Request":
+        # UX-V55-12: báo trước phiếu chi nháp lập theo đề nghị sẽ bị xóa
+        drafts = frappe.get_all("SC Payment Entry", filters={"sc_payment_request": name, "docstatus": 0}, pluck="name")
+        if drafts:
+            out.append(_("Xóa phiếu chi nháp lập theo đề nghị này: {0}").format(", ".join(drafts)))
     if doctype == "SC Receiving Inspection Record":
         # UX-V48-07: báo trước phiếu kho sẽ bị đảo
         import json as _json
@@ -553,7 +558,7 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     """, params, as_dict=True)
     # UX-V13-01: xuất không ghi lô trừ vào lô theo FEFO — tổng khớp sổ kho / R-02
     from supplycore.utils.stock_reports import net_loose
-    rows = net_loose(rows)[:500]
+    rows = [r for r in net_loose(rows) if abs(flt(r.get("qty"))) > 1e-6 or abs(flt(r.get("value"))) > 0.5][:500]  # UX-V55-07: bỏ dòng 0 sau khi trừ
     # L21/T09: đánh dấu tồn KHẢ DỤNG = đã QC Đạt và KHÔNG bị khoá. Lô chưa QC
     # (Pending/NULL), Không đạt (Rejected), Có điều kiện (Conditional) hoặc bị
     # khoá KHÔNG tính vào tồn khả dụng — frontend cộng riêng để không thổi phồng

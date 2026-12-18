@@ -56,16 +56,27 @@ class SCPurchaseInvoice(Document):
         if not self.get("is_return") and flt(self.grand_total) <= 0:
             frappe.throw(_("Hóa đơn phải có tổng tiền lớn hơn 0"))
 
+    def _prices_include_vat(self):
+        """Dòng hóa đơn theo hợp đồng khung có thuế suất trên dòng hợp đồng → giá PO / phiếu nhập đã gồm VAT."""
+        for r in self.items:
+            if not r.get("po_item_ref"):
+                continue
+            fc = frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, "sc_framework_contract")
+            if fc and flt(frappe.db.get_value("FC Item", {"parent": fc, "item_code": r.item}, "vat_pct")) > 0:
+                return True
+        return False
+
     def _line_diffs(self):
         """UX-V27-05: chỉ ra dòng lệch giá với đơn mua."""
         if not self.purchase_order:
             return ""
+        _k = (1 + flt(self.vat_rate) / 100) if self._prices_include_vat() else 1  # UX-V55-02
         po = {r.item: flt(r.rate) for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
                                                         fields=["item", "rate"])}
         diffs = [_("dòng {0} ({1}): {2} so với đơn {3}").format(r.idx, r.get("item_name") or r.item,
                                                                frappe.format(r.rate, {"fieldtype": "Currency"}),
                                                                frappe.format(po[r.item], {"fieldtype": "Currency"}))
-                 for r in self.items if r.item in po and abs(flt(r.rate) - po[r.item]) > 1]
+                 for r in self.items if r.item in po and abs(flt(r.rate) * _k - po[r.item]) > 1]
         out = (_("Dòng lệch giá: ") + "; ".join(diffs) + ".") if diffs else ""
         # UX-V49-02: số lượng hóa đơn vượt số đã nhận trên phiếu nhập
         if self.get("purchase_receipt"):
@@ -167,6 +178,8 @@ class SCPurchaseInvoice(Document):
 
         po_total = flt(po.grand_total)
         pi_total = flt(self.subtotal)  # so sánh trước thuế
+        if self._prices_include_vat():
+            pi_total = flt(self.subtotal) + flt(self.vat_amount)  # UX-V55-02: giá hợp đồng / phiếu nhập đã gồm VAT
 
         # PR total: cộng tất cả PR đã submit liên kết với PO này (trừ is_return)
         pr_total = flt(frappe.db.sql("""
@@ -345,15 +358,30 @@ def make_invoice_from_pr(pr_name: str) -> str:
     pi.vat_rate = 10  # default VAT VN
     pi.remarks = _("Tự tạo từ PR {0} (kho nhập: {1})").format(
         pr_name, pr.to_warehouse or "—")
+    # UX-V55-02: dòng theo hợp đồng khung có đơn giá đã gồm VAT (thuế suất trên dòng hợp đồng) → tách giá chưa VAT
+    vat_of = {}
     for r in pr.items:
+        fc = frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, ["sc_framework_contract", "item"], as_dict=True) \
+            if r.get("po_item_ref") else None
+        if fc and fc.sc_framework_contract:
+            v = frappe.db.get_value("FC Item", {"parent": fc.sc_framework_contract, "item_code": r.item}, "vat_pct")
+            if v is not None and flt(v) > 0:
+                vat_of[r.name] = flt(v)
+    if vat_of:
+        rates = set(vat_of.values())
+        pi.vat_rate = rates.pop() if len(rates) == 1 else max(rates)
+        if len(set(vat_of.values())) > 1:
+            pi.remarks += " " + _("Các dòng có thuế suất khác nhau — kiểm tra lại VAT theo hóa đơn NCC.")
+    for r in pr.items:
+        rate = flt(r.rate) / (1 + vat_of[r.name] / 100) if r.name in vat_of else flt(r.rate)
         pi.append("items", {
             "item": r.item,
             "item_name": getattr(r, "item_name", None) or
                           frappe.db.get_value("SC Item", r.item, "item_name"),
             "qty": r.qty,
             "uom": r.uom,
-            "rate": r.rate,
-            "amount": flt(r.qty) * flt(r.rate),
+            "rate": rate,
+            "amount": flt(r.qty) * rate,
             "warehouse": r.warehouse or pr.to_warehouse,
             "batch_no": r.batch_no,
             "po_item_ref": r.po_item_ref,

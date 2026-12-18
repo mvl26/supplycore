@@ -16,8 +16,20 @@ class SCPatientDispensing(Document):
             frappe.throw(_("Nhập Mã lượt khám (HIS)"))
         self._enforce_no_blocked_batch()
         self._enforce_no_negative_stock()
+        self._set_unit_cost()
         self._calculate_bhyt()
         self._compute_totals()
+
+    def _set_unit_cost(self):
+        """UX-V55-01: đơn giá = giá vốn của lô tại kho (không cho sửa tay) — dùng để tính BHYT và giá trị xuất kho."""
+        if self.docstatus != 0 or self.flags.get("from_his_import"):
+            return
+        from supplycore.utils.disposal import _valuation
+        for row in self.items:
+            if row.item and row.warehouse:
+                rate = _valuation(row.item, row.warehouse, row.batch or None)
+                if rate > 0:
+                    row.unit_cost = rate
 
     def _enforce_no_blocked_batch(self):
         """UC-30 step 4: PD không được dùng batch đang bị recall (blocked)."""

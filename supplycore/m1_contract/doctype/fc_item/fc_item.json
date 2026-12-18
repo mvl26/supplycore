@@ -25,6 +25,7 @@
   "origin",
   "section_price",
   "unit_price",
+  "vat_pct",
   "total_amount"
  ],
  "fields": [
@@ -97,6 +98,12 @@
    "in_list_view": 1,
    "non_negative": 1,
    "columns": 1
+  },
+  {
+   "fieldname": "vat_pct",
+   "fieldtype": "Percent",
+   "label": "Thuế suất VAT (%)",
+   "description": "Đơn giá hợp đồng đã gồm VAT theo thuế suất này (lấy từ kết quả lựa chọn nhà thầu)"
   },
   {
    "fieldname": "total_amount",
@@ -177,7 +184,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 18:00:00.000000",
+ "modified": "2026-12-18 08:13:21.939978",
  "module": "M1 Contract",
  "name": "FC Item",
  "permissions": [],

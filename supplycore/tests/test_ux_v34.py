@@ -583,3 +583,27 @@ class TestUxV54(FrappeTestCase):
             return
         with self.assertRaises(frappe.PermissionError):
             stock_by_expiry(30)
+
+
+class TestUxV55(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v55_01_unit_cost_from_valuation(self):
+        row = frappe.db.sql("""SELECT item, warehouse, batch FROM `tabSC Stock Ledger Entry` WHERE is_cancelled=0 AND batch IS NOT NULL
+            GROUP BY item, warehouse, batch HAVING SUM(qty_change) > 1 LIMIT 1""", as_dict=True)
+        if not row:
+            return
+        r = row[0]
+        pd = frappe.new_doc("SC Patient Dispensing")
+        pd.encounter_id = "TA55-UNIT"
+        pd.append("items", {"item": r.item, "warehouse": r.warehouse, "batch": r.batch, "qty": 1, "unit_cost": 99999})
+        pd._set_unit_cost()
+        from supplycore.utils.disposal import _valuation
+        v = _valuation(r.item, r.warehouse, r.batch)
+        if v > 0:
+            self.assertAlmostEqual(pd.items[0].unit_cost, v)
+
+    def test_v55_02_fc_item_has_vat(self):
+        self.assertTrue(frappe.get_meta("FC Item").has_field("vat_pct"))

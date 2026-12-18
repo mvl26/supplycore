@@ -16,7 +16,16 @@ const reason = computed(() => route.query.r || 'Bạn không có phận sự đ�
 // UX-V40-08: hiện tên chứng từ tiếng Việt thay cho tên DocType trong đường dẫn
 const target = computed(() => {
   const t = decodeURIComponent(String(route.query.from || ''))
-  return t.replace(/\/(list|doc)\/(SC [A-Za-z ]+|Framework Contract)/, (_m, k, dt) => `/${k === 'list' ? 'danh sách' : 'chứng từ'} ${doctypeLabel(dt)}`)
+  return t
+})
+// UX-V55-11: diễn đạt thành câu, không ghép thành đường dẫn giả
+const targetLabel = computed(() => {
+  const t = target.value
+  const m = t.match(/^\/(list|doc)\/([^/?]+)(?:\/([^/?]+))?/)
+  if (!m) return t
+  const dt = doctypeLabel(m[2])
+  if (m[1] === 'list') return `danh sách ${dt}`
+  return m[3] === 'new' ? `tạo mới ${dt}` : `${dt} ${m[3] || ''}`.trim()
 })
 // UX-V30-01: chưa tải được quyền (máy chủ chậm) → không phải thiếu quyền: tự thử lại rồi quay về trang cần mở
 const loading = computed(() => route.query.loading === '1')
@@ -37,8 +46,8 @@ onMounted(() => { if (loading.value) retry() })
     <div class="text-6xl mb-3"><Icon name="shield-alert" :size="64" /></div>
     <h2 class="text-xl font-bold text-sc-navy mb-2">{{ loading ? (failed ? 'Không tải được quyền của tài khoản' : 'Đang tải quyền của tài khoản…') : 'Không có quyền truy cập' }}</h2>
     <p class="text-sm text-sc-text-muted mb-4">{{ loading && failed ? 'Máy chủ không phản hồi hoặc mất kết nối. Kiểm tra mạng rồi bấm Thử lại; nếu vẫn lỗi, báo quản trị hệ thống.' : reason }}</p>
-    <p v-if="target" class="text-xs text-sc-text-muted mb-4 font-mono">
-      Đường dẫn: {{ target }}
+    <p v-if="target" class="text-xs text-sc-text-muted mb-4">
+      Trang cần mở: {{ targetLabel }}
     </p>
 
     <div class="text-xs text-left bg-sc-bg rounded-lg p-3 mb-4 border border-sc-border">

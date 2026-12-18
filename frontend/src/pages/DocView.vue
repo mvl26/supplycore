@@ -32,7 +32,7 @@ import { DETAIL_CONFIGS } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
 import { useAuthStore } from '../stores/auth'
 import { askConfirm } from '../stores/confirm'
-import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today, LINK_NAME_FIELD } from '../utils'
+import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today, LINK_NAME_FIELD, userFullName } from '../utils'
 import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
@@ -781,6 +781,8 @@ function displayField(value, key, type = null) {
   // UX-V35-11: ô đánh dấu (has_… / is_…) không có trong form — hiện Có / Không
   if (!type && /^(has|is)_/.test(key) && (value == null || value === 0 || value === 1)) return value ? 'Có' : 'Không'
   if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
+  // UX-V55-03: email người dùng (người duyệt, người lập…) → họ tên
+  if (typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return userFullName(value)
   // UX-V12-04: độ giống (0–1) hiện phần trăm
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
   if (typeof value === 'string' && value.startsWith('Dispensing Request ')) return `Theo yêu cầu cấp phát ${value.slice(19)}`  // UX-V23-05
@@ -976,7 +978,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       </div>
     </div>
 
-    <template v-if="doctype === 'SC Patient Dispensing' && doc.items?.length">
+    <template v-if="doctype === 'SC Patient Dispensing' && doc.docstatus === 0 && doc.items?.length"><!-- UX-V55-09: chỉ khi còn nháp -->
       <FefoPickGuide v-for="(it, i) in doc.items.filter(it => it.item && it.warehouse && it.qty)"
         :key="`fefo-${i}`" :item="it.item" :warehouse="it.warehouse" :qtyNeeded="it.qty" />
     </template>

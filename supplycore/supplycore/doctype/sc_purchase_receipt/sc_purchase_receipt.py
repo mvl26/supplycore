@@ -337,10 +337,19 @@ class SCPurchaseReceipt(Document):
         pi.purchase_receipt = self.name
         pi.is_debit_note = 1
         pi.return_against_pr = self.name
+        # UX-V55-02: theo hóa đơn gốc của phiếu nhập bị trả — cùng thuế suất và đơn giá chưa VAT
+        orig = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": self.get("return_against"), "docstatus": 1,
+                                   "is_debit_note": 0}, ["name", "vat_rate"], as_dict=True) if self.get("return_against") else None
+        orig_rate = {}
+        if orig:
+            pi.vat_rate = orig.vat_rate
+            for x in frappe.get_all("SC PI Item", filters={"parent": orig.name}, fields=["item", "rate"]):
+                orig_rate.setdefault(x.item, flt(x.rate))
         for r in self.items:
+            rate = orig_rate.get(r.item, flt(r.rate))
             pi.append("items", {
                 "item": r.item, "qty": flt(r.qty), "uom": r.uom,
-                "rate": flt(r.rate), "amount": flt(r.qty) * flt(r.rate),
+                "rate": rate, "amount": flt(r.qty) * rate,
             })
         pi.remarks = f"Debit Note for Return {self.name} — {self.return_reason or ''}"
         pi.flags.ignore_permissions = True

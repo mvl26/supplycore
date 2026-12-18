@@ -429,7 +429,15 @@ class FrameworkContract(Document):
                 whs = allowed_warehouses()
                 if whs is not None:
                     f["name"] = ["in", whs or [""]]
-                warehouse = frappe.db.get_value("SC Warehouse", f, "name", order_by="name asc")
+                # UX-V55-10: ưu tiên kho chính đang giữ nhiều nhất các vật tư của hợp đồng (vd bơm tiêm → Kho Vật tư tiêu hao)
+                cands = frappe.get_all("SC Warehouse", filters=f, pluck="name", order_by="name asc")
+                codes = [r.item_code for r in self.items if r.item_code]
+                if cands and codes:
+                    best = frappe.db.sql("""SELECT warehouse, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
+                        WHERE is_cancelled = 0 AND item IN %s AND warehouse IN %s GROUP BY warehouse ORDER BY q DESC LIMIT 1""",
+                                         (tuple(codes), tuple(cands)))
+                    warehouse = best[0][0] if best and best[0][1] and best[0][1] > 0 else None
+                warehouse = warehouse or (cands[0] if cands else None)
         if not warehouse:
             frappe.throw(_("Chọn kho nhận cho yêu cầu mua hàng"))
 
