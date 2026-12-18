@@ -148,7 +148,14 @@ class TestF02Scope(FrappeTestCase):
 
     # -- BR01 / AC02 --
     def _po_in_review(self, owner):
-        src = frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1})
+        # Chọn đơn mua đã ghi sổ có dòng còn nguồn hợp đồng hiệu lực (dữ liệu thử mới có thể không còn nguồn)
+        cand = frappe.db.sql("""SELECT po.name, poi.name AS row FROM `tabSC Purchase Order` po
+            JOIN `tabSC Purchase Order Item` poi ON poi.parent = po.name AND poi.idx = 1
+            JOIN `tabFC Item` fi ON fi.item_code = poi.item AND fi.remaining_qty >= 1
+            JOIN `tabFramework Contract` fc ON fc.name = fi.parent AND fc.docstatus = 1 AND fc.status = 'Active'
+                 AND fc.supplier = po.supplier
+            WHERE po.docstatus = 1 ORDER BY po.creation DESC LIMIT 1""", as_dict=True)
+        src = frappe.get_doc("SC Purchase Order", cand[0].name) if cand else frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1})
         row = src.items[0]
         po = frappe.get_doc({
             "doctype": "SC Purchase Order", "supplier": src.supplier,

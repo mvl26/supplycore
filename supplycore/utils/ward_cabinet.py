@@ -167,7 +167,7 @@ def validate_replenishment(doc):
     if doc.cabinet and doc.docstatus == 0:
         other = frappe.db.get_value("SC Cabinet Replenishment",
                                     {"cabinet": doc.cabinet, "docstatus": 0, "name": ["!=", doc.name or ""]}, "name")
-        if other and doc.is_new():
+        if other:  # UX-V60-04: nhắc mỗi lần lưu, không chỉ lần đầu
             frappe.msgprint(_("Tủ {0} đang có phiếu bù chưa ghi sổ {1} — kiểm tra tránh bù hai lần (xóa phiếu thừa).").format(
                 doc.cabinet, other), indicator="orange", alert=True)
     _validate_replenishment(doc)

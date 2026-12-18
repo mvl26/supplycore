@@ -155,7 +155,7 @@
    "read_only": 1
   }
  ],
- "modified": "2026-12-17 15:11:18.799818",
+ "modified": "2026-12-18 10:54:34.845825",
  "modified_by": "Administrator",
  "module": "M4 WMS",
  "name": "SC Monitoring Point",
@@ -170,7 +170,8 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "delete": 1
   },
   {
    "create": 1,
@@ -181,7 +182,8 @@
    "report": 1,
    "role": "SupplyCore Manager",
    "share": 1,
-   "write": 1
+   "write": 1,
+   "delete": 1
   },
   {
    "email": 1,

@@ -681,3 +681,22 @@ class TestUxV59(FrappeTestCase):
     def test_v59_01_incident_has_on_trash(self):
         from supplycore.m4_wms.doctype.sc_environment_incident.sc_environment_incident import SCEnvironmentIncident
         self.assertTrue(hasattr(SCEnvironmentIncident, "on_trash"))
+
+
+class TestUxV60(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v60_01_voucher_export_has_docstatus(self):
+        try:
+            import openpyxl  # noqa
+        except ImportError:
+            return
+        import base64, io
+        from supplycore.api.voucher_io import export_voucher
+        out = export_voucher("SC Purchase Receipt", limit=20)
+        wb = openpyxl.load_workbook(io.BytesIO(base64.b64decode(out["content_b64"])))
+        ws = wb.worksheets[0]
+        heads = [str(c.value or "") for row in ws.iter_rows(min_row=1, max_row=3) for c in row]
+        self.assertTrue(any("Chứng từ" in h or h == "docstatus" for h in heads))

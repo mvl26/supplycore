@@ -283,6 +283,13 @@ class SCPurchaseReceipt(Document):
     def on_cancel(self):
         self._reverse_stock_ledger()
         self._update_po_received_qty()
+        # UX-V60-05: lô do phiếu nhập này tạo, không còn tồn ở đâu → ghi chú, không còn hiện như đang chờ kiểm nhập
+        if not self.is_return:
+            from supplycore.utils import batch_status as bs
+            for b in {r.batch_no for r in self.items if r.get("batch_no")}:
+                if not bs.stock_by_wh(b) and frappe.db.get_value("SC Batch", b, "sc_batch_status") == bs.PENDING:
+                    frappe.db.set_value("SC Batch", b, {"disabled": 1,
+                                                        "sc_status_reason": _("Phiếu nhập {0} đã hủy — lô không còn tồn").format(self.name)})
         # UX-V49-03: phiếu QC chưa đánh giá của phiếu nhập này không còn việc để làm → xóa (đã đánh giá thì giữ làm hồ sơ)
         for qi in frappe.get_all("SC Quality Inspection", filters={"purchase_receipt": self.name, "overall_status": ["in", ["", "Pending"]]},
                                  pluck="name"):

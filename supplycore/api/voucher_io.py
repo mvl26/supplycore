@@ -599,10 +599,23 @@ def _do_export(doctype: str, filters=None, order_by="modified desc",
     parents: list[dict] = []
     items_by_parent: dict[str, list[dict]] = {}
     if cint(with_data):
+        # UX-V60-01: tệp xuất có cột trạng thái chứng từ; phiếu trả NCC mang dấu âm (như màn hình)
+        meta = frappe.get_meta(doctype)
+        cfg = dict(cfg)
+        if meta.is_submittable and "docstatus" not in [f for _l, f in cfg["header_cols"]]:
+            cfg["header_cols"] = list(cfg["header_cols"]) + [(_("Chứng từ (0 nháp · 1 đã ghi sổ · 2 đã hủy)"), "docstatus")]
         p_fields = [f for _l, f in cfg["header_cols"]]
-        parents = frappe.get_all(doctype, fields=p_fields, filters=filters or {},
+        ret_flag = "is_return" if meta.has_field("is_return") else None
+        fetch = p_fields + ([ret_flag] if ret_flag and ret_flag not in p_fields else [])
+        parents = frappe.get_all(doctype, fields=fetch, filters=filters or {},
                                  order_by=order_by or "modified desc",
                                  limit=cint(limit) or 10000)
+        returns = {p["name"] for p in parents if ret_flag and cint(p.get(ret_flag))}
+        for p in parents:
+            if p["name"] in returns:
+                for f in ("total_qty", "total_value", "grand_total", "total_amount"):
+                    if p.get(f) not in (None, ""):
+                        p[f] = -abs(flt(p[f]))
         names = [p["name"] for p in parents]
         if names:
             i_fields = ["parent"] + [f for _l, f in cfg["item_cols"] if f != "parent"]
@@ -610,6 +623,10 @@ def _do_export(doctype: str, filters=None, order_by="modified desc",
                                   filters={"parent": ["in", names], "parenttype": doctype},
                                   order_by="parent asc, idx asc", limit=0)
             for r in rows:
+                if r["parent"] in returns:
+                    for f in ("qty", "amount", "stock_qty"):
+                        if r.get(f) not in (None, ""):
+                            r[f] = -abs(flt(r[f]))
                 items_by_parent.setdefault(r["parent"], []).append(r)
 
     content, item_count = _build_workbook(doctype, cfg, parents, items_by_parent, guide=guide)

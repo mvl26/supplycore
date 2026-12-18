@@ -113,7 +113,9 @@ async function printMonth() {
 
     <div v-if="cur" class="grid grid-cols-1 xl:grid-cols-3 gap-4">
       <div class="sc-card p-4">
-        <h3 class="font-semibold text-sc-navy mb-3">Ghi lần đo — {{ cur.point_name }}</h3>
+        <h3 class="font-semibold text-sc-navy mb-3">{{ canRecord ? 'Ghi lần đo' : 'Lần đo' }} — {{ cur.point_name }}</h3>
+        <!-- UX-V60-03: vai chỉ xem không có ô nhập -->
+        <template v-if="canRecord">
         <div class="grid grid-cols-2 gap-3">
           <label class="text-sm">Nhiệt độ (°C)<input v-model="f.temperature" type="text" inputmode="decimal" placeholder="vd 5,2" class="sc-input w-full text-lg" /></label>
           <label class="text-sm">Độ ẩm (%)<input v-model="f.humidity" type="text" inputmode="decimal" placeholder="vd 55" class="sc-input w-full text-lg" /></label>
@@ -121,8 +123,9 @@ async function printMonth() {
         <div v-if="outNow" class="mt-3 rounded-lg bg-red-50 text-red-800 text-sm p-2"><Icon name="alert-triangle" :size="14" /> Ngoài ngưỡng {{ range(cur) }} — bắt buộc ghi hành động</div>
         <label class="text-sm block mt-3">Hành động đã làm<textarea v-model="f.action_taken" rows="2" class="sc-input w-full"
           :placeholder="outNow ? 'Ví dụ: đóng cửa tủ, chuyển hàng sang tủ dự phòng, báo kỹ thuật' : ''" /></label>
-        <button v-if="canRecord" class="sc-btn-primary w-full mt-3" :disabled="busy || (f.temperature === '' && f.humidity === '') || (outNow && !f.action_taken.trim())" @click="save">Ghi</button>
-        <p v-else class="text-xs text-sc-text-muted mt-3">Vai trò của anh/chị chỉ xem lần đo, không ghi được.</p>
+        <button class="sc-btn-primary w-full mt-3" :disabled="busy || (f.temperature === '' && f.humidity === '') || (outNow && !f.action_taken.trim())" @click="save">Ghi</button>
+        </template>
+        <p v-else class="text-xs text-sc-text-muted">Vai trò của anh/chị chỉ xem lần đo, không ghi được.</p>
         <div class="mt-4 pt-3 border-t border-sc-border flex items-end gap-2">
           <label class="text-sm flex-1">Sổ theo dõi tháng<MonthInput v-model="month" class="block" /></label>
           <button class="sc-btn-secondary text-sm" @click="printMonth"><Icon name="printer" :size="14" /> In PF-23</button>
