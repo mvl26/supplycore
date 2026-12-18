@@ -222,11 +222,14 @@ function onFocus() {
   if (!results.value.length) doSearch('')
 }
 
+const unpicked = ref('')  // UX-V57-09: chữ đã gõ nhưng không chọn được mục nào
 function onBlur() {
   // delayed so click can register first
   setTimeout(() => {
+    const typed = typing.value ? String(search.value || '').trim() : ''
     open.value = false
     typing.value = false
+    unpicked.value = typed && typed !== (displayLabel.value || props.modelValue || '') ? typed : ''
     // khôi phục nhãn nếu user gõ dở mà không chọn
     search.value = displayLabel.value || (props.modelValue || '')
   }, 150)
@@ -234,6 +237,7 @@ function onBlur() {
 
 function pick(row) {
   typing.value = false
+  unpicked.value = ''
   displayLabel.value = fmtLabel(row)
   search.value = displayLabel.value
   emit('update:modelValue', row.name)
@@ -276,6 +280,8 @@ const hasName = (r) => {
       class="sc-input pr-8"
       :class="size === 'sm' ? 'py-1.5 text-sm' : ''" />
     <span class="absolute right-2 top-1/2 -translate-y-1/2 text-sc-text-muted text-xs pointer-events-none">▾</span>
+    <div v-if="unpicked" class="text-[11px] text-amber-700 mt-0.5" role="status">
+      Không có {{ doctypeLabel(linkTo) }} "{{ unpicked }}" phù hợp — ô chưa được chọn</div>
 
     <Teleport to="body">
       <div v-if="open && !readonly" :style="dropdownStyle"

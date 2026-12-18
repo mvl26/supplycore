@@ -626,3 +626,23 @@ class TestUxV56(FrappeTestCase):
     def test_v56_03_incident_delete_removes_open_alert(self):
         from supplycore.supplycore.doctype.sc_chemical_incident.sc_chemical_incident import SCChemicalIncident
         self.assertTrue(hasattr(SCChemicalIncident, "on_trash"))
+
+
+class TestUxV57(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v57_01_credit_offsets_parse(self):
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import credit_offsets
+        self.assertEqual(credit_offsets("NO-SUCH-PI-XYZ"), (0.0, 0.0))
+        self.assertTrue(frappe.get_meta("SC Payment Entry").has_field("sc_credit_offsets"))
+
+    def test_v57_06_stock_balance_lots_match_ledger(self):
+        from supplycore.api.frontend import stock_balance
+        rows = stock_balance(item="DTRC-GLU5")
+        led = {(r.warehouse, r.batch): float(r.q) for r in frappe.db.sql("""SELECT warehouse, batch, SUM(qty_change) q
+            FROM `tabSC Stock Ledger Entry` WHERE item='DTRC-GLU5' AND is_cancelled=0 GROUP BY warehouse, batch""", as_dict=True)}
+        for r in rows:
+            if r.get("batch"):
+                self.assertAlmostEqual(float(r["qty"]), led[(r["warehouse"], r["batch"])], places=3)

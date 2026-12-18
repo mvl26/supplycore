@@ -40,6 +40,7 @@ class SCPaymentEntry(Document):
     def on_submit(self):
         self._post_gl_entries()
         self._update_invoices()
+        self._apply_debit_note_credits()
         self.db_set("status", "Approved")
         self.db_set("approved_by", frappe.session.user
                     if frappe.session.user not in (None, "", "Guest") else "Administrator")
@@ -48,10 +49,13 @@ class SCPaymentEntry(Document):
     def on_cancel(self):
         from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
         SCGLEntry.cancel_voucher("SC Payment Entry", self.name)
-        # Revert PI outstanding
+        # Revert PI outstanding (kể cả giấy báo nợ đã cấn trừ theo phiếu này — UX-V57-01)
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding
         for ref in self.references:
-            from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding
             update_outstanding(ref.purchase_invoice)
+        import json as _j
+        for o in _j.loads(self.get("sc_credit_offsets") or "[]"):
+            update_outstanding(o["dn"])
         self.db_set("status", "Cancelled")
 
     def _lock_bank_account(self):
@@ -216,6 +220,34 @@ class SCPaymentEntry(Document):
             voucher_type="SC Payment Entry", voucher_no=self.name,
             posting_date=self.payment_date,
         )
+
+    def _apply_debit_note_credits(self):
+        """UX-V57-01: phiếu chi theo đề nghị đã trừ giấy báo nợ (lịch thanh toán / đề nghị) → cấn trừ giấy báo nợ vào phần
+        còn nợ của hóa đơn, để hóa đơn về 0 và giấy báo nợ hết số âm. Chỉ là phân bổ trong TK 331, không sinh bút toán."""
+        if not self.get("sc_payment_request"):
+            return
+        import json as _j
+        from supplycore.utils.payment_request import supplier_credits
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding
+        cred = supplier_credits([self.supplier]).get(self.supplier)
+        if not cred:
+            return
+        pool = [[dn, -flt(frappe.db.get_value("SC Purchase Invoice", dn, "outstanding_amount"))] for dn in cred["names"]]
+        offsets = []
+        for ref in self.references:
+            out = flt(frappe.db.get_value("SC Purchase Invoice", ref.purchase_invoice, "outstanding_amount"))
+            for slot in pool:
+                if out <= 0.5:
+                    break
+                take = min(out, slot[1])
+                if take > 0.5:
+                    offsets.append({"inv": ref.purchase_invoice, "dn": slot[0], "amt": round(take)})
+                    slot[1] -= take
+                    out -= take
+        if offsets:
+            self.db_set("sc_credit_offsets", _j.dumps(offsets), update_modified=False)
+            for name in {o["inv"] for o in offsets} | {o["dn"] for o in offsets}:
+                update_outstanding(name)
 
     def _update_invoices(self):
         from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding

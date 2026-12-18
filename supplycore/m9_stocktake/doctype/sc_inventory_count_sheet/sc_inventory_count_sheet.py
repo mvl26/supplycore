@@ -8,6 +8,9 @@ from frappe.utils import flt, today, now
 
 class SCInventoryCountSheet(Document):
 
+    def on_update(self):
+        _sync_campaign_book_lines(self)
+
     def validate(self):
         # QAv3-BUG-M9-01: Block user submit value tùy ý vào summary fields.
         # Schema có read_only=1 nhưng Frappe Desk admin có thể bypass.
@@ -43,6 +46,20 @@ class SCInventoryCountSheet(Document):
         user = frappe.session.user
         for r in self.items:
             o = old.get(r.name)
+            # UX-V57-02: dòng thêm tay trên phiếu đã mở = hàng ngoài sổ phát hiện khi đếm (như add_line)
+            if o is None and r.item:
+                r.added_in_count = 1
+                r.system_qty = 0
+                r.uom = r.uom or frappe.get_cached_value("SC Item", r.item, "uom")
+                if not flt(r.valuation_rate):
+                    from supplycore.utils.disposal import _valuation
+                    r.valuation_rate = (_valuation(r.item, self.warehouse, r.batch) if r.batch else 0) \
+                        or self._get_last_valuation(r.item, self.warehouse)
+                if r.actual_qty not in (None, "") and not r.is_counted:
+                    r.is_counted = 1
+                    r.counted_by_1 = r.counted_by_1 or user
+                self.flags.sc_new_rows = True
+                continue
             if not r.is_counted and o is not None and flt(r.actual_qty) != flt(o.actual_qty):
                 r.is_counted = 1
                 if not r.counted_by_1:
@@ -259,3 +276,21 @@ class SCInventoryCountSheet(Document):
         sr.insert()
         self.db_set("stock_reconciliation", sr.name)
         return sr.name
+
+
+def _sync_campaign_book_lines(doc, method=None):
+    """UX-V57-02: dòng ngoài sổ thêm tay → ghi vào sổ của đợt (tồn sổ 0) để chốt / điều chỉnh tính đúng."""
+    camp = doc.get("campaign")
+    if not camp or not doc.flags.get("sc_new_rows"):
+        return
+    c = frappe.get_doc("SC Stock Count Campaign", camp)
+    have = {b.row for b in c.book_lines}
+    added = False
+    for r in doc.items:
+        if r.added_in_count and r.name not in have:
+            c.append("book_lines", {"sheet": doc.name, "row": r.name, "item": r.item, "batch": r.batch,
+                                    "warehouse": doc.warehouse, "book_qty": 0, "valuation_rate": r.valuation_rate})
+            added = True
+    if added:
+        c.flags.ignore_permissions = True
+        c.save()

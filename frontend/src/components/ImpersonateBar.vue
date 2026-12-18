@@ -88,6 +88,8 @@ async function stop() {
 .sc-imp-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 8px 16px; background: #fff4e0; color: #7a4700; border-top: 2px solid #f2b45a; font-size: 13px; box-shadow: 0 -4px 16px rgba(0,0,0,.12); }
 .sc-imp-bar span { flex: 1; min-width: 0; }
+/* UX-V57-11: màn hẹp — chữ chiếm hết một dòng, nút xuống dòng dưới (không ép thành cột hẹp) */
+@media (max-width: 640px) { .sc-imp-bar { padding: 6px 10px; font-size: 12px; } .sc-imp-bar span { flex: 1 1 100%; } }
 .sc-imp-btn { position: fixed; left: 12px; bottom: 12px; z-index: 60; opacity: .55; transition: opacity .15s; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 8px;
   background: #fff4e0; color: #7a4700; font-size: 13px; font-weight: 600; border: 1px solid #f2b45a; white-space: nowrap; }
 .sc-imp-btn:hover, .sc-imp-btn:focus-visible { opacity: 1; }

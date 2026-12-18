@@ -229,7 +229,7 @@ const qcLabel = (s) => ({
             <td class="font-mono text-xs" @click="openItem(r.item)">{{ r.item }}</td>
             <td>{{ r.item_name || '—' }}</td>
             <td>{{ r.warehouse }}</td>
-            <td class="font-mono text-xs" @click="openBatch(r.batch)">{{ r.batch || '—' }}
+            <td class="font-mono text-xs" @click="openBatch(r.batch)">{{ r.batch || (r.loose_negative ? 'Xuất không ghi lô (chờ gán lô)' : '—') }}
               <div v-if="r.bins" class="text-[11px] text-sc-text-muted font-sans" title="Vị trí đang cất">📍 {{ r.bins }}</div></td>
             <td class="text-xs">{{ r.received_date ? fmtDate(r.received_date) : '—' }}</td>
             <td>{{ r.supplier_name || '—' }}</td>

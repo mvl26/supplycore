@@ -126,6 +126,12 @@ class SCPurchaseInvoice(Document):
         # hủy giấy báo nợ trước rồi mới hủy phiếu trả, nên không coi liên kết ngược đó là chặn
         if self.get("is_debit_note") or self.get("is_credit_note"):
             self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Purchase Receipt"})
+        # UX-V57-01: giấy báo nợ đã cấn trừ vào hóa đơn qua phiếu chi → hủy phiếu chi trước
+        if self.get("is_debit_note") and credit_offsets(self.name)[1] > 0.5:
+            pes = frappe.db.sql("""SELECT name FROM `tabSC Payment Entry` WHERE docstatus = 1 AND sc_credit_offsets LIKE %s""",
+                                (f"%{self.name}%",), pluck=True)
+            frappe.throw(_("Giấy báo nợ đã được cấn trừ vào hóa đơn theo phiếu chi {0} — hủy phiếu chi trước.").format(", ".join(pes)),
+                         title=_("Không hủy được"))
 
     def on_cancel(self):
         from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
@@ -397,6 +403,20 @@ def make_invoice_from_pr(pr_name: str) -> str:
 # ---------------------------------------------------------------------------
 # Update outstanding khi Payment Entry sync (gọi từ SC Payment Entry)
 # ---------------------------------------------------------------------------
+def credit_offsets(name):
+    """(số giấy báo nợ đã cấn trừ VÀO hóa đơn `name`, số đã cấn trừ TỪ giấy báo nợ `name`) theo các phiếu chi đã ghi sổ."""
+    import json as _j
+    inv = dn = 0.0
+    for raw in frappe.db.sql("""SELECT sc_credit_offsets FROM `tabSC Payment Entry`
+            WHERE docstatus = 1 AND sc_credit_offsets LIKE %s""", (f"%{name}%",), pluck=True):
+        for o in _j.loads(raw or "[]"):
+            if o.get("inv") == name:
+                inv += flt(o.get("amt"))
+            if o.get("dn") == name:
+                dn += flt(o.get("amt"))
+    return inv, dn
+
+
 def update_outstanding(invoice_name: str):
     """Recalc paid_amount + outstanding_amount + status."""
     paid = flt(frappe.db.sql("""
@@ -407,10 +427,11 @@ def update_outstanding(invoice_name: str):
     """, invoice_name)[0][0])
     pi = frappe.get_doc("SC Purchase Invoice", invoice_name)
     grand = flt(pi.grand_total)
-    outstanding = grand - paid
+    inv_cred, dn_cred = credit_offsets(invoice_name)  # UX-V57-01: giấy báo nợ đã cấn trừ (phiếu chi đã ghi sổ)
+    outstanding = grand - paid - inv_cred
     new_status = pi.status
     if pi.get("is_debit_note"):  # UX-V37-01: giấy báo nợ — khoản giảm công nợ, không có trạng thái thanh toán
-        frappe.db.set_value("SC Purchase Invoice", invoice_name, {"paid_amount": paid, "outstanding_amount": -abs(grand)},
+        frappe.db.set_value("SC Purchase Invoice", invoice_name, {"paid_amount": paid, "outstanding_amount": -abs(grand) + dn_cred},
                             update_modified=False)
         return
     if outstanding <= 0.01:

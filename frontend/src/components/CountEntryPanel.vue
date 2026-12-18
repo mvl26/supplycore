@@ -75,6 +75,16 @@ function rowCls(row) {
   return 'bg-green-50'
 }
 
+async function saveDamaged(row, val) {
+  const d = Number(val || 0)
+  if (d < 0) { toast.error('SL hỏng không âm'); return }
+  saving.value = true
+  try {
+    await call('supplycore.utils.stock_count.set_damaged', { sheet: props.doc.name, row: row.name, damaged_qty: d })
+    row.damaged_qty = d
+  } catch (e) { toast.error(e.message) } finally { saving.value = false }
+}
+
 async function saveRow(row, key, val) {
   if (props.doc.docstatus !== 0) {
     toast.warning('Phiếu đã ghi sổ — không sửa được')
@@ -234,11 +244,12 @@ function reloadDoc() {
             <!-- UX-V56-05: màn hẹp (di động) ẩn cột phụ để ô SL đếm nằm trong màn hình -->
             <th class="w-10 hidden sm:table-cell">#</th>
             <th class="hidden sm:table-cell">Mã VT</th>
-            <th>Tên</th>
-            <th>Lô</th>
+            <th class="max-w-[9rem] sm:max-w-none">Tên</th>
+            <th class="hidden sm:table-cell">Lô</th>
             <th class="hidden sm:table-cell">Vị trí</th>
             <th v-if="!hideSys" class="text-right">SL HT</th>
             <th class="text-right">SL đếm</th>
+            <th v-if="doc.campaign" class="text-right" title="Hàng hỏng / hết hạn phát hiện khi đếm — khi duyệt đợt sẽ chuyển sang kho Chờ hủy">SL hỏng</th>
             <th class="text-right">% lệch</th>
             <th>Cờ</th>
             <th class="text-right">SL đếm lần 2</th>
@@ -250,8 +261,9 @@ function reloadDoc() {
             :class="rowCls(r)">
             <td class="text-sc-text-muted font-mono hidden sm:table-cell">{{ idx + 1 }}</td>
             <td class="font-mono hidden sm:table-cell">{{ r.item }}</td>
-            <td>{{ r.item_name }}</td>
-            <td class="font-mono">{{ r.batch || '—' }}</td>
+            <td class="max-w-[9rem] sm:max-w-none break-words">{{ r.item_name }}
+              <div class="sm:hidden font-mono text-[11px] text-sc-text-muted">{{ r.batch || '—' }}</div></td>
+            <td class="font-mono hidden sm:table-cell">{{ r.batch || '—' }}</td>
             <td class="font-mono text-xs hidden sm:table-cell">{{ r.bin_location || '—' }}</td>
             <td v-if="!hideSys" class="text-right font-mono">{{ fmtNumber(r.system_qty) }}</td>
             <td class="text-right">
@@ -260,7 +272,15 @@ function reloadDoc() {
                 :value="Number(r.is_counted) === 1 ? r.actual_qty : ''" placeholder="chưa đếm"
                 @input="e => onCountInput(r, e.target.value)"
                 @keydown="e => onKey(e, idx)"
-                class="w-24 text-right font-mono px-2 py-1 border rounded focus:border-sc-royal focus:outline-none focus:ring-2 focus:ring-sc-royal/30" />
+                class="w-20 sm:w-24 text-right font-mono px-2 py-1 border rounded focus:border-sc-royal focus:outline-none focus:ring-2 focus:ring-sc-royal/30" />
+            </td>
+            <!-- UX-V57-03: SL hỏng / hết hạn phát hiện khi đếm (trong SL đếm) -->
+            <td v-if="doc.campaign" class="text-right">
+              <input type="number" step="any" min="0" inputmode="decimal" :disabled="Number(r.is_counted) !== 1 || doc.docstatus !== 0"
+                :value="Number(r.damaged_qty) || ''" placeholder="0" :aria-label="`SL hỏng dòng ${idx + 1}`"
+                :title="Number(r.is_counted) !== 1 ? 'Nhập SL đếm trước' : ''"
+                @change="e => saveDamaged(r, e.target.value)"
+                class="w-16 text-right font-mono px-1 py-0.5 border rounded text-xs" />
             </td>
             <td class="text-right font-mono"
               :class="Math.abs(variancePct(r)) > threshold ? 'text-red-700 font-bold' : (Math.abs(variancePct(r)) > 0 ? 'text-amber-700' : 'text-sc-text-muted')">

@@ -346,11 +346,21 @@ def cancel_campaign(c, reason=None):
     if not _is_manager():
         frappe.throw(_("Quản lý kho hủy đợt"), frappe.PermissionError)
     for s in c.sheets:
-        if frappe.db.get_value("SC Inventory Count Sheet", s.sheet, "docstatus") == 0:
+        ds = frappe.db.get_value("SC Inventory Count Sheet", s.sheet, "docstatus")
+        if ds == 0:
             frappe.db.set_value("SC Inventory Count Sheet", s.sheet, "status", "Cancelled")
+        elif ds == 1:
+            # UX-V57-05: phiếu đếm đã ghi sổ khi chốt đếm (chưa có điều chỉnh tồn) → hủy theo đợt
+            sh = frappe.get_doc("SC Inventory Count Sheet", s.sheet)
+            sh.flags.ignore_permissions = True
+            sh.flags.ignore_links = True
+            sh.cancel()
+    # UX-V57-05: giữ số liệu tổng kết lúc hủy làm hồ sơ (không tính lại về 0)
+    keep = {k: c.get(k) for k in ("diff_lines", "surplus_value", "shortage_value", "total_abs_diff_value")}
     c.status = "Đã hủy"
     c.remarks = "\n".join(filter(None, [c.remarks, _("Hủy: {0}").format(reason or "")]))
     c.save()
+    c.db_set(keep, update_modified=False)
     return c.status
 
 
@@ -364,7 +374,8 @@ def check_freeze(doc, method=None):
         ON w.parent = c.name AND w.parenttype = 'SC Stock Count Campaign'
         WHERE c.status IN ('Đang đếm', 'Đếm lại') AND c.freeze_transactions = 1 AND w.warehouse = %s LIMIT 1""", doc.warehouse)
     if hit:
-        frappe.throw(_("Kho {0} đang kiểm kê (đợt {1}) — giao dịch kho bị khóa đến khi chốt đếm").format(doc.warehouse, hit[0][0]),
+        frappe.throw(_("{0} đang kiểm kê (đợt {1}) — giao dịch kho bị khóa đến khi chốt đếm").format(  # UX-V57-08: tên kho đã có chữ "Kho"
+            doc.warehouse if str(doc.warehouse).lower().startswith("kho") else _("Kho {0}").format(doc.warehouse), hit[0][0]),
                      title=_("Đang kiểm kê"))
 
 
@@ -377,3 +388,22 @@ def progress(campaign):
             "recount": c.recount_lines, "diff": c.diff_lines, "surplus": c.surplus_value, "shortage": c.shortage_value,
             "sheets": [{"sheet": s.sheet, "warehouse": s.warehouse, "total": s.total_lines, "counted": s.counted_lines,
                         "recount": s.recount_lines, "stock_reconciliation": s.stock_reconciliation} for s in c.sheets]}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_damaged(sheet, row, damaged_qty):
+    """UX-V57-03: SL hỏng / hết hạn phát hiện khi đếm (không đổi SL đếm, không đổi người đếm)."""
+    sh, c = _sheet_and_campaign(sheet)
+    if sh.docstatus != 0:
+        frappe.throw(_("Phiếu đếm đã ghi sổ"))
+    r = next((x for x in sh.items if x.name == row), None)
+    if not r:
+        frappe.throw(_("Dòng không thuộc phiếu đếm"))
+    if not cint(r.is_counted):
+        frappe.throw(_("Nhập SL đếm trước"))
+    d = flt(damaged_qty)
+    counted = flt(r.recount_actual_qty) if r.counted_by_2 else flt(r.actual_qty)
+    if d < 0 or d > counted + 1e-9:
+        frappe.throw(_("SL hỏng phải từ 0 đến SL đếm ({0:g})").format(counted))
+    r.db_set("damaged_qty", d, update_modified=False)
+    return {"damaged_qty": d}

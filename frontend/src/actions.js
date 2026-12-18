@@ -74,7 +74,7 @@ export const ACTIONS = {
     // UX-V36-02: ghi nguyên nhân cho các dòng chênh chưa có ngay trong hộp ký
     { method: 'sign_minutes', label: 'Hội đồng ký biên bản', icon: 'edit', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Chờ ký biên bản',
       note: 'Dòng chênh lệch phải có nguyên nhân. Chọn nguyên nhân bên dưới để ghi cho các dòng chênh chưa ghi (dòng đã ghi giữ nguyên).',
-      args: [{ key: 'reason', label: 'Nguyên nhân chênh lệch', type: 'select', options: ['', 'Hư hỏng', 'Thất thoát', 'Sai ghi chép', 'Nhầm lô', 'Chưa rõ'] }] },
+      args: [{ key: 'reason', label: 'Nguyên nhân chênh lệch', type: 'select', options: ['Hư hỏng', 'Thất thoát', 'Sai ghi chép', 'Nhầm lô', 'Chưa rõ'] }] },
     { method: 'cancel_campaign', label: 'Hủy đợt', icon: 'x', variant: 'danger', when: (d) => d.docstatus === 0 && !['Hoàn tất', 'Đã hủy'].includes(d.status),
       // UX-V56-11: nói trước điều sẽ xảy ra
       note: 'Đợt chuyển "Đã hủy", mọi phiếu đếm của đợt chuyển "Đã hủy" và không nhập số đếm được nữa; kho được mở khóa giao dịch (nếu đợt có khóa). Không sửa lại được — muốn kiểm kê lại thì lập đợt mới.',

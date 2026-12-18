@@ -38,7 +38,8 @@
   "approval_rule",
   "step_started_at",
   "approval_steps",
-  "approval_log"
+  "approval_log",
+  "sc_credit_offsets"
  ],
  "fields": [
   {
@@ -269,6 +270,15 @@
    "label": "Đề nghị thanh toán",
    "options": "SC Payment Request",
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_credit_offsets",
+   "fieldtype": "Small Text",
+   "label": "Cấn trừ giấy báo nợ",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "description": "UX-V57-01: giấy báo nợ đã cấn trừ vào hóa đơn khi ghi sổ phiếu chi (JSON)"
   }
  ],
  "permissions": [
@@ -329,7 +339,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-18 07:43:51.102840",
+ "modified": "2026-12-18 09:13:43.012934",
  "module": "M8 Accounting",
  "name": "SC Payment Entry",
  "search_fields": "supplier,reference_no",

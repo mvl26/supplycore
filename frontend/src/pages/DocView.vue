@@ -899,7 +899,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <button v-if="can('write') || isNew" @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>  <!-- UX-V44-10 -->
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
-          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && !(['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype) && ['Đã hủy', 'Cancelled'].includes(doc.status)) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
+          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && !(['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype) && ['Đã hủy', 'Cancelled'].includes(doc.status)) && !(doctype === 'SC Inventory Count Sheet' && doc.campaign) && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}

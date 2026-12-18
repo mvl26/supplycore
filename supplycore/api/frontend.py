@@ -557,8 +557,12 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         LIMIT 1000
     """, params, as_dict=True)
     # UX-V13-01: xuất không ghi lô trừ vào lô theo FEFO — tổng khớp sổ kho / R-02
-    from supplycore.utils.stock_reports import net_loose
-    rows = [r for r in net_loose(rows) if abs(flt(r.get("qty"))) > 1e-6 or abs(flt(r.get("value"))) > 0.5][:500]  # UX-V55-07: bỏ dòng 0 sau khi trừ
+    # UX-V57-06: số theo lô đúng sổ kho (không dồn phần xuất không ghi lô vào lô theo FEFO). Phần âm không lô hiện riêng,
+    # đánh dấu loose_negative để giao diện ghi rõ "xuất không ghi lô — chờ gán lô"; tổng theo kho vẫn khớp sổ.
+    rows = [r for r in rows if abs(flt(r.get("qty"))) > 1e-6 or abs(flt(r.get("value"))) > 0.5][:500]
+    for r in rows:
+        if not r.get("batch") and flt(r.get("qty")) < 0:
+            r["loose_negative"] = 1
     # L21/T09: đánh dấu tồn KHẢ DỤNG = đã QC Đạt và KHÔNG bị khoá. Lô chưa QC
     # (Pending/NULL), Không đạt (Rejected), Có điều kiện (Conditional) hoặc bị
     # khoá KHÔNG tính vào tồn khả dụng — frontend cộng riêng để không thổi phồng
