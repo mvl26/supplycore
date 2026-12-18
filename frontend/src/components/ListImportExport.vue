@@ -203,11 +203,11 @@ const actionBadge = (a) => ({
   create:'sc-badge-success', created:'sc-badge-success',
   update:'sc-badge-info', updated:'sc-badge-info',
   skip:'sc-badge-neutral', skipped:'sc-badge-neutral',
-  error:'sc-badge-critical', failed:'sc-badge-critical',
+  error:'sc-badge-critical', failed:'sc-badge-critical', blocked:'sc-badge-critical',
 }[a] || 'sc-badge-neutral')
 const actionLabel = (a) => ({
   create:'Sẽ tạo', created:'Đã tạo', update:'Sẽ cập nhật', updated:'Đã cập nhật',
-  skip:'Bỏ qua', skipped:'Đã bỏ qua', error:'Lỗi', failed:'Lỗi',
+  skip:'Bỏ qua', skipped:'Đã bỏ qua', error:'Lỗi', failed:'Lỗi', blocked:'Bị chặn',
 }[a] || a)
 </script>
 
@@ -348,9 +348,10 @@ const actionLabel = (a) => ({
             :disabled="!dryResult || importBusy || (dryResult?.errors?.length) || !!commitDone"
             :title="commitDone ? 'File này vừa được nhập — chọn file khác để nhập tiếp' : ''"
             class="sc-btn-primary text-sm">
-            <Icon name="check" :size="14" /> {{ commitDone ? 'Đã nhập xong' : 'Nhập vào hệ thống' }}
+            <Icon name="check" :size="14" /> {{ commitDone ? ((commitDone.summary?.created || 0) + (commitDone.summary?.updated || 0) ? 'Đã nhập xong' : 'Không có dòng nào được nhập') : 'Nhập vào hệ thống' }}
           </button>
         </div>
+        <div v-if="dryResult?.errors?.length && !commitDone" class="mt-1 text-xs text-sc-text-muted">Nút Nhập đang khóa vì file còn lỗi — sửa file theo các thông báo rồi bấm Kiểm tra lại.</div><!-- UX-V66-10 -->
         <div v-if="importErr" class="mt-2 text-sm text-sc-danger bg-red-50 border border-red-200 rounded px-3 py-2" role="alert">{{ importErr }}</div>
       </div>
 
@@ -362,13 +363,13 @@ const actionLabel = (a) => ({
             <b class="font-mono">{{ v }}</b>
             <span class="text-sc-text-muted ml-1">{{ {
               total:'Tổng', created:'Đã tạo', updated:'Đã cập nhật',
-              skipped:'Bỏ qua', failed:'Lỗi',
+              skipped:'Bỏ qua', failed:'Lỗi', blocked:'Bị chặn',
               would_create:'Sẽ tạo', would_update:'Sẽ cập nhật',
             }[k] || k }}</span>
           </span>
         </div>
         <div v-if="result.errors?.length" class="bg-red-50 px-3 py-2 border-t border-red-200">
-          <div class="text-xs font-semibold text-red-700 mb-1">{{ result.errors.length }} lỗi:</div>
+          <div class="text-xs font-semibold text-red-700 mb-1">Cần xử lý ({{ result.errors.length }} thông báo):</div>
           <ul class="text-xs text-red-700 list-disc list-inside max-h-32 overflow-y-auto">
             <li v-for="(e,i) in result.errors" :key="i">{{ e }}</li>
           </ul>

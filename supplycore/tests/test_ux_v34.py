@@ -908,3 +908,42 @@ class TestUxV65(FrappeTestCase):
         import inspect
         from supplycore.utils import supplier_docs
         self.assertIn('"issued_by"', inspect.getsource(supplier_docs.validate_supplier))
+
+
+class TestUxV66(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v66_01_requester_cannot_decide(self):
+        from unittest.mock import patch
+        cr = frappe.get_doc({"doctype": "SC Change Request", "title": "TEST DEV v66", "requested_by": "Administrator",
+                             "problem": "p", "proposal": "q", "analysis": "a", "recommendation": "Cần cân nhắc"})
+        cr.insert(ignore_permissions=True)
+        cr.status = "Đã duyệt"
+        with patch("frappe.get_roles", return_value=["SupplyCore Ward Staff"]):
+            frappe.set_user("Guest")
+            try:
+                with self.assertRaises(frappe.PermissionError):
+                    cr.save(ignore_permissions=True)
+            finally:
+                frappe.set_user("Administrator")
+        perms = {p.role: p for p in frappe.get_meta("SC Change Request").permissions}
+        self.assertFalse(perms["SupplyCore Ward Staff"].write)
+
+    def test_v66_02_dryrun_flags_missing_required(self):
+        import base64
+        from supplycore.api.data_io import import_data
+        out = import_data("SC Item Group", base64.b64encode("abc,def\n1,2\n".encode()).decode(), "csv", dry_run=1)
+        self.assertTrue(any("thiếu" in e for e in out["errors"]))
+
+    def test_v66_04_rules_in_kb(self):
+        from supplycore.assistant import kb
+        txt = "\n".join(c["text"] for c in kb.business_rules())
+        self.assertIn("vượt số lượng còn lại của HĐ khung", txt)
+        self.assertNotIn("SC-E029", txt)
+
+    def test_v66_12_supplier_bank(self):
+        from supplycore.utils.payment_request import supplier_bank
+        sup = frappe.get_all("SC Supplier", limit=1, pluck="name")[0]
+        self.assertIn("bank_verified", supplier_bank(sup))

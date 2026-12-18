@@ -615,7 +615,8 @@ export const FORM_SCHEMAS = {
     sections: [
       { title: 'Đề nghị thanh toán', fields: [
         { name: 'request_type', label: 'Loại', type: 'Select', options: ['Thanh toán', 'Tạm ứng'], required: true, default: 'Thanh toán' },
-        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true },
+        { name: 'supplier', label: 'Nhà cung cấp', type: 'Link', linkTo: 'SC Supplier', required: true,
+          onChange: { method: 'supplycore.utils.payment_request.supplier_bank', arg: 'supplier' } },  // UX-V66-12
         { name: 'framework_contract', label: 'Hợp đồng', type: 'Link', linkTo: 'Framework Contract', hint: 'Bắt buộc khi tạm ứng hoặc khấu trừ tạm ứng' },
         { name: 'funding_source', label: 'Nguồn kinh phí', type: 'Select', options: ['NSNN', 'Quỹ BHYT', 'Nguồn thu sự nghiệp', 'Khác'], required: true },
         { name: 'request_date', label: 'Ngày lập', type: 'Date', required: true, default: 'today' },
@@ -627,7 +628,7 @@ export const FORM_SCHEMAS = {
         { name: 'bank_account_holder', label: 'Chủ tài khoản', type: 'Data', readonly: true },
         { name: 'bank_account_no', label: 'Số tài khoản', type: 'Data', readonly: true },
         { name: 'bank_name', label: 'Ngân hàng', type: 'Data', readonly: true },
-        { name: 'bank_verified', label: 'Đã được kế toán xác nhận', type: 'Check', readonly: true },
+        { name: 'bank_verified', label: 'Đã được kế toán xác nhận', type: 'Check', readonly: true, default: 0 },
       ]},
       { title: 'Số tiền', fields: [
         { name: 'total', label: 'Tổng đề nghị', type: 'Currency', readonly: true, sumOf: { table: 'invoices', field: 'amount_to_pay' } },

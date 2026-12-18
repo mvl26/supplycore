@@ -249,6 +249,7 @@ export const ACTIONS = {
   'SC Supplier': [
     // UX-V65-14: thao tác liên quan tiền — hộp xác nhận nêu lại số tài khoản
     { method: 'confirm_bank_account', label: 'Xác nhận tài khoản ngân hàng', icon: 'check', variant: 'primary',
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V66-06
       note: (d) => `Xác nhận đã đối chiếu tài khoản nhận tiền của NCC với chứng từ gốc (giấy đề nghị, hợp đồng):\n\nNgân hàng: ${d.bank_name || '—'}\nSố tài khoản: ${d.bank_account_no}\nChủ tài khoản: ${d.bank_account_holder || '—'}\n\nSau khi xác nhận, phiếu chi sẽ chuyển tiền vào tài khoản này.`,
       when: (d) => !!d.bank_account_no && !d.bank_verified },
     // F12: hồ sơ thẩm định, tạm ngừng / mở lại / ngừng NCC (có lý do — BR03)

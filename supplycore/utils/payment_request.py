@@ -496,3 +496,12 @@ def daily_due_alert(on=None):
                            ).insert(ignore_permissions=True)
         n += 1
     return n
+
+
+@frappe.whitelist()
+def supplier_bank(supplier):
+    """UX-V66-12: chọn NCC trên đề nghị thanh toán → điền tài khoản thụ hưởng ngay (như fetch_from khi lưu)."""
+    frappe.has_permission("SC Supplier", "read", doc=supplier, throw=True)
+    v = frappe.db.get_value("SC Supplier", supplier, ["bank_account_holder", "bank_account_no", "bank_name", "bank_verified"], as_dict=True) or {}
+    return {"bank_account_holder": v.get("bank_account_holder") or "", "bank_account_no": v.get("bank_account_no") or "",
+            "bank_name": v.get("bank_name") or "", "bank_verified": frappe.utils.cint(v.get("bank_verified"))}

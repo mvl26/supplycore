@@ -622,8 +622,10 @@ def _build_doc_dict(doctype: str, row: dict, fieldname_map: dict[str, str],
         # Link existence
         if df.fieldtype == "Link" and doc.get(fn):
             if not frappe.db.exists(df.options, doc[fn]):
-                errors.append(_("Dòng {0}: {1} = '{2}' không tồn tại trong {3}").format(
-                    line_no, df.label or fn, doc[fn], df.options))
+                from supplycore.assistant.kb import ui_map  # UX-V66-10: tên danh mục tiếng Việt
+                dt_vi = ui_map().get("doctypes", {}).get(df.options, {}).get("label") or df.options
+                errors.append(_("Dòng {0}: {1} \"{2}\" chưa có trong danh mục {3}").format(
+                    line_no, df.label or fn, doc[fn], dt_vi))
     return doc
 
 
@@ -653,6 +655,10 @@ def guard_reimport(doctype, content_b64, result, is_dry):
                 "để cập nhật, hoặc bỏ các dòng đã nhập.").format(prev.get("at"), ", ".join(prev.get("names") or []) or prev.get("count"))
         result.setdefault("errors", []).insert(0, msg)
         result["already_imported"] = prev
+        for p in result.get("preview") or []:  # UX-V66-03: từng dòng ghi bị chặn
+            if p.get("action") in ("create", "would_create"):
+                p["action"] = "blocked"
+                p["error"] = _("Bị chặn — file đã nhập lúc {0}").format(prev.get("at"))
         summ = result.setdefault("summary", {})  # UX-V65-09: con số khớp với dòng báo lỗi
         summ["blocked"] = creating
         summ["would_create" if is_dry else "created"] = 0
@@ -710,6 +716,13 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
     for i, row in enumerate(rows, start=data_start):  # data_start = 2 hoặc 3
         row_errors_before = len(errors)
         doc_dict = _build_doc_dict(doctype, row, fieldname_map, errors, i)
+        # UX-V66-02: tạo mới mà thiếu ô bắt buộc → báo ngay ở bước Kiểm tra, bằng nhãn tiếng Việt
+        if not (doc_dict.get("name") and frappe.db.exists(doctype, doc_dict.get("name"))):
+            _missing = [df.label or df.fieldname for df in frappe.get_meta(doctype).fields
+                        if df.reqd and not df.default and df.fieldtype not in ("Table", "Table MultiSelect", "Section Break", "Column Break", "Tab Break")
+                        and doc_dict.get(df.fieldname) in (None, "")]
+            if _missing:
+                errors.append(_("Dòng {0}: thiếu {1}").format(i, ", ".join(_missing)))
         has_errors = len(errors) > row_errors_before
 
         name = doc_dict.get("name")

@@ -99,7 +99,9 @@ TOOLS = [
         "name": "create_change_request",
         "description": "Đưa phiếu ĐỀ NGHỊ THAY ĐỔI PHẦN MỀM (không sửa mã) để người dùng bấm Đồng ý thì mới lập, khi người dùng muốn đổi cách hệ thống hoạt động. "
                        "Trước khi lập phải phân tích: quy trình / tài liệu hiện tại nói gì, hệ thống đang chạy thế nào, lợi / hại, "
-                       "rồi kết luận Nên làm / Cần cân nhắc / Không nên làm. Đội phát triển sẽ xem và quyết định.",
+                       "rồi kết luận Nên làm / Cần cân nhắc / Không nên làm. Đội phát triển sẽ xem và quyết định. "
+                       "Viết toàn bộ nội dung phiếu bằng tiếng Việt, gọi màn hình / ô / nút bằng nhãn giao diện; "
+                       "không ghi tên DocType, tên trường, đường dẫn kỹ thuật.",
         "input_schema": {"type": "object", "properties": {
             "title": {"type": "string"}, "area": {"type": "string", "description": "Phân hệ / màn hình"},
             "problem": {"type": "string"}, "proposal": {"type": "string"},
@@ -150,6 +152,8 @@ def _source_name(src):
         return SOURCE_NAMES[src]
     if src == kb.SYS_SOURCE:
         return "Màn hình hệ thống"
+    if src == kb.RULES_SOURCE:
+        return "Quy tắc chặn của hệ thống"
     return "Tài liệu " + os.path.splitext(os.path.basename(src))[0].replace("_", " ")
 
 

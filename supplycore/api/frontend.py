@@ -127,6 +127,9 @@ def get_doc(doctype, name):
     if not frappe.db.exists(doctype, name):
         frappe.throw(_("Không tìm thấy chứng từ {0} (có thể đã bị xóa).").format(name), frappe.DoesNotExistError)
     if not frappe.has_permission(doctype, "read", doc=name):
+        if doctype == "SC Change Request":  # UX-V66-08: phiếu của người khác — không phải chuyện phạm vi kho/khoa
+            frappe.throw(_("Phiếu {0} là đề nghị của người khác — anh/chị chỉ xem được phiếu do mình đề nghị.").format(name),
+                         frappe.PermissionError)
         frappe.throw(_("Chứng từ {0} nằm ngoài phạm vi kho/khoa được giao cho anh/chị. Liên hệ quản trị viên nếu cần xem.")
                      .format(name), frappe.PermissionError)
     out = frappe.get_doc(doctype, name).as_dict()

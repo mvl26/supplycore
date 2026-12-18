@@ -293,7 +293,7 @@ export const DT = {
     module: 'm0', label: 'Mã BHYT', icon: 'tag',
     listColumns: [
       { key: 'name', label: 'Mã', mono: true },
-      { key: 'bhyt_code', label: 'BHYT Code' },
+      { key: 'bhyt_code', label: 'Mã BHYT' },
       { key: 'bhyt_name', label: 'Tên BHYT' },
       { key: 'bhyt_group', label: 'Nhóm' },
       { key: 'payment_rate', label: 'Tỷ lệ %', type: 'int', align: 'right' },
@@ -590,7 +590,7 @@ export const DT = {
   'SC Stock Reconciliation': {
     module: 'm9', label: 'Đối soát kho', icon: 'git-compare',
     listColumns: [
-      { key: 'name', label: 'SR', mono: true },
+      { key: 'name', label: 'Số phiếu', mono: true },
       { key: 'posting_date', label: 'Ngày', type: 'date' },
       { key: 'warehouse', label: 'Kho' },
       { key: 'total_difference_qty', label: 'Δ SL', type: 'int', align: 'right' },
@@ -646,16 +646,16 @@ export const DT = {
   },
   // Trợ lý AI: phiếu đề nghị thay đổi phần mềm (UX-V65-08)
   'SC Change Request': {
-    module: 'm11', label: 'Đề nghị thay đổi phần mềm', icon: 'message-square',
+    module: 'm11', moduleLabel: 'Quản trị', label: 'Đề nghị thay đổi phần mềm', icon: 'message-square',  // UX-V66-08
     listColumns: [
       { key: 'name', label: 'Số phiếu', mono: true },
       { key: 'title', label: 'Tiêu đề' },
       { key: 'recommendation', label: 'Kết luận của trợ lý' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
-      { key: 'requested_by', label: 'Người đề nghị' },
+      { key: 'requested_by_name', label: 'Người đề nghị' },  // UX-V66-07
       { key: 'creation', label: 'Ngày lập', type: 'date' },
     ],
-    listFields: ['name', 'title', 'recommendation', 'status', 'requested_by', 'creation', 'area'],
+    listFields: ['name', 'title', 'recommendation', 'status', 'requested_by_name', 'creation', 'area'],
   },
   'SC Alert Rule': {
     module: 'm11', label: 'Cấu hình rule', icon: 'sliders',

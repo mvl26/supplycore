@@ -355,6 +355,9 @@ function removeAttachAt(idx) {
     </select>
 
     <!-- Text areas -->
+    <!-- UX-V66-05: ô văn bản chỉ đọc hiện đủ nội dung (không cắt, không góc kéo giãn) -->
+    <div v-else-if="(field.type === 'Small Text' || field.type === 'Long Text' || field.type === 'Text') && isReadonly()"
+      :class="[inputClass, 'bg-gray-50 whitespace-pre-wrap break-words min-h-[2.4rem] h-auto']">{{ modelValue || '—' }}</div>
     <textarea v-else-if="field.type === 'Small Text' || field.type === 'Long Text' || field.type === 'Text'"
       :value="modelValue ?? ''" :required="field.required" :readonly="isReadonly()"
       :rows="field.type === 'Long Text' ? 5 : 3"

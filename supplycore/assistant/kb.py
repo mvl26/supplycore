@@ -249,6 +249,50 @@ def system_description():
     return chunks
 
 
+RULES_SOURCE = "Quy tắc chặn của hệ thống (tự sinh từ mã)"
+_THROW_RE = re.compile(r"frappe\.throw\(\s*_\(\s*((?:(?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')\s*)+)\)", re.S)
+_CODE_RE = re.compile(r"^SC-E[\w-]*(\s+[A-Z_]+)?:\s*")
+
+
+def business_rules():
+    """UX-V66-04: mọi câu hệ thống chặn (frappe.throw) gom theo chứng từ / tiện ích — luôn khớp mã đang chạy."""
+    import ast as _ast
+    base = os.path.join(APP_DIR, "supplycore")
+    labels = ui_map().get("doctypes", {})
+    by_dt = {}
+    for root, _d, files in os.walk(base):
+        if "/tests" in root or "/patches" in root or "/setup" in root:
+            continue
+        for fn in files:
+            if not fn.endswith(".py"):
+                continue
+            try:
+                src = open(os.path.join(root, fn), encoding="utf-8").read()
+            except Exception:
+                continue
+            msgs = []
+            for m in _THROW_RE.finditer(src):
+                try:
+                    txt = _ast.literal_eval("(" + m.group(1) + ")")
+                except Exception:
+                    continue
+                txt = _CODE_RE.sub("", str(txt)).replace("{0}", "…").replace("{1}", "…").replace("{2}", "…").strip()
+                if len(txt) > 12 and txt not in msgs:
+                    msgs.append(txt)
+            if not msgs:
+                continue
+            key = os.path.splitext(fn)[0]
+            dt = next((d for d in labels if frappe.scrub(d) == key), None)
+            title = labels[dt]["label"] if dt else ("Tiện ích " + key.replace("_", " "))
+            by_dt.setdefault(title, []).extend(msgs)
+    chunks = []
+    for title, msgs in sorted(by_dt.items()):
+        for i in range(0, len(msgs), 25):
+            chunks.append({"source": RULES_SOURCE, "heading": title,
+                           "text": f"Các trường hợp hệ thống chặn / báo lỗi — {title}:\n- " + "\n- ".join(msgs[i:i + 25])})
+    return chunks
+
+
 # ---------------------------------------------------------------------------
 # Dựng chỉ mục / tìm kiếm
 # ---------------------------------------------------------------------------
@@ -260,6 +304,7 @@ def rebuild():
             rel = os.path.relpath(path, APP_DIR)
             chunks.extend(_chunks(text, rel, os.path.basename(path)))
     chunks.extend(system_description())
+    chunks.extend(business_rules())
     df = Counter()
     for c in chunks:
         toks = tokens(c["heading"] + " " + c["text"])
@@ -308,8 +353,8 @@ def search(query, limit=6):
             # cụm từ khớp nguyên văn (không dấu) được cộng điểm
             if norm(query) in norm(c["heading"] + " " + c["text"]):
                 s *= 1.5
-            if c["source"] == SYS_SOURCE:
-                s *= 1.3  # nhãn giao diện thật ưu tiên
+            if c["source"] in (SYS_SOURCE, RULES_SOURCE):
+                s *= 1.3  # nhãn giao diện thật / luật đang chạy ưu tiên
             elif c["source"] == TEST_DOC:
                 s *= 0.4  # ghi chép kiểm thử nội bộ: chỉ tham khảo
             scored.append((s, i))

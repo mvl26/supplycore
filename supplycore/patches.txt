@@ -85,3 +85,4 @@ supplycore.patches.v0_7.ux39_private_attachments
 supplycore.patches.v0_7.ux41_attach_extra
 supplycore.patches.v0_7.ux62_onboarding_status
 supplycore.patches.v0_7.ux64_supplier_onboarding_link
+supplycore.patches.v0_7.ux66_change_request_names
