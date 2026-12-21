@@ -1401,3 +1401,12 @@ class TestUxV93(FrappeTestCase):
         import inspect
         from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
         self.assertIn("UX-V93-08", inspect.getsource(SCPurchaseReceipt.before_submit))
+
+
+class TestUxV94(FrappeTestCase):
+    def test_v94_qi_reject_defers_return_to_council(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import SCQualityInspection
+        src = inspect.getsource(SCQualityInspection._create_return_pr)
+        self.assertIn("_pending_mode", src)
+        self.assertNotIn("PR Return draft", src)

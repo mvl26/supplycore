@@ -199,9 +199,16 @@ class SCQualityInspection(Document):
 
     def _create_return_pr(self):
         from frappe.utils import today
+        from supplycore.utils.batch_status import _pending_mode
+        # UX-V94-01: hàng nhập kho Chờ kiểm nhập → hội đồng còn sửa được kết quả trên biên bản; phiếu trả NCC
+        # nháp do biên bản tạo khi Chủ tịch ký (lô không đạt). Không tạo sớm ở bước KCS.
+        if _pending_mode() and frappe.db.get_value("SC Purchase Receipt", self.purchase_receipt, "qc_required"):
+            frappe.msgprint(_("Đã ghi Không đạt. Lô ở lại kho Chờ kiểm nhập; phiếu trả NCC được lập khi hội đồng ký biên bản kiểm nhập."),
+                            indicator="orange", alert=True)
+            return
         existing = frappe.db.exists("SC Purchase Receipt", {
             "is_return": 1,
-            "remarks": ["like", f"%QI {self.name}%"],
+            "remarks": ["like", f"%{self.name}%"],
             "docstatus": ["!=", 2],
         })
         if existing:
@@ -215,9 +222,10 @@ class SCQualityInspection(Document):
             ret_pr.is_return = 1
             ret_pr.to_warehouse = orig.to_warehouse
             ret_pr.qc_required = 0
-            ret_pr.remarks = (f"Auto từ QI {self.name} Rejected. "
-                              f"Lý do: {self.failure_reason or 'QC Reject'}. "
-                              f"Original PR: {orig.name}")
+            ret_pr.return_against = orig.name  # UX-V94-01
+            ret_pr.remarks = (f"Tự lập từ phiếu KCS {self.name} (Không đạt). "
+                              f"Lý do: {self.failure_reason or 'KCS kết luận không đạt'}. "
+                              f"Phiếu nhập gốc: {orig.name}")
             for it in orig.items:
                 if self.pr_item_ref and it.name != self.pr_item_ref:
                     continue
@@ -235,8 +243,7 @@ class SCQualityInspection(Document):
                 ret_pr.flags.ignore_permissions = True
                 ret_pr.insert()
                 frappe.msgprint(
-                    frappe._("Đã tạo PR Return draft {0} — ACC review + submit để trả NCC").format(
-                        f'<a href="/app/sc-purchase-receipt/{ret_pr.name}">{ret_pr.name}</a>'),
+                    frappe._("Đã lập phiếu trả NCC nháp {0} — kiểm tra rồi ghi xuất trả NCC.").format(ret_pr.name),
                     indicator="orange", alert=True)
         except Exception as e:
             frappe.log_error(message=str(e)[:1000], title="QI auto-Return PR")

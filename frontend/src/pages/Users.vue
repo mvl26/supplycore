@@ -250,7 +250,7 @@ const tickedRoleInfo = computed(() =>
     </div>
 
     <!-- User table -->
-    <div class="sc-card overflow-hidden">
+    <div class="sc-card overflow-x-auto">
       <table class="w-full text-sm">
         <thead class="bg-sc-bg">
           <tr>

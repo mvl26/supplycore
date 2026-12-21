@@ -1844,6 +1844,7 @@ export const FORM_SCHEMAS = {
             { value: 'Return to Supplier', label: 'Trả NCC' },
             { value: 'Request Replacement', label: 'Yêu cầu đổi hàng' },
           ] },
+        { name: 'failure_reason', label: 'Lý do không đạt', type: 'Small Text', dependsOn: "eval:['Rejected','Conditional','On Hold'].includes(doc.overall_status)" },  // UX-V94-06
         { name: 'remarks', label: 'Ghi chú KCS', type: 'Small Text' },
       ]},
       { title: 'Tài liệu đính kèm', fields: [

@@ -54,7 +54,8 @@ function update(v) {
         @change="e => update(e.target.value)" class="sc-input"
         :class="{ 'pl-9': hasPrefix }">
         <option value="">{{ placeholder || '— Chọn —' }}</option>
-        <option v-for="o in options" :key="o.value ?? o" :value="o.value ?? o">{{ o.label ?? statusLabel(o) }}</option>
+        <!-- UX-V94-04: :selected để giá trị mặc định hiện đúng cả khi ô chọn dựng trước danh sách -->
+        <option v-for="o in options" :key="o.value ?? o" :value="o.value ?? o" :selected="(o.value ?? o) === modelValue">{{ o.label ?? statusLabel(o) }}</option>
       </select>
       <label v-else-if="type === 'check'" class="flex items-center gap-2 cursor-pointer py-1.5">
         <input type="checkbox" :checked="!!modelValue" :disabled="readonly"
