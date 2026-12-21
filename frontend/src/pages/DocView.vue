@@ -1044,7 +1044,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       <div v-if="!isNew && !can('write') && doc?.docstatus === 0" class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">
         Vai trò của anh/chị chỉ xem {{ docLabel }} này. {{ doctype === 'Framework Contract' ? 'Trưởng phòng VT / Quản lý hợp đồng hoàn thiện số hợp đồng, bản scan, bảo đảm rồi trình duyệt.' : 'Người có quyền sửa sẽ hoàn thiện và trình duyệt.' }}
       </div>
-      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="(isNew && !can('create')) || (!isNew && !can('write')) || (doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @submit="save" @create-new="onCreateNewLink" />
+      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="(isNew && !can('create')) || (!isNew && !can('write')) || (doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected') || qiLocked" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
         :warehouse="doc.from_warehouse" :selectable="editing && doc.docstatus === 0 && can('write')"

@@ -345,6 +345,13 @@ def _cancel_block(doctype, doc):
         if _sr and _sr.docstatus == 0 and _sr.status != "Rejected":
             return _("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này — Trưởng phòng VT từ chối hoặc xóa phiếu đó trước.").format(
                 doc.stock_reconciliation)
+    # UX-V85-01: biên bản kiểm nhập còn hóa đơn mua ghi sổ — báo ngay trong hộp thoại
+    if doctype == "SC Receiving Inspection Record":
+        prs = list({r.purchase_receipt for r in doc.items if r.get("purchase_receipt")})
+        pis = frappe.get_all("SC Purchase Invoice", filters={"purchase_receipt": ["in", prs], "docstatus": 1,
+                             "is_debit_note": 0, "is_credit_note": 0}, pluck="name") if prs else []
+        if pis:
+            return _("Hóa đơn mua {0} lập theo biên bản này đang ghi sổ — hủy hóa đơn trước (Trưởng phòng VT).").format(", ".join(pis))
     # UX-V70-09: phiếu nhập còn phiếu trả NCC hiệu lực
     if doctype == "SC Purchase Receipt" and not doc.get("is_return"):
         _ret = frappe.db.get_value("SC Purchase Receipt", {"return_against": doc.name, "docstatus": 1}, "name")

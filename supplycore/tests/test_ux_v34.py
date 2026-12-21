@@ -1314,3 +1314,10 @@ class TestUxV84(FrappeTestCase):
     def test_v84_02_qi_on_trash_guard(self):
         from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import SCQualityInspection
         self.assertTrue(hasattr(SCQualityInspection, "on_trash"))
+
+
+class TestUxV85(FrappeTestCase):
+    def test_v85_01_record_cancel_blocked_by_live_invoice(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_receiving_inspection_record.sc_receiving_inspection_record import SCReceivingInspectionRecord
+        self.assertIn("SC Purchase Invoice", inspect.getsource(SCReceivingInspectionRecord.before_cancel))

@@ -75,7 +75,7 @@ const saving = ref(false)
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v))
 function rangeText(p) {
   const t = (num(p.temp_min) !== null || num(p.temp_max) !== null) ? `${p.temp_min ?? ''}–${p.temp_max ?? ''} °C` : ''
-  const h = (num(p.rh_min) !== null || num(p.rh_max) !== null) ? `RH ${p.rh_min ?? ''}–${p.rh_max ?? ''} %` : ''
+  const h = (num(p.rh_max) || num(p.rh_min)) ? `RH ${p.rh_min ?? ''}–${p.rh_max ?? ''} %` : ''  // UX-V85: 0–0 = không theo dõi độ ẩm
   return [t, h].filter(Boolean).join(', ') || '—'
 }
 function lastText(p) {

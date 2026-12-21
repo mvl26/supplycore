@@ -19,6 +19,15 @@ class SCReceivingInspectionRecord(Document):
         on_submit(self)
 
     def before_cancel(self):
+        # UX-V85-01: hóa đơn mua (tính theo kết quả biên bản) còn hiệu lực → hủy hóa đơn trước
+        prs = list({r.purchase_receipt for r in self.items if r.get("purchase_receipt")})
+        if prs:
+            pis = frappe.get_all("SC Purchase Invoice", filters={"purchase_receipt": ["in", prs], "docstatus": 1,
+                                 "is_debit_note": 0, "is_credit_note": 0}, pluck="name")
+            if pis:
+                frappe.throw(_("Hóa đơn mua {0} lập theo kết quả biên bản này đang ghi sổ — nhờ Trưởng phòng VT hủy hóa đơn trước, "
+                               "rồi mới hủy biên bản (thứ tự: phiếu trả NCC → hóa đơn → biên bản → phiếu nhập).").format(", ".join(pis)),
+                             title=_("Không hủy được"))
         # UX-V47-02: hàng đã chuyển vào kho sử dụng rồi đi tiếp (chuyển, cấp phát…) → không hủy biên bản (sẽ làm tồn âm)
         import json
         from supplycore.utils.stock_guard import assert_reversible

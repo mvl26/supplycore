@@ -225,7 +225,7 @@ export const DETAIL_CONFIGS = {
         if (!d.due_date) return null
         const days = daysBetween(today(), d.due_date)
         if (d.outstanding_amount > 0 && days < 0) return `Quá hạn ${Math.abs(days)} ngày`
-        return d.outstanding_amount > 0 ? `Đến hạn còn ${days} ngày` : `Đến hạn ${fmtDate(d.due_date)}`
+        return d.outstanding_amount > 0 ? `Đến hạn ${fmtDate(d.due_date)} (còn ${days} ngày)` : `Đến hạn ${fmtDate(d.due_date)}`
       } },
       { icon: 'hash', text: (d) => d.supplier_invoice_no ? `Số HĐ NCC ${d.supplier_invoice_no}` : null },
     ],

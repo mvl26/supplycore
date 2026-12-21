@@ -362,7 +362,7 @@ def make_invoice_from_pr(pr_name: str) -> str:
     existing = frappe.db.get_value("SC Purchase Invoice",
                                      {"purchase_receipt": pr_name, "docstatus": ["!=", 2]}, "name")
     if existing:
-        frappe.throw(_("PI đã tồn tại cho PR này: {0}").format(existing),
+        frappe.throw(_("Phiếu nhập {0} đã có hóa đơn mua <a href=\"/supplycore/doc/SC Purchase Invoice/{1}\">{1}</a> — mở hóa đơn đó, không tạo thêm.").format(pr_name, existing),
                       title="SC-E007 PI_DUPLICATE")
 
     pi = frappe.new_doc("SC Purchase Invoice")
