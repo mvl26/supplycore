@@ -1325,8 +1325,9 @@ export const FORM_SCHEMAS = {
         { name: 'requested_qty', label: 'Dự trù', type: 'Float', width: '9%' },
         { name: 'variance_pct', label: 'Chênh %', type: 'Float', readonly: true, width: '7%' },
         { name: 'justification', label: 'Giải trình', type: 'Data', width: '13%' },
-        { name: 'approved_qty', label: 'Duyệt', type: 'Float', width: '7%' },
-        { name: 'adjust_reason', label: 'Lý do điều chỉnh', type: 'Data', width: '10%' },
+        // UX-V78-04: Duyệt / Lý do điều chỉnh là của phòng VT — khóa khi phiếu còn Nháp (khoa đang lập)
+        { name: 'approved_qty', label: 'Duyệt', type: 'Float', width: '7%', readonlyWhen: (r, d) => !d?.status || d.status === 'Nháp' },
+        { name: 'adjust_reason', label: 'Lý do điều chỉnh', type: 'Data', width: '10%', readonlyWhen: (r, d) => !d?.status || d.status === 'Nháp' },
         { name: 'est_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '7%' },
       ],
     },
@@ -2031,14 +2032,17 @@ export const FORM_SCHEMAS = {
     items: {
       field: 'items', label: 'Chi tiết',
       columns: [
-        { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '32%',
+        { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '26%',
           scope: { warehouseField: 'from_warehouse', warehouseFromParent: true } },
-        { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '15%',
+        { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', required: true, width: '10%',
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
-        { name: 'requested_qty', label: 'SL YC', type: 'Float', required: true, width: '18%' },
+        { name: 'requested_qty', label: 'SL YC', type: 'Float', required: true, width: '12%' },
         // UX-V20-02: SL duyệt do hệ thống đặt theo SL yêu cầu, không quá SL yêu cầu — người lập không tự nhập
-        { name: 'approved_qty', label: 'SL duyệt', type: 'Float', width: '18%', readonly: true },
+        { name: 'approved_qty', label: 'SL duyệt', type: 'Float', width: '11%', readonly: true },
+        // UX-V78-15: tồn kho cấp ngay trên bảng đang lập (tính khi mở / sau khi Lưu)
+        { name: 'available_at_source', label: 'Kho cấp còn (dùng được)', type: 'Float', width: '12%', readonly: true },
+        { name: 'blocked_at_source', label: 'Biệt trữ / chưa đạt KCS', type: 'Float', width: '12%', readonly: true },
         { name: 'remarks', label: 'Ghi chú', type: 'Data', width: '17%' },
       ],
     },

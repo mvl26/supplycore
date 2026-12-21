@@ -33,3 +33,17 @@
 ## Dự trù Quý — chọn kỳ
 
 - Loại **Quý** chỉ chọn Kỳ Quý 1 – Quý 4 (ô Kỳ không hiện "Cả năm"); loại **Năm** tự nhận Kỳ "Cả năm". Mỗi khoa một phiếu Quý cho mỗi quý của một năm; cần thêm thì lập loại **Bổ sung**.
+
+## Phiếu Xác nhận nhận chuyển kho — KHÔNG hủy được
+
+- Chuyển kho hai bước: kho đích vào **Luân chuyển nội bộ → Hàng chuyển đến chờ nhận**, bấm **Nhận hàng** → phần mềm lập phiếu **Xác nhận nhận chuyển kho** (mã SC-NCK-…) nháp → nhập số thực nhận → bấm **Ghi sổ**.
+- Phiếu Xác nhận nhận chuyển kho, Đợt kiểm kê, Phiếu đổi trạng thái lô, Đề nghị vật tư là chứng từ **không hủy theo thiết kế**: ghi sổ xong là chốt, không ai có nút Hủy (kể cả Trưởng phòng VT). Trợ lý KHÔNG được hướng dẫn hủy các phiếu này.
+- Nhận sai số lượng sau khi đã ghi sổ: lập **Yêu cầu chuyển kho ngược** (kho đích → kho nguồn) cho phần chênh, hoặc báo Trưởng phòng VT xử lý bằng Phiếu đối soát kho.
+- Phiếu chuyển (phiếu kho) còn NHÁP thì bấm **Xóa nháp**; phiếu chuyển đã ghi sổ nhưng kho đích CHƯA ghi sổ phiếu nhận thì Trưởng phòng VT hủy được phiếu chuyển.
+
+## Xếp hàng lên kệ — đường vào và tên cột
+
+- Menu **Nhận hàng & chứng từ → Xếp hàng lên kệ** (trang tên "Phiếu xếp hàng lên kệ", đường dẫn /putaway). Trên điện thoại: quét mã vị trí ở /m/receiving.
+- Ô **Lọc theo kho** chỉ liệt kê kho thường có khai vị trí kệ; ô **Tìm trong danh sách**; ô **Xem dòng đã xếp (đổi vị trí)**; **Sắp xếp**.
+- Các cột: CHỨNG TỪ, NGÀY, MÃ VT, TÊN VẬT TƯ, KHO, LÔ, HẠN DÙNG, KIỂM NHẬP, SL, CHỌN VỊ TRÍ.
+- Chọn vị trí ở cột CHỌN VỊ TRÍ cho từng dòng rồi bấm **Lưu N dòng** (N = số dòng đã chọn vị trí); phần mềm báo "Đã xếp N dòng lên kệ". Chỉ chọn được vị trí của đúng kho của dòng.

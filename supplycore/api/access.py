@@ -59,7 +59,7 @@ FEATURE_ROLES: dict[str, list[str]] = {
                        "SupplyCore Executive"],  # UX-V69-15: Giám đốc đọc được cảnh báo (alert_scope cho phép)
     "stock_balance": ["System Manager", "SupplyCore Manager", "SupplyCore Storekeeper",
                        "Warehouse Officer", "Pharmacy Officer", "SupplyCore Auditor",
-                       "SupplyCore Ward Staff", "SupplyCore Accountant"],
+                       "SupplyCore Ward Staff", "SupplyCore Accountant", "SupplyCore Executive"],  # UX-V78-06
     "warehouses":    ["System Manager", "SupplyCore Manager", "SupplyCore Storekeeper",
                        "Warehouse Officer", "SupplyCore Auditor"],
     "putaway":       ["System Manager", "SupplyCore Manager", "SupplyCore Storekeeper",

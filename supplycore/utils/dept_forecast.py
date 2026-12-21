@@ -199,9 +199,11 @@ def head_approve(doc):
     if not any(flt(r.requested_qty) for r in doc.items):
         frappe.throw(_("Chưa nhập số lượng dự trù"))
     # UX-V73-02: điền sẵn SL duyệt = SL dự trù để phòng VT chỉ sửa dòng cần giảm
+    # UX-V78-04: cột Duyệt là của phòng VT — khoa có gõ gì cũng đặt lại bằng Dự trù khi Trưởng khoa duyệt
     for r in doc.items:
-        if not flt(r.approved_qty):
-            r.approved_qty = r.requested_qty
+        r.approved_qty = r.requested_qty
+        if hasattr(r, "adjust_reason"):
+            r.adjust_reason = None
     doc.head_approved_by, doc.head_approved_on, doc.status = frappe.session.user, now(), SENT
     doc.flags.sc_status_change = True
     doc.save(ignore_permissions=True)

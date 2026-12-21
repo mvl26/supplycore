@@ -94,7 +94,8 @@ export const ACTIONS = {
     { method: 'autofill', label: 'Lấy số theo sử dụng kỳ trước (thay khoa)', icon: 'file-text', variant: 'secondary', roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'System Manager'], when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
     { method: 'mark_adjusted', label: 'Phòng VT điều chỉnh xong', icon: 'check', variant: 'primary', roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'System Manager'], when: (d) => d.docstatus === 0 && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
     { method: 'approve_supplement', label: 'Duyệt dự trù bổ sung', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.period_type === 'Bổ sung' && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
-    { route: () => '/doc/SC Item Request/new', label: 'Đề nghị vật tư ngoài danh mục', icon: 'tag', variant: 'secondary', when: (d) => d.docstatus === 0 },
+    { route: () => '/doc/SC Item Request/new', label: 'Đề nghị vật tư ngoài danh mục', icon: 'tag', variant: 'secondary', when: (d) => d.docstatus === 0,
+      roles: ['SupplyCore Ward Staff', 'SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Storekeeper', 'Pharmacy Officer', 'BHYT Officer', 'SupplyCore Item Master', 'SupplyCore Council Member', 'Purchase Officer', 'System Manager'] },  // UX-V78-10: vai chỉ xem không thấy nút
   ],
   'SC Forecast Consolidation': [
     { method: 'open_round', label: 'Mở đợt — tạo phiếu nháp cho các khoa', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 0 && !(d.forecasts || []).length },

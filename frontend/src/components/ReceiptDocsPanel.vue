@@ -8,7 +8,7 @@ import Icon from './Icon.vue'
 import { fmtDate } from '../utils'
 import { useAccessStore } from '../stores/access'
 
-const props = defineProps({ name: { type: String, required: true }, mobile: Boolean })
+const props = defineProps({ name: { type: String, required: true }, mobile: Boolean, readonly: Boolean })  // UX-V78-10: readonly — vai chỉ xem
 const emit = defineEmits(['changed'])
 const toast = useToastStore()
 const rows = ref([])
@@ -114,7 +114,7 @@ function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) <
     </div>
     <div v-for="r in rows" :key="r.name" class="border-t border-sc-border py-2 flex flex-wrap items-center gap-2 text-sm">
       <label class="flex items-center gap-2 min-w-[14rem] flex-1">
-        <input type="checkbox" :checked="!!r.received" :disabled="busy === r.name"
+        <input type="checkbox" :checked="!!r.received" :disabled="readonly || busy === r.name"
           @change="save(r, { received: $event.target.checked ? 1 : 0 })" />
         <span>
           <span class="font-medium">{{ r.doc_type }}</span>
@@ -124,9 +124,9 @@ function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) <
             Hạn bổ sung {{ fmtDate(r.due_date) }}</span>
         </span>
       </label>
-      <input v-model="r.doc_no" class="sc-input w-32" placeholder="Số chứng từ" @input="onDocNoInput(r)" @change="onDocNoChange(r)" />
+      <input v-model="r.doc_no" class="sc-input w-32" placeholder="Số chứng từ" :readonly="readonly" :disabled="readonly" @input="onDocNoInput(r)" @change="onDocNoChange(r)" />
       <a v-if="r.attachment" :href="r.attachment" target="_blank" class="text-sc-royal text-xs underline">Xem tệp</a>
-      <label class="sc-btn-secondary text-xs cursor-pointer">
+      <label v-if="!readonly" class="sc-btn-secondary text-xs cursor-pointer">
         <Icon name="download" :size="12" /> {{ mobile ? 'Chụp / tải' : 'Tải tệp' }}
         <input type="file" class="hidden" accept="image/*,application/pdf" :capture="mobile ? 'environment' : undefined"
           @change="onFile(r, $event)" />

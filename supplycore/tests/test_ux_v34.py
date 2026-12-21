@@ -1204,3 +1204,31 @@ class TestUxV77(FrappeTestCase):
         p = os.path.join(os.path.dirname(frappe.get_app_path("supplycore")), "docs", "kb", "huong-dan-chung-tu-nhan-hang-va-dieu-chinh-du-tru.md")
         self.assertTrue(os.path.exists(p))
         self.assertIn("Xóa phiếu chuyển kho nháp", open(p, encoding="utf-8").read())
+
+
+class TestUxV78(FrappeTestCase):
+    def test_v78_02_no_email_account_warning(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order import SCPurchaseOrder
+        self.assertIn('"Email Account", {"enable_outgoing": 1}', inspect.getsource(SCPurchaseOrder.on_submit))
+
+    def test_v78_04_head_approve_resets_approved(self):
+        import inspect
+        from supplycore.utils import dept_forecast
+        src = inspect.getsource(dept_forecast.head_approve)
+        self.assertIn("r.approved_qty = r.requested_qty", src)
+        self.assertNotIn("if not flt(r.approved_qty)", src)
+
+    def test_v78_06_executive_reads_sle(self):
+        roles = [p.role for p in frappe.get_meta("SC Stock Ledger Entry").permissions]
+        self.assertIn("SupplyCore Executive", roles)
+
+    def test_v78_11_auto_invoice_no_blocked(self):
+        import inspect
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import SCPurchaseInvoice
+        self.assertIn('startswith("AUTO-")', inspect.getsource(SCPurchaseInvoice.before_submit))
+
+    def test_v78_06_executive_stock_balance_feature(self):
+        from supplycore.api import access
+        self.assertIn("SupplyCore Executive", access.FEATURES["stock_balance"] if hasattr(access, "FEATURES") else
+                      next(v for k, v in vars(access).items() if isinstance(v, dict) and "stock_balance" in v)["stock_balance"])

@@ -169,6 +169,8 @@ def get_doc(doctype, name):
         _u = frappe.session.user
         out["sc_can_head_approve"] = 1 if (_u == "Administrator" or _u == frappe.db.get_value("SC Department", out["department"], "head_user")
                                            or {"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) else 0
+        # UX-V78-03: khoa chưa gán Trưởng khoa → giao diện báo rõ thay vì ẩn nút không lời giải thích
+        out["sc_head_missing"] = 0 if frappe.db.get_value("SC Department", out["department"], "head_user") else 1
     # UX-V67-02: yêu cầu cấp phát vượt hạn mức tháng của khoa — giao diện hiện nút xác nhận cho Trưởng phòng
     if doctype == "SC Dispensing Request" and out.get("docstatus") == 0:
         _dr = frappe.get_doc(doctype, name)

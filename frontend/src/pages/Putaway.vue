@@ -33,8 +33,10 @@ const assignments = ref({})
 
 async function loadWarehouses() {
   warehouses.value = await getList('SC Warehouse', {
-    fields: ['name'], filters: { is_group: 0, disabled: 0 }, limit: 100,
+    fields: ['name', 'sc_warehouse_role'], filters: { is_group: 0, disabled: 0 }, limit: 100,
   })
+  // UX-V78-12: chỉ kho thường (có khai vị trí kệ) — bỏ kho tạm Đang chuyển, Chờ kiểm nhập, Biệt trữ, Chờ hủy
+  warehouses.value = warehouses.value.filter(w => !w.sc_warehouse_role || w.sc_warehouse_role === 'Bình thường')
 }
 
 async function loadBins() {

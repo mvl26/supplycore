@@ -755,7 +755,7 @@ const fieldGroups = computed(() => {
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
-    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason', 'sc_fully_returned', 'sc_can_head_approve',  // UX-V59-04, V73-04, V74-05
+    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason', 'sc_fully_returned', 'sc_can_head_approve', 'sc_head_missing',  // UX-V59-04, V73-04, V74-05
     // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
     'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
   if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }
@@ -970,7 +970,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
     <!-- M10 Recall Notice: panel theo dõi thu hồi với inline edit per row -->
     <ReceiptDocsPanel id="chung-tu" v-if="doctype === 'SC Purchase Receipt' && !isNew && doc?.name && !doc.is_return && doc.docstatus < 2"
-      :name="doc.name" @changed="load({ quiet: true })" />
+      :name="doc.name" :readonly="!can('write')" @changed="load({ quiet: true })" />
     <RecallRecoveryPanel v-if="doctype === 'SC Recall Notice' && !isNew && doc?.name"
       :doctype="doctype" :doc="doc" @after="load" />
 
@@ -1025,6 +1025,9 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
       </div>
       <!-- UX-V70-03: yêu cầu cấp phát — kho cấp thiếu hàng dùng được (cả sau khi duyệt, trước khi lập phiếu xuất) -->
+      <!-- UX-V78-03: khoa chưa gán Trưởng khoa — nói rõ vì sao không có nút Trưởng khoa duyệt -->
+      <div v-if="doctype === 'SC Department Forecast' && doc?.docstatus === 0 && doc.status === 'Nháp' && doc.sc_head_missing === 1" role="note"
+        class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">Khoa {{ doc.department }} chưa được gán Trưởng khoa trong danh mục Khoa phòng nên chưa ai ở khoa bấm được "Trưởng khoa duyệt và gửi phòng VT". Báo CNTT gán Trưởng khoa, hoặc nhờ Trưởng phòng VT duyệt thay.</div>
       <!-- UX-V73-05: phiếu kho nháp có dòng Bỏ qua FEFO — báo trước người không phải Trưởng phòng là chỉ lưu được, chưa ghi sổ được -->
       <div v-if="doctype === 'SC Stock Entry' && doc?.docstatus === 0 && can('write') && (doc.items || []).some(r => r.fefo_override && r.batch) && !(auth.user?.name === 'Administrator' || (auth.user?.roles || []).some(x => ['SupplyCore Manager', 'System Manager'].includes(x.role || x)))" role="note"
         class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">Phiếu có dòng "Bỏ qua FEFO" — anh/chị lưu được, nhưng chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được. Lưu xong nhờ Trưởng phòng mở phiếu và bấm Ghi sổ kho.</div>

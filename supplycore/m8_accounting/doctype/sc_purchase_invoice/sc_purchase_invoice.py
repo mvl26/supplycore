@@ -32,6 +32,10 @@ class SCPurchaseInvoice(Document):
             self.status = "Draft"
 
     def before_submit(self):
+        # UX-V78-11: số hóa đơn NCC còn là số tạm tự sinh → bắt nhập số thật trước khi ghi sổ
+        if (self.supplier_invoice_no or "").startswith("AUTO-"):
+            frappe.throw(_("Nhập Số HĐ NCC thật (số in trên hóa đơn) thay cho số tạm {0} trước khi trình duyệt / ghi sổ.").format(
+                self.supplier_invoice_no), title=_("Thiếu số hóa đơn NCC"))
         # F03-BR01: duyệt theo SC Approval Rule (supplycore.utils.approval.before_submit);
         # approval_required_by chỉ còn để hiển thị.
         # UC-24 step 6: mismatch/force approved → require explanation
@@ -360,7 +364,11 @@ def make_invoice_from_pr(pr_name: str) -> str:
     pi.supplier_name = frappe.db.get_value("SC Supplier", pr.supplier, "supplier_name")
     pi.purchase_order = pr.purchase_order
     pi.purchase_receipt = pr_name
-    pi.supplier_invoice_no = f"AUTO-{pr_name}"  # placeholder, user sửa lại
+    # UX-V78-11: lấy số hóa đơn thủ kho đã ghi ở khung Chứng từ nhận hàng (dòng "Hóa đơn…"); không có thì để số tạm
+    # "AUTO-…" và chặn trình duyệt / ghi sổ khi còn số tạm
+    _inv_no = next((r.doc_no for r in (pr.get("receipt_docs") or [])
+                    if r.doc_no and "hóa đơn" in (r.doc_type or "").lower()), None)
+    pi.supplier_invoice_no = _inv_no or f"AUTO-{pr_name}"
     pi.invoice_date = today()
     pi.due_date = add_days(today(), 30)
     pi.vat_rate = 10  # default VAT VN

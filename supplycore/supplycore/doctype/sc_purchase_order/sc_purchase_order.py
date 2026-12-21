@@ -47,6 +47,12 @@ class SCPurchaseOrder(Document):
         self._update_framework_contract()
         # F19: gửi PF-05 + link xác nhận; lỗi gửi → giữ Đã duyệt chưa gửi (E4)
         from supplycore.utils.po_dispatch import send_po, _alert
+        # UX-V78-02: máy chưa cấu hình email gửi đi → không thử gửi rồi báo "Nghiêm trọng"; giữ Đã duyệt — chưa gửi NCC
+        # và nhắc rõ cách xử lý (cấu hình email rồi bấm Gửi đơn cho NCC, hoặc gửi đơn in cho NCC)
+        if not frappe.db.exists("Email Account", {"enable_outgoing": 1}):
+            _alert("po_send_failed", self, _("Đơn {0} chưa gửi NCC: chưa cấu hình email gửi đi — in đơn gửi NCC hoặc cấu hình email rồi bấm Gửi").format(self.name),
+                   "Warning")
+            return
         try:
             send_po(self)
         except Exception:
