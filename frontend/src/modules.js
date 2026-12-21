@@ -554,13 +554,13 @@ export const DT = {
     listColumns: [
       { key: 'name', label: 'Mã PE', mono: true },
       { key: 'payment_date', label: 'Ngày', type: 'date' },
-      { key: 'supplier', label: 'NCC' },
+      { key: 'supplier_name', label: 'NCC' },  // UX-V90: tên NCC, không hiện mã
       { key: 'amount', label: 'Số tiền', type: 'currency', align: 'right' },
       { key: 'payment_method', label: 'Phương thức' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
       { key: 'approval_status', label: 'Duyệt', type: 'badge', badgeMap: STATUS_BADGE },
     ],
-    listFields: ['name', 'payment_date', 'supplier', 'amount', 'payment_method', 'status', 'docstatus', 'approval_status'],
+    listFields: ['name', 'payment_date', 'supplier', 'supplier_name', 'amount', 'payment_method', 'status', 'docstatus', 'approval_status'],
   },
   'SC GL Entry': {
     module: 'm8', label: 'Bút toán GL', icon: 'book',
@@ -689,7 +689,7 @@ DT['SC Council'] = {
 
 // F03 — bộ máy duyệt (đăng ký để DocList/DocView mở được)
 DT['SC Approval Rule'] = {
-  module: 'm11', label: 'Quy tắc duyệt', icon: 'approve',
+  module: 'm0', label: 'Quy tắc duyệt', icon: 'approve',
   listColumns: [
     { key: 'name', label: 'Quy tắc' },
     { key: 'document_type', label: 'Chứng từ', translate: true },

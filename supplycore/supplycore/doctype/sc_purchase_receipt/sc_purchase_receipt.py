@@ -130,6 +130,24 @@ class SCPurchaseReceipt(Document):
         ret.insert()
         return {"return_pr": ret.name}
 
+    def _check_return_stock(self):
+        """UX-V90-01: phiếu trả NCC không được xuất vượt tồn của lô tại kho xuất (tránh tồn âm)."""
+        from supplycore.utils.batch_status import receiving_warehouse
+        need = {}
+        for r in self.items:
+            wh = receiving_warehouse(self, r)
+            k = (r.item, r.batch_no or "", wh)
+            need[k] = need.get(k, 0) + flt(r.qty) * (flt(r.get("conversion_factor")) or 1)
+        short = []
+        for (item, batch, wh), q in need.items():
+            bal = flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
+                WHERE item = %s AND warehouse = %s AND COALESCE(batch, '') = %s AND is_cancelled = 0""", (item, wh, batch))[0][0])
+            if q > bal + 1e-9:
+                short.append(_("{0} lô {1} tại {2}: trả {3}, tồn {4}").format(item, batch or "—", wh, _n(q), _n(bal)))
+        if short:
+            frappe.throw(_("Không đủ tồn để trả NCC: {0}. Kiểm lại kho xuất / lô trên dòng.").format("; ".join(short)),
+                         title=_("Vượt tồn"))
+
     def _check_over_receipt_ack(self):
         """UX-V26-04: chỉ Trưởng phòng VT / Trưởng khoa Dược (Quản lý) xác nhận nhận vượt."""
         if not self.over_receipt_acknowledged or not getattr(frappe.local, "request", None):
@@ -194,6 +212,8 @@ class SCPurchaseReceipt(Document):
             )
 
     def before_submit(self):
+        if self.is_return:
+            self._check_return_stock()  # UX-V90-01
         if self.has_over_receipt and not self.over_receipt_acknowledged:
             # UX-V26-04: nêu dòng vượt và đúng tên ô cần tích
             rows = "; ".join(_("dòng {0}: nhận {1}, đơn {2}").format(r.idx, flt(r.qty), flt(r.po_qty))

@@ -221,7 +221,7 @@ export const PERSONAS = {
       { to: '/dashboard', icon: 'layout-dashboard', label: 'Bảng điều khiển QC' },
       { to: '/alerts',    icon: 'bell',             label: 'Cảnh báo chất lượng', requireFeature: 'alerts' },
       { group: 'Kiểm tra chất lượng' },
-      { to: '/list/SC Quality Inspection', icon: 'flask-conical', label: 'QC Checklist',           requireDoctype: 'SC Quality Inspection' },
+      { to: '/list/SC Quality Inspection', icon: 'flask-conical', label: 'Phiếu KCS',           requireDoctype: 'SC Quality Inspection' },
       { to: '/list/SC Batch',              icon: 'layers',        label: 'Lô hàng & Quarantine',  requireDoctype: 'SC Batch' },
       { to: '/m5',                         icon: 'layers',        label: 'M5 · Lô vật tư',        requireModule: 'm5' },
       { group: 'Truy xuất & Thu hồi' },
@@ -298,7 +298,7 @@ export const PERSONA_QUICK_ACTIONS = {
     { to: '/financial-reports',        icon: 'wallet',      label: 'Báo cáo tài chính', variant: 'ghost' },
   ],
   quynh: [
-    { to: '/list/SC Quality Inspection', icon: 'flask-conical', label: 'QC Checklist',  variant: 'primary' },
+    { to: '/list/SC Quality Inspection', icon: 'flask-conical', label: 'Phiếu KCS',  variant: 'primary' },
     { to: '/batch-trace',                icon: 'file-search',   label: 'Truy xuất lô',   variant: 'ghost' },
     { to: '/list/SC Recall Notice',      icon: 'siren',         label: 'Thu hồi',        variant: 'danger' },
   ],

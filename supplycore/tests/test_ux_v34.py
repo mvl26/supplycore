@@ -1349,3 +1349,18 @@ class TestUxV89(FrappeTestCase):
         import inspect
         from supplycore.utils import transfer_receipt as m
         self.assertIn("resolved_by", inspect.getsource(m._close_alert_if_done))
+
+
+class TestUxV90(FrappeTestCase):
+    def test_v90_01_return_stock_guard(self):
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
+        self.assertTrue(hasattr(SCPurchaseReceipt, "_check_return_stock"))
+
+    def test_v90_02_fc_lock(self):
+        from supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order import SCPurchaseOrder
+        self.assertTrue(hasattr(SCPurchaseOrder, "_lock_and_check_fc"))
+
+    def test_v90_03_duplicate_invoice_rows(self):
+        import inspect
+        from supplycore.m8_accounting.doctype.sc_payment_entry.sc_payment_entry import SCPaymentEntry
+        self.assertIn("Trùng hóa đơn", inspect.getsource(SCPaymentEntry._validate_references))

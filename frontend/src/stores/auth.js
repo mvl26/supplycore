@@ -17,6 +17,12 @@ export const useAuthStore = defineStore('auth', {
     isExecutive: (s) => s.user?.roles?.includes('SupplyCore Executive'),
     isAccountant: (s) => s.user?.roles?.includes('SupplyCore Accountant') || s.user?.roles?.includes('SupplyCore Chief Accountant'),
     isStorekeeper: (s) => s.user?.roles?.includes('SupplyCore Storekeeper'),
+    // UX-V90-04: vai chỉ xem (Kiểm soát nội bộ) — không có vai nghiệp vụ nào khác
+    isReadOnlyUser: (s) => {
+      const BASE = ['All', 'Guest', 'Desk User', 'SupplyCore User', 'Employee']
+      const own = (s.user?.roles || []).map(r => r.role || r).filter(r => !BASE.includes(r))
+      return own.length > 0 && own.every(r => r === 'SupplyCore Auditor')
+    },
     primaryRole: (s) => {
       const order = ['SupplyCore Executive', 'SupplyCore Manager',
         'SupplyCore Chief Accountant', 'SupplyCore Accountant', 'SupplyCore Storekeeper',

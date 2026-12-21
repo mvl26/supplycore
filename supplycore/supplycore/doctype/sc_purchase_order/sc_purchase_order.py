@@ -34,6 +34,7 @@ class SCPurchaseOrder(Document):
 
     def before_submit(self):
         self._validate_rates_before_submit()
+        self._lock_and_check_fc()  # UX-V90-02
         # F03-BR01: điều kiện "đã duyệt" kiểm ở supplycore.utils.approval.before_submit (doc_events)
         from supplycore.utils.po_dispatch import recipients
         supplier_email = recipients(self.supplier)  # F19: email nhận đơn, hoặc email chung
@@ -209,6 +210,41 @@ class SCPurchaseOrder(Document):
                 frappe.format(self.grand_total, {"fieldtype": "Currency"}),
                 frappe.format(fc.remaining_value, {"fieldtype": "Currency"})),
                 title="SC-E002 FC_EXCEEDED")
+
+    def _lock_and_check_fc(self):
+        """UX-V90-02: hai đơn duyệt cùng lúc từng cùng lọt trần HĐ khung (mỗi đơn đọc "còn lại" trước khi đơn kia ghi).
+        Khóa dòng HĐ khung rồi tính lại đã dùng từ dữ liệu đã ghi (đọc có khóa), không tin số remaining lưu sẵn."""
+        fc = self.framework_contract
+        if not fc:
+            return
+        frappe.db.sql("SELECT name FROM `tabFramework Contract` WHERE name = %s FOR UPDATE", fc)
+        cond = """po.docstatus = 1 AND po.name != %(me)s AND (poi.sc_framework_contract = %(fc)s
+                  OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))"""
+        args = {"fc": fc, "me": self.name or ""}
+        used_val = flt(frappe.db.sql(f"""SELECT COALESCE(SUM(poi.amount - IFNULL(poi.sc_closed_qty, 0) * poi.rate), 0)
+            FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
+            WHERE {cond} LOCK IN SHARE MODE""", args)[0][0])
+        used_val += flt(frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`
+            WHERE framework_contract = %s AND docstatus = 1 AND status = 'Approved' LOCK IN SHARE MODE""", fc)[0][0])
+        used_qty = {r[0]: flt(r[1]) for r in frappe.db.sql(f"""SELECT poi.item, SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0))
+            FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
+            WHERE {cond} GROUP BY poi.item LOCK IN SHARE MODE""", args)}
+        total = flt(frappe.db.get_value("Framework Contract", fc, "total_value"))
+        if total and used_val + flt(self.grand_total) > total + 0.5:
+            frappe.throw(_("Tổng đơn ({0}) vượt giá trị HĐ khung {1} còn lại ({2}) — có đơn khác vừa được duyệt trên cùng hợp đồng.").format(
+                frappe.format(self.grand_total, {"fieldtype": "Currency"}), fc,
+                frappe.format(total - used_val, {"fieldtype": "Currency"})), title=_("Vượt giá trị hợp đồng khung"))
+        mine = {}
+        for r in self.items:
+            mine[r.item] = mine.get(r.item, 0) + flt(r.qty)
+        for row in frappe.get_all("FC Item", filters={"parent": fc}, fields=["item_code", "contract_qty", "option_pct"]):
+            if row.item_code not in mine:
+                continue
+            cap = flt(row.contract_qty) * (1 + flt(row.option_pct) / 100)
+            if used_qty.get(row.item_code, 0) + mine[row.item_code] > cap + 1e-9:
+                frappe.throw(_("Vật tư {0}: đặt {1}, HĐ khung {2} chỉ còn {3} (kể cả tùy chọn).").format(
+                    row.item_code, flt(mine[row.item_code]), fc, max(0, cap - used_qty.get(row.item_code, 0))),
+                    title=_("Vượt số lượng hợp đồng khung"))
 
     def _update_framework_contract(self):
         if not self.framework_contract:

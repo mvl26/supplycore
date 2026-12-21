@@ -973,7 +973,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
     <!-- M10 Recall Notice: panel theo dõi thu hồi với inline edit per row -->
     <ReceiptDocsPanel id="chung-tu" v-if="doctype === 'SC Purchase Receipt' && !isNew && doc?.name && !doc.is_return && doc.docstatus < 2"
-      :name="doc.name" :readonly="!can('write')" @changed="load({ quiet: true })" />
+      :name="doc.name" :readonly="!can('write') || auth.isReadOnlyUser" @changed="load({ quiet: true })" />
     <RecallRecoveryPanel v-if="doctype === 'SC Recall Notice' && !isNew && doc?.name"
       :doctype="doctype" :doc="doc" @after="load" />
 
@@ -1023,7 +1023,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       <!-- Fetch upstream — chỉ hiện ở form New để pull data từ doc cha -->
       <FetchUpstream v-if="isNew" :target-doctype="doctype" @merge="onUpstreamMerge" />
       <!-- F22: quét GS1 điền dòng phiếu nhận / cấp phát -->
-      <ScanBox v-if="['SC Purchase Receipt', 'SC Stock Entry', 'SC Patient Dispensing'].includes(doctype) && doc && !doc.is_return"
+      <ScanBox v-if="['SC Purchase Receipt', 'SC Stock Entry', 'SC Patient Dispensing'].includes(doctype) && doc && !doc.is_return && !auth.isReadOnlyUser"
         :doctype="doctype" :doc="doc" />
       <!-- UX-V05: phiếu dự trù nháp không có dòng vì khoa chưa phát sinh sử dụng trong kỳ tham chiếu — nói rõ, không phải lỗi -->
       <div v-if="doctype === 'SC Department Forecast' && !isNew && !(doc.items || []).length"

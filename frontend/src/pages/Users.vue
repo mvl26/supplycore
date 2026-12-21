@@ -11,6 +11,8 @@ import PageHeader from '../components/PageHeader.vue'
 import Modal from '../components/Modal.vue'
 import FieldInput from '../components/FieldInput.vue'
 import Icon from '../components/Icon.vue'
+import { ROLE_LABEL } from '../i18n'  // UX-V90: tên vai tiếng Việt
+import { fmtDateTime } from '../utils'
 
 const auth = useAuthStore()
 const access = useAccessStore()
@@ -230,7 +232,7 @@ const tickedRoleInfo = computed(() =>
 
   <div v-else>
     <PageHeader title="Người dùng & Phân quyền" icon="users"
-      code="User Management · RBAC"
+      code="Quản trị người dùng · Phân quyền theo vai"
       :subtitle="`${userList.length} user SupplyCore — ${roleGuide.length} role có hướng dẫn`">
       <template #actions>
         <button @click="loadAll" class="sc-btn-secondary text-sm" title="Tải lại">
@@ -254,7 +256,7 @@ const tickedRoleInfo = computed(() =>
           <tr>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Email / Username</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Họ tên</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">SupplyCore Roles</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Vai trò</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Phạm vi</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Trạng thái</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Đăng nhập gần nhất</th>
@@ -275,7 +277,7 @@ const tickedRoleInfo = computed(() =>
               <div class="flex flex-wrap gap-1">
                 <span v-for="r in u.sc_roles" :key="r"
                   class="text-[10px] px-1.5 py-0.5 rounded bg-sc-royal/10 text-sc-royal font-medium">
-                  {{ r.replace(/^SupplyCore /, '') }}
+                  {{ ROLE_LABEL[r] || r.replace(/^SupplyCore /, '') }}
                 </span>
                 <span v-if="!u.sc_roles.length" class="text-xs text-sc-text-muted">—</span>
               </div>
@@ -291,7 +293,7 @@ const tickedRoleInfo = computed(() =>
               </span>
             </td>
             <td class="px-4 py-2 text-xs text-sc-text-muted">
-              {{ u.last_login || '—' }}
+              {{ u.last_login ? fmtDateTime(u.last_login) : '—' }}
             </td>
             <td class="px-4 py-2 text-right whitespace-nowrap">
               <button v-if="isSysAdmin" @click="openEdit(u)" class="sc-btn-secondary text-xs" :disabled="u.name === me">Sửa quyền</button>

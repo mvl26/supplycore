@@ -38,6 +38,7 @@ class SCPaymentEntry(Document):
         self._check_bank_balance()
 
     def on_submit(self):
+        self._lock_and_check_outstanding()  # UX-V90-03
         self._post_gl_entries()
         self._update_invoices()
         self._apply_debit_note_credits()
@@ -131,6 +132,13 @@ class SCPaymentEntry(Document):
 
     def _validate_references(self):
         """Verify mỗi PI thuộc đúng supplier + outstanding ≥ allocated + không hold."""
+        # UX-V90-03: cùng một hóa đơn trên nhiều dòng từng lọt (mỗi dòng ≤ còn nợ nhưng tổng vượt → trả thừa)
+        seen = {}
+        for ref in self.references:
+            if ref.purchase_invoice in seen:
+                frappe.throw(_("Hóa đơn {0} có ở cả dòng {1} và dòng {2} — mỗi hóa đơn chỉ một dòng, gộp số tiền vào một dòng.").format(
+                    ref.purchase_invoice, seen[ref.purchase_invoice], ref.idx), title=_("Trùng hóa đơn"))
+            seen[ref.purchase_invoice] = ref.idx
         for ref in self.references:
             pi = frappe.db.get_value("SC Purchase Invoice", ref.purchase_invoice,
                                        ["supplier", "grand_total", "outstanding_amount",
@@ -152,6 +160,18 @@ class SCPaymentEntry(Document):
                 frappe.throw(_("Dòng {0} – hóa đơn {1}: phân bổ {2} vượt số còn nợ {3}").format(
                     ref.idx, ref.purchase_invoice, _vnd(ref.allocated_amount), _vnd(pi.outstanding_amount)))
             ref.outstanding_after = flt(pi.outstanding_amount) - flt(ref.allocated_amount)
+
+    def _lock_and_check_outstanding(self):
+        """UX-V90-03: khóa hóa đơn lúc ghi sổ và so với số còn nợ mới nhất (hai phiếu chi ghi sổ cùng lúc)."""
+        if self.get("is_return"):
+            return
+        for ref in self.references:
+            row = frappe.db.sql("""SELECT outstanding_amount FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE""",
+                                ref.purchase_invoice)
+            left = flt(row[0][0]) if row else 0
+            if flt(ref.allocated_amount) > left + 0.5:
+                frappe.throw(_("Hóa đơn {0}: chi {1} vượt số còn nợ hiện tại {2} — có phiếu chi khác vừa ghi sổ.").format(
+                    ref.purchase_invoice, _vnd(ref.allocated_amount), _vnd(max(left, 0))), title=_("Vượt số còn nợ"))
 
     def _check_bank_balance(self):
         """UC-25 ngoại lệ: msgprint warn nếu bank balance < amount (KHÔNG block)."""

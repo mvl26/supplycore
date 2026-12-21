@@ -4,6 +4,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getList, count, runDocMethod, call } from '../api'
 import { useToastStore } from '../stores/toast'
+import { useAuthStore } from '../stores/auth'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import Modal from '../components/Modal.vue'
@@ -83,6 +84,7 @@ watch(searchText, () => {
   searchTimer = setTimeout(() => { page.value = 1; load() }, 300)
 })
 
+const auth = useAuthStore()  // UX-V90-04
 const counts = computed(() => ({ all: total.value }))
 
 const sevCls = (s) => ({
@@ -223,7 +225,7 @@ function openRef(a) {
             </button>
           </div>
         </div>
-        <div v-if="!a.resolved" class="flex gap-2 flex-wrap">
+        <div v-if="!a.resolved && !auth.isReadOnlyUser" class="flex gap-2 flex-wrap">
           <button v-if="a.alert_type === 'registration_revoked' && !a.resolved" @click="makeRecall(a)" class="sc-btn-danger text-xs">
             <Icon name="alert-triangle" :size="14" /> Lập lệnh thu hồi</button>
           <button @click="openAction(a, 'resolve')" class="sc-btn-primary text-xs"><Icon name="check" :size="14" /> Xử lý</button>

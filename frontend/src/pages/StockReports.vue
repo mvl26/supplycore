@@ -20,6 +20,7 @@ const data = ref(null)
 const loading = ref(false)
 const warehouses = ref([]), items = ref([]), groups = ref([]), depts = ref([])
 const noScope = ref(false)
+const noPerm = ref(false)  // UX-V90-05: vai không có quyền xem sổ kho — ẩn nút Xem / Excel / In
 const runError = ref('')  // UX-V54-05: lỗi (vd không có quyền) hiện ngay trên trang
 // UX-V47-08: kho chính theo chữ cái, kho tạm (… - Đang chuyển / Chờ hủy / Biệt trữ…) ngay dưới kho chính của nó
 const whSorted = computed(() => {
@@ -62,7 +63,7 @@ async function run() {
     else if (tab.value === 'dept') data.value = await call(m + 'department_usage',
       { from_date: f.from_date, to_date: f.to_date, department: f.department || undefined, item_group: f.item_group || undefined })
     else data.value = await call(m + 'stock_by_expiry', { days: f.days, warehouse: f.warehouse || undefined })
-  } catch (e) { toast.error(e.message); runError.value = e.message } finally { loading.value = false }
+  } catch (e) { if (/không được xem sổ kho/.test(e.message || '')) noPerm.value = true; else toast.error(e.message); runError.value = e.message } finally { loading.value = false }
 }
 function switchTab(t) { tab.value = t; data.value = null; run() }
 const report = computed(() => ({ card: 'stock_card', movement: 'stock_movement', dept: 'department_usage', expiry: 'stock_by_expiry' })[tab.value])
@@ -94,8 +95,8 @@ const totals = computed(() => {
   <div>
     <PageHeader title="Báo cáo kho" icon="bar-chart" subtitle="Tính trực tiếp từ sổ kho, giá trị theo giá vốn bình quân. Kho tạm hiển thị riêng (có thể gộp vào kho chính).">
       <template #actions>
-        <button v-if="['card', 'movement'].includes(tab)" class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="printIt"><Icon name="printer" :size="14" /> In {{ tab === 'card' ? 'PF-07' : 'PF-17' }}</button>
-        <button class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="excel"><Icon name="download" :size="14" /> Excel</button>
+        <button v-if="['card', 'movement'].includes(tab) && !noPerm" class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="printIt"><Icon name="printer" :size="14" /> In {{ tab === 'card' ? 'PF-07' : 'PF-17' }}</button>
+        <button v-if="!noPerm" class="sc-btn-secondary text-sm" :disabled="tab === 'card' && !f.item" :title="tab === 'card' && !f.item ? 'Chọn vật tư trước' : ''" @click="excel"><Icon name="download" :size="14" /> Excel</button>
       </template>
     </PageHeader>
     <div v-if="runError" class="sc-card p-3 mb-3 text-sm bg-red-50 border-red-200" role="alert">{{ runError }}</div>
@@ -120,7 +121,7 @@ const totals = computed(() => {
       <label v-if="tab === 'expiry'">Còn hạn ≤ (ngày)<input v-model.number="f.days" type="number" class="sc-input" /></label>
       <label v-if="tab === 'movement'" class="flex items-center gap-2"><input v-model="f.by_batch" type="checkbox" /> Theo lô</label>
       <label v-if="['card', 'movement'].includes(tab)" class="flex items-center gap-2"><input v-model="f.merge_temp" type="checkbox" /> Gộp kho tạm</label>
-      <button class="sc-btn-primary" @click="run"><Icon name="search" :size="14" /> Xem</button>
+      <button v-if="!noPerm" class="sc-btn-primary" @click="run"><Icon name="search" :size="14" /> Xem</button>
     </div>
 
     <div v-if="loading" class="text-center py-8 text-sc-text-muted">Đang tải…</div>
