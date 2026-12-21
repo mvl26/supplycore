@@ -377,7 +377,7 @@ export const ACTIONS = {
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       // UX-V29-02: đã có biên bản ký (qc_status Pass / Fail / Partial Pass) thì không còn bước này
       when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && !d.inspection_record && !d.sc_fully_returned  // UX-V74-05
-        && !['Pass', 'Fail', 'Partial Pass'].includes(d.qc_status) },  // UX-V95-02: KCS Không đạt / Đạt vẫn phải qua biên bản
+      },  // UX-V96-01: xét theo đã có biên bản chưa (KCS Không đạt đặt qc_status Fail trước khi có biên bản)
     { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.is_return && d.sc_doc_complete !== 'Đủ' },  // UX-T05: trước đây chỉ khi trống
@@ -393,7 +393,7 @@ export const ACTIONS = {
     // UX-V35-01: phiếu trả NCC lập từ phiếu nhập gốc — tự điền vật tư, lô, nơi đang tồn, đơn giá gốc
     { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],
-      when: (d) => d.docstatus === 1 && !d.is_return && !d.sc_fully_returned,  // UX-V74-05
+      when: (d) => d.docstatus === 1 && !d.is_return && !d.sc_fully_returned && !(d.qc_required && !d.inspection_record && d.sc_pending_mode),  // UX-V74-05; UX-V96-03
       note: 'Mở phiếu trả NCC nháp đang có của phiếu nhập này; chưa có thì tạo phiếu nháp (biên bản có lô không đạt còn ở kho biệt trữ → chỉ lô đó, đã trả hết → các lô còn tồn). Sửa SL trả, nhập lý do rồi ghi sổ.',
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'return_pr' } },
     // Xếp hàng lên kệ — chỉ hiện khi QC đã xong (hoặc không cần QC)
@@ -403,9 +403,10 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 1 && d.is_return === 0
         && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)) },  // UX-V38-02
     { method: 'make_debit_note',     label: 'Lập giấy báo nợ NCC',          icon: 'file-text', variant: 'primary',
-      when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note },
+      when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note && d.sc_orig_billed },  // UX-V96-04
     { method: 'make_credit_note',    label: 'Ghi nhận NCC hoàn tiền',         icon: 'banknote', variant: 'success',
-      when: (d) => d.is_return === 1 && d.docstatus === 1 },
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],  // UX-V96-05
+      when: (d) => d.is_return === 1 && d.docstatus === 1 && d.sc_orig_billed },
     { method: 'send_return_notification', label: 'Gửi NCC',            icon: 'mail', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.notification_sent_at },
     { method: 'link_replacement',    label: 'Liên kết phiếu nhập đổi hàng',   icon: 'link', variant: 'secondary',

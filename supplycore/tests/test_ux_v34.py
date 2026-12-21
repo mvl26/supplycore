@@ -1419,3 +1419,23 @@ class TestUxV95(FrappeTestCase):
         src = inspect.getsource(m.sync_items)
         self.assertIn('"Rejected"', src)
         self.assertIn("FAIL", src)
+
+
+class TestUxV96(FrappeTestCase):
+    def test_v96_rejected_row_has_reason(self):
+        import inspect
+        from supplycore.utils import inspection_record as m
+        self.assertIn('"reject_reason": reason', inspect.getsource(m.sync_items))
+
+    def test_v96_rejected_qi_record_creatable(self):
+        # dựng biên bản nháp trong bộ nhớ từ phiếu nhập có KCS Không đạt (nếu có) → validate không báo thiếu lý do
+        from supplycore.utils.inspection_record import sync_items, FAIL
+        pr = frappe.db.get_value("SC Quality Inspection", {"overall_status": "Rejected", "purchase_receipt": ["is", "set"]}, "purchase_receipt")
+        if not pr:
+            self.skipTest("không có dữ liệu")
+        d = frappe.new_doc("SC Receiving Inspection Record")
+        d.append("receipts", {"purchase_receipt": pr})
+        sync_items(d)
+        for i in d.items:
+            if i.result == FAIL:
+                self.assertTrue(i.reject_reason)

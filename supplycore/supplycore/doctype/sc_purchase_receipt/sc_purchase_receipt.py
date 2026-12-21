@@ -93,6 +93,10 @@ class SCPurchaseReceipt(Document):
             frappe.throw(_("Chỉ lập phiếu trả từ phiếu nhập đã ghi sổ"))
         if not frappe.has_permission("SC Purchase Receipt", "create"):
             frappe.throw(_("Không có quyền lập phiếu trả NCC"), frappe.PermissionError)
+        from supplycore.utils.batch_status import _pending_mode
+        if _pending_mode() and self.qc_required and not self.inspection_record:  # UX-V96-03
+            frappe.throw(_("Phiếu nhập {0} chưa có biên bản kiểm nhập. Lập biên bản trước; lô không đạt được tự lập phiếu trả NCC khi Chủ tịch hội đồng ký.").format(self.name),
+                         title=_("Chưa có biên bản kiểm nhập"))
         # UX-V82-02: đã có phiếu trả nháp (kể cả phiếu tự lập khi ký biên bản) → mở phiếu đó, không lập phiếu thứ hai
         draft = frappe.db.get_value("SC Purchase Receipt", {"return_against": self.name, "is_return": 1, "docstatus": 0}, "name")
         if draft:
@@ -464,6 +468,11 @@ class SCPurchaseReceipt(Document):
             frappe.throw(_("Chỉ Return PR (is_return=1) tạo được Credit Note"))
         if self.credit_note:
             frappe.throw(_("SC-E-RETURN-CN-EXISTS: Đã có Credit Note: {0}").format(self.credit_note))
+        # UX-V96-05: hàng trả chưa từng được tính tiền (phiếu nhập gốc chưa có hóa đơn) → không có gì để NCC hoàn
+        if self.return_against and not frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": self.return_against, "docstatus": 1,
+                                                                                "is_debit_note": 0, "is_credit_note": 0}):
+            frappe.throw(_("Phiếu nhập gốc {0} chưa có hóa đơn mua — hàng trả chưa được tính tiền nên không ghi nhận NCC hoàn tiền.").format(
+                self.return_against), title=_("Chưa có hóa đơn gốc"))
         pi = frappe.new_doc("SC Purchase Invoice")
         pi.supplier = self.supplier
         pi.supplier_invoice_no = f"CN-{self.name}"

@@ -190,6 +190,12 @@ def get_doc(doctype, name):
     # UX-V43-09: gói thầu thuộc kế hoạch đã hủy → giao diện khóa sửa
     if doctype == "SC Tender Package" and out.get("tender_plan"):
         out["sc_plan_cancelled"] = 1 if frappe.db.get_value("SC Tender Plan", out["tender_plan"], "docstatus") == 2 else 0
+    if doctype == "SC Purchase Receipt":
+        from supplycore.utils.batch_status import _pending_mode
+        out["sc_pending_mode"] = 1 if _pending_mode() else 0  # UX-V96-03
+        if out.get("is_return") and out.get("return_against"):  # UX-V96-04/05: hàng trả đã được tính tiền chưa
+            out["sc_orig_billed"] = 1 if frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": out["return_against"], "docstatus": 1,
+                                                                                  "is_debit_note": 0, "is_credit_note": 0}) else 0
     # UX-V36-08: phiếu nhập gốc liệt kê các phiếu trả NCC đã lập từ nó
     if doctype == "SC Purchase Receipt" and not out.get("is_return"):
         # UX-V86-01: hóa đơn mua đã có → nút "Mở hóa đơn mua" thay cho "Tạo hóa đơn mua"

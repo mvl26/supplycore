@@ -96,7 +96,11 @@ def sync_items(doc):
             if qi:
                 st, why = frappe.db.get_value("SC Quality Inspection", qi, ["overall_status", "failure_reason"]) or (None, None)
                 if st == "Rejected":
-                    row.update({"result": FAIL, "qty_accepted": 0, "qty_rejected": stock_qty(r), "check_quality": 0,
+                    w = (why or "").lower()
+                    reason = ("Hư hỏng" if "hỏng" in w or "rách" in w or "vỡ" in w else "Sai quy cách" if "quy cách" in w
+                              else "Hạn dùng ngắn" if "hạn" in w else "Thiếu chứng từ" if "chứng từ" in w else "Khác")
+                    # UX-V96-02: điền sẵn Lý do (bắt buộc khi có SL không đạt) — người lập sửa lại nếu cần
+                    row.update({"result": FAIL, "qty_accepted": 0, "qty_rejected": stock_qty(r), "check_quality": 0, "reject_reason": reason,
                                 "note": _("KCS {0} kết luận Không đạt{1}").format(qi, (": " + why) if why else "")})
                 elif st == "Conditional":
                     row.update({"result": COND, "conditional_reason": why or _("Theo phiếu KCS {0}").format(qi)})
