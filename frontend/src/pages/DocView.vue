@@ -444,6 +444,10 @@ function lockedForReviewer(d) {
   if (!d) return false
   // UX-V28-04: biên bản kiểm nhập đã gửi hội đồng — khóa sửa / xóa
   if (doctype.value === 'SC Receiving Inspection Record' && d.status === 'Chờ xác nhận hội đồng') return true
+  // UX-V74-06: dự trù khoa đã gửi phòng VT — khoa chỉ xem (server cũng chặn "khoa không sửa")
+  if (doctype.value === 'SC Department Forecast' && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status)
+      && auth.user?.name !== 'Administrator'
+      && !(auth.user?.roles || []).some(x => ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'System Manager'].includes(x.role || x))) return true
   // UX-V31-03: gói thầu đã qua bước Dự kiến — căn cứ chấm thầu khóa, không xóa (tiến độ cập nhật bằng các nút hành động)
   if (doctype.value === 'SC Tender Package' && d.status && d.status !== 'Dự kiến') return true
   // UX-V43-09: gói thuộc kế hoạch đã hủy — chỉ xem (lập kế hoạch mới / bản sửa đổi để dùng lại)
@@ -680,7 +684,7 @@ async function doSubmit() {
 const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign', 'SC Batch Status Change', 'SC Item Request']  // UX-V61-04: đề nghị mã đã quyết định không hủy  // UX-V37-03, V39-07: không hủy theo thiết kế
 // UX-V40-07: chứng từ đã ghi sổ bị chặn hủy theo thiết kế (vd kho nhận đã xác nhận) → ẩn nút Hủy, hiện lý do ở tooltip
 const cancelBlockedMsg = ref(null)
-const NO_CANCEL_MSG = 'Vai trò của anh/chị không hủy được chứng từ đã ghi sổ — nhờ Trưởng phòng VT (hoặc Kế toán trưởng với chứng từ kế toán) hủy.'  // UX-V73-10
+const NO_CANCEL_MSG = 'Vai trò của anh/chị không hủy được chứng từ đã duyệt / đã ghi sổ — nhờ Trưởng phòng VT (hoặc Kế toán trưởng với chứng từ kế toán) hủy.'  // UX-V73-10
 watch(() => [doc.value?.name, doc.value?.docstatus, doc.value?.modified], async () => {
   cancelBlockedMsg.value = null
   if (doc.value?.docstatus !== 1 || !doc.value?.name || NO_CANCEL.includes(doctype.value)) return
@@ -747,7 +751,7 @@ const fieldGroups = computed(() => {
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
-    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason',  // UX-V59-04
+    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason', 'sc_fully_returned', 'sc_can_head_approve',  // UX-V59-04, V73-04, V74-05
     // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
     'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
   if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }
@@ -950,7 +954,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     </PageHeader>
 
     <!-- Action panel — hiển thị cả khi draft-editing để user gọi action (vd Gửi duyệt FC) -->
-    <ActionPanel v-if="!isNew && doc?.name" :doctype="doctype" :doc="doc" @after="load" />
+    <ActionPanel v-if="!isNew && doc?.name" :doctype="doctype" :doc="doc" :dirty="dirty" @after="load" />
 
     <!-- F03: khối Phê duyệt dùng chung -->
     <ApprovalCard v-if="usesApproval && !isNew && doc?.name && !(doctype === 'SC Stock Count Campaign' && doc.status === 'Đã hủy')" :doctype="doctype" :name="doc.name"
@@ -1018,7 +1022,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       </div>
       <!-- UX-V70-03: yêu cầu cấp phát — kho cấp thiếu hàng dùng được (cả sau khi duyệt, trước khi lập phiếu xuất) -->
       <!-- UX-V73-05: phiếu kho nháp có dòng Bỏ qua FEFO — báo trước người không phải Trưởng phòng là chỉ lưu được, chưa ghi sổ được -->
-      <div v-if="doctype === 'SC Stock Entry' && doc?.docstatus === 0 && (doc.items || []).some(r => r.fefo_override && r.batch) && !(auth.user?.name === 'Administrator' || (auth.user?.roles || []).some(x => ['SupplyCore Manager', 'System Manager'].includes(x.role || x)))" role="note"
+      <div v-if="doctype === 'SC Stock Entry' && doc?.docstatus === 0 && can('write') && (doc.items || []).some(r => r.fefo_override && r.batch) && !(auth.user?.name === 'Administrator' || (auth.user?.roles || []).some(x => ['SupplyCore Manager', 'System Manager'].includes(x.role || x)))" role="note"
         class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">Phiếu có dòng "Bỏ qua FEFO" — anh/chị lưu được, nhưng chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được. Lưu xong nhờ Trưởng phòng mở phiếu và bấm Ghi sổ kho.</div>
       <div v-if="doctype === 'SC Dispensing Request' && doc?.sc_stock_warning" role="alert"
         class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">{{ doc.sc_stock_warning }}</div>
@@ -1029,8 +1033,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="(isNew && !can('create')) || (!isNew && !can('write')) || (doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
-        :warehouse="doc.from_warehouse" selectable
-        title="Chọn tồn kho nguồn — tích để điền vào bảng chi tiết"
+        :warehouse="doc.from_warehouse" :selectable="editing && doc.docstatus === 0 && can('write')"
+        :title="editing && doc.docstatus === 0 && can('write') ? 'Chọn tồn kho nguồn — tích để điền vào bảng chi tiết' : 'Tồn kho nguồn'"
         @fill="onStockFill" />
       <div v-if="!schema" class="sc-card p-6 text-center">
         <p class="text-sc-text-muted">Form schema chưa được định nghĩa cho {{ doctype }}.</p>

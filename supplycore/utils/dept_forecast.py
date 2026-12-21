@@ -36,8 +36,16 @@ def _usable_sum(rows):
     for item, wh, batch, qty in rows:
         if flt(qty) <= 0:
             continue
-        if batch and not batch_usable(batch, wh):
-            continue
+        if batch:
+            if not batch_usable(batch, wh):
+                continue
+        else:
+            # UX-V74-02: dòng không lô — vật tư quản lý lô là tồn "Chưa gắn lô" (không xuất cấp phát được);
+            # vật tư không quản lý lô chỉ tính ở kho vai Bình thường (cùng định nghĩa màn Tồn kho)
+            if frappe.get_cached_value("SC Item", item, "has_batch_no"):
+                continue
+            if (frappe.get_cached_value("SC Warehouse", wh, "sc_warehouse_role") or "Bình thường") != "Bình thường":
+                continue
         out[item] = out.get(item, 0) + flt(qty)
     return out
 

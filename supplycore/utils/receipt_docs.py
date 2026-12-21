@@ -231,7 +231,7 @@ def daily_check(today=None):
 # API
 # ---------------------------------------------------------------------------
 @frappe.whitelist()
-def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None, received=None):
+def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None, received=None, file_doc=None):
     """TK tích đã nhận, nhập số, tải tệp (desktop, mobile /m/receiving). BR03: theo quyền phiếu nhận."""
     pr = frappe.get_doc("SC Purchase Receipt", purchase_receipt)
     if not frappe.has_permission("SC Purchase Receipt", "write", pr):
@@ -248,8 +248,12 @@ def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None
         r.doc_no = doc_no
     if attachment:
         r.attachment = attachment
-        frappe.db.set_value("File", {"file_url": attachment}, {"is_private": 1, "attached_to_doctype": pr.doctype,
-                                                               "attached_to_name": pr.name})
+        # UX-V74-03: Frappe gộp tệp trùng nội dung (cùng file_url) — chỉ gắn bản ghi File vừa tải,
+        # không kéo bản ghi File của phiếu khác sang phiếu này
+        _flt = {"name": file_doc, "file_url": attachment} if file_doc else \
+            {"file_url": attachment, "attached_to_name": ["in", ["", None]]}
+        for _f in frappe.get_all("File", filters=_flt, pluck="name"):
+            frappe.db.set_value("File", _f, {"is_private": 1, "attached_to_doctype": pr.doctype, "attached_to_name": pr.name})
     if note is not None:
         r.note = note
     if received is not None and received != "" and not cint(received):

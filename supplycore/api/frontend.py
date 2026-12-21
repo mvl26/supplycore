@@ -157,6 +157,13 @@ def get_doc(doctype, name):
             ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", name)}
         out["sc_pos"] = [{"name": p, "status_label": "nháp" if frappe.db.get_value("SC Purchase Order", p, "docstatus") == 0 else "đã duyệt"}
                          for p in sorted(pos)]
+    # UX-V74-05: phiếu nhập đã trả NCC hết → ẩn "Lập phiếu trả NCC" / "Lập biên bản kiểm nhập"
+    if doctype == "SC Purchase Receipt" and out.get("docstatus") == 1 and not out.get("is_return"):
+        _recv = sum(flt(r.get("qty")) for r in out.get("items") or [])
+        _ret = flt(frappe.db.sql("""SELECT COALESCE(SUM(ABS(i.qty)), 0) FROM `tabSC Purchase Receipt Item` i
+            JOIN `tabSC Purchase Receipt` p ON p.name = i.parent
+            WHERE p.return_against = %s AND p.is_return = 1 AND p.docstatus = 1""", name)[0][0])
+        out["sc_fully_returned"] = 1 if _recv and _ret >= _recv - 1e-9 else 0
     # UX-V73-04: dự trù khoa — người hiện tại có quyền Trưởng khoa duyệt không (ẩn nút với người không có quyền)
     if doctype == "SC Department Forecast" and out.get("department"):
         _u = frappe.session.user

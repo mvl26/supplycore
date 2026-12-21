@@ -368,7 +368,7 @@ export const ACTIONS = {
     { route: (d) => `/inspection-pending?pr=${encodeURIComponent(d.name)}`, label: 'Lập biên bản kiểm nhập', icon: 'clipboard-check', variant: 'primary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       // UX-V29-02: đã có biên bản ký (qc_status Pass / Fail / Partial Pass) thì không còn bước này
-      when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && !d.inspection_record
+      when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && !d.inspection_record && !d.sc_fully_returned  // UX-V74-05
         && !['Accepted', 'Rejected', 'Pass', 'Fail', 'Partial Pass'].includes(d.qc_status) },
     { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
@@ -383,7 +383,7 @@ export const ACTIONS = {
     // UX-V35-01: phiếu trả NCC lập từ phiếu nhập gốc — tự điền vật tư, lô, nơi đang tồn, đơn giá gốc
     { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],
-      when: (d) => d.docstatus === 1 && !d.is_return,
+      when: (d) => d.docstatus === 1 && !d.is_return && !d.sc_fully_returned,  // UX-V74-05
       note: 'Tạo phiếu trả NCC (nháp) gồm các lô của phiếu nhập này đang còn tồn. Sửa SL trả, nhập lý do rồi ghi sổ.',
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'return_pr' } },
     // Xếp hàng lên kệ — chỉ hiện khi QC đã xong (hoặc không cần QC)

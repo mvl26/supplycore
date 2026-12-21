@@ -18,6 +18,7 @@ const router = useRouter()
 const props = defineProps({
   doctype: String,
   doc: Object,
+  dirty: { type: Boolean, default: false },  // UX-V74-01: form còn thay đổi chưa lưu
 })
 const emit = defineEmits(['after'])
 
@@ -90,7 +91,12 @@ const visible = computed(() => {
   return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d) && writeOk(a) && (!frozen || viewOnly(a)))
 })
 
+const viewOnlyAction = (a) => !!a.download || !!a.route || (a.method && /^(print|preview|get_|view|download|export)/.test(a.method))
 function openAction(a) {
+  if (props.dirty && (a.method || a.apiMethod) && !a.allowDirty && !viewOnlyAction(a)) {  // UX-V74-01
+    toast.error('Còn thay đổi chưa lưu — bấm Lưu (và sửa lỗi nếu có) trước khi bấm "' + a.label + '".')
+    return
+  }
   // Nút tải tệp / mở URL (vd: xuất Excel) — mở tab mới
   if (a.download) {
     const u = typeof a.download === 'function' ? a.download(props.doc || {}) : a.download
@@ -115,6 +121,11 @@ function openAction(a) {
 }
 
 async function runAction(a, argsObj) {
+  // UX-V74-01: lệnh chạy trên bản đã lưu — còn thay đổi chưa lưu thì dừng, tránh mất số vừa nhập mà không báo
+  if (props.dirty && (a.method || a.apiMethod) && !a.allowDirty && !viewOnlyAction(a)) {
+    toast.error('Còn thay đổi chưa lưu — bấm Lưu (và sửa lỗi nếu có) trước khi bấm "' + a.label + '".')
+    return
+  }
   running.value = true
   result.value = null
   try {

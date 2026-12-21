@@ -1140,3 +1140,22 @@ class TestUxV73(FrappeTestCase):
     def test_v73_03_consolidation_on_trash_unlinks(self):
         from supplycore.m2_planning.doctype.sc_forecast_consolidation.sc_forecast_consolidation import SCForecastConsolidation
         self.assertTrue(hasattr(SCForecastConsolidation, "on_trash"))
+
+
+class TestUxV74(FrappeTestCase):
+    def test_v74_02_forecast_stock_skips_loose_batch_item(self):
+        from unittest.mock import patch
+        from supplycore.utils import dept_forecast as df
+        vals = {("SC Item", "B", "has_batch_no"): 1, ("SC Item", "N", "has_batch_no"): 0}
+        def cached(dt, name, field):
+            if dt == "SC Warehouse":
+                return "Biệt trữ" if name == "Q" else "Bình thường"
+            return vals.get((dt, name, field))
+        with patch.object(df.frappe, "get_cached_value", side_effect=cached):
+            out = df._usable_sum([("B", "W", None, 98), ("N", "W", None, 5), ("N", "Q", None, 7)])
+        self.assertEqual(out, {"N": 5})
+
+    def test_v74_03_attach_only_uploaded_file(self):
+        import inspect
+        from supplycore.utils import receipt_docs
+        self.assertIn("file_doc", inspect.getsource(receipt_docs.mark_received))

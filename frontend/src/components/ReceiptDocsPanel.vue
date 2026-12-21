@@ -1,7 +1,7 @@
 <script setup>
 // F20 — Danh mục chứng từ nhận hàng: tích đã nhận, nhập số, tải tệp / chụp ảnh (mobile). Dùng cả khi phiếu đã nhập kho
 // (chứng từ cho phép bổ sung sau). Tệp riêng tư, xem theo quyền phiếu nhận (BR03).
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { call, uploadFile } from '../api'
 import { useToastStore } from '../stores/toast'
 import Icon from './Icon.vue'
@@ -27,6 +27,7 @@ const blocking = computed(() => missing.value.filter(r => r.is_blocking && !r.al
 const access = useAccessStore()
 const enforced = computed(() => access.features?.enforce_receipt_docs === true)
 
+const _timers = {}
 async function save(r, extra = {}) {
   busy.value = r.name
   try {
@@ -34,8 +35,11 @@ async function save(r, extra = {}) {
     const args = { purchase_receipt: props.name, row: r.name, doc_no: r.doc_no || '', note: r.note || '' }
     if (extra.received !== undefined) args.received = extra.received
     if (extra.attachment) args.attachment = extra.attachment
+    if (extra.file_doc) args.file_doc = extra.file_doc  // UX-V74-03
     const res = await call('supplycore.utils.receipt_docs.mark_received', args)
-    rows.value = res.rows
+    // UX-V74-04: dòng đang gõ tiếp (còn hẹn lưu) giữ số đang gõ, không bị trả về số cũ
+    const typing = Object.fromEntries(rows.value.filter(x => _timers[x.name]).map(x => [x.name, x.doc_no]))
+    rows.value = res.rows.map(x => (x.name in typing ? { ...x, doc_no: typing[x.name] } : x))
     emit('changed', res.sc_doc_complete)
   } catch (e) { toast.error(e.message); load() } finally { busy.value = '' }
 }
@@ -45,10 +49,27 @@ async function onFile(r, ev) {
   busy.value = r.name
   try {
     const up = await uploadFile(file, { isPrivate: true })
-    await save(r, { attachment: up.file_url, received: 1 })
+    await save(r, { attachment: up.file_url, received: 1, file_doc: up.name })
     toast.success('Đã tải chứng từ')
   } catch (e) { toast.error(e.message) } finally { busy.value = ''; ev.target.value = '' }
 }
+// UX-V74-04: lưu số chứng từ trong lúc gõ (sau 0,8 giây) — rời trang bằng nút Back không mất số vừa gõ
+function onDocNoInput(r) {
+  clearTimeout(_timers[r.name])
+  _timers[r.name] = setTimeout(() => { delete _timers[r.name]; save(r) }, 800)
+}
+function onDocNoChange(r) {
+  if (_timers[r.name]) { clearTimeout(_timers[r.name]); delete _timers[r.name] }
+  save(r)
+}
+// rời trang khi còn hẹn lưu → lưu ngay
+onBeforeUnmount(() => {
+  for (const k of Object.keys(_timers)) {
+    clearTimeout(_timers[k]); delete _timers[k]
+    const r = rows.value.find(x => x.name === k)
+    if (r) save(r)
+  }
+})
 function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) < new Date(new Date().toDateString()) }
 </script>
 
@@ -74,7 +95,7 @@ function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) <
             Hạn bổ sung {{ fmtDate(r.due_date) }}</span>
         </span>
       </label>
-      <input v-model="r.doc_no" class="sc-input w-32" placeholder="Số chứng từ" @change="save(r)" />
+      <input v-model="r.doc_no" class="sc-input w-32" placeholder="Số chứng từ" @input="onDocNoInput(r)" @change="onDocNoChange(r)" />
       <a v-if="r.attachment" :href="r.attachment" target="_blank" class="text-sc-royal text-xs underline">Xem tệp</a>
       <label class="sc-btn-secondary text-xs cursor-pointer">
         <Icon name="download" :size="12" /> {{ mobile ? 'Chụp / tải' : 'Tải tệp' }}
