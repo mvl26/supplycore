@@ -122,8 +122,16 @@ def validate(doc):
     if getdate(doc.inspection_date) > getdate(nowdate()):
         frappe.throw(_("Ngày kiểm nhập không được sau hôm nay"))
     # UX-V95-01: dòng ghi Đạt trong khi KCS kết luận Không đạt → báo rõ (hội đồng vẫn được quyết khác, nhưng phải thấy)
-    clash = [str(i.idx) for i in doc.items if i.quality_inspection and i.result == PASS
-             and frappe.db.get_value("SC Quality Inspection", i.quality_inspection, "overall_status") == "Rejected"]
+    clash, tag = [], _("⚠ Lệch KCS: biên bản ghi Đạt, phiếu KCS kết luận Không đạt.")
+    for i in doc.items:
+        if i.result == PASS and not flt(i.qty_rejected) and i.reject_reason:
+            i.reject_reason = None  # UX-V97-02: dòng Đạt không giữ lý do không đạt cũ
+        bad = bool(i.quality_inspection and i.result == PASS
+                   and frappe.db.get_value("SC Quality Inspection", i.quality_inspection, "overall_status") == "Rejected")
+        note = (i.note or "").replace(tag, "").strip()
+        i.note = (tag + (" " + note if note else "")) if bad else note  # UX-V97-01: dấu lệch nằm cố định trên dòng
+        if bad:
+            clash.append(str(i.idx))
     if clash:
         frappe.msgprint(_("Dòng {0}: biên bản ghi Đạt nhưng phiếu KCS kết luận Không đạt — kiểm lại trước khi gửi hội đồng.").format(", ".join(clash)),
                         indicator="orange", alert=True)
@@ -344,6 +352,9 @@ def send_for_confirmation(name):
         frappe.throw(_("Nhập kết quả cho dòng {0} trước khi gửi hội đồng").format(", ".join(missing)))
     doc.status = WAITING
     doc.save()
+    if any((i.note or "").startswith("⚠ Lệch KCS") for i in doc.items):  # UX-V97-01
+        frappe.msgprint(_("Đã gửi hội đồng. Lưu ý: có dòng ghi Đạt trái với kết luận Không đạt của KCS — hội đồng xem ghi chú dòng."),
+                        indicator="orange", title=_("Lệch kết luận KCS"))
     for m in doc.members:  # (4) ToDo cho từng thành viên
         if not m.confirmed and not frappe.db.exists("ToDo", {"reference_type": doc.doctype, "reference_name": doc.name,
                                                              "allocated_to": m.member, "status": "Open"}):

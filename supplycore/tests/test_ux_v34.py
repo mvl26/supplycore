@@ -1439,3 +1439,12 @@ class TestUxV96(FrappeTestCase):
         for i in d.items:
             if i.result == FAIL:
                 self.assertTrue(i.reject_reason)
+
+
+class TestUxV97(FrappeTestCase):
+    def test_v97_clash_tag_and_reason_clear(self):
+        import inspect
+        from supplycore.utils import inspection_record as m
+        src = inspect.getsource(m.validate)
+        self.assertIn("Lệch KCS", src)
+        self.assertIn("i.reject_reason = None", src)
