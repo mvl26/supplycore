@@ -254,7 +254,7 @@ const tickedRoleInfo = computed(() =>
       <table class="w-full text-sm">
         <thead class="bg-sc-bg">
           <tr>
-            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Email / Username</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Email / Tên đăng nhập</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Họ tên</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Vai trò</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Phạm vi</th>
@@ -319,7 +319,7 @@ const tickedRoleInfo = computed(() =>
     <!-- Role legend (compact) -->
     <details class="sc-card mt-5 p-4">
       <summary class="cursor-pointer text-sm font-medium text-sc-navy">
-        <Icon name="book" :size="16" /> Danh mục role + chức năng / giới hạn
+        <Icon name="book" :size="16" /> Danh mục vai trò: nhiệm vụ và giới hạn
       </summary>
       <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
         <div v-for="r in roleGuide" :key="r.role"
@@ -327,11 +327,8 @@ const tickedRoleInfo = computed(() =>
           <div class="flex items-start gap-2">
             <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" :class="dangerDot(r.danger_level)"></span>
             <div class="flex-1 min-w-0">
-              <div class="font-semibold text-sm">{{ r.role }}</div>
+              <div class="font-semibold text-sm">{{ ROLE_LABEL[r.role] || r.vn_name }}</div>
               <div class="text-xs opacity-80">{{ r.vn_name }} · {{ r.scope }}</div>
-              <div class="mt-1 text-xs">
-                <b>Modules:</b> {{ r.modules.join(', ') }}
-              </div>
             </div>
           </div>
         </div>
@@ -353,7 +350,7 @@ const tickedRoleInfo = computed(() =>
         <div v-if="scopeLoading || !scope" class="text-sm text-sc-text-muted py-8 text-center">Đang tải…</div>
         <template v-else>
           <p class="text-[13px] text-sc-text-muted">
-            Người dùng chỉ thấy và thao tác trên kho, khoa được giao. Lưu thì hệ thống tạo/xóa User Permission tương ứng.
+            Người dùng chỉ thấy và thao tác trên kho, khoa được giao. Lưu thì hệ thống tự cập nhật phạm vi được xem tương ứng.
             <span v-if="scope.synced_summary" class="block mt-1">Lần đồng bộ gần nhất: {{ scope.synced_summary }}</span>
           </p>
 
@@ -458,7 +455,7 @@ const tickedRoleInfo = computed(() =>
                 class="border rounded-lg p-3" :class="dangerColor(r.danger_level)">
                 <div class="flex items-center gap-2 mb-2">
                   <span class="w-2 h-2 rounded-full" :class="dangerDot(r.danger_level)"></span>
-                  <span class="font-semibold text-sm">{{ r.role }}</span>
+                  <span class="font-semibold text-sm">{{ ROLE_LABEL[r.role] || r.vn_name }}</span>
                   <span v-if="r.danger_level === 'high'"
                     class="text-[10px] px-1.5 py-0.5 rounded bg-red-200 text-red-800 font-bold">
                     <Icon name="alert-triangle" :size="12" /> SIÊU QUYỀN
@@ -486,11 +483,11 @@ const tickedRoleInfo = computed(() =>
         <!-- RIGHT: role checkboxes -->
         <div>
           <h4 class="text-sm font-semibold text-sc-navy mb-2">
-            Tick role để gán ({{ form.roles.length }} đã chọn)
+            Tích vai trò để gán ({{ form.roles.length }} đã chọn)
           </h4>
           <p class="text-xs text-sc-text-muted mb-3">
             Mỗi role có chức năng + giới hạn riêng — xem giải thích bên trái sau khi tick.
-            User có thể có <i>nhiều</i> role; quyền là <b>hợp</b> của tất cả role.
+            Một người có thể giữ <i>nhiều</i> vai trò; quyền là <b>tổng</b> quyền của các vai trò.
           </p>
           <div class="space-y-1.5 max-h-[480px] overflow-y-auto pr-1">
             <label v-for="r in roleGuide" :key="r.role"
@@ -501,14 +498,11 @@ const tickedRoleInfo = computed(() =>
               <span class="w-2 h-2 rounded-full mt-2 flex-shrink-0" :class="dangerDot(r.danger_level)"></span>
               <div class="flex-1 min-w-0">
                 <div class="text-sm font-medium text-sc-text">
-                  {{ r.role }}
+                  {{ ROLE_LABEL[r.role] || r.vn_name }}
                   <span v-if="r.danger_level === 'high'"
                     class="text-[9px] px-1 py-0.5 rounded bg-red-200 text-red-800 font-bold ml-1"><Icon name="alert-triangle" :size="11" /> TỐI CAO</span>
                 </div>
                 <div class="text-xs text-sc-text-muted">{{ r.vn_name }}</div>
-                <div class="text-[10px] text-sc-text-muted font-mono mt-0.5">
-                  {{ r.modules.join(' · ') }}
-                </div>
               </div>
             </label>
           </div>

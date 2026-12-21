@@ -4,6 +4,7 @@ import { fetchUpstream } from '../api'
 import { useToastStore } from '../stores/toast'
 import Icon from './Icon.vue'
 import { fmtDate } from '../utils'
+import { statusLabel } from '../modules'
 import { fieldLabel, doctypeLabel } from '../i18n'
 
 // Hiển thị giá trị: gộp Tên NCC (mã) khi có supplier_name (F02/F13)
@@ -89,11 +90,11 @@ async function applyFetch(srcName) {
 
 function formatVal(v, key) {
   if (v == null || v === '') return '—'
-  if (key.includes('date') || key.includes('_at') || key.includes('_to')) {
+  // UX-V92-03: tiền xét trước ngày ("grand_total" chứa "_to" từng bị hiểu là ngày)
+  if (/total|value|amount/.test(key) && !isNaN(Number(v))) return Number(v).toLocaleString('vi-VN') + ' ₫'
+  if (key === 'status' || key.endsWith('_status')) return statusLabel(v, key)
+  if (/date|_at$|_to$|valid_to/.test(key)) {
     try { return fmtDate(v) } catch { return v }
-  }
-  if (key.includes('total') || key.includes('value') || key.includes('amount')) {
-    if (typeof v === 'number') return v.toLocaleString('vi-VN')
   }
   return String(v).slice(0, 40)
 }

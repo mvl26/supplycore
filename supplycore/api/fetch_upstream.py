@@ -110,7 +110,7 @@ MAPPINGS: dict[tuple[str, str], dict] = {
 
     # ===== M2 PO → M3 Purchase Receipt =====
     ("SC Purchase Order", "SC Purchase Receipt"): {
-        "description": "Tạo phiếu nhập từ PO — SL còn lại = qty - received_qty",
+        "description": "Tạo phiếu nhập từ đơn mua — số lượng điền sẵn = số đặt trừ số đã nhận",
         "source_link_field": "purchase_order",
         "header_map": {
             "supplier": "supplier",
@@ -315,6 +315,12 @@ def fetch(source_doctype: str, source_name: str, target_doctype: str) -> dict:
                                    "vat_rate", order_by="invoice_date desc")
         if last:
             header["vat_rate"] = int(last) if float(last).is_integer() else last
+
+    if target_doctype == "SC Purchase Receipt" and not header.get("to_warehouse"):
+        # UX-V92: đơn không ghi kho đích ở đầu phiếu → lấy kho của dòng đầu (như nút Tạo phiếu nhập trên đơn)
+        wh = next((r.get("warehouse") for r in (source.get("items") or []) if r.get("warehouse")), None)
+        if wh:
+            header["to_warehouse"] = wh
 
     # === Items ===
     items: list[dict] = []

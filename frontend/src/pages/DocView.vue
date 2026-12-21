@@ -61,7 +61,8 @@ const editing = ref(false)
 // L16: theo dõi thay đổi chưa lưu — chỉ hiện "Gửi duyệt" khi đã Lưu (sạch).
 const dirty = ref(false)
 watch(() => doc.value, () => { dirty.value = true })
-async function markClean() { await nextTick(); dirty.value = false }
+const savedQiStatus = ref('')  // UX-V92-01: khóa phiếu KCS theo kết quả ĐÃ LƯU, không theo ô đang chọn
+async function markClean() { await nextTick(); dirty.value = false; savedQiStatus.value = doc.value?.overall_status || '' }
 const batchItemName = ref('')   // tên vật tư của lô (fetch để in lên nhãn)
 const docFormRef = ref(null)  // expose validate() từ DocForm để highlight field thiếu
 
@@ -487,7 +488,7 @@ function isApprovalLocked(d) {
 const approvalLocked = computed(() => isApprovalLocked(doc.value))
 // UX-V84-02: phiếu KCS đã kết luận (hoặc đã có biên bản ký) → chỉ đọc, ẩn Lưu / Xóa
 const qiLocked = computed(() => doctype.value === 'SC Quality Inspection' && !!doc.value &&
-  ['Accepted', 'Rejected', 'Conditional'].includes(doc.value.overall_status) && !isNew.value)
+  ['Accepted', 'Rejected', 'Conditional'].includes(savedQiStatus.value) && !isNew.value)
 // F03: chứng từ dùng bộ máy duyệt — nút Submit chỉ hiện khi đã duyệt (Trình/Duyệt ở khối Phê duyệt)
 const usesApproval = computed(() => APPROVAL_DOCTYPES.includes(doctype.value))
 

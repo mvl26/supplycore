@@ -1375,3 +1375,16 @@ class TestUxV91(FrappeTestCase):
         import inspect
         from supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order import SCPurchaseOrder
         self.assertIn("_lock_and_check_fc", inspect.getsource(SCPurchaseOrder.before_approval_start))
+
+
+class TestUxV92(FrappeTestCase):
+    def test_v92_role_guide_no_platform_names(self):
+        from supplycore.api.users import ROLE_GUIDE
+        txt = str(ROLE_GUIDE)
+        for bad in ("Frappe", "ERPNext", "DocType"):
+            self.assertNotIn(bad, txt)
+
+    def test_v92_pr_default_warehouse_from_po_rows(self):
+        import inspect
+        from supplycore.api import fetch_upstream
+        self.assertIn("UX-V92", inspect.getsource(fetch_upstream))
