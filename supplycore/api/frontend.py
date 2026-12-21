@@ -713,12 +713,14 @@ def items_in_warehouse(warehouse=None):
     Trả list[str] mã item; rỗng nếu kho không truyền hoặc không có tồn."""
     if not warehouse:
         return []
+    # UX-V99-03: theo từng lô — vật tư còn lô dương vẫn hiện dù tổng cả mã âm vì một lô âm (dữ liệu sai)
     rows = frappe.db.sql(f"""
-        SELECT sle.item
-        FROM `tabSC Stock Ledger Entry` sle
-        WHERE sle.warehouse = %(wh)s AND sle.is_cancelled = 0{warehouse_condition("sle.warehouse")}
-        GROUP BY sle.item
-        HAVING COALESCE(SUM(sle.qty_change), 0) > 0
+        SELECT DISTINCT t.item FROM (
+            SELECT sle.item, IFNULL(sle.batch, '') b, SUM(sle.qty_change) q
+            FROM `tabSC Stock Ledger Entry` sle
+            WHERE sle.warehouse = %(wh)s AND sle.is_cancelled = 0{warehouse_condition("sle.warehouse")}
+            GROUP BY sle.item, IFNULL(sle.batch, '')
+        ) t WHERE t.q > 0
     """, {"wh": warehouse})
     return [r[0] for r in rows]
 

@@ -26,7 +26,7 @@
     <td class="n">{{ sc_fmt_qty(i.qty_received) }}</td><td class="n">{{ sc_fmt_qty(i.qty_accepted) }}</td><td class="n">{{ sc_fmt_qty(i.qty_rejected) }}</td>
     {% for c in [i.check_packaging, i.check_label_vn, i.check_expiry_min, i.check_docs, i.check_quality] %}<td class="c">{{ 'Đạt' if c else 'Không' }}</td>{% endfor %}
     <td class="c"><b>{{ i.result or '' }}</b></td>
-    <td>{{ i.reject_reason or '' }}{% if i.conditional_reason %} Có điều kiện: {{ i.conditional_reason }}{% endif %}{% if i.note %} {{ i.note }}{% endif %}</td></tr>
+    <td>{{ i.reject_reason or '' }}{% if i.conditional_reason %} Có điều kiện: {{ i.conditional_reason }}{% endif %}{% if i.conditional_approved_by %} (Trưởng phòng VT duyệt: {{ frappe.db.get_value('User', i.conditional_approved_by, 'full_name') or i.conditional_approved_by }}){% endif %}{% if i.note %} {{ i.note }}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
@@ -36,7 +36,7 @@
 <div class="meta"><b>Chứng từ kèm theo:</b>
   {% for c in docs %}{{ c.doc_type }}{% if c.batch_no %} (lô {{ c.batch_no }}){% endif %}: {{ ('có, số ' ~ (c.doc_no or '…')) if c.received else 'chưa có' }}{{ '; ' if not loop.last }}{% endfor %}</div>
 {% endif %}
-<div class="meta"><b>Kết luận chung:</b> {{ doc.conclusion or '' }}{% if doc.remarks %}. {{ doc.remarks }}{% endif %}</div>
+<div class="meta"><b>Kết luận chung:</b> {{ doc.conclusion or '' }}{% set nc = doc.items | selectattr('result', 'equalto', 'Đạt có điều kiện') | list | length %}{% if nc and doc.conclusion == 'Đạt' %} (có điều kiện: {{ nc }} dòng){% endif %}{% if doc.remarks %}. {{ doc.remarks }}{% endif %}</div>
 {% set dissent = doc.members | selectattr('dissent') | list %}
 {% if dissent %}
 <div class="meta"><b>Ý kiến bảo lưu:</b>

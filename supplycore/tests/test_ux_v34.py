@@ -1460,3 +1460,13 @@ class TestUxV98(FrappeTestCase):
         import os
         src = open(os.path.join(frappe.get_app_path("supplycore"), "..", "frontend", "src", "schemas.js")).read()
         self.assertIn("UX-V98-01: dấu ⚠ Lệch KCS hiện ở đây", src)
+
+
+class TestUxV99(FrappeTestCase):
+    def test_v99_negative_batch_not_netted(self):
+        import inspect
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request import sc_dispensing_request as m
+        self.assertIn("flt(x.qty) > 0", inspect.getsource(m.SCDispensingRequest.check_stock_match_for_dr))
+        self.assertIn("flt(r.q) > 0", inspect.getsource(m.usable_qty_at))
+        from supplycore.api import frontend
+        self.assertIn("WHERE t.q > 0", inspect.getsource(frontend.items_in_warehouse))

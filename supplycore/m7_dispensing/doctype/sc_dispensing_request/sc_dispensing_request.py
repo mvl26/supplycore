@@ -234,13 +234,14 @@ class SCDispensingRequest(Document):
         # UC-21 ngoại lệ: block khi tồn hệ thống ≠ thực
         check = self.check_stock_match_for_dr()
         if check["mismatches"]:
-            details = ", ".join(
-                f"{m['item']} (deficit {m['deficit']:.1f})"
+            details = ", ".join(  # UX-V99-01: nói rõ thiếu bao nhiêu và lô nào đang âm
+                f"{m['item']}: duyệt {m['approved_qty']:g}, kho còn {m['actual_qty']:g}"
+                + (f"; lô âm: {', '.join(m['negative_batches'][:3])}" if m.get('negative_batches') else "")
                 for m in check["mismatches"][:3]
             )
             frappe.throw(_(
-                "SC-E-DR-STOCK-MISMATCH: Tồn kho hệ thống không khớp ({0}). "
-                "Tạo SC Stock Reconciliation trước khi cấp phát."
+                "SC-E-DR-STOCK-MISMATCH: Tồn kho hệ thống không đủ ({0}). "
+                "Thủ kho kiểm đếm thực tế; nếu lệch, Trưởng phòng VT lập Phiếu kiểm kê / điều chỉnh tồn cho lô âm rồi lập lại phiếu xuất."
             ).format(details))
 
         valid = [r for r in self.items if flt(r.approved_qty) > 0]
@@ -316,19 +317,24 @@ class SCDispensingRequest(Document):
             if r.batch:
                 cond = "AND batch = %(batch)s"
                 params["batch"] = r.batch
-            sql = f"""
-                SELECT COALESCE(SUM(qty_change), 0)
+            # UX-V99-01: tính theo từng lô — lô âm (dữ liệu sai) không được trừ vào lô còn hàng; trước đây cộng gộp cả mã
+            # nên kho còn 858 dùng được vẫn bị chặn "deficit".
+            rows = frappe.db.sql(f"""
+                SELECT IFNULL(batch, '') AS batch, SUM(qty_change) AS qty
                 FROM `tabSC Stock Ledger Entry`
                 WHERE item = %(item)s AND warehouse = %(wh)s AND is_cancelled = 0
                   {cond}
-            """
-            actual = flt(frappe.db.sql(sql, params)[0][0])
+                GROUP BY IFNULL(batch, '')
+            """, params, as_dict=True)
+            actual = sum(flt(x.qty) for x in rows if flt(x.qty) > 0)
+            negative = [f"{x.batch or _('không lô')} ({flt(x.qty):g})" for x in rows if flt(x.qty) < 0]
             if flt(r.approved_qty) > actual:
                 mismatches.append({
                     "row_idx": r.idx, "item": r.item, "batch": r.batch,
                     "approved_qty": flt(r.approved_qty),
                     "actual_qty": actual,
                     "deficit": flt(r.approved_qty) - actual,
+                    "negative_batches": negative,
                 })
         return {"mismatches": mismatches, "ok": len(mismatches) == 0}
 
@@ -433,7 +439,8 @@ def usable_qty_at(item, warehouse):
     """UX-V68-05 / V71: tồn dùng được tại kho cấp — hàng không lô + các lô dùng được tại đúng kho đó."""
     rows = frappe.db.sql("""SELECT IFNULL(batch, '') batch, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
         WHERE item = %s AND warehouse = %s AND is_cancelled = 0 GROUP BY IFNULL(batch, '')""", (item, warehouse), as_dict=True)
-    return flt(sum(flt(r.q) for r in rows if not r.batch or batch_usable(r.batch, warehouse)))
+    # UX-V99-01: lô âm (dữ liệu sai) không trừ vào lô còn hàng — cùng cách tính với check_stock_match_for_dr
+    return flt(sum(flt(r.q) for r in rows if flt(r.q) > 0 and (not r.batch or batch_usable(r.batch, warehouse))))
 
 
 def batch_usable(batch, warehouse=None):
