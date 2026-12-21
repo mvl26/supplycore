@@ -72,15 +72,19 @@ class SCInventoryCountSheet(Document):
                     r.counted_by_1 = r.counted_by_1 or user
                 self.flags.sc_new_rows = True
                 continue
-            if not r.is_counted and o is not None and flt(r.actual_qty) != flt(o.actual_qty):
+            # UX-V69-01: ghi người đếm lần 1 mỗi khi SL đếm đổi (bảng nhập đếm gửi kèm is_counted=1 nên không dựa vào cờ đó)
+            if o is not None and flt(r.actual_qty) != flt(o.actual_qty):
                 r.is_counted = 1
-                if not r.counted_by_1:
+                if not r.counted_by_1 or not o.is_counted:
                     r.counted_by_1 = user
+            elif r.is_counted and not r.counted_by_1 and o is not None and not o.is_counted:
+                r.counted_by_1 = user
             # UX-V36-09: lần đếm 2 nhập ở bảng chi tiết — cùng quy tắc với bảng nhập nhanh (F26-BR02)
             if o is not None and flt(r.recount_actual_qty) != flt(o.recount_actual_qty) and getattr(frappe.local, "request", None):
-                if r.counted_by_1 and r.counted_by_1 == user and user != "Administrator":
-                    frappe.throw(_("Dòng {0}: lần đếm 2 phải do người khác người đếm lần 1 ({1})").format(r.idx, r.counted_by_1),
-                                 title=_("F26-BR02"))
+                # UX-V69-01: chưa rõ người đếm lần 1 thì coi người đang sửa là người đếm lần 1 → cũng chặn
+                if (not r.counted_by_1 or r.counted_by_1 == user) and user != "Administrator":
+                    frappe.throw(_("Dòng {0}: lần đếm 2 phải do người khác người đếm lần 1 ({1})").format(
+                        r.idx, frappe.utils.get_fullname(r.counted_by_1 or user)), title=_("Cần người khác đếm lại"))
                 r.counted_by_2 = user
 
     def before_submit(self):
@@ -143,6 +147,12 @@ class SCInventoryCountSheet(Document):
         }
 
     def before_cancel(self):
+        # UX-V69-06: còn phiếu đối soát kho nháp lập từ phiếu này → xử lý phiếu đó trước (tránh hai phiếu khóa liên kết nhau)
+        sr = self.get("stock_reconciliation")
+        if sr and frappe.db.get_value("SC Stock Reconciliation", sr, "docstatus") == 0 \
+                and frappe.db.get_value("SC Stock Reconciliation", sr, "status") != "Rejected":
+            frappe.throw(_("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này. Nhờ Trưởng phòng VT từ chối hoặc kế toán xóa "
+                           "phiếu đối soát đó trước, rồi mới hủy phiếu kiểm kê.").format(sr), title=_("Còn phiếu đối soát nháp"))
         # UX-V58-05: phiếu đếm thuộc đợt còn hiệu lực chỉ hủy qua "Hủy đợt"
         if self.get("campaign") and not self.flags.get("sc_campaign_cancel") \
                 and frappe.db.get_value("SC Stock Count Campaign", self.campaign, "status") not in ("Đã hủy",):
@@ -184,7 +194,9 @@ class SCInventoryCountSheet(Document):
                 row.variance_pct = flt(row.difference) / flt(row.system_qty) * 100  # UX-V37-08: giữ dấu (thiếu = âm)
             else:
                 row.variance_pct = (100 if flt(row.difference) > 0 else -100) if row.difference else 0
-            row.needs_recount = 1 if abs(flt(row.variance_pct)) > threshold else 0
+            # UX-V69-05: đã có người khác đếm lần 2 (hoặc đếm lần 3 có chứng kiến) → lệch được ghi nhận, tắt cờ "Đếm lại"
+            row.needs_recount = 1 if (abs(flt(row.variance_pct)) > threshold and not row.counted_by_2
+                                      and not flt(row.third_count_qty)) else 0
             row.variance_value = flt(row.difference) * flt(row.valuation_rate or 0)
 
     def _compute_summary(self):
@@ -192,6 +204,12 @@ class SCInventoryCountSheet(Document):
         self.mismatched_items = sum(1 for r in self.items if abs(flt(r.difference or 0)) > 0.01)
         self.total_variance_qty = sum(flt(r.difference or 0) for r in self.items)
         self.total_variance_value = sum(flt(r.variance_value or 0) for r in self.items)
+
+    def _batch_valuation(self, item, batch):
+        if not batch:
+            return 0
+        from supplycore.utils.disposal import _valuation
+        return flt(_valuation(item, self.warehouse, batch))
 
     @staticmethod
     def _get_system_qty(item, warehouse, batch=None) -> float:
@@ -261,7 +279,8 @@ class SCInventoryCountSheet(Document):
                 "item": r.item, "item_name": r.item_name,
                 "uom": r.uom, "batch": r.batch,
                 "system_qty": flt(r.qty),
-                "valuation_rate": self._get_last_valuation(r.item, self.warehouse),
+                # UX-V69-04: dòng có lô dùng giá vốn của lô
+                "valuation_rate": self._batch_valuation(r.item, r.batch) or self._get_last_valuation(r.item, self.warehouse),
             }
             self.append("items", row_data)
         self.flags.sc_auto_load = True  # UX-V67-01

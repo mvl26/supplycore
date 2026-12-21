@@ -151,7 +151,7 @@ class SCDispensingRequest(Document):
         if self.docstatus == 0 and not self.quota_override_acknowledged and self.quota_status()[0]:
             out.append(self._quota_text() + " " + _("Cần Trưởng phòng VT / Trưởng khoa Dược xác nhận vượt hạn mức."))
         # UX-V68-05: SL duyệt / yêu cầu vượt tồn dùng được (lô biệt trữ, chưa đạt KCS không tính)
-        if self.docstatus == 0 and self.from_warehouse:
+        if self.docstatus in (0, 1) and self.from_warehouse and not self.get("stock_entry"):  # UX-V69-10: vẫn báo khi lập phiếu xuất
             short = []
             for r in self.items or []:
                 need = flt(r.approved_qty or r.requested_qty)
@@ -435,4 +435,14 @@ def usable_qty_at(item, warehouse):
         SELECT COALESCE(SUM(sle.qty_change), 0) FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         WHERE sle.item = %s AND sle.warehouse = %s AND sle.is_cancelled = 0
           AND (IFNULL(sle.batch, '') = '' OR (IFNULL(b.blocked, 0) = 0 AND IFNULL(b.disabled, 0) = 0
-               AND (b.qc_status IS NULL OR b.qc_status IN ('Accepted', 'Pass', 'Partial Pass'))))""", (item, warehouse))[0][0])
+               AND (b.qc_status IS NULL OR b.qc_status IN ('', 'Accepted', 'Conditional'))
+               AND IFNULL(b.sc_batch_status, '') IN ('', 'Khả dụng')))""", (item, warehouse))[0][0])
+
+
+def batch_usable(batch):
+    """UX-V69-03: một định nghĩa "dùng được" chung cho yêu cầu cấp phát, FEFO và phiếu xuất cấp phát."""
+    b = frappe.db.get_value("SC Batch", batch, ["blocked", "disabled", "qc_status", "sc_batch_status"], as_dict=True)
+    if not b:
+        return True
+    return not b.blocked and not b.disabled and (b.qc_status or "") in ("", "Accepted", "Conditional") \
+        and (b.sc_batch_status or "") in ("", "Khả dụng")

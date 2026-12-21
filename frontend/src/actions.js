@@ -455,7 +455,7 @@ export const ACTIONS = {
     // UX-V68-01: chỉ người có quyền sửa tải lại; chỉ Trưởng phòng / quản trị từ chối
     { method: 'load_from_count_sheet', label: 'Tải từ phiếu kiểm', icon: 'download', variant: 'secondary',
       roles: ['SupplyCore Manager', 'System Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant'],
-      when: (d) => d.docstatus === 0 && d.count_sheet },
+      when: (d) => d.docstatus === 0 && d.count_sheet && d.status !== 'Rejected' },  // UX-V69-02
     { method: 'reject', label: 'Trưởng phòng VT từ chối', icon: 'x', variant: 'danger',
       roles: ['SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 0 && d.status !== 'Rejected',

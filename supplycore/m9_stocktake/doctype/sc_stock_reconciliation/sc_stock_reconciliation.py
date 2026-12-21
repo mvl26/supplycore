@@ -37,6 +37,10 @@ class SCStockReconciliation(Document):
             self.requires_investigation = 0
 
     def before_submit(self):
+        # UX-V69-02: phiếu đã bị Trưởng phòng từ chối không ghi sổ được (tránh điều chỉnh tồn hai lần khi đã lập phiếu mới)
+        if self.status == "Rejected":
+            frappe.throw(_("Phiếu đối soát này đã bị từ chối{0} — không ghi sổ được. Lập phiếu mới từ phiếu kiểm kê nếu cần.").format(
+                f" ({self.rejection_reason})" if self.rejection_reason else ""), title=_("Phiếu đã bị từ chối"))
         # UC-19 step 6: Manager / Accountant role bắt buộc
         user_roles = set(frappe.get_roles(frappe.session.user))
         allowed = {"SupplyCore Manager", "SupplyCore Accountant", "System Manager"}

@@ -121,6 +121,7 @@ async function saveRow(row, key, val) {
     Object.assign(row, updates)
   } catch (e) {
     toast.error(`Lỗi lưu: ${e.message}`)
+    emit('after')  // UX-V69-09: tải lại phiếu để ô trở về giá trị đã lưu
   } finally {
     saving.value = false
   }

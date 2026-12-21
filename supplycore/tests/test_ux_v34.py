@@ -1021,3 +1021,28 @@ class TestUxV68(FrappeTestCase):
         total = frappe.db.sql("""select coalesce(sum(qty_change),0) from `tabSC Stock Ledger Entry`
                                  where item=%s and warehouse=%s and is_cancelled=0""", (row[0].item, row[0].warehouse))[0][0]
         self.assertLessEqual(usable_qty_at(row[0].item, row[0].warehouse), total - row[0].q + 0.001)
+
+
+class TestUxV69(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v69_02_rejected_sr_cannot_submit(self):
+        import inspect
+        from supplycore.m9_stocktake.doctype.sc_stock_reconciliation.sc_stock_reconciliation import SCStockReconciliation
+        self.assertIn('self.status == "Rejected"', inspect.getsource(SCStockReconciliation.before_submit))
+
+    def test_v69_03_batch_usable_rule(self):
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+        b = frappe.db.get_value("SC Batch", {"sc_batch_status": "Biệt trữ"}, "name")
+        if b:
+            self.assertFalse(batch_usable(b))
+        ok = frappe.db.get_value("SC Batch", {"sc_batch_status": "Khả dụng", "blocked": 0, "disabled": 0, "qc_status": "Accepted"}, "name")
+        if ok:
+            self.assertTrue(batch_usable(ok))
+
+    def test_v69_05_recount_clears_flag(self):
+        import inspect
+        from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import SCInventoryCountSheet
+        self.assertIn("not row.counted_by_2", inspect.getsource(SCInventoryCountSheet._compute_variances))

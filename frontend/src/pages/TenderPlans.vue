@@ -1,6 +1,7 @@
 <script setup>
+import { useAccessStore as _useAccess } from '../stores/access'
 // F14 — Kế hoạch lựa chọn nhà thầu: cây Kế hoạch → Gói → Phần, tiến độ, in PF-19, xuất Excel phần lô.
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { call, getList } from '../api'
 import { useToastStore } from '../stores/toast'
@@ -49,6 +50,8 @@ function printPlan() {
 }
 function exportLots() { window.open(`/api/method/supplycore.utils.tender.export_lots?plan=${encodeURIComponent(current.value)}`, '_blank') }
 const pct = (a, b) => b ? Math.min(100, Math.round(100 * a / b)) : 0
+const _acc = _useAccess()
+const canCreatePlan = computed(() => !_acc.doctypes?.['SC Tender Plan'] || _acc.canDoctype('SC Tender Plan', 'create'))
 </script>
 
 <template>
@@ -64,7 +67,7 @@ const pct = (a, b) => b ? Math.min(100, Math.round(100 * a / b)) : 0
       </template>
     </PageHeader>
 
-    <div class="sc-card p-4 mb-3 flex flex-wrap items-center gap-2">
+    <div v-if="canCreatePlan" class="sc-card p-4 mb-3 flex flex-wrap items-center gap-2"><!-- UX-V69-12: chỉ người được lập kế hoạch -->
       <span class="text-sm text-sc-text-muted">Lập kế hoạch từ dự trù tổng hợp đã duyệt:</span>
       <select v-model="pp" class="sc-input text-sm min-w-[260px]">
         <option value="">— Chọn dự trù —</option>

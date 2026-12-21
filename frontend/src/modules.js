@@ -917,7 +917,7 @@ DT['SC Tender Plan'] = {
   listFields: ['name', 'plan_name', 'fiscal_year', 'total_value', 'packages_value', 'status', 'docstatus'],
 }
 DT['SC Tender Package'] = {
-  module: 'm1', label: 'Gói thầu', icon: 'file-text',
+  module: 'm1', moduleLabel: 'Đấu thầu & HĐ khung', label: 'Gói thầu', icon: 'file-text',  // UX-V69-13
   listColumns: [
     { key: 'name', label: 'Mã', mono: true },
     { key: 'package_code', label: 'Mã gói' },

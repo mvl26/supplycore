@@ -1396,7 +1396,7 @@ export const FORM_SCHEMAS = {
         { name: 'reason', label: 'Lý do', type: 'Small Text', required: true },
         { name: 'affected_pos', label: 'Đơn hàng bị ảnh hưởng', type: 'Small Text', readonly: true },
       ]},
-      { title: 'Thanh lý', fields: [
+      { title: 'Thanh lý', dependsOn: "eval:doc.amendment_type === 'Thanh lý'", fields: [  // UX-V69-14
         { name: 'liq_received_value', label: 'Giá trị hàng đã nhận', type: 'Currency', readonly: true },
         { name: 'liq_paid_value', label: 'Đã thanh toán', type: 'Currency', readonly: true },
         { name: 'liq_outstanding', label: 'Công nợ còn lại', type: 'Currency', readonly: true },
@@ -1713,7 +1713,7 @@ export const FORM_SCHEMAS = {
         { name: 'onsite_permit', label: 'Giấy phép tiêu hủy tại chỗ', type: 'Attach' },
         { name: 'chem_safety_confirmed_by', label: 'ATHC xác nhận', type: 'Data', readonly: true },
         { name: 'stock_entry', label: 'Phiếu xuất kho', type: 'Link', linkTo: 'SC Stock Entry', readonly: true },
-        { name: 'return_receipt', label: 'Phiếu trả NCC', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true },
+        { name: 'return_receipt', label: 'Phiếu trả NCC', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, placeholder: 'Chưa có phiếu trả NCC' },  // UX-V69-15
       ]},
       { title: 'Tài liệu', fields: [
         { name: 'attachments', label: 'Tài liệu đính kèm', type: 'AttachMultiple' },
@@ -1745,7 +1745,7 @@ export const FORM_SCHEMAS = {
           filters: { council_type: 'Kiểm nhập', docstatus: 1 } },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
         { name: 'conclusion', label: 'Kết luận chung', type: 'Data', readonly: true },
-        { name: 'return_receipt', label: 'Phiếu trả NCC', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true },
+        { name: 'return_receipt', label: 'Phiếu trả NCC', type: 'Link', linkTo: 'SC Purchase Receipt', readonly: true, placeholder: 'Chưa có phiếu trả NCC' },  // UX-V69-15
       ]},
       { title: 'Ý kiến hội đồng', fields: [
         { name: 'remarks', label: 'Ý kiến hội đồng', type: 'Small Text' },
@@ -2177,7 +2177,7 @@ export const FORM_SCHEMAS = {
         { name: 'bin_zone', label: 'Khu vực kệ', type: 'Data',
           hint: 'VD: A1, B2 — dùng khi phạm vi = Theo khu vực kệ' },
         { name: 'recount_threshold_pct', label: 'Ngưỡng đếm lại (%)', type: 'Percent',
-          hint: 'Mặt hàng lệch quá ngưỡng → người khác đếm lại lần 2 (ngưỡng lấy theo đợt kiểm kê, mặc định 2%)' },  // UX-V56-06
+          hint: 'Mặt hàng lệch quá ngưỡng → người khác đếm lại lần 2 (ngưỡng lấy theo đợt kiểm kê; phiếu lẻ mặc định 5%)' },  // UX-V56-06
         { name: 'hide_system_qty', label: 'In phiếu ẩn SL hệ thống', type: 'Check',
           hint: 'Chỉ áp dụng cho bản in phiếu đếm. Đếm mù trên màn hình: lập Đợt kiểm kê có bật "Đếm mù"' },  // UX-V33-03
       ]},

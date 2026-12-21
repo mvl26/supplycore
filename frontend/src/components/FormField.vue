@@ -322,7 +322,7 @@ function removeAttachAt(idx) {
       class="sc-input bg-sc-bg" :title="modelValue">{{ userFullName(modelValue) }}</div>
     <!-- Link → autocomplete -->
     <LinkAutocomplete v-else-if="field.type === 'Link'"
-      :model-value="modelValue" :link-to="field.linkTo" :required="field.required"
+      :model-value="modelValue" :link-to="field.linkTo" :required="field.required" :placeholder="field.placeholder"
       :size="size" :allow-create="canQuickCreate(field)" :readonly="isReadonly()"
       :extra-filters="[...staticFilters, ...extraFilters]"
       @update:model-value="update" @selected="(r) => emit('selected', r)"

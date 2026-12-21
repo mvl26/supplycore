@@ -93,6 +93,17 @@ class SCStockEntry(Document):
         self._validate_bin_consistency()
         self._enforce_fefo_rules()
         self._enforce_no_negative_stock()
+        self._block_unusable_batches_for_dispensing()
+
+    def _block_unusable_batches_for_dispensing(self):
+        """UX-V69-03: phiếu xuất theo yêu cầu cấp phát không được xuất lô biệt trữ / tạm khóa / chưa đạt KCS."""
+        if not str(self.get("purpose") or "").startswith("Dispensing Request "):
+            return
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+        bad = [f"{r.batch} (dòng {r.idx})" for r in self.items or [] if r.get("batch") and not batch_usable(r.batch)]
+        if bad:
+            frappe.throw(_("Không xuất cấp phát lô chưa dùng được (biệt trữ / tạm khóa / chưa đạt KCS): {0}. Chọn lô khác "
+                           "hoặc xử lý trạng thái lô trước.").format(", ".join(bad)), title=_("Lô chưa dùng được"))
 
     def before_submit(self):
         # F02-BR04: xuất/chuyển → người submit phải phụ trách kho xuất; nhập → kho nhập.

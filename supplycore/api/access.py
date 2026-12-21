@@ -55,7 +55,8 @@ FEATURE_ROLES: dict[str, list[str]] = {
                        "SupplyCore Storekeeper",
                        # UX-V25-02: cảnh báo của các vai trò này (hóa đơn đến hạn, mã BHYT, hợp đồng, hóa chất)
                        "SupplyCore Accountant", "SupplyCore Chief Accountant", "BHYT Officer",
-                       "SupplyCore Tender Officer", "SupplyCore Chemical Safety", "SupplyCore Purchaser"],
+                       "SupplyCore Tender Officer", "SupplyCore Chemical Safety", "SupplyCore Purchaser",
+                       "SupplyCore Executive"],  # UX-V69-15: Giám đốc đọc được cảnh báo (alert_scope cho phép)
     "stock_balance": ["System Manager", "SupplyCore Manager", "SupplyCore Storekeeper",
                        "Warehouse Officer", "Pharmacy Officer", "SupplyCore Auditor",
                        "SupplyCore Ward Staff", "SupplyCore Accountant"],
