@@ -26,8 +26,11 @@ async function loadPlans() {
   plans.value = await getList('SC Tender Plan', { fields: ['name', 'plan_name', 'fiscal_year', 'status', 'total_value', 'packages_value'],
     order_by: 'creation desc', limit: 50 })
   if (!current.value && plans.value.length) current.value = plans.value[0].name
-  pps.value = await getList('Procurement Plan', { fields: ['name', 'plan_date', 'total_estimated_cost'],
-    filters: { docstatus: 1, tender_plan: ['is', 'not set'] }, limit: 50 })
+  // MVP: không xem được dự trù tổng hợp thì chỉ ẩn ô chọn, không báo lỗi khi mở trang
+  try {
+    pps.value = await getList('Procurement Plan', { fields: ['name', 'plan_date', 'total_estimated_cost'],
+      filters: { docstatus: 1, tender_plan: ['is', 'not set'] }, limit: 50 })
+  } catch (e) { pps.value = [] }
 }
 async function loadTree() {
   if (!current.value) { tree.value = null; return }
