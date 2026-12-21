@@ -48,6 +48,9 @@ function statusByField(d, map) {
 
 // ---------- Configs ---------------------------------------------------------
 
+// UX-V80-02: số đếm chốt = lần 3 > lần 2 > lần 1 (giống final_count_qty phía máy chủ)
+const _icsFinal = (r) => Number(r.final_qty) || Number(r.third_count_qty) || ((r.counted_by_2 || Number(r.recount_actual_qty)) ? Number(r.recount_actual_qty) : Number(r.actual_qty || 0))
+
 export const DETAIL_CONFIGS = {
 
   // ===== Financial: PO ======================================================
@@ -828,12 +831,12 @@ export const DETAIL_CONFIGS = {
         { label: 'Lô', accessor: 'batch', mono: true },
         { label: 'Vị trí', accessor: 'bin_location', mono: true },
         { label: 'Hệ thống', accessor: 'system_qty', align: 'right', fmt: 'number' },
-        { label: 'Thực (chốt)', accessor: (r) => Number(r.final_qty) || (r.counted_by_2 ? Number(r.recount_actual_qty) : Number(r.actual_qty || 0)), align: 'right', fmt: 'number' },  // UX-V40-02
+        { label: 'Thực (chốt)', accessor: _icsFinal, align: 'right', fmt: 'number' },  // UX-V40-02
         { label: 'Δ', accessor: 'difference', align: 'right', fmt: 'number', anchor: 'navy' },
         { label: '%', accessor: 'variance_pct', align: 'right', fmt: 'pct' },
       ],
       totals: [null, null, null, null, null, 'system_qty',
-        (r) => Number(r.final_qty) || (r.counted_by_2 ? Number(r.recount_actual_qty) : Number(r.actual_qty || 0)), 'difference', null],
+        _icsFinal, 'difference', null],
     },
   },
 }

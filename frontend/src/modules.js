@@ -96,7 +96,7 @@ export const STATUS_LABEL = {
   // Variance reason
   'Counting Error': 'Sai lệch kiểm đếm', Damage: 'Hư hỏng',
   // UX-Q09: phiếu kiểm kê
-  Reconciled: 'Đã điều chỉnh tồn', 'All Items': 'Toàn bộ vật tư', 'By Item Group': 'Theo nhóm vật tư', 'By Zone': 'Theo khu vực kệ',
+  Counted: 'Đếm xong', Reconciled: 'Đã điều chỉnh tồn', 'All Items': 'Toàn bộ vật tư', 'By Item Group': 'Theo nhóm vật tư', 'By Zone': 'Theo khu vực kệ',
   Theft: 'Mất cắp', Expiry: 'Hết hạn',
   // Alert frequency
   Realtime: 'Thời gian thực', Hourly: 'Theo giờ',

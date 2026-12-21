@@ -176,6 +176,10 @@ def withdraw(name):
 
 def on_trash(doc, method=None):
     # UX-V28-04: không xóa biên bản đang chờ hội đồng / đã có xác nhận
+    # UX-V80-04: biên bản đã hủy là hồ sơ có ý kiến hội đồng — giữ lại, không xóa (câu báo cũ chỉ sai sang "Rút lại để sửa")
+    if doc.docstatus == 2:
+        frappe.throw(_("Biên bản kiểm nhập đã hủy được giữ lại làm hồ sơ (có ý kiến hội đồng) — không xóa. "
+                       "Biên bản đã hủy không còn hiệu lực với phiếu nhập."), title=_("Không xóa biên bản đã hủy"))
     if doc.status == WAITING or any(m.confirmed for m in doc.members):
         frappe.throw(_("Biên bản đã gửi hội đồng hoặc đã có thành viên xác nhận — bấm \"Rút lại để sửa\" trước khi xóa."),
                      title=_("Đã gửi hội đồng"))

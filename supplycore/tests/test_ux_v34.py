@@ -1251,3 +1251,17 @@ class TestUxV79(FrappeTestCase):
         for r in pending_putaway(limit=200):
             role = frappe.db.get_value("SC Warehouse", r.warehouse, "sc_warehouse_role") or "Bình thường"
             self.assertEqual(role, "Bình thường", r.warehouse)
+
+
+class TestUxV80(FrappeTestCase):
+    def test_v80_01_rollup_checks_ledger_temp_warehouse(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import SCQualityInspection
+        src = inspect.getsource(SCQualityInspection._rollup_pr_status)
+        self.assertIn("sle.voucher_no", src)
+        self.assertNotIn("_bs.wh_role(pr.to_warehouse)", src)
+
+    def test_v80_04_cancelled_record_message(self):
+        import inspect
+        from supplycore.utils import inspection_record
+        self.assertIn("doc.docstatus == 2", inspect.getsource(inspection_record.on_trash))
