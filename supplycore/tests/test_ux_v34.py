@@ -1196,3 +1196,11 @@ class TestUxV76(FrappeTestCase):
     def test_v76_05_chem_role_not_on_sle(self):
         roles = [p.role for p in frappe.get_meta("SC Stock Ledger Entry").permissions]
         self.assertNotIn("SupplyCore Chemical Safety", roles)
+
+
+class TestUxV77(FrappeTestCase):
+    def test_v77_03_kb_has_transfer_draft_note(self):
+        import os
+        p = os.path.join(os.path.dirname(frappe.get_app_path("supplycore")), "docs", "kb", "huong-dan-chung-tu-nhan-hang-va-dieu-chinh-du-tru.md")
+        self.assertTrue(os.path.exists(p))
+        self.assertIn("Xóa phiếu chuyển kho nháp", open(p, encoding="utf-8").read())

@@ -22,3 +22,14 @@
 
 - "Bỏ qua FEFO" và "Lý do bỏ qua FEFO" là **cột ngay trên bảng Chi tiết** của phiếu kho, không cần mở chi tiết dòng.
 - Thủ kho lưu nháp được; chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được (trang hiện dòng nhắc cho người khác).
+
+## Xóa phiếu chuyển kho nháp và lập lại
+
+- Yêu cầu chuyển kho đã duyệt, thủ kho bấm **Xuất kho (tạo phiếu chuyển)** thì phần mềm tạo một phiếu kho NHÁP và ghi phiếu đó vào yêu cầu. Yêu cầu vẫn ở trạng thái Đã duyệt cho tới khi phiếu chuyển được ghi sổ (hai bước: sang Đang chuyển / Chờ nhận; một bước: sang Đã nhận).
+- Muốn bỏ phiếu nháp để lập lại: mở phiếu (nút **Xem phiếu chuyển** trên yêu cầu) → bấm **Xóa nháp**. Phần mềm tự gỡ liên kết trên yêu cầu; yêu cầu hiện lại nút **Xuất kho (tạo phiếu chuyển)**.
+- Lịch sử: trước bản sửa ngày 21/12/2026 phiếu nháp KHÔNG xóa được vì yêu cầu chuyển kho còn liên kết tới phiếu (thông báo "Không xóa / hủy được Phiếu kho … vì Yêu cầu chuyển kho … đang liên kết"). Nguyên nhân không phải do thiếu quyền hay phiếu của người khác. Nay đã gỡ liên kết tự động khi xóa nháp, kể cả khi yêu cầu đã bị hủy.
+- Phiếu chuyển đã ghi sổ thì không xóa; Trưởng phòng VT hủy phiếu, yêu cầu trở về Đã duyệt và lập lại phiếu được.
+
+## Dự trù Quý — chọn kỳ
+
+- Loại **Quý** chỉ chọn Kỳ Quý 1 – Quý 4 (ô Kỳ không hiện "Cả năm"); loại **Năm** tự nhận Kỳ "Cả năm". Mỗi khoa một phiếu Quý cho mỗi quý của một năm; cần thêm thì lập loại **Bổ sung**.

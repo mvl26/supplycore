@@ -348,8 +348,8 @@ function removeAttachAt(idx) {
       :value="modelValue ?? ''" :required="field.required" :disabled="isReadonly()"
       @change="e => update(e.target.value)" :class="[inputClass, isReadonly() && 'opacity-70 cursor-not-allowed']">
       <option value="">— Chọn —</option>
-      <!-- UX-V12-05: bỏ phương án rỗng trùng với "— Chọn —" -->
-      <option v-for="o in (field.options || []).filter(x => (x?.value ?? x) !== '')" :key="o.value ?? o" :value="o.value ?? o">
+      <!-- UX-V12-05: bỏ phương án rỗng trùng với "— Chọn —"; UX-V77-02: field.optionsFilter(value, doc) lọc theo dữ liệu phiếu -->
+      <option v-for="o in (field.options || []).filter(x => (x?.value ?? x) !== '' && (!field.optionsFilter || field.optionsFilter(x?.value ?? x, context, parentDoc)))" :key="o.value ?? o" :value="o.value ?? o">
         {{ o.label ?? o }}
       </option>
     </select>

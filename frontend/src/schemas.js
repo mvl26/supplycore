@@ -1299,7 +1299,9 @@ export const FORM_SCHEMAS = {
         { name: 'department', label: 'Khoa', type: 'Link', linkTo: 'SC Department', required: true },
         { name: 'period_type', label: 'Loại dự trù', type: 'Select', options: ['Năm', 'Quý', 'Bổ sung'], required: true, default: 'Năm' },
         { name: 'fiscal_year', label: 'Năm', type: 'Int', required: true, default: 'nextYear' },
-        { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm' },
+        { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm',
+          // UX-V77-02: loại Quý chỉ chọn Quý 1–4; loại Năm chỉ Cả năm
+          optionsFilter: (v, d) => d?.period_type === 'Quý' ? v !== 'Cả năm' : (d?.period_type === 'Năm' ? v === 'Cả năm' : true) },
         { name: 'deadline', label: 'Hạn nộp', type: 'Date', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
         { name: 'total_amount', label: 'Tổng tiền dự kiến', type: 'Currency', readonly: true },
