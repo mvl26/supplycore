@@ -482,7 +482,9 @@ def on_cancel(doc):
     if doc.return_receipt and frappe.db.get_value("SC Purchase Receipt", doc.return_receipt, "docstatus") == 0:
         frappe.delete_doc("SC Purchase Receipt", doc.return_receipt, ignore_permissions=True, force=1)
     for r in doc.receipts:
-        frappe.db.set_value("SC Purchase Receipt", r.purchase_receipt, {"inspection_record": None, "qc_status": "Pending"})
+        # UX-V81: hủy biên bản → phiếu nhập chưa nhập chính thức
+        frappe.db.set_value("SC Purchase Receipt", r.purchase_receipt, {"inspection_record": None, "qc_status": "Pending",
+                                                                       "officially_received_at": None})
     for i in doc.items:
         if i.batch_no:
             frappe.db.set_value("SC Batch", i.batch_no, "qc_status", "Pending")
@@ -501,8 +503,14 @@ def _sync_qi(doc, signed):
             flt_["batch"] = i.batch_no
         st = (("Accepted" if i.result == PASS and not flt(i.qty_rejected) else "Rejected" if i.result == FAIL else "Conditional")
               if signed else "Pending")
-        for qi in frappe.get_all("SC Quality Inspection", filters=flt_, pluck="name"):
-            frappe.db.set_value("SC Quality Inspection", qi, "overall_status", st, update_modified=False)
+        for qi in frappe.get_all("SC Quality Inspection", filters=flt_, fields=["name", "overall_status"]):
+            if qi.overall_status == st:
+                continue
+            frappe.db.set_value("SC Quality Inspection", qi.name, "overall_status", st, update_modified=False)
+            # UX-V81: để lại dấu vết khi kết quả KCS đổi theo biên bản kiểm nhập
+            frappe.get_doc({"doctype": "Comment", "comment_type": "Comment", "reference_doctype": "SC Quality Inspection",
+                            "reference_name": qi.name, "content": _("Kết quả đổi {0} → {1} theo biên bản kiểm nhập {2} ({3})").format(
+                                qi.overall_status or "—", st, doc.name, _("đã ký") if signed else _("đã hủy"))}).insert(ignore_permissions=True)
 
 
 @frappe.whitelist()

@@ -149,7 +149,8 @@ async function makePOs() {
           <div v-for="m in e.notes || []" :key="m" class="text-xs text-sc-text-muted">{{ vnNumbers(m) }}</div>
         </div>
       </div>
-      <div v-if="picked.length" class="sc-card p-4 mt-4 flex flex-wrap items-center gap-4 sticky bottom-2">
+      <!-- UX-V81-02: chừa chỗ bên phải cho nút nổi Trợ lý AI để nút Tạo PO không bị che -->
+      <div v-if="picked.length" class="sc-card p-4 mt-4 flex flex-wrap items-center gap-4 sticky bottom-2" style="margin-right: 170px">
         <div class="text-sm flex-1">Đã chọn <b>{{ picked.length }}</b> dòng → sẽ tạo <b>{{ preview.length }}</b> đơn hàng:
           <span v-for="g in preview" :key="g.supplier + g.warehouse" class="sc-badge-info ml-1">{{ supName(g.supplier) || '?' }} · {{ g.warehouse }} ({{ g.items.size }} VT)</span></div>
         <button class="sc-btn-primary" :disabled="busy" @click="makePOs"><Icon name="shopping-cart" :size="14" /> Tạo PO</button>

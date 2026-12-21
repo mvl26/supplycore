@@ -215,6 +215,8 @@ class SCPurchaseInvoice(Document):
         if self.get("purchase_receipt"):
             # UX-V49-01: hóa đơn lập theo một phiếu nhập → so với đúng phiếu nhập đó (đơn mua có nhiều lần giao)
             pr_base = flt(frappe.db.get_value("SC Purchase Receipt", self.purchase_receipt, "total_value"))
+            # UX-V81-01: hàng hội đồng không chấp nhận (biên bản đã ký) không tính vào số phải trả
+            pr_base = max(pr_base - _rejected_value(self.purchase_receipt), 0)
             po_base = pr_base
         elif billed_other or (pr_total and pr_total < po_total * (1 - tolerance / 100)):
             pr_base = max(pr_total - billed_other, 0)
@@ -392,16 +394,30 @@ def make_invoice_from_pr(pr_name: str) -> str:
         pi.vat_rate = rates.pop() if len(rates) == 1 else max(rates)
         if len(set(vat_of.values())) > 1:
             pi.remarks += " " + _("Các dòng có thuế suất khác nhau — kiểm tra lại VAT theo hóa đơn NCC.")
+    # UX-V81-01: biên bản kiểm nhập đã ký → chỉ tính tiền số lượng hội đồng chấp nhận; phần không đạt chờ trả NCC
+    accepted, rejected_note = {}, []
+    if pr.get("inspection_record") and frappe.db.get_value("SC Receiving Inspection Record", pr.inspection_record, "docstatus") == 1:
+        for it in frappe.get_all("SC Inspection Record Item", filters={"parent": pr.inspection_record, "purchase_receipt": pr_name},
+                                 fields=["receipt_item", "qty_accepted", "qty_rejected", "batch_no"]):
+            if it.receipt_item:
+                accepted[it.receipt_item] = accepted.get(it.receipt_item, 0) + flt(it.qty_accepted)
+                if flt(it.qty_rejected):
+                    rejected_note.append(f"{it.batch_no or it.receipt_item}: {flt(it.qty_rejected):g}")
+    if rejected_note:
+        pi.remarks += " " + _("Không tính tiền hàng hội đồng không chấp nhận (chờ trả NCC): {0}.").format("; ".join(rejected_note))
     for r in pr.items:
         rate = flt(flt(r.rate) / (1 + vat_of[r.name] / 100), 2) if r.name in vat_of else flt(r.rate)
+        qty = accepted[r.name] if r.name in accepted else flt(r.qty)
+        if qty <= 0:
+            continue
         pi.append("items", {
             "item": r.item,
             "item_name": getattr(r, "item_name", None) or
                           frappe.db.get_value("SC Item", r.item, "item_name"),
-            "qty": r.qty,
+            "qty": qty,
             "uom": r.uom,
             "rate": rate,
-            "amount": flt(r.qty) * rate,
+            "amount": qty * rate,
             "warehouse": r.warehouse or pr.to_warehouse,
             "batch_no": r.batch_no,
             "po_item_ref": r.po_item_ref,
@@ -410,6 +426,16 @@ def make_invoice_from_pr(pr_name: str) -> str:
     pi.flags.ignore_permissions = True
     pi.insert()
     return pi.name
+
+
+def _rejected_value(pr_name):
+    """UX-V81-01: giá trị hàng hội đồng kiểm nhập không chấp nhận trên phiếu nhập (theo biên bản đã ký, đơn giá phiếu nhập)."""
+    rec = frappe.db.get_value("SC Purchase Receipt", pr_name, "inspection_record")
+    if not rec or frappe.db.get_value("SC Receiving Inspection Record", rec, "docstatus") != 1:
+        return 0
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(i.qty_rejected * pri.rate), 0)
+        FROM `tabSC Inspection Record Item` i JOIN `tabSC Purchase Receipt Item` pri ON pri.name = i.receipt_item
+        WHERE i.parent = %s AND i.purchase_receipt = %s""", (rec, pr_name))[0][0])
 
 
 # ---------------------------------------------------------------------------

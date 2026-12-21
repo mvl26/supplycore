@@ -140,6 +140,11 @@ class SCPurchaseReceipt(Document):
             src = by_name.get(r.get("po_item_ref")) or by_item.get(r.item)
             if not src:
                 continue
+            # UX-V81-03: dòng thêm tay (tách lô) cùng vật tư → gắn vào dòng đơn mua và kho nhận như dòng gốc
+            if not r.get("po_item_ref"):
+                r.po_item_ref = src.name
+            if not r.get("warehouse") and self.get("to_warehouse"):
+                r.warehouse = self.to_warehouse
             if src.uom and r.uom and src.uom != r.uom:
                 continue  # khác đơn vị: để quy đổi xử lý, không ghi đè
             if flt(r.rate) != flt(src.rate):

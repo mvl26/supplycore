@@ -1265,3 +1265,17 @@ class TestUxV80(FrappeTestCase):
         import inspect
         from supplycore.utils import inspection_record
         self.assertIn("doc.docstatus == 2", inspect.getsource(inspection_record.on_trash))
+
+
+class TestUxV81(FrappeTestCase):
+    def test_v81_01_invoice_uses_accepted_qty(self):
+        import inspect
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice import sc_purchase_invoice as m
+        self.assertIn("qty_accepted", inspect.getsource(m.make_invoice_from_pr))
+        self.assertTrue(hasattr(m, "_rejected_value"))
+        self.assertEqual(m._rejected_value("NO-SUCH-PR"), 0)
+
+    def test_v81_counter_cannot_read_campaign(self):
+        # kiểm kê mù (F26-AC01): người đếm không xem đợt (chứa tồn sổ sách) — V81 thủ kho 403 là đúng thiết kế
+        roles = [p.role for p in frappe.get_meta("SC Stock Count Campaign").permissions if p.read]
+        self.assertNotIn("SupplyCore Storekeeper", roles)
