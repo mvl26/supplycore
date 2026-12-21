@@ -81,7 +81,7 @@ const FIELD_LABEL = {
   framework_contract_ref: 'HĐ khung (tham chiếu)', procurement_plan: 'Kế hoạch mua sắm',
   received_date: 'Ngày nhập kho',
   // Batch
-  batch: 'Lô', batch_no: 'Mã lô', blocked: 'Khoá',
+  batch: 'Lô', batch_no: 'Mã lô', blocked: 'Khóa',
   // Patient / BHYT
   patient: 'Bệnh nhân', patient_name: 'Tên BN', ward: 'Khoa',
   gender: 'Giới tính', dob: 'Ngày sinh',

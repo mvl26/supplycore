@@ -145,7 +145,9 @@ def get_doc(doctype, name):
             if r.get("item"):
                 # UX-V68-05: "Kho cấp còn" = tồn dùng được; phần biệt trữ / chưa đạt KCS tách riêng
                 from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import usable_qty_at
-                _all = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
+                # UX-V72-03: tổng tồn thực tại kho (kể cả lô chờ KCS / biệt trữ), không dùng get_available_qty (đã loại lô chờ)
+                _all = flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
+                    WHERE item = %s AND warehouse = %s AND is_cancelled = 0""", (r["item"], out["from_warehouse"]))[0][0])
                 r["available_at_source"] = usable_qty_at(r["item"], out["from_warehouse"])
                 r["blocked_at_source"] = max(_all - r["available_at_source"], 0)
     # UX-V44-07: đề nghị mua liệt kê đơn mua lập từ nó
@@ -645,7 +647,8 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
                 r["sc_batch_status"] = PENDING if r.get("qc_status") == "Pending" else AVAILABLE
         r["lot_status"] = lot  # trạng thái cả lô — trang chi tiết lô
         # F23-BR03: hàng ở kho tạm vẫn trong tồn kế toán nhưng là cột Không khả dụng
-        r["available"] = 1 if (r.get("qc_status") == "Accepted" and not r.get("blocked")
+        # UX-V72-02: KCS "Có điều kiện" là dùng được — cùng định nghĩa với cấp phát / FEFO / phiếu xuất
+        r["available"] = 1 if (r.get("qc_status") in ("Accepted", "Conditional") and not r.get("blocked")
                                and r.get("warehouse_role") == "Bình thường") else 0
     # UX-V17-02: vị trí (kệ) đang cất theo lô-kho
     if rows:
@@ -698,6 +701,7 @@ def warehouse_stock_for_item(warehouse, item=None):
     rows = frappe.db.sql(f"""
         SELECT sle.item, i.item_name, i.uom, sle.batch,
                GROUP_CONCAT(DISTINCT CASE WHEN sle.qty_change > 0 THEN sle.bin_location END) AS bin_location,
+               GROUP_CONCAT(DISTINCT CASE WHEN sle.qty_change > 0 THEN IFNULL(bl.bin_code, sle.bin_location) END) AS bin_code,  -- UX-V72-06
                COALESCE(SUM(sle.qty_change), 0) AS qty,
                MIN(sle.posting_date) AS received_date,
                b.expiry_date, b.qc_status, b.sc_batch_status,
@@ -707,6 +711,7 @@ def warehouse_stock_for_item(warehouse, item=None):
         FROM `tabSC Stock Ledger Entry` sle
         LEFT JOIN `tabSC Item` i ON i.name = sle.item
         LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
+        LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
         WHERE {' AND '.join(conds)}
         GROUP BY sle.item, sle.batch
         HAVING qty > 0

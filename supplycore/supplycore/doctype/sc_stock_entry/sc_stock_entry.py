@@ -115,6 +115,13 @@ class SCStockEntry(Document):
                            "hoặc xử lý trạng thái lô trước.").format(", ".join(bad)), title=_("Lô chưa dùng được"))
 
     def before_submit(self):
+        # UX-V72-01 (UC-16 4a): phiếu có dòng "Bỏ qua FEFO" chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ
+        if any(r.get("fefo_override") and r.get("batch") for r in self.items or []):
+            if not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) and frappe.session.user != "Administrator":
+                frappe.throw(_("Phiếu có dòng \"Bỏ qua FEFO\" — chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được. Nhờ Trưởng phòng mở phiếu và ghi sổ."),
+                             title=_("Cần Trưởng phòng xác nhận"))
+            if any(r.get("fefo_override") and r.get("batch") and not r.get("fefo_override_reason") for r in self.items):
+                frappe.throw(_("Còn dòng tích \"Bỏ qua FEFO\" chưa ghi \"Lý do bỏ qua FEFO\"."), title=_("Thiếu lý do bỏ qua FEFO"))
         # F02-BR04: xuất/chuyển → người submit phải phụ trách kho xuất; nhập → kho nhập.
         # (Bước "xác nhận nhận" riêng cho chuyển kho thuộc F28, dùng assert_warehouse_scope(to_warehouse).)
         from supplycore.utils.scope import assert_warehouse_scope
@@ -353,14 +360,7 @@ class SCStockEntry(Document):
                 frappe.throw(_("Dòng {0}: đã tích \"Bỏ qua FEFO\" — ghi \"Lý do bỏ qua FEFO\".").format(row.idx),
                              title=_("Thiếu lý do bỏ qua FEFO"))
 
-        # UC-16 4a: Manager role bắt buộc khi có override
-        has_override = any(r.fefo_override and r.batch for r in self.items)
-        if has_override:
-            user_roles = set(frappe.get_roles(frappe.session.user))
-            allowed = {"SupplyCore Manager", "System Manager"}
-            if not (user_roles & allowed):
-                frappe.throw(_("Phiếu có dòng \"Bỏ qua FEFO\" — chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được."),
-                             title=_("Cần Trưởng phòng xác nhận"))
+        # UC-16 4a: kiểm vai trò Trưởng phòng chuyển sang before_submit (UX-V72-01) — thủ kho lưu nháp được, chỉ không ghi sổ được
 
     # ------------------------------------------------------------------
     # SLE posting

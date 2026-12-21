@@ -197,7 +197,7 @@ const isBelowSafety = (r) => r.safety_stock > 0 && r.qty < r.safety_stock
               <td class="font-mono text-xs">{{ r.batch || '—' }}</td>
               <td>
                 <span v-if="r.bin_location" class="font-mono text-xs px-2 py-0.5 bg-sc-bg-soft rounded">
-                  {{ r.bin_location }}
+                  {{ r.bin_code || r.bin_location }}
                 </span>
                 <span v-else class="text-xs text-sc-text-muted italic">chưa xếp</span>
               </td>

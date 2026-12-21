@@ -35,10 +35,11 @@ const stats = computed(() => {
       totalVarianceQty += (a - s)
       totalVarianceValue += (a - s) * Number(x.valuation_rate || 0)
     }
-    if (x.needs_recount) recount++
-    // UX-Q09: số mặc định 0 không phải "đã đếm" — chỉ tính dòng cần đếm lại đã có người / số đếm
-    if (x.needs_recount && (props.doc?.campaign ? !!x.counted_by_2 : Number(x.recount_actual_qty) > 0)) recounted2++
-    if (x.needs_recount && (props.doc?.campaign ? !!x.counted_by_3 : Number(x.third_count_qty) > 0)) recounted3++
+    // UX-V72-04: cờ "Đếm lại" tắt sau khi người khác đếm lần 2 → dòng "cần đếm lại" = còn cờ HOẶC đã có người đếm lần 2 / lần 3
+    const done2 = !!x.counted_by_2, done3 = Number(x.third_count_qty) > 0 || !!x.counted_by_3
+    if (x.needs_recount || done2 || done3) recount++
+    if (done2) recounted2++
+    if (done3) recounted3++
     totalSysQty += s
     totalActualQty += a
   }

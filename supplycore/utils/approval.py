@@ -563,7 +563,7 @@ def _finish(doc):
             frappe.db.rollback(save_point="f03_autosubmit")
             frappe.clear_last_message()
             msg = frappe.utils.strip_html(str(e))[:300]
-            frappe.msgprint(_("Đã duyệt nhưng chưa ghi sổ được: {0}. Sửa lỗi rồi bấm Ghi sổ.").format(msg),
+            frappe.msgprint(_("Đã duyệt nhưng chưa ghi sổ được: {0}. Sửa lỗi rồi bấm Ghi sổ.").format(str(msg).rstrip(". ")),  # UX-V72-07
                             indicator="orange", alert=True)
             # UX-V27-04: lý do lưu lại trên chứng từ để người lập thấy khi mở lại
             try:

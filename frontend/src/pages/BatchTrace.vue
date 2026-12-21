@@ -156,7 +156,7 @@ const missingLabel = {
           <div class="text-xs text-sc-text-muted">{{ b.item_name }} · HD: {{ fmtDate(b.expiry_date) || '—' }}</div>
           <div class="flex gap-1 mt-1">
             <span :class="['sc-badge', qcBadge(b.qc_status)]">{{ qcLabel(b.qc_status) }}</span>
-            <span v-if="b.blocked" class="sc-badge sc-badge-critical">Khoá</span>
+            <span v-if="b.blocked" class="sc-badge sc-badge-critical">Khóa</span>
           </div>
         </button>
       </div>

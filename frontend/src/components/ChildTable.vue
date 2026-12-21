@@ -386,7 +386,7 @@ function loadIntoGrid() {
               :style="colStyle(c)"
               class="px-2 py-1.5 text-left whitespace-nowrap">
               {{ c.labelFor ? c.labelFor(parentDoc) : (parentDoc?.is_return && c.returnLabel ? c.returnLabel : c.label) }}
-              <span v-if="c.required" class="text-sc-danger">*</span>
+              <span v-if="c.required && !c.requiredWhen" class="text-sc-danger">*</span>
             </th>
             <th v-if="!readonly" class="w-10"></th>
           </tr>

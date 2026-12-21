@@ -163,7 +163,7 @@ const qcLabel = (s) => ({
   <!-- KPI summary -->
   <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
     <div class="sc-card p-4">
-      <div class="text-xs text-sc-text-muted">Tồn khả dụng (QC Đạt)</div>
+      <div class="text-xs text-sc-text-muted">Tồn khả dụng (đạt / có điều kiện KCS, không khóa)</div>
       <div class="text-2xl font-bold font-mono text-sc-navy mt-1">{{ fmtNumber(totals.availQty) }}</div>
     </div>
     <div class="sc-card p-4">
@@ -240,7 +240,7 @@ const qcLabel = (s) => ({
               <span v-if="r.sc_batch_status && r.sc_batch_status !== 'Khả dụng'"
                 :class="['sc-badge ml-1', ['Thu hồi','Chờ hủy','Đã hủy','Tạm khóa'].includes(r.sc_batch_status) ? 'sc-badge-critical' : 'sc-badge-warning']">
                 {{ r.sc_batch_status }}</span>
-              <span v-else-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khoá</span>
+              <span v-else-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khóa</span>
               <span v-if="r.warehouse_role && r.warehouse_role !== 'Bình thường' && r.warehouse_role !== r.sc_batch_status" class="sc-badge sc-badge-warning ml-1"
                 :title="'Kho tạm — không cấp phát (F23)'">Kho {{ r.warehouse_role }}</span>
             </td>

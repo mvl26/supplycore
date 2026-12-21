@@ -376,7 +376,7 @@ export const ACTIONS = {
     // UC-24 step 1: Tạo Hoá đơn mua từ PR
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.make_invoice_from_pr',
       apiNameArg: 'pr_name',
-      label: 'Tạo Hoá đơn mua (PI)', icon: 'receipt', variant: 'primary',
+      label: 'Tạo hóa đơn mua', icon: 'receipt', variant: 'primary',
       when: (d) => d.docstatus === 1 && d.is_return === 0
         && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)),  // UX-V38-02
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },

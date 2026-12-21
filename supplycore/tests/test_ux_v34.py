@@ -1104,3 +1104,16 @@ class TestUxV71(FrappeTestCase):
         src = inspect.getsource(SCStockEntry._enforce_fefo_rules)
         self.assertNotIn("FEFO Override row", src)
         self.assertIn("Lý do bỏ qua FEFO", src)
+
+
+class TestUxV72(FrappeTestCase):
+    def test_v72_01_fefo_role_check_on_submit(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import SCStockEntry
+        self.assertIn("Bỏ qua FEFO", inspect.getsource(SCStockEntry.before_submit))
+        self.assertNotIn("chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ", inspect.getsource(SCStockEntry._enforce_fefo_rules))
+
+    def test_v72_02_conditional_available(self):
+        import inspect
+        from supplycore.api import frontend
+        self.assertIn('("Accepted", "Conditional")', inspect.getsource(frontend.stock_balance))
