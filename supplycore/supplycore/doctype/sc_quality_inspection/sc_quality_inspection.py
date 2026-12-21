@@ -163,8 +163,14 @@ class SCQualityInspection(Document):
             new_status = "Fail"
         else:
             new_status = "Partial Pass"
+        # UX-V79-02: hàng nhận vào kho tạm (Chờ kiểm nhập) phải qua biên bản kiểm nhập có hội đồng — phiếu KCS chỉ là
+        # kết quả kiểm từng lô, chưa đủ để phiếu nhập "Đạt" (tạo hóa đơn / xếp kệ). Biên bản ký xong mới đặt Pass.
+        from supplycore.utils import batch_status as _bs
+        if (new_status in ("Pass", "Partial Pass") and not pr.get("inspection_record")
+                and pr.get("to_warehouse") and _bs.wh_role(pr.to_warehouse) != _bs.NORMAL):
+            new_status = "Pending"
         frappe.db.set_value("SC Purchase Receipt", pr.name, "qc_status", new_status)
-        if new_status == "Pass" and not pr.officially_received_at:
+        if new_status == "Pass" and not pr.officially_received_at:  # noqa
             frappe.db.set_value("SC Purchase Receipt", pr.name,
                                  "officially_received_at", now())
 

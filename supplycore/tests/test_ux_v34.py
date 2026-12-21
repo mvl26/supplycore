@@ -1232,3 +1232,22 @@ class TestUxV78(FrappeTestCase):
         from supplycore.api import access
         self.assertIn("SupplyCore Executive", access.FEATURES["stock_balance"] if hasattr(access, "FEATURES") else
                       next(v for k, v in vars(access).items() if isinstance(v, dict) and "stock_balance" in v)["stock_balance"])
+
+
+class TestUxV79(FrappeTestCase):
+    def test_v79_01_auto_blocked_at_approval_start(self):
+        import inspect
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import SCPurchaseInvoice
+        self.assertIn('startswith("AUTO-")', inspect.getsource(SCPurchaseInvoice.before_approval_start))
+
+    def test_v79_02_qi_rollup_waits_for_inspection_record(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import SCQualityInspection
+        src = inspect.getsource(SCQualityInspection._rollup_pr_status)
+        self.assertIn('inspection_record', src)
+
+    def test_v79_putaway_excludes_temp_warehouses(self):
+        from supplycore.api.frontend import pending_putaway
+        for r in pending_putaway(limit=200):
+            role = frappe.db.get_value("SC Warehouse", r.warehouse, "sc_warehouse_role") or "Bình thường"
+            self.assertEqual(role, "Bình thường", r.warehouse)

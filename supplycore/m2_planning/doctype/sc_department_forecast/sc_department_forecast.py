@@ -15,6 +15,10 @@ class SCDepartmentForecast(Document):
             frappe.throw(_("Phiếu dự trù được duyệt qua bảng tổng hợp (hoặc duyệt bổ sung)"))
 
     def on_trash(self):
+        # UX-V79: người lập (khoa) chỉ xóa phiếu của mình khi còn Nháp; Trưởng phòng VT xóa được cả phiếu đã gửi (V73-03)
+        if self.status != "Nháp" and not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) \
+                and frappe.session.user != "Administrator":
+            frappe.throw(_("Phiếu đã gửi phòng Vật tư — khoa không xóa được. Nhờ Trưởng phòng VT xử lý."))
         # UX-V73-03: Trưởng phòng xóa phiếu khoa nháp (kể cả đã gửi phòng VT) → bỏ khỏi đợt tổng hợp còn nháp
         if self.consolidation:
             if frappe.db.get_value("SC Forecast Consolidation", self.consolidation, "docstatus") == 1:

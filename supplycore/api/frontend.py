@@ -844,7 +844,10 @@ def pending_putaway(warehouse=None, limit=50, placed=0):
               "(sle.bin_location IS NOT NULL AND sle.bin_location != '')" if cint(placed)
               else "(sle.bin_location IS NULL OR sle.bin_location = '')",
               "sle.voucher_type IN ('SC Purchase Receipt', 'SC Stock Entry')",
-              "EXISTS (SELECT 1 FROM `tabBin Location` bl WHERE bl.warehouse = sle.warehouse AND bl.enabled = 1)"]
+              "EXISTS (SELECT 1 FROM `tabBin Location` bl WHERE bl.warehouse = sle.warehouse AND bl.enabled = 1)",
+              # UX-V79: chỉ kho thường (kho tạm Chờ kiểm nhập / Biệt trữ / Cách ly không xếp kệ); lô Không đạt không xếp
+              "IFNULL((SELECT w.sc_warehouse_role FROM `tabSC Warehouse` w WHERE w.name = sle.warehouse), 'Bình thường') = 'Bình thường'",
+              "(sle.batch IS NULL OR sle.batch = '' OR IFNULL((SELECT bb.qc_status FROM `tabSC Batch` bb WHERE bb.name = sle.batch), '') != 'Rejected')"]
     params = {}
     if warehouse:
         conds.append("sle.warehouse = %(wh)s")

@@ -54,6 +54,10 @@ class SCPurchaseInvoice(Document):
 
     def before_approval_start(self):
         # UX-V27-04: điều kiện ghi sổ kiểm ngay khi trình duyệt
+        # UX-V79-01: số tạm AUTO-… chặn ngay khi trình duyệt (phiếu ở lại Nháp, sửa được)
+        if (self.supplier_invoice_no or "").startswith("AUTO-"):
+            frappe.throw(_("Nhập Số HĐ NCC thật (số in trên hóa đơn) thay cho số tạm {0} rồi mới trình duyệt.").format(
+                self.supplier_invoice_no), title=_("Thiếu số hóa đơn NCC"))
         if self.three_way_match_status in ("Mismatch", "Force Approved") and not (self.mismatch_explanation or "").strip():
             frappe.throw(_("Hóa đơn lệch đơn mua / phiếu nhập — nhập \"Giải trình chênh lệch\" rồi mới trình duyệt. {0}").format(
                 self._line_diffs()), title=_("Thiếu giải trình chênh lệch"))

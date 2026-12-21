@@ -2,7 +2,7 @@
 // F03 — khối Phê duyệt dùng chung: các bậc, nút Trình duyệt / Duyệt / Từ chối, lịch sử duyệt.
 // Quyền thao tác do server tính (approval.info) — client chỉ hiển thị.
 import { ref, watch, computed } from 'vue'
-import { approval as api } from '../api'
+import { approval as api, getDoc } from '../api'
 import { useToastStore } from '../stores/toast'
 import Icon from './Icon.vue'
 import Modal from './Modal.vue'
@@ -59,11 +59,12 @@ const fmtAmount = (s) => {
   return s.amount_from ? `từ ${fmtVND(s.amount_from)}` : `dưới ${fmtVND(s.amount_to)}`
 }
 
+let _okMsg = 'Đã duyệt'
 async function run(fn, okMsg) {
   busy.value = true
   try {
     info.value = await fn()
-    toast.success(okMsg)
+    toast.success(typeof okMsg === 'function' ? okMsg() : okMsg)
     dialog.value = null
     comment.value = ''
     emit('changed', info.value)
@@ -95,7 +96,18 @@ function confirmDialog() {
     if (info.value.require_comment_on_reject && !comment.value.trim()) { toast.error('Nhập lý do từ chối'); return }
     return run(() => api.reject(props.doctype, props.name, comment.value), 'Đã từ chối')
   }
-  return run(() => api.approve(props.doctype, props.name, comment.value), 'Đã duyệt')
+  // UX-V79: đơn mua duyệt bậc cuối — nói rõ đã gửi NCC hay chưa (máy chưa cấu hình email thì chưa gửi)
+  _okMsg = 'Đã duyệt'
+  return run(async () => {
+    const r = await api.approve(props.doctype, props.name, comment.value)
+    if (props.doctype === 'SC Purchase Order') {
+      try {
+        const po = await getDoc(props.doctype, props.name)
+        if (po?.docstatus === 1) _okMsg = po.sent_to_supplier_at ? 'Đã duyệt và gửi đơn cho NCC' : 'Đã duyệt — đơn CHƯA gửi NCC (chưa cấu hình email): in đơn gửi NCC hoặc bấm Gửi đơn cho NCC khi có email'
+      } catch (e) { /* chỉ để chọn câu báo */ }
+    }
+    return r
+  }, () => _okMsg)
 }
 const lastLogs = computed(() => {
   const l = info.value?.log || []

@@ -12,6 +12,8 @@ class TestF13Scorecard(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
         self.sup = frappe.db.get_value("SC Supplier", {"disabled": 0}, "name")
+        # bản chấm kỳ mới hơn (dữ liệu khác) chặn cập nhật NCC — test chỉ kiểm logic của kỳ đang chấm (rollback sau test)
+        frappe.db.set_value("SC Supplier", self.sup, "sc_scorecard_on", None, update_modified=False)
 
     def tearDown(self):
         frappe.set_user("Administrator")

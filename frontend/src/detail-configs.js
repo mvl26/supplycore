@@ -61,6 +61,8 @@ export const DETAIL_CONFIGS = {
       { icon: 'truck', text: (d) => d.schedule_date ? `Hẹn giao ${fmtDate(d.schedule_date)}` : null },
       { icon: 'warehouse', text: (d) => d.to_warehouse ? `Kho nhận ${d.to_warehouse}` : null },
       { icon: 'file-text', text: (d) => d.framework_contract ? `HĐ ${d.framework_contract}` : null },
+      // UX-V79: thẻ tóm tắt nói rõ đơn đã duyệt đã gửi NCC chưa (khớp nhãn đầu trang)
+      { icon: 'mail', text: (d) => d.docstatus === 1 && !['Cancelled', 'Closed', 'Completed'].includes(d.status) ? (d.sent_to_supplier_at ? 'Đã gửi NCC' : 'Chưa gửi NCC') : null },
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
