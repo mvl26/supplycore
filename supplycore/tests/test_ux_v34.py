@@ -1410,3 +1410,12 @@ class TestUxV94(FrappeTestCase):
         src = inspect.getsource(SCQualityInspection._create_return_pr)
         self.assertIn("_pending_mode", src)
         self.assertNotIn("PR Return draft", src)
+
+
+class TestUxV95(FrappeTestCase):
+    def test_v95_record_rows_follow_qi_verdict(self):
+        import inspect
+        from supplycore.utils import inspection_record as m
+        src = inspect.getsource(m.sync_items)
+        self.assertIn('"Rejected"', src)
+        self.assertIn("FAIL", src)

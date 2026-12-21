@@ -250,6 +250,7 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 0 && !!d.council_replaced_by,
       note: (d) => `Hội đồng ${d.council} đã được thay bằng ${d.council_replaced_by}. Biên bản sẽ chuyển sang hội đồng mới và nạp lại danh sách thành viên; ai vẫn còn trong hội đồng mới giữ nguyên xác nhận.` },
     { method: 'approve_conditional', label: 'Duyệt chấp nhận có điều kiện', icon: 'shield', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'System Manager'],  // UX-V95-03
       when: (d) => d.docstatus === 0 && (d.items || []).some(i => i.result === 'Đạt có điều kiện' && !i.conditional_approved_by) },
   ],
   // === F11: kế toán xác nhận tài khoản ngân hàng NCC sau khi đổi ===
@@ -376,7 +377,7 @@ export const ACTIONS = {
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       // UX-V29-02: đã có biên bản ký (qc_status Pass / Fail / Partial Pass) thì không còn bước này
       when: (d) => d.docstatus === 1 && !d.is_return && d.qc_required && !d.inspection_record && !d.sc_fully_returned  // UX-V74-05
-        && !['Accepted', 'Rejected', 'Pass', 'Fail', 'Partial Pass'].includes(d.qc_status) },
+        && !['Pass', 'Fail', 'Partial Pass'].includes(d.qc_status) },  // UX-V95-02: KCS Không đạt / Đạt vẫn phải qua biên bản
     { route: (d) => `/doc/SC Purchase Receipt/${encodeURIComponent(d.name)}#chung-tu`, label: 'Bổ sung chứng từ', icon: 'paperclip', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'SupplyCore Manager', 'SupplyCore Council Member', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.is_return && d.sc_doc_complete !== 'Đủ' },  // UX-T05: trước đây chỉ khi trống

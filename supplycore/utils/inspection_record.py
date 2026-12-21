@@ -84,14 +84,23 @@ def sync_items(doc):
             if r.name in have:
                 continue
             qi = frappe.db.get_value("SC Quality Inspection", {"purchase_receipt": pr.name, "batch": r.batch_no}) if r.batch_no else None
-            doc.append("items", {"purchase_receipt": pr.name, "receipt_item": r.name, "item": r.item, "batch_no": r.batch_no,
-                                 "expiry_date": r.expiry_date, "warehouse": _current_wh(r, pr),
-                                 "uom": frappe.db.get_value("SC Item", r.item, "uom"), "qty_received": stock_qty(r),
-                                 "qty_accepted": stock_qty(r),  # UX-V26-05: mặc định đạt đủ
-                                 # UX-V28-06: hạn dùng đủ thì mặc định Đạt; hạn ngắn để người kiểm chọn (có điều kiện)
-                                 "result": PASS if (not r.expiry_date or date_diff(r.expiry_date, nowdate())
-                                                    >= settings.min_shelf_life_days()) else None,
-                                 "quality_inspection": qi, "check_packaging": 1, "check_label_vn": 1, "check_quality": 1})
+            row = {"purchase_receipt": pr.name, "receipt_item": r.name, "item": r.item, "batch_no": r.batch_no,
+                   "expiry_date": r.expiry_date, "warehouse": _current_wh(r, pr),
+                   "uom": frappe.db.get_value("SC Item", r.item, "uom"), "qty_received": stock_qty(r),
+                   "qty_accepted": stock_qty(r),  # UX-V26-05: mặc định đạt đủ
+                   # UX-V28-06: hạn dùng đủ thì mặc định Đạt; hạn ngắn để người kiểm chọn (có điều kiện)
+                   "result": PASS if (not r.expiry_date or date_diff(r.expiry_date, nowdate())
+                                      >= settings.min_shelf_life_days()) else None,
+                   "quality_inspection": qi, "check_packaging": 1, "check_label_vn": 1, "check_quality": 1}
+            # UX-V95-01: điền sẵn theo kết luận KCS (trước đây luôn Đạt — lô KCS Không đạt lọt vào kho khả dụng nếu ký luôn)
+            if qi:
+                st, why = frappe.db.get_value("SC Quality Inspection", qi, ["overall_status", "failure_reason"]) or (None, None)
+                if st == "Rejected":
+                    row.update({"result": FAIL, "qty_accepted": 0, "qty_rejected": stock_qty(r), "check_quality": 0,
+                                "note": _("KCS {0} kết luận Không đạt{1}").format(qi, (": " + why) if why else "")})
+                elif st == "Conditional":
+                    row.update({"result": COND, "conditional_reason": why or _("Theo phiếu KCS {0}").format(qi)})
+            doc.append("items", row)
 
 
 def _docs_ok(pr_name, batch):
@@ -108,6 +117,12 @@ def _docs_ok(pr_name, batch):
 def validate(doc):
     if getdate(doc.inspection_date) > getdate(nowdate()):
         frappe.throw(_("Ngày kiểm nhập không được sau hôm nay"))
+    # UX-V95-01: dòng ghi Đạt trong khi KCS kết luận Không đạt → báo rõ (hội đồng vẫn được quyết khác, nhưng phải thấy)
+    clash = [str(i.idx) for i in doc.items if i.quality_inspection and i.result == PASS
+             and frappe.db.get_value("SC Quality Inspection", i.quality_inspection, "overall_status") == "Rejected"]
+    if clash:
+        frappe.msgprint(_("Dòng {0}: biên bản ghi Đạt nhưng phiếu KCS kết luận Không đạt — kiểm lại trước khi gửi hội đồng.").format(", ".join(clash)),
+                        indicator="orange", alert=True)
     seen = set()
     for r in doc.receipts:
         if r.purchase_receipt in seen:
