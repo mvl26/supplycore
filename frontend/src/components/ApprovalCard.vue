@@ -164,7 +164,7 @@ const lastLogs = computed(() => {
       </li>
     </ol>
     <p v-else-if="info.status === 'Nháp'" class="muted">Không có quy tắc duyệt áp dụng — chứng từ được duyệt ngay khi trình.</p>
-    <p v-if="info.status === 'Nháp' && info.auto_submit && info.steps?.length" class="muted small">
+    <p v-if="(info.status === 'Nháp' || (['SC Dispensing Request', 'SC Transfer Request'].includes(doctype) && info.status === 'Chờ duyệt')) && info.auto_submit && info.steps?.length" class="muted small"><!-- UX-V88-06 -->
       <!-- UX-V87-04: yêu cầu cấp phát / chuyển kho — duyệt xong chưa trừ kho -->
       <template v-if="['SC Dispensing Request', 'SC Transfer Request'].includes(doctype)">Duyệt xong bậc cuối, yêu cầu tự chuyển sang Đã duyệt; kho còn phải lập {{ doctype === 'SC Dispensing Request' ? 'phiếu xuất' : 'phiếu chuyển' }} và ghi sổ kho thì mới trừ tồn.</template>
       <template v-else>Duyệt xong bậc cuối, hệ thống tự ghi sổ.</template>

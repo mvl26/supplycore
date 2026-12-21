@@ -186,6 +186,12 @@ export const ACTIONS = {
       roles: ['SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.shortage_action && (d.items || []).some(i => i.qty_short > 0),
       args: [{ key: 'action', label: 'Cách xử lý', type: 'select', options: ['Trả về kho xuất', 'Ghi giảm'], required: true }] },
+    // UX-V88-01: hàng hỏng nằm ở Biệt trữ của kho nhận
+    { method: 'resolve_damaged', label: 'Xử lý hàng hỏng', icon: 'package-x', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'System Manager'],
+      when: (d) => d.docstatus === 1 && !d.damaged_action && (d.items || []).some(i => i.qty_damaged > 0),
+      note: 'Hàng hỏng đang ở kho Biệt trữ của kho nhận. Trả về kho xuất: chuyển sang kho Biệt trữ của kho xuất (để trả NCC / hủy ở đó). Ghi giảm: xuất hủy luôn.',
+      args: [{ key: 'action', label: 'Cách xử lý', type: 'select', options: ['Trả về kho xuất', 'Ghi giảm'], required: true }] },
   ],
   // === F27: kế toán trưởng mở lại / khóa lại kỳ ===
   'SC Period Closing': [

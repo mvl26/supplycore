@@ -16,6 +16,8 @@
   "result",
   "shortage_action",
   "shortage_resolved_by",
+  "damaged_action",
+  "damaged_resolved_by",
   "section_items",
   "items",
   "section_more",
@@ -111,6 +113,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "damaged_action",
+   "fieldtype": "Select",
+   "label": "Xử lý hàng hỏng",
+   "options": "\nTrả về kho xuất\nGhi giảm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "damaged_resolved_by",
+   "fieldtype": "Link",
+   "label": "Người xử lý hàng hỏng",
+   "options": "User",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_items",
    "fieldtype": "Section Break",
    "label": "Hàng nhận"
@@ -157,7 +173,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 17:00:00.000000",
+ "modified": "2026-12-21 21:30:00.000000",
  "modified_by": "Administrator",
  "module": "M6 Transfer",
  "name": "SC Transfer Receipt",

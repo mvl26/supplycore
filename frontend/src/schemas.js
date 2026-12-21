@@ -1686,7 +1686,7 @@ export const FORM_SCHEMAS = {
         { name: 'qty_sent', label: 'SL gửi', type: 'Float', readonly: true, width: '10%' },
         { name: 'qty_received', label: 'Thực nhận', type: 'Float', width: '11%' },
         { name: 'qty_damaged', label: 'Hỏng', type: 'Float', width: '10%' },
-        { name: 'qty_short', label: 'Thiếu', type: 'Float', readonly: true, width: '9%' },
+        { name: 'qty_short', label: 'Thiếu', type: 'Float', readonly: true, width: '9%', compute: { op: 'sub', from: ['qty_sent', 'qty_received', 'qty_damaged'] } },  // UX-V88-02: tính ngay khi nhập
         { name: 'note', label: 'Ghi chú', type: 'Data', width: '22%' },
       ],
     },

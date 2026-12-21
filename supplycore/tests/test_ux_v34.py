@@ -1335,3 +1335,10 @@ class TestUxV87(FrappeTestCase):
         import inspect
         from supplycore.api import frontend as m
         self.assertIn("UX-V87-07", inspect.getsource(m.warehouse_stock_for_item))
+
+
+class TestUxV88(FrappeTestCase):
+    def test_v88_01_resolve_damaged_exists(self):
+        from supplycore.utils import transfer_receipt as m
+        self.assertTrue(callable(m.resolve_damaged))
+        self.assertTrue(frappe.get_meta("SC Transfer Receipt").has_field("damaged_action"))

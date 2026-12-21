@@ -21,3 +21,8 @@ class SCTransferReceipt(Document):
     def resolve_shortage(self, action=None):
         from supplycore.utils.transfer_receipt import resolve_shortage
         return resolve_shortage(self, action)
+
+    @frappe.whitelist()
+    def resolve_damaged(self, action=None):
+        from supplycore.utils.transfer_receipt import resolve_damaged
+        return resolve_damaged(self, action)

@@ -55,6 +55,7 @@ function cellValue(r, c) {
     const vals = (c.compute.from || []).map(k => Number(r[k] || 0))
     if (c.compute.op === 'mul') return vals.reduce((a, b) => a * b, 1)
     if (c.compute.op === 'add') return vals.reduce((a, b) => a + b, 0)
+    if (c.compute.op === 'sub') return Math.max(vals.slice(1).reduce((a, b) => a - b, vals[0] || 0), 0)  // UX-V88-02
   }
   if (c.blankWhen && c.blankWhen(r, props.parentDoc)) return ''  // UX-V34-08: ô chưa nhập hiện trống, không phải 0
   return r[c.name]

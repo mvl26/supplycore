@@ -135,6 +135,11 @@ def on_submit(doc):
     if doc.result != FULL:
         lines = "; ".join(f"{r.item} lô {r.batch_no or '—'}: thiếu {flt(r.qty_short):g}, hỏng {flt(r.qty_damaged):g}"
                           for r in doc.items if flt(r.qty_short) or flt(r.qty_damaged))
+        # UX-V88-01: nói rõ hàng hỏng đang ở đâu và việc tiếp theo
+        if any(flt(r.qty_damaged) for r in doc.items):
+            note = _("Hàng hỏng đã vào kho {0} — Trưởng phòng bấm Xử lý hàng hỏng (trả về kho xuất hoặc ghi giảm).").format(quarantine)
+            lines = lines + ". " + note
+            doc.db_set("remarks", ((doc.remarks or "").strip() + "\n" + note).strip())
         for u in _managers():
             frappe.get_doc({"doctype": "SC Alert", "alert_type": "transfer_discrepancy", "severity": "Warning", "alert_date": now(),
                             "reference_doctype": "SC Transfer Receipt", "reference_name": doc.name, "assigned_to": u,
@@ -166,7 +171,45 @@ def resolve_shortage(doc, action):
             entries.append(_move(r.item, r.batch_no, r.uom, doc.in_transit_wh, None, r.qty_short, reason, "Material Issue"))
     doc.db_set({"shortage_action": action, "shortage_resolved_by": frappe.session.user,
                 "stock_entries": json.dumps([e for e in entries if e])})
-    frappe.db.set_value("SC Alert", {"alert_type": "transfer_discrepancy", "reference_name": doc.name, "resolved": 0}, "resolved", 1)
+    _close_alert_if_done(doc)
+    return action
+
+
+def _close_alert_if_done(doc):
+    """UX-V88-01: cảnh báo chênh lệch chỉ đóng khi cả phần thiếu và phần hỏng đã xử lý."""
+    short_left = any(flt(r.qty_short) > 0 for r in doc.items) and not doc.get("shortage_action")
+    dmg_left = any(flt(r.qty_damaged) > 0 for r in doc.items) and not doc.get("damaged_action")
+    if not short_left and not dmg_left:
+        frappe.db.set_value("SC Alert", {"alert_type": "transfer_discrepancy", "reference_name": doc.name, "resolved": 0}, "resolved", 1)
+
+
+def resolve_damaged(doc, action):
+    """UX-V88-01: hàng hỏng ở Biệt trữ của kho nhận → trả về Biệt trữ của kho xuất, hoặc ghi giảm (xuất hủy)."""
+    if "SupplyCore Manager" not in frappe.get_roles() and frappe.session.user != "Administrator":
+        frappe.throw(_("Chỉ Trưởng phòng VT / Trưởng khoa Dược xử lý hàng hỏng khi nhận chuyển kho"), frappe.PermissionError)
+    if doc.docstatus != 1 or doc.get("damaged_action"):
+        frappe.throw(_("Phiếu chưa xác nhận hoặc đã xử lý hàng hỏng"))
+    if not any(flt(r.qty_damaged) > 0 for r in doc.items):
+        frappe.throw(_("Phiếu không có hàng hỏng"))
+    if action not in ("Trả về kho xuất", "Ghi giảm"):
+        frappe.throw(_("Chọn Trả về kho xuất hoặc Ghi giảm"))
+    src = bs.ensure_temp_warehouse(doc.to_warehouse, bs.QUARANTINE) or doc.to_warehouse
+    dst = (bs.ensure_temp_warehouse(doc.from_warehouse, bs.QUARANTINE) or doc.from_warehouse) if action == "Trả về kho xuất" else None
+    reason = _("Xử lý hàng hỏng chuyển kho {0}: {1}").format(doc.name, action)
+    entries = json.loads(doc.stock_entries or "[]")
+    for r in doc.items:
+        if flt(r.qty_damaged) <= 0:
+            continue
+        if action == "Trả về kho xuất":
+            entries.append(_move(r.item, r.batch_no, r.uom, src, dst, r.qty_damaged, reason))
+        else:
+            entries.append(_move(r.item, r.batch_no, r.uom, src, None, r.qty_damaged, reason, "Material Issue"))
+        if r.batch_no:
+            bs.refresh(r.batch_no, reason)
+    doc.db_set({"damaged_action": action, "damaged_resolved_by": frappe.session.user,
+                "stock_entries": json.dumps([e for e in entries if e])})
+    doc.reload()
+    _close_alert_if_done(doc)
     return action
 
 
