@@ -137,7 +137,7 @@ def on_submit(doc):
                           for r in doc.items if flt(r.qty_short) or flt(r.qty_damaged))
         # UX-V88-01: nói rõ hàng hỏng đang ở đâu và việc tiếp theo
         if any(flt(r.qty_damaged) for r in doc.items):
-            note = _("Hàng hỏng đã vào kho {0} — Trưởng phòng bấm Xử lý hàng hỏng (trả về kho xuất hoặc ghi giảm).").format(quarantine)
+            note = _("Hàng hỏng đã vào {0} — Trưởng phòng bấm Xử lý hàng hỏng (trả về Biệt trữ của kho xuất hoặc ghi giảm).").format(quarantine)
             lines = lines + ". " + note
             doc.db_set("remarks", ((doc.remarks or "").strip() + "\n" + note).strip())
         for u in _managers():
@@ -180,7 +180,17 @@ def _close_alert_if_done(doc):
     short_left = any(flt(r.qty_short) > 0 for r in doc.items) and not doc.get("shortage_action")
     dmg_left = any(flt(r.qty_damaged) > 0 for r in doc.items) and not doc.get("damaged_action")
     if not short_left and not dmg_left:
-        frappe.db.set_value("SC Alert", {"alert_type": "transfer_discrepancy", "reference_name": doc.name, "resolved": 0}, "resolved", 1)
+        # UX-V89-03: ghi ai / lúc nào / cách xử lý
+        how = "; ".join(x for x in [_("Phần thiếu: {0}").format(doc.shortage_action) if doc.get("shortage_action") else "",
+                                    _("Hàng hỏng: {0}").format(doc.damaged_action) if doc.get("damaged_action") else ""] if x)
+        for a in frappe.get_all("SC Alert", filters={"alert_type": "transfer_discrepancy", "reference_name": doc.name, "resolved": 0}, pluck="name"):
+            frappe.db.set_value("SC Alert", a, {"resolved": 1, "resolved_by": frappe.session.user, "resolved_at": now(),
+                                                "resolution_action": "Acted Upon",
+                                                "remarks": _("Đã xử lý chênh lệch nhận chuyển kho — {0}").format(how)}, update_modified=False)
+        # UX-V89-04: bỏ câu nhắc "Trưởng phòng bấm Xử lý hàng hỏng" sau khi đã xử lý
+        if doc.get("remarks") and "Xử lý hàng hỏng" in doc.remarks and doc.get("damaged_action"):
+            doc.db_set("remarks", "\n".join(l for l in doc.remarks.split("\n") if "Xử lý hàng hỏng" not in l)
+                       + "\n" + _("Đã xử lý: {0}").format(how))
 
 
 def resolve_damaged(doc, action):

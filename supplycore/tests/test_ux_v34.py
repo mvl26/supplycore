@@ -1342,3 +1342,10 @@ class TestUxV88(FrappeTestCase):
         from supplycore.utils import transfer_receipt as m
         self.assertTrue(callable(m.resolve_damaged))
         self.assertTrue(frappe.get_meta("SC Transfer Receipt").has_field("damaged_action"))
+
+
+class TestUxV89(FrappeTestCase):
+    def test_v89_03_alert_resolution_recorded(self):
+        import inspect
+        from supplycore.utils import transfer_receipt as m
+        self.assertIn("resolved_by", inspect.getsource(m._close_alert_if_done))
