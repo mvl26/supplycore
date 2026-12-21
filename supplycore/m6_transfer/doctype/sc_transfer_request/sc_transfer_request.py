@@ -191,7 +191,7 @@ class SCTransferRequest(Document):
         se.flags.ignore_permissions = True
         se.insert()
         self.db_set("stock_entry", se.name)
-        self.db_set("status", "In Transit")
+        # UX-V75-04: phiếu chuyển mới là nháp, hàng chưa rời kho — trạng thái "In Transit" / "Received" đặt khi phiếu ghi sổ
         return se.name
 
     @frappe.whitelist()

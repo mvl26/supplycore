@@ -14,8 +14,11 @@ const toast = useToastStore()
 const rows = ref([])
 const busy = ref('')
 
+// UX-V75-01/02: số chứng từ đã lưu trên máy chủ theo dòng — so để không gửi trùng, và để lưu khi rời trang
+const _saved = {}
+const _remember = (list) => { for (const x of list || []) _saved[x.name] = x.doc_no || '' }
 async function load() {
-  try { rows.value = await call('supplycore.utils.receipt_docs.checklist', { purchase_receipt: props.name }) }
+  try { rows.value = await call('supplycore.utils.receipt_docs.checklist', { purchase_receipt: props.name }); _remember(rows.value) }
   catch (e) { rows.value = [] }
 }
 watch(() => props.name, load, { immediate: true })
@@ -28,7 +31,16 @@ const access = useAccessStore()
 const enforced = computed(() => access.features?.enforce_receipt_docs === true)
 
 const _timers = {}
-async function save(r, extra = {}) {
+// UX-V75-02: các lần lưu của cùng một phiếu chạy nối tiếp (không gửi song song → không lỗi "người khác cập nhật");
+// lưu số chứng từ không đổi so với bản đã lưu thì bỏ qua
+let _chain = Promise.resolve()
+function save(r, extra = {}) {
+  const p = _chain.then(() => _doSave(r, extra))
+  _chain = p.catch(() => {})
+  return p
+}
+async function _doSave(r, extra = {}) {
+  if (!Object.keys(extra).length && (r.doc_no || '') === (_saved[r.name] ?? '')) return
   busy.value = r.name
   try {
     // UX-V73-01: chỉ gửi cờ đã nhận / tệp khi người dùng đổi chúng — sửa số chứng từ không xóa tệp
@@ -39,6 +51,7 @@ async function save(r, extra = {}) {
     const res = await call('supplycore.utils.receipt_docs.mark_received', args)
     // UX-V74-04: dòng đang gõ tiếp (còn hẹn lưu) giữ số đang gõ, không bị trả về số cũ
     const typing = Object.fromEntries(rows.value.filter(x => _timers[x.name]).map(x => [x.name, x.doc_no]))
+    _remember(res.rows)
     rows.value = res.rows.map(x => (x.name in typing ? { ...x, doc_no: typing[x.name] } : x))
     emit('changed', res.sc_doc_complete)
   } catch (e) { toast.error(e.message); load() } finally { busy.value = '' }
@@ -62,6 +75,25 @@ function onDocNoChange(r) {
   if (_timers[r.name]) { clearTimeout(_timers[r.name]); delete _timers[r.name] }
   save(r)
 }
+// UX-V75-01: tải lại / Back ra khỏi ứng dụng / đóng tab — trang bị hủy trước khi Vue kịp gỡ khung →
+// gửi số chưa lưu bằng fetch keepalive (trình duyệt vẫn gửi xong sau khi trang đóng)
+function _flushOnPageHide() {
+  for (const r of rows.value) {
+    if ((r.doc_no || '') === (_saved[r.name] ?? '')) continue
+    clearTimeout(_timers[r.name]); delete _timers[r.name]
+    const tok = window.sc_csrf || document.querySelector('meta[name="csrf-token"]')?.content || ''
+    try {
+      fetch('/api/method/supplycore.utils.receipt_docs.mark_received', {
+        method: 'POST', keepalive: true, credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': tok },
+        body: JSON.stringify({ purchase_receipt: props.name, row: r.name, doc_no: r.doc_no || '', note: r.note || '' }),
+      })
+      _saved[r.name] = r.doc_no || ''
+    } catch (e) { /* trang đang đóng — không báo được */ }
+  }
+}
+window.addEventListener('pagehide', _flushOnPageHide)
+onBeforeUnmount(() => window.removeEventListener('pagehide', _flushOnPageHide))
 // rời trang khi còn hẹn lưu → lưu ngay
 onBeforeUnmount(() => {
   for (const k of Object.keys(_timers)) {

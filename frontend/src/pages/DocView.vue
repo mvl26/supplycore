@@ -359,6 +359,8 @@ function submitConfirmText() {
     return `Khóa kỳ ${fmtDate(d.from_date)} – ${fmtDate(d.to_date)} cho ${whs.length ? whs.length + ' kho (' + whs.join(', ') + ')' : 'TẤT CẢ kho'}. `
       + 'Mọi chứng từ kho và bút toán có ngày trong kỳ sẽ bị chặn ghi, sửa, hủy cho tới khi Kế toán trưởng mở lại kỳ (có lý do).'
   }
+  // UX-V75-03: chứng từ không hủy theo thiết kế — nói đúng
+  if (NO_CANCEL.includes(doctype.value)) return 'Sau bước này chứng từ có hiệu lực, không sửa và không hủy được — kiểm kỹ trước khi ghi sổ.'
   return 'Sau bước này chứng từ có hiệu lực và không sửa được; muốn đổi phải Hủy chứng từ.'
 }
 function emptyTextOf(key) {
@@ -916,7 +918,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
           <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && !(['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype) && ['Đã hủy', 'Cancelled'].includes(doc.status)) && !(doctype === 'SC Inventory Count Sheet' && doc.campaign) && !(doctype === 'SC Stock Reconciliation' && doc.status === 'Rejected') && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-            :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
+            :title="dirty ? 'Lưu thay đổi trước' : (NO_CANCEL.includes(doctype) ? 'Ghi sổ xong không sửa, không hủy được.' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.')">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
           <button v-if="can('write') && !(doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @click="save" :disabled="saving" class="sc-btn-primary text-sm"><!-- UX-V70-13 -->

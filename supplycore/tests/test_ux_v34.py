@@ -1159,3 +1159,16 @@ class TestUxV74(FrappeTestCase):
         import inspect
         from supplycore.utils import receipt_docs
         self.assertIn("file_doc", inspect.getsource(receipt_docs.mark_received))
+
+
+class TestUxV75(FrappeTestCase):
+    def test_v75_04_no_in_transit_on_draft(self):
+        import inspect
+        from supplycore.m6_transfer.doctype.sc_transfer_request.sc_transfer_request import SCTransferRequest
+        src = inspect.getsource(SCTransferRequest)
+        self.assertNotIn('self.db_set("status", "In Transit")', src)
+
+    def test_v75_05_quarter_duplicate_blocked(self):
+        import inspect
+        from supplycore.utils import dept_forecast
+        self.assertIn("Trùng dự trù quý", inspect.getsource(dept_forecast.validate_forecast))

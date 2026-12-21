@@ -139,6 +139,14 @@ def validate_forecast(doc):
                                                              "period_type": "Năm", "docstatus": ["<", 2], "name": ["!=", doc.name]})
         if dup:
             frappe.throw(_("Khoa {0} đã có dự trù năm {1}: {2}").format(doc.department, doc.fiscal_year, dup), title=_("F18-BR01"))
+    # UX-V75-05: dự trù Quý — mỗi khoa một phiếu cho một quý (loại "Bổ sung" thì lập thêm được)
+    if doc.period_type == "Quý" and doc.period:
+        dup = frappe.db.get_value("SC Department Forecast", {"department": doc.department, "fiscal_year": doc.fiscal_year,
+                                                             "period_type": "Quý", "period": doc.period,
+                                                             "docstatus": ["<", 2], "name": ["!=", doc.name]})
+        if dup:
+            frappe.throw(_("Khoa {0} đã có dự trù {1} năm {2}: {3}. Cần thêm thì lập phiếu loại Bổ sung.").format(
+                doc.department, doc.period, doc.fiscal_year, dup), title=_("Trùng dự trù quý"))
     if not doc.ref_from:
         doc.ref_from, doc.ref_to = ref_window(doc.period_type)
     if doc.docstatus == 0 and doc.status == "Nháp" and doc.department:
