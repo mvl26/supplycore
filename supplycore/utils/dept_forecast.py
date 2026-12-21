@@ -28,19 +28,34 @@ def _usage(department, f, t):
     return {r.item: r for r in usage_rows(f, t, department, scoped=False)}
 
 
+def _usable_sum(rows):
+    """UX-V73-07/08: chỉ cộng tồn DÙNG ĐƯỢC — cùng định nghĩa với cấp phát (batch_usable theo từng kho);
+    dòng không lô giữ nguyên (vật tư không quản lý lô)."""
+    from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+    out = {}
+    for item, wh, batch, qty in rows:
+        if flt(qty) <= 0:
+            continue
+        if batch and not batch_usable(batch, wh):
+            continue
+        out[item] = out.get(item, 0) + flt(qty)
+    return out
+
+
 def _dept_stock(department):
-    return dict(frappe.db.sql("""SELECT sle.item, SUM(sle.qty_change) FROM `tabSC Stock Ledger Entry` sle
+    return _usable_sum(frappe.db.sql("""SELECT sle.item, sle.warehouse, sle.batch, SUM(sle.qty_change) FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
-        WHERE sle.is_cancelled = 0 AND w.department = %s GROUP BY sle.item""", department))
+        WHERE sle.is_cancelled = 0 AND w.department = %s GROUP BY sle.item, sle.warehouse, sle.batch""", department))
 
 
 def _main_stock(items):
     if not items:
         return {}
-    return dict(frappe.db.sql("""SELECT sle.item, SUM(sle.qty_change) FROM `tabSC Stock Ledger Entry` sle
+    return _usable_sum(frappe.db.sql("""SELECT sle.item, sle.warehouse, sle.batch, SUM(sle.qty_change) FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         WHERE sle.is_cancelled = 0 AND IFNULL(w.department, '') = '' AND IFNULL(w.sc_is_usable, 1) = 1
-          AND IFNULL(w.sc_warehouse_role, 'Bình thường') = 'Bình thường' AND sle.item IN %s GROUP BY sle.item""", (tuple(items),)))
+          AND IFNULL(w.sc_warehouse_role, 'Bình thường') = 'Bình thường' AND sle.item IN %s
+        GROUP BY sle.item, sle.warehouse, sle.batch""", (tuple(items),)))
 
 
 def est_rate(item):
@@ -162,6 +177,10 @@ def head_approve(doc):
             title=_("F18-AC02"))
     if not any(flt(r.requested_qty) for r in doc.items):
         frappe.throw(_("Chưa nhập số lượng dự trù"))
+    # UX-V73-02: điền sẵn SL duyệt = SL dự trù để phòng VT chỉ sửa dòng cần giảm
+    for r in doc.items:
+        if not flt(r.approved_qty):
+            r.approved_qty = r.requested_qty
     doc.head_approved_by, doc.head_approved_on, doc.status = frappe.session.user, now(), SENT
     doc.flags.sc_status_change = True
     doc.save(ignore_permissions=True)
@@ -175,8 +194,9 @@ def mark_adjusted(doc):
     if doc.status not in (SENT, ADJUSTED):
         frappe.throw(_("Phiếu chưa gửi phòng Vật tư"))
     for r in doc.items:
-        if r.approved_qty in (None, "") or (flt(r.approved_qty) == 0 and flt(r.requested_qty) and not r.adjust_reason):
-            r.approved_qty = r.requested_qty if r.approved_qty in (None, "") else r.approved_qty
+        # UX-V73-02: cột Duyệt mặc định 0 (chưa nhập) và không có lý do → coi như không điều chỉnh: Duyệt = Dự trù
+        if r.approved_qty in (None, "") or (flt(r.approved_qty) == 0 and flt(r.requested_qty) and not (r.adjust_reason or "").strip()):
+            r.approved_qty = r.requested_qty
         if flt(r.approved_qty) < flt(r.requested_qty) and not (r.adjust_reason or "").strip():
             frappe.throw(_("Dòng {0} ({1}): giảm số lượng phải ghi lý do").format(r.idx, r.item))
     doc.status = ADJUSTED

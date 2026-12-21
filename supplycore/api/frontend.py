@@ -157,6 +157,11 @@ def get_doc(doctype, name):
             ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", name)}
         out["sc_pos"] = [{"name": p, "status_label": "nháp" if frappe.db.get_value("SC Purchase Order", p, "docstatus") == 0 else "đã duyệt"}
                          for p in sorted(pos)]
+    # UX-V73-04: dự trù khoa — người hiện tại có quyền Trưởng khoa duyệt không (ẩn nút với người không có quyền)
+    if doctype == "SC Department Forecast" and out.get("department"):
+        _u = frappe.session.user
+        out["sc_can_head_approve"] = 1 if (_u == "Administrator" or _u == frappe.db.get_value("SC Department", out["department"], "head_user")
+                                           or {"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) else 0
     # UX-V67-02: yêu cầu cấp phát vượt hạn mức tháng của khoa — giao diện hiện nút xác nhận cho Trưởng phòng
     if doctype == "SC Dispensing Request" and out.get("docstatus") == 0:
         _dr = frappe.get_doc(doctype, name)
@@ -650,6 +655,13 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         # UX-V72-02: KCS "Có điều kiện" là dùng được — cùng định nghĩa với cấp phát / FEFO / phiếu xuất
         r["available"] = 1 if (r.get("qc_status") in ("Accepted", "Conditional") and not r.get("blocked")
                                and r.get("warehouse_role") == "Bình thường") else 0
+        # UX-V73-07: dòng không lô — vật tư không quản lý lô thì dùng được ở kho thường; vật tư quản lý lô
+        # thì là tồn "chưa gắn lô" (phiếu xuất cấp phát không xuất được) — gắn nhãn để người xem biết vì sao không khả dụng
+        if not r.get("batch") and flt(r.get("qty")) > 0:
+            if frappe.get_cached_value("SC Item", r.get("item"), "has_batch_no"):
+                r["loose_no_batch"] = 1
+            elif r.get("warehouse_role") == "Bình thường":
+                r["available"] = 1
     # UX-V17-02: vị trí (kệ) đang cất theo lô-kho
     if rows:
         bins = {}

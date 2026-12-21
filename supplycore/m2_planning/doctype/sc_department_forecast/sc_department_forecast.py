@@ -14,6 +14,14 @@ class SCDepartmentForecast(Document):
         if self.status != "Đã duyệt":
             frappe.throw(_("Phiếu dự trù được duyệt qua bảng tổng hợp (hoặc duyệt bổ sung)"))
 
+    def on_trash(self):
+        # UX-V73-03: Trưởng phòng xóa phiếu khoa nháp (kể cả đã gửi phòng VT) → bỏ khỏi đợt tổng hợp còn nháp
+        if self.consolidation:
+            if frappe.db.get_value("SC Forecast Consolidation", self.consolidation, "docstatus") == 1:
+                frappe.throw(_("Đợt tổng hợp {0} đã duyệt — không xóa phiếu khoa").format(self.consolidation))
+            frappe.db.delete("SC Forecast Consolidation Dept", {"parent": self.consolidation, "forecast": self.name})
+            self.db_set("consolidation", None, update_modified=False)
+
     def on_cancel(self):
         self.db_set("status", "Đã hủy")
 

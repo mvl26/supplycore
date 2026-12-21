@@ -90,9 +90,9 @@ export const ACTIONS = {
   // === F18: dự trù khoa — Trưởng khoa duyệt gửi, phòng VT điều chỉnh; đợt dự trù — mở đợt, tổng hợp, tạo kế hoạch ===
   'SC Department Forecast': [
     { method: 'refresh_reference', label: 'Cập nhật số liệu tham chiếu', icon: 'rotate-cw', variant: 'secondary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
-    { method: 'head_approve', label: 'Trưởng khoa duyệt và gửi phòng VT', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
-    { method: 'autofill', label: 'Lấy số theo sử dụng kỳ trước (thay khoa)', icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
-    { method: 'mark_adjusted', label: 'Phòng VT điều chỉnh xong', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
+    { method: 'head_approve', label: 'Trưởng khoa duyệt và gửi phòng VT', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Nháp' && d.sc_can_head_approve !== 0 },  // UX-V73-04
+    { method: 'autofill', label: 'Lấy số theo sử dụng kỳ trước (thay khoa)', icon: 'file-text', variant: 'secondary', roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'System Manager'], when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+    { method: 'mark_adjusted', label: 'Phòng VT điều chỉnh xong', icon: 'check', variant: 'primary', roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'System Manager'], when: (d) => d.docstatus === 0 && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
     { method: 'approve_supplement', label: 'Duyệt dự trù bổ sung', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.period_type === 'Bổ sung' && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
     { route: () => '/doc/SC Item Request/new', label: 'Đề nghị vật tư ngoài danh mục', icon: 'tag', variant: 'secondary', when: (d) => d.docstatus === 0 },
   ],

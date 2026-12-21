@@ -149,6 +149,7 @@
                 <span class="sl-badges">
                   <MBadge :status="r.qc_status" domain="qc" />
                   <MBadge v-if="r.loose_negative" status="Rejected" label="Xuất không ghi lô" /><!-- UX-V57-06 -->
+                  <MBadge v-if="r.loose_no_batch" status="Rejected" label="Chưa gắn lô" /><!-- UX-V73-07 -->
                   <!-- UX-V72-05: ghi rõ trạng thái lô (Thu hồi, Chờ hủy, Tạm khóa…) thay vì chữ chung "Khoá" -->
                   <MBadge v-if="r.blocked" status="Rejected" :label="r.sc_batch_status && r.sc_batch_status !== 'Khả dụng' ? r.sc_batch_status : 'Khóa'" />
                   <!-- UX-V54-02: phần lô ở kho tạm (Chờ hủy, Biệt trữ…) — không dùng được -->

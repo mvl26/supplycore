@@ -680,6 +680,7 @@ async function doSubmit() {
 const NO_CANCEL = ['SC Transfer Receipt', 'SC Stock Count Campaign', 'SC Batch Status Change', 'SC Item Request']  // UX-V61-04: đề nghị mã đã quyết định không hủy  // UX-V37-03, V39-07: không hủy theo thiết kế
 // UX-V40-07: chứng từ đã ghi sổ bị chặn hủy theo thiết kế (vd kho nhận đã xác nhận) → ẩn nút Hủy, hiện lý do ở tooltip
 const cancelBlockedMsg = ref(null)
+const NO_CANCEL_MSG = 'Vai trò của anh/chị không hủy được chứng từ đã ghi sổ — nhờ Trưởng phòng VT (hoặc Kế toán trưởng với chứng từ kế toán) hủy.'  // UX-V73-10
 watch(() => [doc.value?.name, doc.value?.docstatus, doc.value?.modified], async () => {
   cancelBlockedMsg.value = null
   if (doc.value?.docstatus !== 1 || !doc.value?.name || NO_CANCEL.includes(doctype.value)) return
@@ -902,7 +903,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         </template>
         <template v-else-if="editing">
           <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
-          <button v-if="doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp') && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch')" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp' || can('delete')) && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch')" @click="doDeleteDraft" :disabled="saving"
             class="sc-btn-secondary text-sm danger-outline"
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
@@ -937,6 +938,9 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             <Icon name="copy" :size="14" /> Tạo bản sửa đổi
           </button>
           <button v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" type="button" class="text-xs text-sc-text-muted max-w-xs underline decoration-dotted" :title="cancelBlockedMsg" @click="toast.warning(cancelBlockedMsg)"><Icon name="lock" :size="12" /> Không hủy được</button><!-- UX-V71-07: bấm để xem lý do (điện thoại không có tooltip) -->
+          <!-- UX-V73-10: không có quyền hủy → nói rõ ai hủy được thay vì im lặng -->
+          <button v-if="doc.docstatus === 1 && !can('cancel') && can('write') && isSubmittable(doctype)" type="button" class="text-xs text-sc-text-muted max-w-xs underline decoration-dotted"
+            :title="NO_CANCEL_MSG" @click="toast.warning(NO_CANCEL_MSG)"><Icon name="lock" :size="12" /> Không có quyền hủy</button>
           <button v-if="doc.docstatus === 1 && can('cancel') && isSubmittable(doctype) && !NO_CANCEL.includes(doctype) && !cancelBlockedMsg" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy
@@ -1013,6 +1017,9 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
       </div>
       <!-- UX-V70-03: yêu cầu cấp phát — kho cấp thiếu hàng dùng được (cả sau khi duyệt, trước khi lập phiếu xuất) -->
+      <!-- UX-V73-05: phiếu kho nháp có dòng Bỏ qua FEFO — báo trước người không phải Trưởng phòng là chỉ lưu được, chưa ghi sổ được -->
+      <div v-if="doctype === 'SC Stock Entry' && doc?.docstatus === 0 && (doc.items || []).some(r => r.fefo_override && r.batch) && !(auth.user?.name === 'Administrator' || (auth.user?.roles || []).some(x => ['SupplyCore Manager', 'System Manager'].includes(x.role || x)))" role="note"
+        class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">Phiếu có dòng "Bỏ qua FEFO" — anh/chị lưu được, nhưng chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được. Lưu xong nhờ Trưởng phòng mở phiếu và bấm Ghi sổ kho.</div>
       <div v-if="doctype === 'SC Dispensing Request' && doc?.sc_stock_warning" role="alert"
         class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">{{ doc.sc_stock_warning }}</div>
       <!-- UX-V43-02: vai không có quyền sửa loại chứng từ này — form chỉ đọc, nói rõ ai hoàn thiện -->

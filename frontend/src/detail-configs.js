@@ -551,7 +551,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Duyệt', accessor: 'approved_qty', align: 'right', fmt: 'number' },
         { label: 'Đã cấp', accessor: 'issued_qty', align: 'right', fmt: 'number', anchor: 'navy' },
         { label: 'Kho cấp còn (dùng được)', accessor: 'available_at_source', align: 'right', fmt: 'number', anchor: 'muted' },  // UX-V24-02, V68-05
-        { label: 'Biệt trữ / chưa đạt KCS', accessor: 'blocked_at_source', align: 'right', fmt: 'number', anchor: 'muted' },
+        { label: 'Biệt trữ / chưa đạt KCS (tại kho cấp)', accessor: 'blocked_at_source', align: 'right', fmt: 'number', anchor: 'muted' },
         { label: 'Lô', accessor: 'batch', mono: true },
         // UX-V30-06: lý do người duyệt giảm SL hiện cho người yêu cầu
         { label: 'Lý do điều chỉnh', accessor: 'shortage_note' },

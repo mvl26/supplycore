@@ -30,9 +30,11 @@ const enforced = computed(() => access.features?.enforce_receipt_docs === true)
 async function save(r, extra = {}) {
   busy.value = r.name
   try {
-    const res = await call('supplycore.utils.receipt_docs.mark_received', {
-      purchase_receipt: props.name, row: r.name, doc_no: r.doc_no || '', note: r.note || '',
-      received: extra.received ?? (r.received ? 1 : 0), attachment: extra.attachment || r.attachment || '' })
+    // UX-V73-01: chỉ gửi cờ đã nhận / tệp khi người dùng đổi chúng — sửa số chứng từ không xóa tệp
+    const args = { purchase_receipt: props.name, row: r.name, doc_no: r.doc_no || '', note: r.note || '' }
+    if (extra.received !== undefined) args.received = extra.received
+    if (extra.attachment) args.attachment = extra.attachment
+    const res = await call('supplycore.utils.receipt_docs.mark_received', args)
     rows.value = res.rows
     emit('changed', res.sc_doc_complete)
   } catch (e) { toast.error(e.message); load() } finally { busy.value = '' }

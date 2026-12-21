@@ -231,7 +231,7 @@ def daily_check(today=None):
 # API
 # ---------------------------------------------------------------------------
 @frappe.whitelist()
-def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None, received=1):
+def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None, received=None):
     """TK tích đã nhận, nhập số, tải tệp (desktop, mobile /m/receiving). BR03: theo quyền phiếu nhận."""
     pr = frappe.get_doc("SC Purchase Receipt", purchase_receipt)
     if not frappe.has_permission("SC Purchase Receipt", "write", pr):
@@ -239,7 +239,11 @@ def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None
     r = next((x for x in pr.receipt_docs if x.name == row), None)
     if not r:
         frappe.throw(_("Không thấy dòng chứng từ"))
-    r.received = cint(received)
+    # UX-V73-01: received không gửi (chỉ sửa số / ghi chú) → giữ nguyên cờ đã nhận và tệp
+    if received is not None and received != "":
+        r.received = cint(received)
+    elif attachment:
+        r.received = 1
     if doc_no is not None:
         r.doc_no = doc_no
     if attachment:
@@ -248,7 +252,7 @@ def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None
                                                                "attached_to_name": pr.name})
     if note is not None:
         r.note = note
-    if not r.received:
+    if received is not None and received != "" and not cint(received):
         r.attachment = attachment or None
     pr.save()
     return {"sc_doc_complete": pr.sc_doc_complete, "rows": checklist(pr.name)}

@@ -132,7 +132,7 @@
    "fetch_from": "supplier.bank_verified",
    "fieldname": "bank_verified",
    "fieldtype": "Check",
-   "label": "TK đã được KT xác nhận",
+   "label": "TK đã KT xác nhận",
    "read_only": 1
   },
   {

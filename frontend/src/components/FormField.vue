@@ -354,6 +354,9 @@ function removeAttachAt(idx) {
       </option>
     </select>
 
+    <!-- UX-V73-06: ô có hàm format (vd "Dispensing Request X" → "Cấp phát theo yêu cầu X") hiện nhãn khi chỉ đọc -->
+    <div v-else-if="typeof field.format === 'function' && isReadonly()"
+      :class="[inputClass, 'bg-gray-50 min-h-[2.4rem] h-auto']">{{ field.format(modelValue) || '—' }}</div>
     <!-- Text areas -->
     <!-- UX-V66-05: ô văn bản chỉ đọc hiện đủ nội dung (không cắt, không góc kéo giãn) -->
     <div v-else-if="(field.type === 'Small Text' || field.type === 'Long Text' || field.type === 'Text') && isReadonly()"

@@ -1971,7 +1971,8 @@ export const FORM_SCHEMAS = {
         { name: 'posting_date', label: 'Ngày', type: 'Date', required: true, default: 'today' },
         { name: 'from_warehouse', label: 'Kho nguồn', type: 'Link', linkTo: 'SC Warehouse' },
         { name: 'to_warehouse', label: 'Kho đích', type: 'Link', linkTo: 'SC Warehouse' },
-        { name: 'purpose', label: 'Mục đích', type: 'Data' },
+        { name: 'purpose', label: 'Mục đích', type: 'Data', readonly: (d, p) => String(d?.purpose || p?.purpose || '').startsWith('Dispensing Request '),
+          format: (v) => String(v || '').replace(/^Dispensing Request /, 'Cấp phát theo yêu cầu ') },  // UX-V73-06
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
         { name: 'sc_chem_purpose', label: 'Mục đích dùng hóa chất kiểm soát đặc biệt', type: 'Small Text', dependsOn: 'from_warehouse',
           hint: 'Bắt buộc khi xuất hóa chất kiểm soát đặc biệt' },

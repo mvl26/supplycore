@@ -17,6 +17,11 @@ class SCForecastConsolidation(Document):
     def on_cancel(self):
         self.db_set("status", "Đã hủy")
 
+    def on_trash(self):
+        # UX-V73-03: xóa đợt nháp → gỡ liên kết các phiếu dự trù khoa (phiếu khoa giữ nguyên, gắn được vào đợt khác)
+        frappe.db.sql("""UPDATE `tabSC Department Forecast` SET consolidation = NULL
+            WHERE consolidation = %s AND docstatus = 0""", self.name)
+
     @frappe.whitelist()
     def open_round(self):
         from supplycore.utils.dept_forecast import open_round

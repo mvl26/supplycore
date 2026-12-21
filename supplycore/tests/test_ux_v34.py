@@ -1117,3 +1117,26 @@ class TestUxV72(FrappeTestCase):
         import inspect
         from supplycore.api import frontend
         self.assertIn('("Accepted", "Conditional")', inspect.getsource(frontend.stock_balance))
+
+
+class TestUxV73(FrappeTestCase):
+    def test_v73_01_mark_received_keeps_attachment(self):
+        import inspect
+        from supplycore.utils import receipt_docs
+        src = inspect.getsource(receipt_docs.mark_received)
+        self.assertIn("received=None", src)
+        self.assertIn("UX-V73-01", src)
+
+    def test_v73_02_adjust_zero_means_unchanged(self):
+        from types import SimpleNamespace as NS
+        from unittest.mock import patch
+        from supplycore.utils import dept_forecast as df
+        row = NS(idx=1, item="X", approved_qty=0, requested_qty=5, adjust_reason=None)
+        doc = NS(items=[row], status=df.SENT, owner=None, flags=NS(), save=lambda **k: None)
+        with patch.object(df, "_roles", return_value={"SupplyCore Manager"}):
+            self.assertEqual(df.mark_adjusted(doc), df.ADJUSTED)
+        self.assertEqual(row.approved_qty, 5)
+
+    def test_v73_03_consolidation_on_trash_unlinks(self):
+        from supplycore.m2_planning.doctype.sc_forecast_consolidation.sc_forecast_consolidation import SCForecastConsolidation
+        self.assertTrue(hasattr(SCForecastConsolidation, "on_trash"))
