@@ -1321,3 +1321,10 @@ class TestUxV85(FrappeTestCase):
         import inspect
         from supplycore.supplycore.doctype.sc_receiving_inspection_record.sc_receiving_inspection_record import SCReceivingInspectionRecord
         self.assertIn("SC Purchase Invoice", inspect.getsource(SCReceivingInspectionRecord.before_cancel))
+
+
+class TestUxV86(FrappeTestCase):
+    def test_v86_01_get_doc_exposes_invoice(self):
+        import inspect
+        from supplycore.api import frontend as m
+        self.assertIn('out["sc_invoice"]', inspect.getsource(m))

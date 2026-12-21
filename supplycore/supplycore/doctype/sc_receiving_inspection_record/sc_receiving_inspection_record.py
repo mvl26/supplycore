@@ -26,7 +26,7 @@ class SCReceivingInspectionRecord(Document):
                                  "is_debit_note": 0, "is_credit_note": 0}, pluck="name")
             if pis:
                 frappe.throw(_("Hóa đơn mua {0} lập theo kết quả biên bản này đang ghi sổ — nhờ Trưởng phòng VT hủy hóa đơn trước, "
-                               "rồi mới hủy biên bản (thứ tự: phiếu trả NCC → hóa đơn → biên bản → phiếu nhập).").format(", ".join(pis)),
+                               "rồi mới hủy biên bản (thứ tự: phiếu trả lô đạt → hóa đơn → phiếu trả lô không đạt → biên bản → phiếu nhập → đơn mua).").format(", ".join(pis)),
                              title=_("Không hủy được"))
         # UX-V47-02: hàng đã chuyển vào kho sử dụng rồi đi tiếp (chuyển, cấp phát…) → không hủy biên bản (sẽ làm tồn âm)
         import json

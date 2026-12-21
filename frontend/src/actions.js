@@ -378,9 +378,11 @@ export const ACTIONS = {
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.make_invoice_from_pr',
       apiNameArg: 'pr_name',
       label: 'Tạo hóa đơn mua', icon: 'receipt', variant: 'primary',
-      when: (d) => d.docstatus === 1 && d.is_return === 0
+      when: (d) => d.docstatus === 1 && d.is_return === 0 && !d.sc_invoice  // UX-V86-01
         && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)),  // UX-V38-02
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },
+    { route: (d) => `/doc/SC Purchase Invoice/${encodeURIComponent(d.sc_invoice)}`, label: 'Mở hóa đơn mua', icon: 'receipt', variant: 'secondary',
+      when: (d) => d.docstatus === 1 && d.is_return === 0 && !!d.sc_invoice },  // UX-V86-01
     // UX-V35-01: phiếu trả NCC lập từ phiếu nhập gốc — tự điền vật tư, lô, nơi đang tồn, đơn giá gốc
     { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],

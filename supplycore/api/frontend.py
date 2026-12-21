@@ -192,6 +192,9 @@ def get_doc(doctype, name):
         out["sc_plan_cancelled"] = 1 if frappe.db.get_value("SC Tender Plan", out["tender_plan"], "docstatus") == 2 else 0
     # UX-V36-08: phiếu nhập gốc liệt kê các phiếu trả NCC đã lập từ nó
     if doctype == "SC Purchase Receipt" and not out.get("is_return"):
+        # UX-V86-01: hóa đơn mua đã có → nút "Mở hóa đơn mua" thay cho "Tạo hóa đơn mua"
+        out["sc_invoice"] = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": name, "docstatus": ["!=", 2],
+                                                "is_debit_note": 0, "is_credit_note": 0}, "name")
         out["sc_returns"] = frappe.get_all("SC Purchase Receipt", filters={"return_against": name, "docstatus": ["<", 2]},
                                            fields=["name", "docstatus", "total_qty", "total_value", "debit_note"],
                                            order_by="creation asc")
@@ -269,6 +272,9 @@ def cancel_impact(doctype, name):
                 q = flt(frappe.db.sql("SELECT COALESCE(SUM(qty), 0) FROM `tabSC Stock Entry Item` WHERE parent = %s", se)[0][0])
                 out.append(_("Đảo phiếu kho {0}: trả {1} từ {2} về {3}").format(se, fmt(q), sd.to_warehouse or "—", sd.from_warehouse or "—"))
         out.append(_("Lô quay về trạng thái Chờ KCS / khóa; phiếu nhập về Chờ kiểm nhập"))
+        # UX-V86-04: báo trước phiếu trả NCC nháp tự lập sẽ bị xóa
+        if doc.get("return_receipt") and frappe.db.get_value("SC Purchase Receipt", doc.return_receipt, "docstatus") == 0:
+            out.append(_("Xóa phiếu trả NCC nháp {0} (lập khi ký biên bản)").format(doc.return_receipt))
     if doctype == "SC Purchase Order":
         by_fc = {}
         for r in doc.items:

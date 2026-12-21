@@ -104,6 +104,8 @@ function colLabel(c) {
   return fieldLabel(c)
 }
 function cell(r, c) {
+  // UX-V86-05: phiếu KCS không có bước ghi sổ — đã kết luận thì ghi "Đã kết luận (khóa)" thay vì "Nháp"
+  if (c === 'docstatus' && r.docstatus === 0 && ['Accepted', 'Rejected', 'Conditional'].includes(r.overall_status)) return 'Đã kết luận (khóa)'
   if (c === 'docstatus') return ['Nháp', 'Đã ghi sổ', 'Đã hủy'][r.docstatus] || '—'
   return fmt(r[c], c)
 }

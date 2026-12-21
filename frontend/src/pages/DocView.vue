@@ -758,7 +758,7 @@ const fieldGroups = computed(() => {
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
-    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason', 'sc_fully_returned', 'sc_can_head_approve', 'sc_head_missing',  // UX-V59-04, V73-04, V74-05
+    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason', 'sc_fully_returned', 'sc_can_head_approve', 'sc_head_missing', 'sc_invoice',  // UX-V59-04, V73-04, V74-05
     // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
     'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
   if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }
@@ -996,7 +996,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     <!-- UX-V10-02: chỉ cho HĐ theo luồng 3 bậc cũ; chứng từ dùng bộ máy duyệt F03 đã có khối Phê duyệt -->
     <div v-if="qiLocked" class="sc-card border-l-4 border-sc-success bg-green-50 px-4 py-3 mb-4 text-sm">
       <div class="font-semibold text-sc-navy"><Icon name="lock" :size="16" /> Phiếu KCS đã kết luận — đã khóa sửa</div>
-      <div class="text-sc-text-muted mt-1">Kết quả đã áp vào lô / biên bản kiểm nhập. Muốn đổi kết quả: hủy biên bản kiểm nhập (phiếu về Chờ kiểm) rồi kiểm lại.</div>
+      <div class="text-sc-text-muted mt-1">Kết quả đã lưu và áp vào lô. Chưa lập biên bản kiểm nhập: hội đồng vẫn sửa được kết quả từng lô trên biên bản. Đã có biên bản ký: muốn đổi kết quả thì hủy biên bản (phiếu về Chờ kiểm) rồi kiểm lại.</div>
     </div>
     <div v-if="approvalLocked && !usesApproval"
       class="sc-card border-l-4 border-sc-success bg-green-50 px-4 py-3 mb-4 text-sm">
