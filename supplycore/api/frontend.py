@@ -19,15 +19,22 @@ from supplycore.utils.scope import has_warehouse_link, scope_missing, warehouse_
 
 def _scoped_list(doctype, **kwargs):
     """frappe.get_list (có quyền); không có quyền đọc doctype đó → []."""
+    # UX-V100-02: hỏi quyền trước — get_list báo lỗi tiếng Anh ra màn hình (msgprint) rồi mới ném PermissionError
+    if not frappe.has_permission(doctype, "read"):
+        return []
     try:
         return frappe.get_list(doctype, **kwargs)
     except frappe.PermissionError:
+        frappe.clear_messages()
         return []
 
 
 def _e1_empty(doctype) -> bool:
     """F02-E1: thủ kho chưa được phân kho → danh sách dữ liệu kho trống."""
     return scope_missing() and has_warehouse_link(doctype)
+
+
+LINK_TITLE_FIELDS = {"SC Supplier": "supplier_name", "SC Item": "item_name", "SC Warehouse": "warehouse_name"}
 
 
 @frappe.whitelist()
@@ -37,10 +44,16 @@ def list_docs(doctype, fields=None, filters=None, order_by=None, limit=20, start
     Vẫn check role permission qua frappe.has_permission.
     or_filters: list điều kiện OR (vd tìm theo mã HOẶC tên) — L11/T05.
     """
+    import json
     if not frappe.has_permission(doctype, "read"):
+        # UX-V100-02: ô liên kết chỉ cần tên hiển thị (vd. tên NCC trên lô của Dược sĩ) — cho đọc name + tên, theo đúng mã đã biết
+        tf = LINK_TITLE_FIELDS.get(doctype)
+        f = json.loads(fields) if isinstance(fields, str) else (fields or [])
+        flt_ = json.loads(filters) if isinstance(filters, str) else (filters or {})
+        if tf and set(f) <= {"name", tf} and isinstance(flt_, dict) and set(flt_) == {"name"}:
+            return frappe.get_all(doctype, fields=list(set(f) | {"name"}), filters=flt_, limit=20)
         frappe.throw(_("Không có quyền đọc {0}").format(doctype), frappe.PermissionError)
 
-    import json
     if isinstance(fields, str):
         fields = json.loads(fields)
     if isinstance(filters, str):
@@ -146,8 +159,11 @@ def get_doc(doctype, name):
                 # UX-V68-05: "Kho cấp còn" = tồn dùng được; phần biệt trữ / chưa đạt KCS tách riêng
                 from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import usable_qty_at
                 # UX-V72-03: tổng tồn thực tại kho (kể cả lô chờ KCS / biệt trữ), không dùng get_available_qty (đã loại lô chờ)
-                _all = flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
-                    WHERE item = %s AND warehouse = %s AND is_cancelled = 0""", (r["item"], out["from_warehouse"]))[0][0])
+                # UX-V100-03: theo lô dương (lô âm là dữ liệu sai) và gồm cả kho tạm Chờ kiểm nhập / Biệt trữ của kho cấp
+                whs = [out["from_warehouse"]] + [f'{out["from_warehouse"]} - {x}' for x in ("Chờ kiểm nhập", "Biệt trữ")]
+                _all = flt(sum(flt(x[0]) for x in frappe.db.sql("""SELECT SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
+                    WHERE item = %s AND warehouse IN %s AND is_cancelled = 0 GROUP BY warehouse, IFNULL(batch, '')""",
+                    (r["item"], tuple(whs))) if flt(x[0]) > 0))
                 r["available_at_source"] = usable_qty_at(r["item"], out["from_warehouse"])
                 r["blocked_at_source"] = max(_all - r["available_at_source"], 0)
     # UX-V44-07: đề nghị mua liệt kê đơn mua lập từ nó

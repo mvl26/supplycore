@@ -114,7 +114,7 @@ export const PERSONAS = {
       { to: '/m2',                       icon: 'shopping-cart',  label: 'M2 · Kế hoạch & Mua',    requireModule: 'm2' },
       { group: 'Theo dõi' },
       { to: '/m3',                       icon: 'truck',        label: 'M3 · Tiếp nhận hàng',    requireModule: 'm3' },
-      { to: '/list/SC Purchase Receipt', icon: 'package-check', label: 'Phiếu nhập (PR)',        requireDoctype: 'SC Purchase Receipt' },
+      { to: '/list/SC Purchase Receipt', icon: 'package-check', label: 'Phiếu nhập',        requireDoctype: 'SC Purchase Receipt' },
     ],
   },
 

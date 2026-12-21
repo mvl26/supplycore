@@ -1470,3 +1470,14 @@ class TestUxV99(FrappeTestCase):
         self.assertIn("flt(r.q) > 0", inspect.getsource(m.usable_qty_at))
         from supplycore.api import frontend
         self.assertIn("WHERE t.q > 0", inspect.getsource(frontend.items_in_warehouse))
+
+
+class TestUxV100(FrappeTestCase):
+    def test_v100_link_title_without_read(self):
+        from supplycore.api.frontend import LINK_TITLE_FIELDS
+        self.assertEqual(LINK_TITLE_FIELDS["SC Supplier"], "supplier_name")
+
+    def test_v100_blocked_includes_temp_warehouses(self):
+        import inspect
+        from supplycore.api import frontend
+        self.assertIn('"Chờ kiểm nhập", "Biệt trữ"', inspect.getsource(frontend.get_doc))

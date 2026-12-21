@@ -1910,6 +1910,7 @@ export const FORM_SCHEMAS = {
             { value: 'Pending', label: 'Chờ' },
             { value: 'Accepted', label: 'Đạt' },
             { value: 'Rejected', label: 'Không đạt' },
+            { value: 'Conditional', label: 'Đạt có điều kiện' },  // UX-V100-01
           ], default: 'Pending' },
         // UX-V54-02: trạng thái lô và ghi chú phần đang ở kho tạm (Chờ hủy, Biệt trữ…)
         { name: 'sc_batch_status', label: 'Trạng thái lô', type: 'Data', readonly: true },
@@ -2138,7 +2139,7 @@ export const FORM_SCHEMAS = {
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '15%' },
         { name: 'rate', label: 'Đơn giá', type: 'Currency', required: true, width: '18%' },
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', width: '15%' },
-        { name: 'purchase_receipt_item', label: 'Tham chiếu dòng PR', type: 'Data', width: '15%' },
+        { name: 'purchase_receipt_item', label: 'Tham chiếu dòng phiếu nhập', type: 'Data', width: '15%' },
       ],
     },
   },

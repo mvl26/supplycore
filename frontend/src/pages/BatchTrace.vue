@@ -251,7 +251,7 @@ const missingLabel = {
       </div>
       <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="border-l-4 border-sc-royal pl-3">
-          <div class="text-xs text-sc-text-muted">Phiếu nhập (PR)</div>
+          <div class="text-xs text-sc-text-muted">Phiếu nhập</div>
           <div class="cursor-pointer text-sc-royal hover:underline font-mono text-sm"
             @click="goToDoc('SC Purchase Receipt', trace.origin.purchase_receipt)">
             {{ trace.origin.purchase_receipt }}

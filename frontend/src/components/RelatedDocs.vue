@@ -34,7 +34,7 @@ onMounted(load)
 const SECTION_LABELS = {
   purchase_orders:      { title: 'Đơn mua hàng (PO)', icon: 'shopping-cart', dt: 'SC Purchase Order' },
   material_requests:    { title: 'Yêu cầu mua (MR)',  icon: 'file-text', dt: 'SC Material Request' },
-  purchase_receipts:    { title: 'Phiếu nhập (PR)',   icon: 'package', dt: 'SC Purchase Receipt' },
+  purchase_receipts:    { title: 'Phiếu nhập',   icon: 'package', dt: 'SC Purchase Receipt' },
   quality_inspections:  { title: 'Kiểm tra QC (QI)',  icon: 'flask-conical', dt: 'SC Quality Inspection' },
   batches:              { title: 'Lô đã nhập',         icon: 'tag', dt: 'SC Batch' },
   purchase_invoices:    { title: 'Hóa đơn mua (PI)',  icon: 'receipt', dt: 'SC Purchase Invoice' },
