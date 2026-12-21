@@ -183,7 +183,7 @@ async function doReset(u) {
   if (!(await askConfirm({ title: `Gửi email đặt lại mật khẩu cho ${u.name}?`, confirmText: 'Gửi email' }))) return
   try {
     await usersApi.resetPassword(u.name)
-    toast.success('Đã gửi email reset password')
+    toast.success('Đã gửi email đặt lại mật khẩu')
   } catch (e) { toast.error(e.message) }
 }
 
@@ -224,7 +224,7 @@ const tickedRoleInfo = computed(() =>
 
   <div v-else-if="!isAdmin" class="sc-card p-10 text-center">
     <div class="text-4xl mb-3"><Icon name="shield" :size="40" /></div>
-    <h2 class="text-lg font-bold text-sc-navy mb-2">Cần quyền quản lý user</h2>
+    <h2 class="text-lg font-bold text-sc-navy mb-2">Cần quyền quản lý người dùng</h2>
     <p class="text-sm text-sc-text-muted">
       Chỉ <b>System Manager</b> hoặc <b>SupplyCore Manager</b> mới truy cập được trang này.
     </p>
@@ -233,12 +233,12 @@ const tickedRoleInfo = computed(() =>
   <div v-else>
     <PageHeader title="Người dùng & Phân quyền" icon="users"
       code="Quản trị người dùng · Phân quyền theo vai"
-      :subtitle="`${userList.length} user SupplyCore — ${roleGuide.length} role có hướng dẫn`">
+      :subtitle="`${userList.length} người dùng — ${roleGuide.length} vai trò có hướng dẫn`">
       <template #actions>
         <button @click="loadAll" class="sc-btn-secondary text-sm" title="Tải lại">
           <Icon name="rotate-cw" :size="14" />
         </button>
-        <button v-if="isSysAdmin" @click="openCreate" class="sc-btn-primary text-sm">+ Tạo user</button>
+        <button v-if="isSysAdmin" @click="openCreate" class="sc-btn-primary text-sm">+ Tạo người dùng</button>
       </template>
     </PageHeader>
 
@@ -268,7 +268,7 @@ const tickedRoleInfo = computed(() =>
             <td colspan="7" class="px-4 py-6 text-center text-sc-text-muted">Đang tải…</td>
           </tr>
           <tr v-else-if="!userList.length">
-            <td colspan="7" class="px-4 py-6 text-center text-sc-text-muted">Không có user nào</td>
+            <td colspan="7" class="px-4 py-6 text-center text-sc-text-muted">Không có người dùng nào</td>
           </tr>
           <tr v-for="u in userList" :key="u.name" class="hover:bg-sc-bg">
             <td class="px-4 py-2 font-mono text-xs">{{ u.name }}</td>
@@ -302,7 +302,7 @@ const tickedRoleInfo = computed(() =>
                 <Icon name="warehouse" :size="14" /> Phạm vi
               </button>
               <button v-if="isSysAdmin" @click="doReset(u)" class="sc-btn-secondary text-xs ml-1"
-                :disabled="u.name === 'Administrator'" title="Gửi email reset">
+                :disabled="u.name === 'Administrator'" title="Gửi email đặt lại mật khẩu">
                 <Icon name="mail" :size="14" />
               </button>
               <button v-if="isSysAdmin" @click="toggleEnabled(u)" class="sc-btn-secondary text-xs ml-1"
@@ -340,7 +340,7 @@ const tickedRoleInfo = computed(() =>
 
     <!-- =================== Modal: Create / Edit =================== -->
     <Modal :open="editing !== null" size="xl"
-      :title="editing?.name ? `Phân quyền: ${editing.name}` : 'Tạo user mới'"
+      :title="editing?.name ? `Phân quyền: ${editing.name}` : 'Tạo người dùng mới'"
       @close="closeModal">
       <div v-if="editing?.name" class="sc-utabs" role="tablist">
         <button v-if="isSysAdmin" role="tab" :aria-selected="modalTab === 'roles'" :class="{ on: modalTab === 'roles' }" @click="switchTab('roles')">Vai trò</button>
@@ -524,7 +524,7 @@ const tickedRoleInfo = computed(() =>
         </button>
         <button v-else-if="isSysAdmin" @click="submitForm" class="sc-btn-primary text-sm" :disabled="formBusy">
           <Icon v-if="!formBusy && editing?.name" name="save" :size="14" />
-          {{ formBusy ? 'Đang lưu…' : (editing?.name ? 'Lưu phân quyền' : '+ Tạo user') }}
+          {{ formBusy ? 'Đang lưu…' : (editing?.name ? 'Lưu phân quyền' : '+ Tạo người dùng') }}
         </button>
       </template>
     </Modal>

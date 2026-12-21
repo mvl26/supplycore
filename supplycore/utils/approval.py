@@ -510,7 +510,7 @@ def approval_warnings(doc):
                                                "comment_type": "Comment", "content": ["like", AUTOSUBMIT_FAIL + "%"]},
                            fields=["content"], order_by="creation desc", limit=1)
         if c:
-            out.append(frappe.utils.strip_html(c[0].content) + _(" — sửa rồi bấm Ghi sổ."))
+            out.append(frappe.utils.strip_html(c[0].content) + (_(" — sửa rồi bấm Phát hành đơn.") if doc.doctype == "SC Purchase Order" else _(" — sửa rồi bấm Ghi sổ.")))
     # UX-V35-07: bậc hiện tại không còn ai khác giữ vai trò → nói rõ ai duyệt thay
     if doc.get("approval_status") == PENDING:
         st = current_step(doc)

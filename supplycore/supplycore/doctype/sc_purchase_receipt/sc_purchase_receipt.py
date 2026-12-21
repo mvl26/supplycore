@@ -35,6 +35,7 @@ class SCPurchaseReceipt(Document):
         from supplycore.utils.validators import validate_supplier, validate_warehouse
         validate_supplier(self.supplier)
         validate_warehouse(self.to_warehouse, label=_("Kho đích"))
+        self._check_po_supplier()  # UX-V91-01
         self._lock_po_rates()
         self._validate_return()
         self._compute_totals()
@@ -129,6 +130,16 @@ class SCPurchaseReceipt(Document):
         ret.to_warehouse = ret.items[0].warehouse
         ret.insert()
         return {"return_pr": ret.name}
+
+    def _check_po_supplier(self):
+        """UX-V91-01: phiếu nhập theo đơn mua phải cùng NCC với đơn (không ghi nhận / công nợ sai NCC)."""
+        if self.is_return or not self.purchase_order or self.docstatus == 2:
+            return
+        po_sup = frappe.db.get_value("SC Purchase Order", self.purchase_order, "supplier")
+        if po_sup and self.supplier and po_sup != self.supplier:
+            names = {k: frappe.db.get_value("SC Supplier", k, "supplier_name") or k for k in (self.supplier, po_sup)}
+            frappe.throw(_("NCC của phiếu nhập ({0}) khác NCC của đơn mua {1} ({2}). Chọn đúng NCC của đơn hoặc bỏ đơn mua tham chiếu.").format(
+                names[self.supplier], self.purchase_order, names[po_sup]), title=_("Sai NCC so với đơn mua"))
 
     def _check_return_stock(self):
         """UX-V90-01: phiếu trả NCC không được xuất vượt tồn của lô tại kho xuất (tránh tồn âm)."""

@@ -390,6 +390,8 @@ def list_candidates(source_doctype: str, target_doctype: str,
         filters["docstatus"] = 1
     if source_doctype == "Framework Contract":
         filters["status"] = "Active"
+        if target_doctype == "SC Purchase Order":
+            filters["remaining_value"] = [">", 0]  # UX-V91: ẩn HĐ khung đã dùng hết giá trị
     elif source_doctype == "SC Material Request":
         # Chỉ MR mua hàng ĐÃ DUYỆT và CHƯA đặt đủ (F05: ẩn MR đã 'Ordered').
         filters["request_type"] = "Purchase"

@@ -54,6 +54,7 @@ function args() {
   return a
 }
 async function run() {
+  if (noPerm.value) return  // UX-V91: đã biết không có quyền — không gọi lại API mỗi lần đổi thẻ
   if (tab.value === 'card' && !f.item) { data.value = null; return }
   loading.value = true; runError.value = ""
   try {
@@ -106,7 +107,7 @@ const totals = computed(() => {
       <button v-for="t in TABS" :key="t[0]" role="tab" :aria-selected="tab === t[0]" class="px-3 py-1.5 rounded-full text-sm border"
         :class="tab === t[0] ? 'bg-sc-royal text-white border-sc-royal' : 'bg-white'" @click="switchTab(t[0])">{{ t[1] }}</button>
     </div>
-    <div class="sc-card p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end text-sm">
+    <div v-if="!noPerm" class="sc-card p-4 mb-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end text-sm">
       <label v-if="tab !== 'expiry'">Từ ngày<DateInput v-model="f.from_date" input-class="sc-input" /></label>
       <label v-if="tab !== 'expiry'">Đến ngày<DateInput v-model="f.to_date" input-class="sc-input" /></label>
       <label v-if="tab !== 'dept'">Kho<select v-model="f.warehouse" class="sc-input"><option value="">Tất cả</option>

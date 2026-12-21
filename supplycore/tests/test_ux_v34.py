@@ -1364,3 +1364,14 @@ class TestUxV90(FrappeTestCase):
         import inspect
         from supplycore.m8_accounting.doctype.sc_payment_entry.sc_payment_entry import SCPaymentEntry
         self.assertIn("Trùng hóa đơn", inspect.getsource(SCPaymentEntry._validate_references))
+
+
+class TestUxV91(FrappeTestCase):
+    def test_v91_01_pr_supplier_vs_po(self):
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
+        self.assertTrue(hasattr(SCPurchaseReceipt, "_check_po_supplier"))
+
+    def test_v91_02_fc_checked_on_approval_start(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order import SCPurchaseOrder
+        self.assertIn("_lock_and_check_fc", inspect.getsource(SCPurchaseOrder.before_approval_start))

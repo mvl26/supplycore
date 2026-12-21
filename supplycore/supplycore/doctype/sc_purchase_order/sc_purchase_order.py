@@ -25,12 +25,20 @@ class SCPurchaseOrder(Document):
         from supplycore.utils.supplier_docs import check_po_before_approval
         from supplycore.utils.po_source import before_submit_po
         before_submit_po(self)  # UX-V38-03: dòng thiếu nguồn chặn ngay khi trình, không đợi duyệt xong mới báo
+        self._lock_and_check_fc()  # UX-V91-02: HĐ khung hết trần → chặn ngay khi trình, không đợi duyệt xong
         check_po_before_approval(self)
 
     def approval_warnings(self):
         from supplycore.utils.supplier_docs import po_doc_warning
         _hard, msg = po_doc_warning(self)
-        return [msg] if msg else []
+        out = [msg] if msg else []
+        # UX-V91-02: người duyệt thấy trước khi đơn vượt trần HĐ khung
+        try:
+            self._lock_and_check_fc(lock=False)
+        except frappe.ValidationError as e:
+            frappe.clear_last_message()
+            out.append(str(e))
+        return out
 
     def before_submit(self):
         self._validate_rates_before_submit()
@@ -211,13 +219,14 @@ class SCPurchaseOrder(Document):
                 frappe.format(fc.remaining_value, {"fieldtype": "Currency"})),
                 title="SC-E002 FC_EXCEEDED")
 
-    def _lock_and_check_fc(self):
+    def _lock_and_check_fc(self, lock=True):
         """UX-V90-02: hai đơn duyệt cùng lúc từng cùng lọt trần HĐ khung (mỗi đơn đọc "còn lại" trước khi đơn kia ghi).
         Khóa dòng HĐ khung rồi tính lại đã dùng từ dữ liệu đã ghi (đọc có khóa), không tin số remaining lưu sẵn."""
         fc = self.framework_contract
         if not fc:
             return
-        frappe.db.sql("SELECT name FROM `tabFramework Contract` WHERE name = %s FOR UPDATE", fc)
+        if lock:
+            frappe.db.sql("SELECT name FROM `tabFramework Contract` WHERE name = %s FOR UPDATE", fc)
         cond = """po.docstatus = 1 AND po.name != %(me)s AND (poi.sc_framework_contract = %(fc)s
                   OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))"""
         args = {"fc": fc, "me": self.name or ""}
@@ -231,9 +240,11 @@ class SCPurchaseOrder(Document):
             WHERE {cond} GROUP BY poi.item LOCK IN SHARE MODE""", args)}
         total = flt(frappe.db.get_value("Framework Contract", fc, "total_value"))
         if total and used_val + flt(self.grand_total) > total + 0.5:
-            frappe.throw(_("Tổng đơn ({0}) vượt giá trị HĐ khung {1} còn lại ({2}) — có đơn khác vừa được duyệt trên cùng hợp đồng.").format(
-                frappe.format(self.grand_total, {"fieldtype": "Currency"}), fc,
-                frappe.format(total - used_val, {"fieldtype": "Currency"})), title=_("Vượt giá trị hợp đồng khung"))
+            left = total - used_val
+            vnd = lambda v: "{:,.0f} ₫".format(flt(v)).replace(",", ".")
+            frappe.throw((_("Tổng đơn {0} vượt giá trị còn lại của HĐ khung {1} ({2}).").format(vnd(self.grand_total), fc, vnd(left))
+                          if left > 0 else _("HĐ khung {0} đã dùng hết giá trị (đã dùng {1} / {2}) — không đặt thêm theo hợp đồng này.").format(
+                              fc, vnd(used_val), vnd(total))), title=_("Vượt giá trị hợp đồng khung"))
         mine = {}
         for r in self.items:
             mine[r.item] = mine.get(r.item, 0) + flt(r.qty)
