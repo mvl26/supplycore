@@ -330,7 +330,7 @@ export const ACTIONS = {
         ...(d.items || []).map(r => ({
           key: `q_${r.idx}`, type: 'number', default: r.approved_qty,
           label: `Dòng ${r.idx} — ${r.item_name || r.item}: SL yêu cầu ${Number(r.requested_qty || 0).toLocaleString('vi-VN')}`,
-          hint: r.available_at_source != null ? `Kho cấp còn ${Number(r.available_at_source).toLocaleString('vi-VN')}` : '' })),
+          hint: r.available_at_source != null ? `Kho cấp còn dùng được ${Number(r.available_at_source).toLocaleString('vi-VN')}${Number(r.blocked_at_source) ? ` (biệt trữ ${Number(r.blocked_at_source).toLocaleString('vi-VN')})` : ''}` : '' })),
         { key: 'reason', label: 'Lý do điều chỉnh', type: 'text', required: true },
       ] },
     { method: 'make_stock_entry', label: 'Lập / mở phiếu xuất kho', icon: 'package', variant: 'primary',
@@ -443,7 +443,7 @@ export const ACTIONS = {
       icon: 'printer', variant: 'secondary',
       when: (d) => d.docstatus === 0,
       args: [{ key: 'hide_system_qty', label: 'Ẩn SL hệ thống', type: 'select', options: [{ value: '1', label: 'Có — in phiếu đếm mù' }, { value: '0', label: 'Không — in kèm SL hệ thống' }], default: '1' }] },  // UX-V67-11
-    { method: 'make_stock_reconciliation', label: 'Tạo phiếu điều chỉnh tồn',
+    { method: 'make_stock_reconciliation', label: 'Tạo phiếu đối soát kho (điều chỉnh tồn)',  // UX-V68-10: khớp tên màn hình
       icon: 'settings', variant: 'success',
       // UX-V32-11: chỉ khi có chênh lệch
       when: (d) => d.docstatus === 1 && d.status === 'Counted' && !d.stock_reconciliation && Number(d.mismatched_items || 0) > 0 && !d.campaign,  // UX-V36-03
@@ -452,9 +452,12 @@ export const ACTIONS = {
 
   // === M9 Stock Reconciliation — UC-19, UC-28 ===
   'SC Stock Reconciliation': [
+    // UX-V68-01: chỉ người có quyền sửa tải lại; chỉ Trưởng phòng / quản trị từ chối
     { method: 'load_from_count_sheet', label: 'Tải từ phiếu kiểm', icon: 'download', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'System Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant'],
       when: (d) => d.docstatus === 0 && d.count_sheet },
     { method: 'reject', label: 'Trưởng phòng VT từ chối', icon: 'x', variant: 'danger',
+      roles: ['SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 0 && d.status !== 'Rejected',
       args: [{ key: 'reason', label: 'Lý do', type: 'textarea', required: true }] },
     // UX-V17-03: biên bản đối soát in qua nút In (PF-24), nút cũ chỉ trả dữ liệu nên không mở gì

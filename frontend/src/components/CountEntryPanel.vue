@@ -262,6 +262,7 @@ function reloadDoc() {
             <td class="text-sc-text-muted font-mono hidden sm:table-cell">{{ idx + 1 }}</td>
             <td class="font-mono hidden sm:table-cell">{{ r.item }}</td>
             <td class="max-w-[9rem] sm:max-w-none break-words">{{ r.item_name }}
+              <span v-if="Number(r.added_in_count) === 1" class="sc-badge sc-badge-warning ml-1">Phát hiện khi đếm</span><!-- UX-V68-03 -->
               <div class="sm:hidden font-mono text-[11px] text-sc-text-muted">{{ r.batch || '—' }}</div></td>
             <td class="font-mono hidden sm:table-cell">{{ r.batch || '—' }}</td>
             <td class="font-mono text-xs hidden sm:table-cell">{{ r.bin_location || '—' }}</td>

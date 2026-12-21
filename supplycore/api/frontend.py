@@ -143,7 +143,11 @@ def get_doc(doctype, name):
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
         for r in out.get("items") or []:
             if r.get("item"):
-                r["available_at_source"] = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
+                # UX-V68-05: "Kho cấp còn" = tồn dùng được; phần biệt trữ / chưa đạt KCS tách riêng
+                from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import usable_qty_at
+                _all = flt(SCStockLedgerEntry.get_available_qty(r["item"], out["from_warehouse"]))
+                r["available_at_source"] = usable_qty_at(r["item"], out["from_warehouse"])
+                r["blocked_at_source"] = max(_all - r["available_at_source"], 0)
     # UX-V44-07: đề nghị mua liệt kê đơn mua lập từ nó
     if doctype == "SC Material Request":
         pos = set(frappe.get_all("SC Purchase Order", filters={"material_request": name, "docstatus": ["<", 2]}, pluck="name"))
@@ -155,6 +159,10 @@ def get_doc(doctype, name):
     if doctype == "SC Dispensing Request" and out.get("docstatus") == 0:
         _dr = frappe.get_doc(doctype, name)
         out["sc_quota_over"] = _dr._quota_text() if (not _dr.quota_override_acknowledged and _dr.quota_status()[0]) else None
+    if doctype == "SC Dispensing Request" and out.get("quota_override_acknowledged"):  # UX-V68-06: lý do xác nhận vượt
+        _c = frappe.db.get_value("Comment", {"reference_doctype": doctype, "reference_name": name, "comment_type": "Info",
+                                             "content": ["like", "%Xác nhận vượt hạn mức%"]}, "content", order_by="creation desc")
+        out["sc_quota_ack_reason"] = (frappe.utils.strip_html(_c).split("Lý do:")[-1].strip() if _c and "Lý do:" in _c else None)
     # UX-V63-10: hồ sơ thẩm định nháp — tình trạng giấy tờ tính lại theo NCC hiện tại
     if doctype == "SC Supplier Onboarding" and out.get("docstatus") == 0 and out.get("supplier"):
         from supplycore.utils.supplier_docs import compute_status

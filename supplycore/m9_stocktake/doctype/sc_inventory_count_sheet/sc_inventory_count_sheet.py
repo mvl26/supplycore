@@ -56,6 +56,10 @@ class SCInventoryCountSheet(Document):
                 continue
             # UX-V57-02: dòng thêm tay trên phiếu đã mở = hàng ngoài sổ phát hiện khi đếm (như add_line)
             if o is None and r.item:
+                # UX-V68-03: vật tư quản lý lô phải có lô (chọn lô có sẵn hoặc nhập số lô mới)
+                if frappe.get_cached_value("SC Item", r.item, "has_batch_no") and not r.batch:
+                    frappe.throw(_("Dòng {0}: {1} quản lý theo lô — chọn hoặc nhập số lô của hàng phát hiện khi đếm").format(
+                        r.idx, r.item), title=_("Thiếu lô"))
                 r.added_in_count = 1
                 r.system_qty = 0
                 r.uom = r.uom or frappe.get_cached_value("SC Item", r.item, "uom")
@@ -86,6 +90,11 @@ class SCInventoryCountSheet(Document):
         if uncounted and not self.flags.from_campaign:
             frappe.throw(_("Còn {0} dòng chưa đếm (dòng {1}). Nhập số đếm — kể cả 0 nếu thực tế không còn — rồi mới ghi sổ.").format(
                 len(uncounted), ", ".join(uncounted[:20])), title=_("Chưa đếm xong"))
+        # UX-V68-02 (F26-BR02): dòng lệch vượt ngưỡng phải có người khác đếm lần 2 trước khi ghi sổ
+        need = [str(r.idx) for r in self.items if r.needs_recount and not r.counted_by_2 and not flt(r.third_count_qty)]
+        if need and not self.flags.from_campaign:
+            frappe.throw(_("Còn {0} dòng lệch vượt ngưỡng chưa đếm lần 2 (dòng {1}). Nhờ một người khác đếm lại và nhập "
+                           "\"SL đếm lần 2\" rồi mới ghi sổ.").format(len(need), ", ".join(need[:20])), title=_("Cần đếm lại"))
         if self.get("campaign") and not self.flags.from_campaign:  # F26: chốt qua đợt kiểm kê
             frappe.throw(_("Phiếu thuộc đợt kiểm kê {0} — chốt bằng nút \"Chốt đếm\" trên đợt").format(self.campaign))
         """UC-27 6a: third_count_qty yêu cầu manager_witness."""
@@ -205,6 +214,11 @@ class SCInventoryCountSheet(Document):
               AND valuation_rate > 0
             ORDER BY posting_date DESC, creation DESC LIMIT 1
         """, (item, warehouse))
+        if rate:
+            return flt(rate[0][0])
+        # UX-V68-03: chưa từng có ở kho này → giá nhập gần nhất ở kho bất kỳ
+        rate = frappe.db.sql("""SELECT valuation_rate FROM `tabSC Stock Ledger Entry` WHERE item = %s AND is_cancelled = 0
+                                AND valuation_rate > 0 ORDER BY posting_date DESC, creation DESC LIMIT 1""", item)
         return flt(rate[0][0]) if rate else 0
 
     # ------------------------------------------------------------------

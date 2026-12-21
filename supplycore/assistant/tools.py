@@ -347,6 +347,9 @@ def display_values(doctype, values):
         if fn in cur_cols:
             return cur_cols[fn]
         df = m.get_field(fn)
+        generic = {"uom": "ĐVT", "item": "Mã VT", "qty": "SL", "batch": "Lô"}  # UX-V68-08: nhãn quen dùng trên form
+        if fn in generic and (not df or not df.label or _re.match(r"^[A-Za-z ]+$", df.label)):
+            return generic[fn]
         return (df.label if df and df.label else fn)
 
     def val(m, fn, v):

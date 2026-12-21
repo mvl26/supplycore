@@ -95,12 +95,18 @@ class SCStockReconciliation(Document):
     @frappe.whitelist()
     def reject(self, reason: str = None):
         """UC-19 6a: Manager reject SR Draft kèm lý do."""
+        # UX-V68-01: chỉ Trưởng phòng VT / Trưởng khoa Dược (hoặc quản trị) từ chối
+        if not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) and frappe.session.user != "Administrator":
+            frappe.throw(_("Chỉ Trưởng phòng VT / Trưởng khoa Dược từ chối phiếu điều chỉnh tồn"), frappe.PermissionError)
         if not reason or not str(reason).strip():
-            frappe.throw(_("SC-E-SR-REJECT-REASON: Phải nhập lý do từ chối"))
+            frappe.throw(_("Phải nhập lý do từ chối"))
         if self.docstatus != 0:
-            frappe.throw(_("Chỉ reject SR ở Draft"))
+            frappe.throw(_("Chỉ từ chối phiếu điều chỉnh còn nháp"))
         self.db_set("status", "Rejected")
         self.db_set("rejection_reason", reason)
+        # UX-V68-09: trả phiếu kiểm kê về trạng thái chờ lập phiếu điều chỉnh mới (bỏ liên kết hai chiều)
+        if self.count_sheet and frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation") == self.name:
+            frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation", None)
         return {"status": "Rejected"}
 
     @frappe.whitelist()
@@ -138,6 +144,7 @@ class SCStockReconciliation(Document):
     @frappe.whitelist()
     def load_from_count_sheet(self):
         """UC-19 3a: copy items từ SC Inventory Count Sheet vào SR.items."""
+        self.check_permission("write")  # UX-V68-01: người chỉ xem không tải lại dòng
         if not self.count_sheet:
             frappe.throw(_("Phải set count_sheet trước"))
         if self.docstatus != 0:

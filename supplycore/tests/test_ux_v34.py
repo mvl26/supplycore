@@ -984,3 +984,40 @@ class TestUxV67(FrappeTestCase):
         txt = "\n".join(c["text"] for c in kb.business_rules())
         self.assertIn("Nhận vượt số lượng đơn mua", txt)
         self.assertIn("Hủy Phiếu nhập bị chặn", txt)
+
+
+class TestUxV68(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v68_01_sr_reject_needs_manager(self):
+        from unittest.mock import patch
+        sr = frappe.get_all("SC Stock Reconciliation", filters={"docstatus": 0}, limit=1, pluck="name")
+        if not sr:
+            self.skipTest("không có phiếu đối soát nháp")
+        doc = frappe.get_doc("SC Stock Reconciliation", sr[0])
+        frappe.set_user("Guest")
+        try:
+            with patch("frappe.get_roles", return_value=["SupplyCore Storekeeper"]):
+                with self.assertRaises(frappe.PermissionError):
+                    doc.reject("x")
+        finally:
+            frappe.set_user("Administrator")
+
+    def test_v68_02_recount_blocks_submit(self):
+        import inspect
+        from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import SCInventoryCountSheet
+        self.assertIn("needs_recount and not r.counted_by_2", inspect.getsource(SCInventoryCountSheet.before_submit))
+
+    def test_v68_05_usable_qty_excludes_quarantine(self):
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import usable_qty_at
+        row = frappe.db.sql("""select sle.item, sle.warehouse, sum(sle.qty_change) q from `tabSC Stock Ledger Entry` sle
+                               join `tabSC Batch` b on b.name = sle.batch
+                               where sle.is_cancelled = 0 and (b.blocked = 1 or b.qc_status not in ('Accepted','Pass','Partial Pass'))
+                               group by sle.item, sle.warehouse, sle.batch having q > 0 limit 1""", as_dict=True)
+        if not row:
+            self.skipTest("không có lô biệt trữ")
+        total = frappe.db.sql("""select coalesce(sum(qty_change),0) from `tabSC Stock Ledger Entry`
+                                 where item=%s and warehouse=%s and is_cancelled=0""", (row[0].item, row[0].warehouse))[0][0]
+        self.assertLessEqual(usable_qty_at(row[0].item, row[0].warehouse), total - row[0].q + 0.001)

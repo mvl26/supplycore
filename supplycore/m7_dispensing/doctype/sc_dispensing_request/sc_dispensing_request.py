@@ -147,9 +147,21 @@ class SCDispensingRequest(Document):
 
     def approval_warnings(self):
         """UX-V67-02: báo ngay ở khung Phê duyệt (khi trình / duyệt), không đợi tới lúc ghi sổ."""
+        out = []
         if self.docstatus == 0 and not self.quota_override_acknowledged and self.quota_status()[0]:
-            return [self._quota_text() + " " + _("Cần Trưởng phòng VT / Trưởng khoa Dược xác nhận vượt hạn mức.")]
-        return []
+            out.append(self._quota_text() + " " + _("Cần Trưởng phòng VT / Trưởng khoa Dược xác nhận vượt hạn mức."))
+        # UX-V68-05: SL duyệt / yêu cầu vượt tồn dùng được (lô biệt trữ, chưa đạt KCS không tính)
+        if self.docstatus == 0 and self.from_warehouse:
+            short = []
+            for r in self.items or []:
+                need = flt(r.approved_qty or r.requested_qty)
+                if r.item and need > 0:
+                    ok = usable_qty_at(r.item, self.from_warehouse)
+                    if need > ok:
+                        short.append(_("{0}: cần {1}, dùng được {2}").format(r.item, "{:,.0f}".format(need).replace(",", "."), "{:,.0f}".format(ok).replace(",", ".")))
+            if short:
+                out.append(_("Kho cấp không đủ hàng dùng được (lô biệt trữ / chưa đạt KCS không tính): ") + "; ".join(short))
+        return out
 
     @frappe.whitelist()
     def acknowledge_quota(self, reason=None):
@@ -415,3 +427,12 @@ def _last_purchase_rate(item_code) -> float:
         ORDER BY po.transaction_date DESC LIMIT 1
     """, item_code)
     return flt(rate[0][0]) if rate else 0
+
+
+def usable_qty_at(item, warehouse):
+    """UX-V68-05: tồn dùng được tại kho cấp — bỏ lô bị khóa / biệt trữ / chưa đạt KCS (hàng không lô vẫn tính)."""
+    return flt(frappe.db.sql("""
+        SELECT COALESCE(SUM(sle.qty_change), 0) FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
+        WHERE sle.item = %s AND sle.warehouse = %s AND sle.is_cancelled = 0
+          AND (IFNULL(sle.batch, '') = '' OR (IFNULL(b.blocked, 0) = 0 AND IFNULL(b.disabled, 0) = 0
+               AND (b.qc_status IS NULL OR b.qc_status IN ('Accepted', 'Pass', 'Partial Pass'))))""", (item, warehouse))[0][0])

@@ -225,7 +225,7 @@ const actionLabel = (a) => ({
             <Icon name="check" :size="14" /> {{ commitDone ? ((commitDone.summary?.created || 0) + (commitDone.summary?.updated || 0) ? 'Đã nhập xong' : 'Không có dòng nào được nhập') : 'Nhập vào hệ thống' }}
           </button>
         </div>
-        <div v-if="dryResult?.errors?.length && !commitDone" class="mt-1 text-xs text-sc-text-muted">Nút Nhập đang khóa vì file còn lỗi — sửa file theo các thông báo rồi bấm Kiểm tra lại.</div><!-- UX-V66-10 -->
+        <div v-if="dryResult?.errors?.length && !commitDone" class="mt-1 text-xs text-sc-text-muted">{{ dryResult.already_imported ? 'Nút Nhập đang khóa vì file này vừa được nhập — chọn file khác nếu cần nhập tiếp.' : 'Nút Nhập đang khóa vì file còn lỗi — sửa file theo các thông báo rồi bấm Kiểm tra lại.' }}</div><!-- UX-V66-10 -->
         <div v-if="importErr" class="mt-2 text-sm text-sc-danger bg-red-50 border border-red-200 rounded px-3 py-2" role="alert">{{ importErr }}</div>
       </div>
 

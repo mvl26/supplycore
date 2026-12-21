@@ -1,4 +1,5 @@
 <script setup>
+import { fieldLabel } from '../i18n'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ACTIONS } from '../actions'
@@ -440,6 +441,21 @@ const btnClass = {
         </div>
       </div>
 
+      <!-- UX-V68-04: kết quả có danh sách dòng (vd dữ liệu in phiếu kiểm kê) → bảng dễ đọc -->
+      <div v-else-if="Array.isArray(result?.items) && result.items.length && typeof result.items[0] === 'object'" class="overflow-x-auto">
+        <table class="text-xs w-full">
+          <thead class="text-sc-text-muted">
+            <tr><th class="p-1.5 text-left">#</th>
+              <th v-for="k in Object.keys(result.items[0])" :key="k" class="p-1.5 text-left">{{ fieldLabel(k) }}</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="(it, ii) in result.items" :key="ii" class="border-t border-sc-border">
+              <td class="p-1.5 text-sc-text-muted">{{ ii + 1 }}</td>
+              <td v-for="k in Object.keys(result.items[0])" :key="k" class="p-1.5">{{ it[k] ?? '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <!-- Generic fallback: pretty JSON -->
       <details v-else>
         <summary class="cursor-pointer text-sc-text-muted text-xs">Xem raw JSON</summary>

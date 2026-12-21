@@ -327,7 +327,7 @@ onMounted(() => {
     Loại chứng từ này chưa có màn hình trên giao diện — liên hệ quản trị hệ thống.
   </div>
   <div v-else>
-    <PageHeader :title="cfg.label" :icon="cfg.icon" :code="MODULES.find(m => m.id === cfg.module)?.name || ''"
+    <PageHeader :title="cfg.label" :icon="cfg.icon" :code="cfg.moduleLabel || MODULES.find(m => m.id === cfg.module)?.name || ''"
       :subtitle="`${total.toLocaleString('vi-VN')} bản ghi${search || activeFilterCount() ? ' (đã lọc)' : ''}`">
       <template #actions>
         <button @click="load" class="sc-btn-secondary text-sm" title="Tải lại"><Icon name="rotate-cw" :size="14" /></button>

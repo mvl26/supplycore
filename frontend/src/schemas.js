@@ -647,7 +647,7 @@ export const FORM_SCHEMAS = {
             filters: { docstatus: 1 }, scope: { supplierFromParent: 'supplier' } },
           { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '14%', minWidth: '10rem',  // UX-V67-07
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'supplier_invoice_no' } },
-          { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%',
+          { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%', minWidth: '8.5rem',
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'due_date' } },
           { name: 'outstanding', label: 'Còn nợ', type: 'Currency', readonly: true, width: '14%',
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'outstanding_amount' } },
@@ -2196,7 +2196,8 @@ export const FORM_SCHEMAS = {
       field: 'items', label: 'Mặt hàng kiểm kê',
       columns: [
         { name: 'item', label: 'Mã VT', type: 'Link', linkTo: 'SC Item', required: true, width: '18%' },
-        { name: 'item_name', label: 'Tên', type: 'Data', readonly: true, width: '15%' },
+        { name: 'item_name', label: 'Tên', type: 'Data', readonly: true, width: '15%',
+          warnWhen: (r) => Number(r.added_in_count) === 1 ? 'Phát hiện khi đếm (ngoài sổ)' : '' },  // UX-V68-03
         { name: 'uom', label: 'ĐVT', type: 'Link', linkTo: 'SC UOM', width: '7%',
           scope: { itemField: 'item' }, fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },  // UX-V58-06
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '12%',
@@ -2207,7 +2208,7 @@ export const FORM_SCHEMAS = {
           blankWhen: (r, p) => Number(p?.blind_active) === 1 },
         { name: 'actual_qty', label: 'SL đếm', type: 'Float', required: true, width: '8%',
           blankWhen: (r) => Number(r.is_counted) !== 1 && !Number(r.actual_qty) },
-        { name: 'variance_pct', label: '% lệch', type: 'Float', readonly: true, width: '7%',
+        { name: 'variance_pct', label: '% lệch', type: 'Float', readonly: true, width: '7%', minWidth: '6.5rem',  // UX-V68-10
           blankWhen: (r, p) => Number(r.is_counted) !== 1 || Number(p?.blind_active) === 1 },  // UX-V35-14
         { name: 'needs_recount', label: 'Đếm lại', type: 'Check', readonly: true, width: '5%' },
         { name: 'recount_actual_qty', label: 'SL đếm lần 2', type: 'Float', width: '8%',

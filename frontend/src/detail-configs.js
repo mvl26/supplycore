@@ -517,8 +517,10 @@ export const DETAIL_CONFIGS = {
       { icon: 'boxes', label: 'Tổng SL', value: (d) => d.total_qty, fmt: 'number' },
       { icon: 'wallet', label: 'Ước tính giá trị', value: (d) => d.total_estimated_value, fmt: 'moneyShort' },
       { icon: 'shield-check', label: 'Vượt hạn mức',
-        value: (d) => d.quota_override_acknowledged ? 'Manager xác nhận' : '—',
-        accent: (d) => d.quota_override_acknowledged ? 'amber' : 'default' },
+        // UX-V68-06: nêu rõ đang vượt / đã xác nhận và lý do
+        value: (d) => d.quota_override_acknowledged ? `Trưởng phòng đã xác nhận${d.sc_quota_ack_reason ? ' — ' + d.sc_quota_ack_reason : ''}`
+          : d.sc_quota_over ? 'Đang vượt — chờ Trưởng phòng xác nhận' : 'Không vượt',
+        accent: (d) => d.quota_override_acknowledged || d.sc_quota_over ? 'amber' : 'default' },
     ],
     sections: [
       { title: 'Bối cảnh cấp phát', icon: 'info', fields: [
@@ -548,7 +550,8 @@ export const DETAIL_CONFIGS = {
         { label: 'SL YC', accessor: 'requested_qty', align: 'right', fmt: 'number' },
         { label: 'Duyệt', accessor: 'approved_qty', align: 'right', fmt: 'number' },
         { label: 'Đã cấp', accessor: 'issued_qty', align: 'right', fmt: 'number', anchor: 'navy' },
-        { label: 'Kho cấp còn', accessor: 'available_at_source', align: 'right', fmt: 'number', anchor: 'muted' },  // UX-V24-02
+        { label: 'Kho cấp còn (dùng được)', accessor: 'available_at_source', align: 'right', fmt: 'number', anchor: 'muted' },  // UX-V24-02, V68-05
+        { label: 'Biệt trữ / chưa đạt KCS', accessor: 'blocked_at_source', align: 'right', fmt: 'number', anchor: 'muted' },
         { label: 'Lô', accessor: 'batch', mono: true },
         // UX-V30-06: lý do người duyệt giảm SL hiện cho người yêu cầu
         { label: 'Lý do điều chỉnh', accessor: 'shortage_note' },

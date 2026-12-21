@@ -56,7 +56,8 @@ def send(message, name=None):
         if frappe.session.user == "Guest":
             frappe.throw(_("Cần đăng nhập"), frappe.PermissionError)
         # mọi vai trò đều được hỏi trợ lý; quyền xem hội thoại kiểm ở _own()
-        conv = frappe.get_doc({"doctype": DT, "user": frappe.session.user, "title": message[:80]}).insert(ignore_permissions=True)
+        _title = message.split("\n\n(Tôi đang ở màn hình")[0][:80]  # UX-V68-08: không lẫn ngữ cảnh nội bộ vào tiêu đề
+        conv = frappe.get_doc({"doctype": DT, "user": frappe.session.user, "title": _title}).insert(ignore_permissions=True)
     messages = json.loads(conv.messages_json or "[]")
     display = json.loads(conv.display_json or "[]")
     # Ngữ cảnh trang đang mở (nếu có) gửi kèm, không hiển thị

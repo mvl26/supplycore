@@ -718,7 +718,10 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
         doc_dict = _build_doc_dict(doctype, row, fieldname_map, errors, i)
         # UX-V66-02: tạo mới mà thiếu ô bắt buộc → báo ngay ở bước Kiểm tra, bằng nhãn tiếng Việt
         if not (doc_dict.get("name") and frappe.db.exists(doctype, doc_dict.get("name"))):
-            _missing = [re.sub(r"\s*\([A-Za-z ]+\)$", "", df.label or df.fieldname) for df in frappe.get_meta(doctype).fields
+            from supplycore.assistant.kb import ui_map as _uim  # UX-V68-07: nhãn như trên form / mẫu nhập
+            _ui = {f.get("name"): f.get("label") for sec in (_uim().get("doctypes", {}).get(doctype, {}).get("sections") or [])
+                   for f in (sec.get("fields") or []) if f.get("name")}
+            _missing = [_ui.get(df.fieldname) or re.sub(r"\s*\([A-Za-z ]+\)$", "", df.label or df.fieldname) for df in frappe.get_meta(doctype).fields
                         if df.reqd and not df.default and df.fieldtype not in ("Table", "Table MultiSelect", "Section Break", "Column Break", "Tab Break")
                         and doc_dict.get(df.fieldname) in (None, "")]
             if _missing:
