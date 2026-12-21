@@ -109,7 +109,7 @@ class SCStockEntry(Document):
                                  .format(r.idx, r.item), title=_("Không còn lô dùng được"))
                 frappe.throw(_("Dòng {0}: {1} quản lý theo lô — chọn lô (theo hạn dùng sớm nhất trong các lô dùng được).")
                              .format(r.idx, r.item), title=_("Thiếu lô"))
-        bad = [f"{r.batch} (dòng {r.idx})" for r in self.items or [] if r.get("batch") and not batch_usable(r.batch)]
+        bad = [f"{r.batch} (dòng {r.idx})" for r in self.items or [] if r.get("batch") and not batch_usable(r.batch, self.from_warehouse)]
         if bad:
             frappe.throw(_("Không xuất cấp phát lô chưa dùng được (biệt trữ / tạm khóa / chưa đạt KCS): {0}. Chọn lô khác "
                            "hoặc xử lý trạng thái lô trước.").format(", ".join(bad)), title=_("Lô chưa dùng được"))
@@ -321,6 +321,7 @@ class SCStockEntry(Document):
                 WHERE b.item = %(item)s
                   AND b.disabled = 0
                   AND COALESCE(b.blocked, 0) = 0
+                  AND (b.qc_status IS NULL OR b.qc_status IN ('', 'Accepted', 'Conditional'))
                   AND b.name != %(curr)s
                   AND b.expiry_date IS NOT NULL
                   AND b.expiry_date < %(curr_exp)s
@@ -331,24 +332,26 @@ class SCStockEntry(Document):
             """, {"wh": self.from_warehouse, "item": row.item,
                   "curr": row.batch, "curr_exp": batch.expiry_date}, as_dict=True)
 
-            unused_earlier = [b for b in earlier if b.batch not in used]
+            from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable as _bu
+            # UX-V71-02: lô không dùng được tại kho này (biệt trữ…) không tính là "lô hạn sớm hơn"
+            unused_earlier = [b for b in earlier if b.batch not in used and _bu(b.batch, self.from_warehouse)]
             if not unused_earlier:
                 continue
 
             if not row.fefo_override:
                 strict = _is_fefo_strict()
-                msg = _("Row {0} item {1} batch {2}: còn lô gần hết hạn hơn — {3}").format(
+                msg = _("Dòng {0} ({1}, lô {2}): còn lô hạn dùng sớm hơn — {3}").format(
                     row.idx, row.item, row.batch,
-                    ", ".join(f"{b.batch}({b.expiry_date})" for b in unused_earlier[:3])
+                    ", ".join(f"{b.batch} (hạn {frappe.utils.formatdate(b.expiry_date, 'dd/MM/yyyy')})" for b in unused_earlier[:3])
                 )
-                if strict:
-                    frappe.throw(msg + "\n" + _("Tick FEFO Override + ghi lý do"),
-                                 title="SC-E001 FEFO_OVERRIDE")
+                if strict:  # UX-V71-02: câu báo theo nhãn giao diện
+                    frappe.throw(msg + "\n" + _("Chọn lô hạn sớm hơn, hoặc tích \"Bỏ qua FEFO\" và ghi \"Lý do bỏ qua FEFO\"."),
+                                 title=_("Xuất không theo hạn dùng"))
                 else:
                     frappe.msgprint(msg, indicator="orange", alert=True)
             elif not row.fefo_override_reason:
-                frappe.throw(_("FEFO Override row {0} cần ghi lý do").format(row.idx),
-                             title="SC-E001 FEFO_OVERRIDE")
+                frappe.throw(_("Dòng {0}: đã tích \"Bỏ qua FEFO\" — ghi \"Lý do bỏ qua FEFO\".").format(row.idx),
+                             title=_("Thiếu lý do bỏ qua FEFO"))
 
         # UC-16 4a: Manager role bắt buộc khi có override
         has_override = any(r.fefo_override and r.batch for r in self.items)
@@ -356,10 +359,8 @@ class SCStockEntry(Document):
             user_roles = set(frappe.get_roles(frappe.session.user))
             allowed = {"SupplyCore Manager", "System Manager"}
             if not (user_roles & allowed):
-                frappe.throw(_(
-                    "SC-E-FEFO-MANAGER-REQUIRED: FEFO Override yêu cầu xác nhận Quản lý — "
-                    "user phải có role SupplyCore Manager để submit"
-                ))
+                frappe.throw(_("Phiếu có dòng \"Bỏ qua FEFO\" — chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ được."),
+                             title=_("Cần Trưởng phòng xác nhận"))
 
     # ------------------------------------------------------------------
     # SLE posting

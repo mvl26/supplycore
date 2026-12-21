@@ -1035,7 +1035,7 @@ class TestUxV69(FrappeTestCase):
 
     def test_v69_03_batch_usable_rule(self):
         from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
-        b = frappe.db.get_value("SC Batch", {"sc_batch_status": "Biệt trữ"}, "name")
+        b = frappe.db.get_value("SC Batch", {"blocked": 1}, "name")
         if b:
             self.assertFalse(batch_usable(b))
         ok = frappe.db.get_value("SC Batch", {"sc_batch_status": "Khả dụng", "blocked": 0, "disabled": 0, "qc_status": "Accepted"}, "name")
@@ -1073,3 +1073,34 @@ class TestUxV70(FrappeTestCase):
         src = inspect.getsource(SCStockReconciliation.load_from_count_sheet)
         self.assertNotIn("ci.counted_qty", src)
         self.assertIn('"Rejected"', src)
+
+
+class TestUxV71(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v71_04_manager_can_delete_draft_sr(self):
+        perms = {p.role: p for p in frappe.get_meta("SC Stock Reconciliation").permissions}
+        self.assertTrue(perms["SupplyCore Manager"].delete)
+
+    def test_v71_05_lot_status_per_warehouse(self):
+        from supplycore.utils import batch_status as bs
+        from unittest.mock import patch
+        # lô Biệt trữ, có phần ở kho tạm → phần ở kho thường vẫn Khả dụng (R-04)
+        with patch.object(bs, "stock_by_wh", return_value=[frappe._dict(warehouse="TMP", qty=1)]), \
+                patch.object(bs, "wh_role", side_effect=lambda w: bs.QUARANTINE if w == "TMP" else bs.NORMAL):
+            self.assertEqual(bs.lot_status_at("B", "MAIN", bs.QUARANTINE), bs.AVAILABLE)
+            self.assertEqual(bs.lot_status_at("B", "TMP", bs.QUARANTINE), bs.QUARANTINE)
+        # lô Biệt trữ cả lô (không có hàng ở kho tạm) → không dùng được ở mọi kho
+        with patch.object(bs, "stock_by_wh", return_value=[frappe._dict(warehouse="MAIN", qty=5)]), \
+                patch.object(bs, "wh_role", return_value=bs.NORMAL):
+            self.assertEqual(bs.lot_status_at("B", "MAIN", bs.QUARANTINE), bs.QUARANTINE)
+        self.assertEqual(bs.lot_status_at("B", "MAIN", bs.LOCKED), bs.LOCKED)
+
+    def test_v71_02_fefo_messages_vietnamese(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import SCStockEntry
+        src = inspect.getsource(SCStockEntry._enforce_fefo_rules)
+        self.assertNotIn("FEFO Override row", src)
+        self.assertIn("Lý do bỏ qua FEFO", src)

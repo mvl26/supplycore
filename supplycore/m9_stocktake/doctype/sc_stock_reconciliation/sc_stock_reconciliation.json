@@ -205,7 +205,8 @@
    "cancel": 1,
    "amend": 1,
    "report": 1,
-   "print": 1
+   "print": 1,
+   "delete": 1
   },
   {
    "role": "SupplyCore Accountant",
@@ -244,7 +245,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-21 11:58:13.115018",
  "module": "M9 Stocktake",
  "name": "SC Stock Reconciliation",
  "search_fields": "warehouse,count_sheet,status",

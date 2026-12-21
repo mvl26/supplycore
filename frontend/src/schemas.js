@@ -1994,7 +1994,11 @@ export const FORM_SCHEMAS = {
           hint: 'Nhập kho: bắt buộc. Chuyển / xuất: tự tính theo giá vốn kho nguồn' },
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '20%',
           scope: { itemField: 'item' } },
-        { name: 'fefo_override', label: 'Bỏ qua FEFO', type: 'Check', width: '15%' },
+        { name: 'fefo_override', label: 'Bỏ qua FEFO', type: 'Check', width: '10%' },
+        // UX-V71-02: tích Bỏ qua FEFO thì nhập lý do ngay tại dòng
+        { name: 'fefo_override_reason', label: 'Lý do bỏ qua FEFO', type: 'Data', width: '18%',
+          readonlyWhen: (row) => !Number(row.fefo_override), requiredWhen: (row) => !!Number(row.fefo_override), required: true,
+          blankWhen: (row) => !Number(row.fefo_override) },
       ],
     },
   },

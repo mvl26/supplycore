@@ -810,7 +810,7 @@ export const DETAIL_CONFIGS = {
       { title: 'Quá trình & điều chỉnh', icon: 'shield-check', fields: [
         { label: 'Lập kế hoạch', value: (d) => d.planned_by },
         { label: 'Thủ kho đếm', value: (d) => d.counted_by },
-        { label: 'Quản lý chứng kiến', value: (d) => d.manager_witness },
+        { label: 'Trưởng phòng chứng kiến (lần 3)', value: (d) => d.manager_witness },
         { label: 'Phiếu điều chỉnh tồn', value: (d) => d.stock_reconciliation,
           link: (d) => d.stock_reconciliation ? `/doc/SC Stock Reconciliation/${d.stock_reconciliation}` : null },
       ]},

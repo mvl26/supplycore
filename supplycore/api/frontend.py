@@ -628,6 +628,16 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         # UX-R04: trạng thái hiển thị theo LÔ-KHO (F23-E1). Trạng thái lô là mức xấu nhất mọi kho — 1 chai hỏng
         # vào kho Biệt trữ khiến mọi dòng của lô hiện "Biệt trữ". Chỉ trạng thái khóa (thu hồi, tạm khóa…) áp cả lô.
         lot = r.get("sc_batch_status")
+        # UX-V71-05: lô cả lô đang Biệt trữ / Chờ kiểm nhập (không phải bán phần) → giữ trạng thái lô, không khả dụng —
+        # cùng định nghĩa "lô dùng được" với yêu cầu cấp phát / phiếu xuất (lô bán phần vẫn giữ Khả dụng ở batch_status._set_partial)
+        if r.get("batch") and lot and lot != AVAILABLE and lot not in LOCK_STATUSES and r.get("warehouse_role") == NORMAL:
+            from supplycore.utils.batch_status import lot_status_at
+            _st = lot_status_at(r["batch"], r["warehouse"], lot)
+            if _st != AVAILABLE:
+                r["sc_batch_status"] = _st
+                r["lot_status"] = lot
+                r["available"] = 0
+                continue
         if lot not in LOCK_STATUSES and r.get("batch"):
             if r.get("warehouse_role") != NORMAL:
                 r["sc_batch_status"] = role_status.get(r.get("warehouse_role"), lot)
@@ -685,7 +695,7 @@ def warehouse_stock_for_item(warehouse, item=None):
     # UX-R01: tồn tính theo lô-kho, KHÔNG theo kệ — phiếu xuất ghi sổ không kèm kệ nên gộp theo kệ làm
     # lô đã xuất hết vẫn hiện số nhập ban đầu. Kệ chỉ để tham khảo (kệ đã từng nhập lô). Cùng nguồn với
     # SCStockLedgerEntry.get_available_qty — lô chờ QC / bị khóa hiện nhưng không chọn được.
-    return frappe.db.sql(f"""
+    rows = frappe.db.sql(f"""
         SELECT sle.item, i.item_name, i.uom, sle.batch,
                GROUP_CONCAT(DISTINCT CASE WHEN sle.qty_change > 0 THEN sle.bin_location END) AS bin_location,
                COALESCE(SUM(sle.qty_change), 0) AS qty,
@@ -702,6 +712,12 @@ def warehouse_stock_for_item(warehouse, item=None):
         HAVING qty > 0
         ORDER BY b.expiry_date ASC, sle.batch
     """, params, as_dict=True)
+    # UX-V71: trạng thái lô theo đúng kho này (lô biệt trữ một phần ở kho tạm thì phần ở kho thường vẫn Khả dụng)
+    from supplycore.utils.batch_status import lot_status_at
+    for r in rows:
+        if r.get("batch") and r.get("sc_batch_status"):
+            r["sc_batch_status"] = lot_status_at(r["batch"], warehouse, r["sc_batch_status"])
+    return rows
 
 
 @frappe.whitelist()

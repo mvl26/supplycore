@@ -65,6 +65,24 @@ def status_at(batch, warehouse):
     return loc if loc and RANK.get(loc, 0) > RANK.get(s, 0) else s
 
 
+def lot_status_at(batch, warehouse, lot=None):
+    """UX-V71: trạng thái DÙNG ĐƯỢC của phần lô ở `warehouse`.
+    - Kho tạm (biệt trữ / chờ hủy / chờ kiểm nhập) → trạng thái theo kho.
+    - Trạng thái khóa (tạm khóa, thu hồi, chờ hủy, đã hủy) → áp cả lô.
+    - Lô Biệt trữ / Chờ kiểm nhập: nếu lô đang có hàng ở kho tạm cùng loại thì trạng thái đó là của phần ở kho tạm,
+      phần ở kho thường vẫn Khả dụng (R-04); nếu không có hàng ở kho tạm thì cả lô bị biệt trữ (đổi trạng thái lô)."""
+    lot = lot if lot is not None else (frappe.db.get_value("SC Batch", batch, "sc_batch_status") or "")
+    loc = ROLE_STATUS.get(wh_role(warehouse))
+    if loc:
+        return loc if RANK.get(loc, 0) >= RANK.get(lot, 0) or lot not in LOCK_STATUSES else lot
+    if lot in LOCK_STATUSES or not lot or lot == AVAILABLE:
+        return lot or AVAILABLE
+    temp_roles = {wh_role(s.warehouse) for s in stock_by_wh(batch) if not is_usable(s.warehouse)}
+    if any(ROLE_STATUS.get(r) == lot for r in temp_roles):
+        return AVAILABLE
+    return lot
+
+
 def resolve_store(warehouse, chosen=None):
     """Kho chính của `warehouse`; kho tạm dùng chung (vd Kho Cách ly QC) không thuộc kho chính nào → dùng kho chọn tay.
     None nếu không xác định được."""

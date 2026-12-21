@@ -26,7 +26,8 @@ const stats = computed(() => {
   for (const x of r) {
     const s = Number(x.system_qty || 0)
     // UX-V40-02: số chốt cuối (đếm lại / lần 3) khi đã có — khớp chênh lệch và phiếu điều chỉnh
-    const a = Number(x.final_qty) || (x.counted_by_3 && Number(x.third_count_qty)) || (x.counted_by_2 && Number(x.recount_actual_qty)) || Number(x.actual_qty || 0)
+    // UX-V71-03: lần 3 tính khi có số (nhập qua form không ghi counted_by_3), giống máy chủ
+    const a = Number(x.final_qty) || Number(x.third_count_qty) || ((x.counted_by_2 || Number(x.recount_actual_qty)) && Number(x.recount_actual_qty)) || Number(x.actual_qty || 0)
     const isCounted = Number(x.is_counted) === 1
     if (isCounted) counted++
     if (isCounted && a !== s && !blind.value) {

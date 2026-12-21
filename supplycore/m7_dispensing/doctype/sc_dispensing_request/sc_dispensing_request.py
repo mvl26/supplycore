@@ -430,19 +430,21 @@ def _last_purchase_rate(item_code) -> float:
 
 
 def usable_qty_at(item, warehouse):
-    """UX-V68-05: tồn dùng được tại kho cấp — bỏ lô bị khóa / biệt trữ / chưa đạt KCS (hàng không lô vẫn tính)."""
-    return flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(sle.qty_change), 0) FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
-        WHERE sle.item = %s AND sle.warehouse = %s AND sle.is_cancelled = 0
-          AND (IFNULL(sle.batch, '') = '' OR (IFNULL(b.blocked, 0) = 0 AND IFNULL(b.disabled, 0) = 0
-               AND (b.qc_status IS NULL OR b.qc_status IN ('', 'Accepted', 'Conditional'))
-               AND IFNULL(b.sc_batch_status, '') IN ('', 'Khả dụng')))""", (item, warehouse))[0][0])
+    """UX-V68-05 / V71: tồn dùng được tại kho cấp — hàng không lô + các lô dùng được tại đúng kho đó."""
+    rows = frappe.db.sql("""SELECT IFNULL(batch, '') batch, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
+        WHERE item = %s AND warehouse = %s AND is_cancelled = 0 GROUP BY IFNULL(batch, '')""", (item, warehouse), as_dict=True)
+    return flt(sum(flt(r.q) for r in rows if not r.batch or batch_usable(r.batch, warehouse)))
 
 
-def batch_usable(batch):
-    """UX-V69-03: một định nghĩa "dùng được" chung cho yêu cầu cấp phát, FEFO và phiếu xuất cấp phát."""
+def batch_usable(batch, warehouse=None):
+    """UX-V69-03 / V71: một định nghĩa "dùng được" chung (yêu cầu cấp phát, FEFO, phiếu xuất cấp phát).
+    Trạng thái xét theo kho (lô biệt trữ một phần ở kho tạm thì phần ở kho thường vẫn dùng được)."""
     b = frappe.db.get_value("SC Batch", batch, ["blocked", "disabled", "qc_status", "sc_batch_status"], as_dict=True)
     if not b:
         return True
-    return not b.blocked and not b.disabled and (b.qc_status or "") in ("", "Accepted", "Conditional") \
-        and (b.sc_batch_status or "") in ("", "Khả dụng")
+    if b.blocked or b.disabled or (b.qc_status or "") not in ("", "Accepted", "Conditional"):
+        return False
+    if warehouse:
+        from supplycore.utils.batch_status import AVAILABLE, lot_status_at
+        return lot_status_at(batch, warehouse, b.sc_batch_status or "") == AVAILABLE
+    return (b.sc_batch_status or "") in ("", "Khả dụng")

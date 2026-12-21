@@ -936,7 +936,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="doc.docstatus === 2 && isSubmittable(doctype) && can('create') && doctype !== 'SC Inventory Count Sheet'" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
             <Icon name="copy" :size="14" /> Tạo bản sửa đổi
           </button>
-          <span v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" class="text-xs text-sc-text-muted max-w-xs" :title="cancelBlockedMsg"><Icon name="lock" :size="12" /> Không hủy được</span>
+          <button v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" type="button" class="text-xs text-sc-text-muted max-w-xs underline decoration-dotted" :title="cancelBlockedMsg" @click="toast.warning(cancelBlockedMsg)"><Icon name="lock" :size="12" /> Không hủy được</button><!-- UX-V71-07: bấm để xem lý do (điện thoại không có tooltip) -->
           <button v-if="doc.docstatus === 1 && can('cancel') && isSubmittable(doctype) && !NO_CANCEL.includes(doctype) && !cancelBlockedMsg" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy
@@ -1033,6 +1033,9 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
     <!-- View mode (chỉ khi đã submit hoặc cancel — không phải draft) -->
     <template v-else>
 
+      <!-- UX-V71-01: cảnh báo thiếu hàng dùng được trên yêu cầu cấp phát đã duyệt (giao diện xem chi tiết) -->
+      <div v-if="doctype === 'SC Dispensing Request' && doc?.sc_stock_warning" role="alert"
+        class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">{{ doc.sc_stock_warning }}</div>
       <!-- Framework Contract: bố cục riêng — hero + timeline + value tiles + items totals -->
       <FrameworkContractDetail v-if="doctype === 'Framework Contract'" :doc="doc" class="mb-4" />
 

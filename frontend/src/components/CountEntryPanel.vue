@@ -59,10 +59,16 @@ const filtered = computed(() => {
 })
 
 // Variance calculation per row
+// UX-V71-03: số đếm cuối — lần 3 > lần 2 (người khác) > lần 1, giống máy chủ (final_count_qty)
+function finalQty(row) {
+  if (Number(row.third_count_qty)) return Number(row.third_count_qty)
+  if (row.counted_by_2 || Number(row.recount_actual_qty)) return Number(row.recount_actual_qty || 0)
+  return Number(row.actual_qty || 0)
+}
 function variancePct(row) {
   if (hideSys.value) return 0  // F26-BR01 đếm mù
   const s = Number(row.system_qty || 0)
-  const a = Number(row.actual_qty || 0)
+  const a = finalQty(row)
   if (s === 0) return a === 0 ? 0 : 100
   return ((a - s) / s) * 100
 }
@@ -88,6 +94,10 @@ async function saveDamaged(row, val) {
 async function saveRow(row, key, val) {
   if (props.doc.docstatus !== 0) {
     toast.warning('Phiếu đã ghi sổ — không sửa được')
+    return
+  }
+  if (['Cancelled', 'Đã hủy'].includes(props.doc.status)) {  // UX-V71-10: phiếu đếm của đợt đã hủy
+    toast.warning('Phiếu đếm đã hủy (theo đợt kiểm kê) — không nhập số đếm')
     return
   }
   saving.value = true
@@ -296,12 +306,13 @@ function reloadDoc() {
                 class="text-green-700"><Icon name="check" :size="14" /></span>
             </td>
             <td class="text-right">
-              <input v-if="r.needs_recount"
+              <input v-if="r.needs_recount" :disabled="['Cancelled', 'Đã hủy'].includes(doc?.status)"
                 type="number" step="any"
                 :value="Number(r.recount_actual_qty) || r.counted_by_2 ? r.recount_actual_qty : ''"
                 @input="e => onRecountInput(r, e.target.value)"
                 class="w-20 text-right font-mono px-1 py-0.5 border rounded text-xs"
                 placeholder="—" />
+              <span v-else-if="r.counted_by_2" class="font-mono">{{ r.recount_actual_qty }}</span><!-- UX-V71-06: đã đếm lần 2 thì hiện số -->
               <span v-else class="text-sc-text-muted">—</span>
             </td>
             <td class="text-right">
