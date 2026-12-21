@@ -1279,3 +1279,15 @@ class TestUxV81(FrappeTestCase):
         # kiểm kê mù (F26-AC01): người đếm không xem đợt (chứa tồn sổ sách) — V81 thủ kho 403 là đúng thiết kế
         roles = [p.role for p in frappe.get_meta("SC Stock Count Campaign").permissions if p.read]
         self.assertNotIn("SupplyCore Storekeeper", roles)
+
+
+class TestUxV82(FrappeTestCase):
+    def test_v82_01_debit_note_helpers(self):
+        from supplycore.supplycore.doctype.sc_purchase_receipt import sc_purchase_receipt as m
+        self.assertEqual(m._billed_by_batch(None), ({}, {}))
+        self.assertEqual(m._rejected_qty("NO-SUCH-PR", "x", "y"), 0)
+
+    def test_v82_02_make_return_reuses_draft(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
+        self.assertIn('"docstatus": 0}, "name")', inspect.getsource(SCPurchaseReceipt.make_return))

@@ -454,6 +454,9 @@ def _make_return(doc, rejected):
                              or frappe.db.get_value("SC Batch", i.batch_no, "supplier_batch_no")})
     ret.flags.ignore_permissions = True
     ret.insert()
+    # UX-V82-02: phiếu trả nháp thuộc người lập phiếu nhập (thủ kho sửa / xóa được), không thuộc người ký biên bản
+    if first.owner and first.owner not in ("Administrator", "Guest"):
+        frappe.db.set_value("SC Purchase Receipt", ret.name, "owner", first.owner, update_modified=False)
     doc.db_set("return_receipt", ret.name)
 
 
@@ -503,14 +506,19 @@ def _sync_qi(doc, signed):
             flt_["batch"] = i.batch_no
         st = (("Accepted" if i.result == PASS and not flt(i.qty_rejected) else "Rejected" if i.result == FAIL else "Conditional")
               if signed else "Pending")
-        for qi in frappe.get_all("SC Quality Inspection", filters=flt_, fields=["name", "overall_status"]):
+        for qi in frappe.get_all("SC Quality Inspection", filters=flt_, fields=["name", "overall_status", "action_taken", "remarks"]):
             if qi.overall_status == st:
                 continue
-            frappe.db.set_value("SC Quality Inspection", qi.name, "overall_status", st, update_modified=False)
-            # UX-V81: để lại dấu vết khi kết quả KCS đổi theo biên bản kiểm nhập
-            frappe.get_doc({"doctype": "Comment", "comment_type": "Comment", "reference_doctype": "SC Quality Inspection",
-                            "reference_name": qi.name, "content": _("Kết quả đổi {0} → {1} theo biên bản kiểm nhập {2} ({3})").format(
-                                qi.overall_status or "—", st, doc.name, _("đã ký") if signed else _("đã hủy"))}).insert(ignore_permissions=True)
+            # UX-V82-04: ghi chú hiện trên phiếu (ô Ghi chú), tiếng Việt; hủy biên bản → Hành động về Chờ xử lý
+            _vi = {"Pending": "Chờ kiểm", "Accepted": "Đạt", "Rejected": "Không đạt", "Conditional": "Đạt có điều kiện"}
+            note = _("[{0}] Kết quả đổi {1} → {2} theo biên bản kiểm nhập {3} ({4}).").format(
+                frappe.utils.now()[:16], _vi.get(qi.overall_status, qi.overall_status or "—"), _vi.get(st, st), doc.name,
+                _("đã ký") if signed else _("đã hủy"))
+            vals = {"overall_status": st, "remarks": ((qi.remarks or "").strip() + "\n" + note).strip()}
+            if not signed:
+                vals["action_taken"] = "Pending"
+            frappe.db.set_value("SC Quality Inspection", qi.name, vals, update_modified=False)
+
 
 
 @frappe.whitelist()

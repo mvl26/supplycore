@@ -92,6 +92,15 @@ class SCPurchaseReceipt(Document):
             frappe.throw(_("Chỉ lập phiếu trả từ phiếu nhập đã ghi sổ"))
         if not frappe.has_permission("SC Purchase Receipt", "create"):
             frappe.throw(_("Không có quyền lập phiếu trả NCC"), frappe.PermissionError)
+        # UX-V82-02: đã có phiếu trả nháp (kể cả phiếu tự lập khi ký biên bản) → mở phiếu đó, không lập phiếu thứ hai
+        draft = frappe.db.get_value("SC Purchase Receipt", {"return_against": self.name, "is_return": 1, "docstatus": 0}, "name")
+        if draft:
+            return {"return_pr": draft}
+        from supplycore.utils import batch_status as _bs
+        rejected_lots = set()
+        if self.get("inspection_record") and frappe.db.get_value("SC Receiving Inspection Record", self.inspection_record, "docstatus") == 1:
+            rejected_lots = set(frappe.get_all("SC Inspection Record Item", filters={"parent": self.inspection_record,
+                                "purchase_receipt": self.name, "qty_rejected": [">", 0]}, pluck="batch_no"))
         ret = frappe.new_doc("SC Purchase Receipt")
         ret.update({"supplier": self.supplier, "is_return": 1, "return_against": self.name, "posting_date": today(),
                     "purchase_order": None, "qc_required": 0,
@@ -99,9 +108,14 @@ class SCPurchaseReceipt(Document):
         for r in self.items:
             if not r.batch_no:
                 continue
+            # UX-V82-02: biên bản có lô không đạt → phiếu trả chỉ lấy lô không đạt ở kho tạm (biệt trữ); lô đạt trả sau thì xóa dòng
+            if rejected_lots and r.batch_no not in rejected_lots:
+                continue
             for s in frappe.db.sql("""SELECT warehouse, SUM(qty_change) q FROM `tabSC Stock Ledger Entry`
                     WHERE batch = %s AND item = %s AND is_cancelled = 0 GROUP BY warehouse HAVING q > 0""",
                                    (r.batch_no, r.item), as_dict=True):
+                if rejected_lots and _bs.wh_role(s.warehouse) == _bs.NORMAL:
+                    continue
                 ret.append("items", {"item": r.item, "uom": r.uom, "conversion_factor": r.get("conversion_factor") or 1,
                                      "batch_no": r.batch_no, "supplier_batch_no": r.supplier_batch_no,
                                      "expiry_date": r.expiry_date, "warehouse": s.warehouse,
@@ -357,13 +371,37 @@ class SCPurchaseReceipt(Document):
             pi.vat_rate = orig.vat_rate
             for x in frappe.get_all("SC PI Item", filters={"parent": orig.name}, fields=["item", "rate"]):
                 orig_rate.setdefault(x.item, flt(x.rate))
+        # UX-V82-01: chỉ ghi giảm công nợ phần hàng trả ĐÃ lên hóa đơn (theo lô); hàng hội đồng không chấp nhận
+        # chưa tính tiền thì không sinh giấy báo nợ. Đơn giá / thuế suất theo hóa đơn gốc.
+        billed, debited = _billed_by_batch(self.get("return_against"), exclude_return=self.name)
+        skipped = []
         for r in self.items:
+            qty = flt(r.qty)
+            if orig and r.batch_no:
+                key = (r.item, r.batch_no) if (r.item, r.batch_no) in billed else \
+                    next((k for k in ((r.item, None), (r.item, "")) if k in billed), (r.item, r.batch_no))  # hóa đơn nhập tay không ghi lô
+                left = max(billed.get(key, 0) - debited.get(key, 0) - (debited.get((r.item, r.batch_no), 0) if key != (r.item, r.batch_no) else 0), 0)
+                if qty > left:
+                    skipped.append(f"{r.batch_no}: {qty - left:g}")
+                    qty = left
+            elif not orig and r.batch_no and self.get("return_against"):
+                rej = _rejected_qty(self.return_against, r.item, r.batch_no)
+                if rej:
+                    skipped.append(f"{r.batch_no}: {min(rej, qty):g}")
+                    qty = max(qty - rej, 0)
+            if qty <= 0:
+                continue
             rate = orig_rate.get(r.item, flt(r.rate))
             pi.append("items", {
-                "item": r.item, "qty": flt(r.qty), "uom": r.uom,
-                "rate": rate, "amount": flt(r.qty) * rate,
+                "item": r.item, "qty": qty, "uom": r.uom, "batch_no": r.batch_no,
+                "rate": rate, "amount": qty * rate,
             })
-        pi.remarks = f"Debit Note for Return {self.name} — {self.return_reason or ''}"
+        if not pi.items:
+            self.add_comment("Comment", _("Không lập giấy báo nợ: hàng trả chưa được tính tiền trên hóa đơn (hàng hội đồng không chấp nhận)."))
+            return None
+        pi.remarks = _("Giấy báo nợ cho phiếu trả {0} — {1}").format(self.name, self.return_reason or "")
+        if skipped:
+            pi.remarks += " " + _("Không ghi giảm phần chưa tính tiền: {0}.").format("; ".join(skipped))
         pi.flags.ignore_permissions = True
         pi.insert()
         self.db_set("debit_note", pi.name)
@@ -719,3 +757,29 @@ def _find_checklist_template(item_code):
         ORDER BY creation DESC LIMIT 1
     """)
     return rows[0][0] if rows else None
+
+
+def _billed_by_batch(orig_pr, exclude_return=None):
+    """UX-V82-01: (số đã tính tiền, số đã ghi giảm) theo (vật tư, lô) của phiếu nhập gốc."""
+    billed, debited = {}, {}
+    if not orig_pr:
+        return billed, debited
+    for r in frappe.db.sql("""SELECT i.item, i.batch_no, SUM(i.qty) q FROM `tabSC PI Item` i JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
+            WHERE p.purchase_receipt = %s AND p.docstatus = 1 AND IFNULL(p.is_debit_note, 0) = 0 GROUP BY i.item, i.batch_no""",
+                           orig_pr, as_dict=True):
+        billed[(r.item, r.batch_no)] = flt(r.q)
+    for r in frappe.db.sql("""SELECT i.item, i.batch_no, SUM(i.qty) q FROM `tabSC PI Item` i JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
+            JOIN `tabSC Purchase Receipt` ret ON ret.name = p.purchase_receipt
+            WHERE ret.return_against = %s AND ret.name != %s AND p.docstatus < 2 AND IFNULL(p.is_debit_note, 0) = 1
+            GROUP BY i.item, i.batch_no""", (orig_pr, exclude_return or ""), as_dict=True):
+        debited[(r.item, r.batch_no)] = flt(r.q)
+    return billed, debited
+
+
+def _rejected_qty(orig_pr, item, batch):
+    """Số hội đồng không chấp nhận của lô trên phiếu nhập gốc (biên bản đã ký)."""
+    rec = frappe.db.get_value("SC Purchase Receipt", orig_pr, "inspection_record")
+    if not rec or frappe.db.get_value("SC Receiving Inspection Record", rec, "docstatus") != 1:
+        return 0
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_rejected), 0) FROM `tabSC Inspection Record Item`
+        WHERE parent = %s AND purchase_receipt = %s AND item = %s AND batch_no = %s""", (rec, orig_pr, item, batch))[0][0])

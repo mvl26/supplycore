@@ -390,6 +390,8 @@ def make_invoice_from_pr(pr_name: str) -> str:
             if v is not None and flt(v) > 0:
                 vat_of[r.name] = flt(v)
     if vat_of:
+        # UX-V82: giải thích đơn giá khác đơn mua
+        pi.remarks += " " + _("Đơn giá hợp đồng khung đã gồm VAT — hóa đơn ghi đơn giá chưa VAT, thuế tính riêng.")
         rates = set(vat_of.values())
         pi.vat_rate = rates.pop() if len(rates) == 1 else max(rates)
         if len(set(vat_of.values())) > 1:

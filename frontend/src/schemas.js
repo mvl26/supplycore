@@ -2114,6 +2114,9 @@ export const FORM_SCHEMAS = {
         // UX-V31-07: hiện ngay khi hóa đơn gắn đơn mua (lệch hay không chỉ biết sau khi Lưu)
         { name: 'mismatch_explanation', label: 'Giải trình chênh lệch', type: 'Small Text', dependsOn: 'eval:!!doc.purchase_order',
           hint: 'Bắt buộc nếu đơn giá / số lượng lệch đơn mua hoặc phiếu nhập' },
+        // UX-V82-03: ghi chú hệ thống (phần không đạt không tính tiền, tách giá đã gồm VAT…) hiện trên hóa đơn
+        { name: 'remarks', label: 'Ghi chú', type: 'Small Text',
+          hint: 'Phần mềm ghi tự động khi tạo từ phiếu nhập (hàng không đạt không tính tiền; giá hợp đồng đã gồm VAT được tách ra giá chưa VAT)' },
       ]},
       { title: 'Tài liệu đính kèm', fields: [
         { name: 'attachments', label: 'Tệp đính kèm (1 hoặc nhiều)', type: 'AttachMultiple',

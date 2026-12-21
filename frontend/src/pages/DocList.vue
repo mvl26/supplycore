@@ -323,7 +323,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="!cfg" class="sc-card p-10 text-center text-sc-text-muted">
+  <!-- UX-V82: không có quyền đọc thì nói đúng là không có quyền (không phải "chưa có màn hình") -->
+  <div v-if="access.doctypes && !access.canDoctype(doctype, 'read') && (!cfg || access.doctypes[doctype])" class="sc-card p-10 text-center text-sc-text-muted">
+    Vai trò của anh/chị không được xem danh sách này. Liên hệ Trưởng phòng VT hoặc quản trị hệ thống nếu cần.
+  </div>
+  <div v-else-if="!cfg" class="sc-card p-10 text-center text-sc-text-muted">
     Loại chứng từ này chưa có màn hình trên giao diện — liên hệ quản trị hệ thống.
   </div>
   <div v-else>
