@@ -193,6 +193,13 @@ class SCStockEntry(Document):
         from supplycore.utils.stock_guard import assert_reversible
         assert_reversible("SC Stock Entry", self.name, _("Phiếu kho"))
 
+    def on_trash(self):
+        # UX-V76-03: xóa phiếu chuyển NHÁP → gỡ liên kết trên yêu cầu chuyển kho để yêu cầu lập lại phiếu được
+        # (kể cả yêu cầu đã hủy còn trỏ tới phiếu nháp mồ côi)
+        if self.docstatus == 0:
+            for tr in frappe.get_all("SC Transfer Request", filters={"stock_entry": self.name}, pluck="name"):
+                frappe.db.set_value("SC Transfer Request", tr, "stock_entry", None, update_modified=False)
+
     def on_cancel(self):
         self._reverse_stock_ledger()
         self._notify_linked_transfer_request("cancel")

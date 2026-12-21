@@ -353,8 +353,16 @@ def _chem_meta():
 def register(from_date, to_date, warehouse=None, cas_no=None):
     """R-11 Sổ theo dõi hóa chất: nhập, xuất, tồn theo hóa chất, CAS, kho (dựa trên R-02 stock_movement)."""
     from supplycore.utils.stock_reports import stock_movement
+    # UX-V76-05: vai An toàn hóa chất chạy sổ này mà KHÔNG cần quyền xem toàn bộ sổ kho (không lộ giá trị vật tư khác);
+    # kết quả chỉ gồm hóa chất và chỉ số lượng
+    if not (frappe.has_permission("SC Stock Ledger Entry", "read") or "SupplyCore Chemical Safety" in frappe.get_roles()):
+        frappe.throw(_("Vai trò của anh/chị không được xem sổ theo dõi hóa chất."), frappe.PermissionError)
     items, cas, ghs = _chem_meta()
-    rows = [r for r in stock_movement(from_date, to_date, warehouse=warehouse) if r.item in items]
+    frappe.flags.sc_chem_report = True
+    try:
+        rows = [r for r in stock_movement(from_date, to_date, warehouse=warehouse) if r.item in items]
+    finally:
+        frappe.flags.sc_chem_report = False
     out = []
     for r in rows:
         cs = cas.get(r.item, [])

@@ -40,7 +40,7 @@ onMounted(async () => { try { await loadPlans(); await loadTree() } catch (e) { 
 watch(current, () => { router.replace({ query: { plan: current.value } }); loadTree() })
 
 async function fromPP() {
-  if (!pp.value) return toast.error('Chọn dự trù tổng hợp đã duyệt')
+  if (!pp.value) return toast.error('Chọn kế hoạch mua sắm (dự trù tổng hợp) đã duyệt')
   try {
     const name = await call('supplycore.utils.tender.make_from_procurement_plan', { procurement_plan: pp.value })
     toast.success(`Đã lập ${name}`)
@@ -71,7 +71,7 @@ const canCreatePlan = computed(() => !_acc.doctypes?.['SC Tender Plan'] || _acc.
     </PageHeader>
 
     <div v-if="canCreatePlan" class="sc-card p-4 mb-3 flex flex-wrap items-center gap-2"><!-- UX-V69-12: chỉ người được lập kế hoạch -->
-      <span class="text-sm text-sc-text-muted">Lập kế hoạch từ dự trù tổng hợp đã duyệt:</span>
+      <span class="text-sm text-sc-text-muted">Lập kế hoạch thầu từ Kế hoạch mua sắm (dự trù tổng hợp) đã duyệt:</span>
       <select v-model="pp" class="sc-input text-sm min-w-[260px]">
         <option value="">— Chọn dự trù —</option>
         <option v-for="p in pps" :key="p.name" :value="p.name">{{ p.name }} ({{ fmtDate(p.plan_date) }}, {{ fmtVND(p.total_estimated_cost) }})</option>

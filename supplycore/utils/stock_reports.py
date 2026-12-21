@@ -37,6 +37,8 @@ def _wh_filter(warehouse, merge_temp, alias="sle"):
 
 def _check():
     # UX-V54-05: nói rõ vì sao không có số liệu
+    if frappe.flags.get("sc_chem_report"):  # UX-V76-05: sổ hóa chất R-11 tự kiểm tra vai và chỉ trả dòng hóa chất
+        return
     if not frappe.has_permission("SC Stock Ledger Entry", "read"):
         frappe.throw(_("Vai trò của anh/chị không được xem sổ kho nên không chạy được báo cáo kho. "
                        "Liên hệ quản trị viên nếu cần quyền này."), frappe.PermissionError, title=_("Không có quyền xem báo cáo kho"))

@@ -45,10 +45,9 @@
   {"role": "SupplyCore Accountant", "read": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Chief Accountant", "read": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Storekeeper", "read": 1, "report": 1},
-  {"role": "Warehouse Officer", "read": 1, "report": 1},
-  {"role": "SupplyCore Chemical Safety", "read": 1, "report": 1}
+  {"role": "Warehouse Officer", "read": 1, "report": 1}
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-21 16:00:00.000000",
+ "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-21 17:00:00.000000",
  "module": "Supplycore", "name": "SC Stock Ledger Entry",
  "search_fields": "voucher_no,item,warehouse,batch",
  "sort_field": "posting_date", "sort_order": "DESC"

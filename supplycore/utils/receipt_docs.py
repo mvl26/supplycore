@@ -233,6 +233,9 @@ def daily_check(today=None):
 @frappe.whitelist()
 def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None, received=None, file_doc=None):
     """TK tích đã nhận, nhập số, tải tệp (desktop, mobile /m/receiving). BR03: theo quyền phiếu nhận."""
+    # UX-V76-02: khóa dòng phiếu trước khi đọc — các lần lưu đến cùng lúc (gõ nhiều ô, rời trang) chạy lần lượt
+    # trên bản mới nhất, không đè nhau và không lỗi "người khác đã cập nhật"
+    frappe.db.sql("SELECT name FROM `tabSC Purchase Receipt` WHERE name = %s FOR UPDATE", purchase_receipt)
     pr = frappe.get_doc("SC Purchase Receipt", purchase_receipt)
     if not frappe.has_permission("SC Purchase Receipt", "write", pr):
         frappe.throw(_("Không có quyền sửa phiếu nhận {0}").format(pr.name), frappe.PermissionError)
@@ -259,6 +262,30 @@ def mark_received(purchase_receipt, row, doc_no=None, attachment=None, note=None
     if received is not None and received != "" and not cint(received):
         r.attachment = attachment or None
     pr.save()
+    return {"sc_doc_complete": pr.sc_doc_complete, "rows": checklist(pr.name)}
+
+
+@frappe.whitelist()
+def mark_doc_nos(purchase_receipt, rows):
+    """UX-V76-02: lưu số chứng từ / ghi chú của nhiều dòng trong một lần (khung gửi khi rời trang)."""
+    import json
+    rows = json.loads(rows) if isinstance(rows, str) else (rows or [])
+    frappe.db.sql("SELECT name FROM `tabSC Purchase Receipt` WHERE name = %s FOR UPDATE", purchase_receipt)
+    pr = frappe.get_doc("SC Purchase Receipt", purchase_receipt)
+    if not frappe.has_permission("SC Purchase Receipt", "write", pr):
+        frappe.throw(_("Không có quyền sửa phiếu nhận {0}").format(pr.name), frappe.PermissionError)
+    by_name = {x.name: x for x in pr.receipt_docs}
+    changed = False
+    for it in rows:
+        r = by_name.get((it or {}).get("row"))
+        if not r:
+            continue
+        if it.get("doc_no") is not None and (r.doc_no or "") != it.get("doc_no"):
+            r.doc_no = it.get("doc_no"); changed = True
+        if it.get("note") is not None and (r.note or "") != it.get("note"):
+            r.note = it.get("note"); changed = True
+    if changed:
+        pr.save()
     return {"sc_doc_complete": pr.sc_doc_complete, "rows": checklist(pr.name)}
 
 

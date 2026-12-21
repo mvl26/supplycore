@@ -1172,3 +1172,27 @@ class TestUxV75(FrappeTestCase):
         import inspect
         from supplycore.utils import dept_forecast
         self.assertIn("Trùng dự trù quý", inspect.getsource(dept_forecast.validate_forecast))
+
+
+class TestUxV76(FrappeTestCase):
+    def test_v76_02_batch_and_lock(self):
+        import inspect
+        from supplycore.utils import receipt_docs
+        self.assertTrue(hasattr(receipt_docs, "mark_doc_nos"))
+        self.assertIn("FOR UPDATE", inspect.getsource(receipt_docs.mark_received))
+
+    def test_v76_03_se_on_trash_unlinks_tr(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import SCStockEntry
+        self.assertIn("SC Transfer Request", inspect.getsource(SCStockEntry.on_trash))
+
+    def test_v76_04_quarter_requires_period(self):
+        from supplycore.utils.dept_forecast import validate_forecast
+        doc = frappe._dict(period_type="Quý", period="Cả năm", department="X", fiscal_year="2027", name="new", ref_from=None)
+        self.assertRaises(frappe.ValidationError, validate_forecast, doc)
+        doc.period = ""
+        self.assertRaises(frappe.ValidationError, validate_forecast, doc)
+
+    def test_v76_05_chem_role_not_on_sle(self):
+        roles = [p.role for p in frappe.get_meta("SC Stock Ledger Entry").permissions]
+        self.assertNotIn("SupplyCore Chemical Safety", roles)

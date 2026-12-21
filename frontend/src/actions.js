@@ -100,7 +100,7 @@ export const ACTIONS = {
     { method: 'open_round', label: 'Mở đợt — tạo phiếu nháp cho các khoa', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 0 && !(d.forecasts || []).length },
     { method: 'consolidate', label: 'Tổng hợp', icon: 'bar-chart', variant: 'primary', when: (d) => d.docstatus === 0 },
     { route: (d) => `/forecast-matrix?c=${encodeURIComponent(d.name)}`, label: 'Bảng vật tư × khoa', icon: 'bar-chart', variant: 'secondary' },
-    { method: 'make_procurement_plan', label: 'Tạo Procurement Plan', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 1 && !d.procurement_plan,
+    { method: 'make_procurement_plan', label: 'Tạo Kế hoạch mua sắm', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 1 && !d.procurement_plan,
       navigateOnSuccess: { type: 'doc', dt: 'Procurement Plan', from: 'result' } },
   ],
   // === F14: gói thầu — gợi ý giá, cập nhật tiến độ, hủy thầu (cả gói / từng phần) ===

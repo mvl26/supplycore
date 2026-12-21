@@ -102,7 +102,9 @@ const dtLabel = (dt) => DT[dt]?.label || dt
 // ---------- Người dùng ----------
 const initials = computed(() => {
   const n = auth.user.full_name || auth.user.name || 'G'
-  return n.trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase().slice(0, 2)
+  // UX-V76-08: chỉ lấy chữ cái / số — bỏ dấu ngoặc, ký hiệu ("Test Quản lý 2 (UX)" → "Q2")
+  const words = n.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean)
+  return (words.slice(-2).map(w => w[0]).join('') || 'G').toUpperCase().slice(0, 2)
 })
 async function logout() {
   await auth.doLogout()

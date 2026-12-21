@@ -72,7 +72,8 @@ const LINK_RESULT_KEY  = 'sc-link-create-result'
 // target xác định nơi điền kết quả: top-level field hoặc dòng child.
 const quickCreate = ref(null)  // { doctype, prefill, target: { childField?, rowIdx?, fieldName } }
 
-async function load() {
+async function load(opts) {
+  const quiet = opts?.quiet === true
   if (isNew.value) {
     // Init empty doc with defaults; childtable empty array
     doc.value = { doctype: doctype.value, docstatus: 0 }
@@ -103,7 +104,8 @@ async function load() {
     }
     return
   }
-  loading.value = true
+  // UX-V76-01: tải lại ngầm (khung con báo đã đổi) — không thay trang bằng "Đang tải..." để khung đang gõ không bị gỡ ra
+  if (!quiet) loading.value = true
   loadError.value = ''
   try {
     doc.value = await getDoc(doctype.value, name.value)
@@ -968,7 +970,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
     <!-- M10 Recall Notice: panel theo dõi thu hồi với inline edit per row -->
     <ReceiptDocsPanel id="chung-tu" v-if="doctype === 'SC Purchase Receipt' && !isNew && doc?.name && !doc.is_return && doc.docstatus < 2"
-      :name="doc.name" @changed="load" />
+      :name="doc.name" @changed="load({ quiet: true })" />
     <RecallRecoveryPanel v-if="doctype === 'SC Recall Notice' && !isNew && doc?.name"
       :doctype="doctype" :doc="doc" @after="load" />
 

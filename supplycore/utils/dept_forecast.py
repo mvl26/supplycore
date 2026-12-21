@@ -138,14 +138,19 @@ def validate_forecast(doc):
         dup = frappe.db.get_value("SC Department Forecast", {"department": doc.department, "fiscal_year": doc.fiscal_year,
                                                              "period_type": "Năm", "docstatus": ["<", 2], "name": ["!=", doc.name]})
         if dup:
-            frappe.throw(_("Khoa {0} đã có dự trù năm {1}: {2}").format(doc.department, doc.fiscal_year, dup), title=_("F18-BR01"))
+            frappe.throw(_("{0} đã có dự trù năm {1}: {2}").format(doc.department, doc.fiscal_year, dup), title=_("F18-BR01"))
+    # UX-V76-04: loại Quý phải chọn Quý 1–4 (để trống / "Cả năm" từng lọt qua chặn trùng)
+    if doc.period_type == "Quý" and doc.period not in ("Quý 1", "Quý 2", "Quý 3", "Quý 4"):
+        frappe.throw(_("Dự trù loại Quý phải chọn Kỳ là Quý 1, Quý 2, Quý 3 hoặc Quý 4."), title=_("Thiếu kỳ dự trù"))
+    if doc.period_type == "Năm" and not doc.period:
+        doc.period = "Cả năm"
     # UX-V75-05: dự trù Quý — mỗi khoa một phiếu cho một quý (loại "Bổ sung" thì lập thêm được)
     if doc.period_type == "Quý" and doc.period:
         dup = frappe.db.get_value("SC Department Forecast", {"department": doc.department, "fiscal_year": doc.fiscal_year,
                                                              "period_type": "Quý", "period": doc.period,
                                                              "docstatus": ["<", 2], "name": ["!=", doc.name]})
         if dup:
-            frappe.throw(_("Khoa {0} đã có dự trù {1} năm {2}: {3}. Cần thêm thì lập phiếu loại Bổ sung.").format(
+            frappe.throw(_("{0} đã có dự trù {1} năm {2}: {3}. Cần thêm thì lập phiếu loại Bổ sung.").format(
                 doc.department, doc.period, doc.fiscal_year, dup), title=_("Trùng dự trù quý"))
     if not doc.ref_from:
         doc.ref_from, doc.ref_to = ref_window(doc.period_type)

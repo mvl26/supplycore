@@ -78,29 +78,26 @@ function onDocNoChange(r) {
 // UX-V75-01: tải lại / Back ra khỏi ứng dụng / đóng tab — trang bị hủy trước khi Vue kịp gỡ khung →
 // gửi số chưa lưu bằng fetch keepalive (trình duyệt vẫn gửi xong sau khi trang đóng)
 function _flushOnPageHide() {
-  for (const r of rows.value) {
-    if ((r.doc_no || '') === (_saved[r.name] ?? '')) continue
-    clearTimeout(_timers[r.name]); delete _timers[r.name]
-    const tok = window.sc_csrf || document.querySelector('meta[name="csrf-token"]')?.content || ''
-    try {
-      fetch('/api/method/supplycore.utils.receipt_docs.mark_received', {
-        method: 'POST', keepalive: true, credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': tok },
-        body: JSON.stringify({ purchase_receipt: props.name, row: r.name, doc_no: r.doc_no || '', note: r.note || '' }),
-      })
-      _saved[r.name] = r.doc_no || ''
-    } catch (e) { /* trang đang đóng — không báo được */ }
-  }
+  // UX-V76-02: gom mọi ô chưa lưu vào MỘT yêu cầu (các yêu cầu song song từng đè nhau, chỉ giữ một ô)
+  const dirty = rows.value.filter(r => (r.doc_no || '') !== (_saved[r.name] ?? ''))
+  if (!dirty.length) return
+  for (const r of dirty) { clearTimeout(_timers[r.name]); delete _timers[r.name] }
+  const tok = window.sc_csrf || document.querySelector('meta[name="csrf-token"]')?.content || ''
+  try {
+    fetch('/api/method/supplycore.utils.receipt_docs.mark_doc_nos', {
+      method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': tok },
+      body: JSON.stringify({ purchase_receipt: props.name, rows: dirty.map(r => ({ row: r.name, doc_no: r.doc_no || '', note: r.note || '' })) }),
+    })
+    for (const r of dirty) _saved[r.name] = r.doc_no || ''
+  } catch (e) { /* trang đang đóng — không báo được */ }
 }
 window.addEventListener('pagehide', _flushOnPageHide)
 onBeforeUnmount(() => window.removeEventListener('pagehide', _flushOnPageHide))
 // rời trang khi còn hẹn lưu → lưu ngay
 onBeforeUnmount(() => {
-  for (const k of Object.keys(_timers)) {
-    clearTimeout(_timers[k]); delete _timers[k]
-    const r = rows.value.find(x => x.name === k)
-    if (r) save(r)
-  }
+  // UX-V76-02: chuyển trang trong ứng dụng — cũng gom một yêu cầu cho mọi ô chưa lưu
+  _flushOnPageHide()
 })
 function overdue(r) { return !r.received && r.due_date && new Date(r.due_date) < new Date(new Date().toDateString()) }
 </script>
