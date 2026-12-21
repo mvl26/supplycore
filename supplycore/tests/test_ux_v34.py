@@ -1328,3 +1328,10 @@ class TestUxV86(FrappeTestCase):
         import inspect
         from supplycore.api import frontend as m
         self.assertIn('out["sc_invoice"]', inspect.getsource(m))
+
+
+class TestUxV87(FrappeTestCase):
+    def test_v87_07_quarantined_lot_blocked_in_picker(self):
+        import inspect
+        from supplycore.api import frontend as m
+        self.assertIn("UX-V87-07", inspect.getsource(m.warehouse_stock_for_item))

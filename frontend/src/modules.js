@@ -134,7 +134,7 @@ export function isSubmittable(doctype) {
 // hiển thị khác nhau tùy field (qc_status → 'Chờ QC', không phải 'Chờ duyệt').
 const FIELD_STATUS_LABEL = {
   code_field: { common_code: 'Mã dùng chung', bhyt_code: 'Mã BHYT' },  // UX-V12-03
-  qc_status: { Pending: 'Chờ KCS', Pass: 'Đạt', Fail: 'Không đạt', 'Partial Pass': 'Đạt một phần' },
+  qc_status: { Pending: 'Chờ KCS', Pass: 'Đạt', Fail: 'Không đạt', 'Partial Pass': 'Đạt một phần', Accepted: 'Đạt', Rejected: 'Không đạt', Conditional: 'Đạt có điều kiện' },  // UX-V87-06
   overall_status: { Pending: 'Chờ KCS', Accepted: 'Đạt', Rejected: 'Không đạt', Conditional: 'Đạt có điều kiện', 'On Hold': 'Tạm giữ' },  // UX-V86-05  // SC Quality Inspection
   approval_stage: { Pending: 'Chờ phê duyệt' },
   return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },

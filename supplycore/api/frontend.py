@@ -752,10 +752,15 @@ def warehouse_stock_for_item(warehouse, item=None):
         ORDER BY b.expiry_date ASC, sle.batch
     """, params, as_dict=True)
     # UX-V71: trạng thái lô theo đúng kho này (lô biệt trữ một phần ở kho tạm thì phần ở kho thường vẫn Khả dụng)
+    from supplycore.utils import batch_status as _bs
     from supplycore.utils.batch_status import lot_status_at
+    normal_wh = _bs.wh_role(warehouse) == _bs.NORMAL
     for r in rows:
         if r.get("batch") and r.get("sc_batch_status"):
             r["sc_batch_status"] = lot_status_at(r["batch"], warehouse, r["sc_batch_status"])
+            # UX-V87-07: lô đang Biệt trữ / Tạm khóa / Thu hồi / Chờ hủy tại kho thường → không cho chọn để chuyển / xuất
+            if normal_wh and r["sc_batch_status"] in (_bs.QUARANTINE,) + _bs.LOCK_STATUSES:
+                r["blocked"] = 1
     return rows
 
 
