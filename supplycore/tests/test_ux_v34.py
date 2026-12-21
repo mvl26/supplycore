@@ -1291,3 +1291,15 @@ class TestUxV82(FrappeTestCase):
         import inspect
         from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
         self.assertIn('"docstatus": 0}, "name")', inspect.getsource(SCPurchaseReceipt.make_return))
+
+
+class TestUxV83(FrappeTestCase):
+    def test_v83_01_return_cancel_ignores_record_link(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
+        self.assertIn("SC Receiving Inspection Record", inspect.getsource(SCPurchaseReceipt.before_cancel))
+
+    def test_v83_03_manual_debit_note_explains(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
+        self.assertIn("auto_debit", inspect.getsource(SCPurchaseReceipt.make_debit_note))

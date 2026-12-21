@@ -101,6 +101,9 @@ class SCPurchaseReceipt(Document):
         if self.get("inspection_record") and frappe.db.get_value("SC Receiving Inspection Record", self.inspection_record, "docstatus") == 1:
             rejected_lots = set(frappe.get_all("SC Inspection Record Item", filters={"parent": self.inspection_record,
                                 "purchase_receipt": self.name, "qty_rejected": [">", 0]}, pluck="batch_no"))
+            # UX-V83-02: lô không đạt đã trả hết khỏi kho tạm → cho trả các lô còn lại (kể cả lô đạt ở kho thường)
+            rejected_lots = {b for b in rejected_lots if b and any(
+                _bs.wh_role(x.warehouse) != _bs.NORMAL for x in _bs.stock_by_wh(b))}
         ret = frappe.new_doc("SC Purchase Receipt")
         ret.update({"supplier": self.supplier, "is_return": 1, "return_against": self.name, "posting_date": today(),
                     "purchase_order": None, "qc_required": 0,
@@ -262,6 +265,7 @@ class SCPurchaseReceipt(Document):
             # Auto-tạo Debit Note (skip nếu đã có)
             if not self.debit_note:
                 try:
+                    self.flags.auto_debit = True
                     self.make_debit_note()
                 except Exception as e:
                     frappe.log_error(message=str(e)[:1000], title="UC-11 auto make_debit_note")
@@ -298,6 +302,10 @@ class SCPurchaseReceipt(Document):
         elif self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") == 1:
             frappe.throw(_("Giấy báo nợ {0} đã ghi sổ — hủy giấy báo nợ trước.").format(self.debit_note),
                          title=_("Không hủy được"))
+        if self.is_return:
+            # UX-V83-01: biên bản kiểm nhập chỉ trỏ tới phiếu trả nó tự lập — không chặn hủy phiếu trả
+            # (thứ tự hủy ngược: phiếu trả → biên bản → phiếu nhập)
+            self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Receiving Inspection Record"})
 
     def on_cancel(self):
         self._reverse_stock_ledger()
@@ -397,11 +405,16 @@ class SCPurchaseReceipt(Document):
                 "rate": rate, "amount": qty * rate,
             })
         if not pi.items:
-            self.add_comment("Comment", _("Không lập giấy báo nợ: hàng trả chưa được tính tiền trên hóa đơn (hàng hội đồng không chấp nhận)."))
-            return None
+            msg = _("Không lập giấy báo nợ: hàng trả chưa được tính tiền trên hóa đơn (hàng hội đồng không chấp nhận) — không có công nợ để ghi giảm.")
+            if self.flags.get("auto_debit"):
+                self.add_comment("Comment", msg)
+                return None
+            frappe.throw(msg, title=_("Không cần giấy báo nợ"))
         pi.remarks = _("Giấy báo nợ cho phiếu trả {0} — {1}").format(self.name, self.return_reason or "")
         if skipped:
             pi.remarks += " " + _("Không ghi giảm phần chưa tính tiền: {0}.").format("; ".join(skipped))
+        if orig:  # UX-V83: tham chiếu hóa đơn gốc
+            pi.remarks += " " + _("Hóa đơn gốc: {0}.").format(orig.name)
         pi.flags.ignore_permissions = True
         pi.insert()
         self.db_set("debit_note", pi.name)

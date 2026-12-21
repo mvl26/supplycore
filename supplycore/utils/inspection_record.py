@@ -517,6 +517,9 @@ def _sync_qi(doc, signed):
             vals = {"overall_status": st, "remarks": ((qi.remarks or "").strip() + "\n" + note).strip()}
             if not signed:
                 vals["action_taken"] = "Pending"
+            else:  # UX-V83-04: Hành động khớp kết quả hội đồng
+                vals["action_taken"] = {"Accepted": "Accept", "Rejected": "Return to Supplier",
+                                        "Conditional": "Conditional Accept"}.get(st, qi.action_taken)
             frappe.db.set_value("SC Quality Inspection", qi.name, vals, update_modified=False)
 
 

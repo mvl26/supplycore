@@ -385,7 +385,7 @@ export const ACTIONS = {
     { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.is_return && !d.sc_fully_returned,  // UX-V74-05
-      note: 'Tạo phiếu trả NCC (nháp) gồm các lô của phiếu nhập này đang còn tồn. Sửa SL trả, nhập lý do rồi ghi sổ.',
+      note: 'Mở phiếu trả NCC nháp đang có của phiếu nhập này; chưa có thì tạo phiếu nháp (biên bản có lô không đạt còn ở kho biệt trữ → chỉ lô đó, đã trả hết → các lô còn tồn). Sửa SL trả, nhập lý do rồi ghi sổ.',
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Receipt', from: 'return_pr' } },
     // Xếp hàng lên kệ — chỉ hiện khi QC đã xong (hoặc không cần QC)
     { route: (d) => `/putaway?warehouse=${encodeURIComponent(d.to_warehouse || '')}`,

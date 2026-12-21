@@ -173,7 +173,7 @@ router.beforeEach(async (to, from, next) => {
     if (dt && access.doctypes[dt] !== undefined && !access.canDoctype(dt, 'read')) {
       return next({ name: 'forbidden', query: {
         from: to.fullPath,
-        r: `Bạn không có quyền đọc DocType "${dt}"`,
+        r: `Vai trò của bạn không được xem "${doctypeLabel(dt) || DT[dt]?.label || dt}"`,
       }})
     }
   }

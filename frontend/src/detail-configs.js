@@ -265,6 +265,14 @@ export const DETAIL_CONFIGS = {
           link: (d) => d.purchase_receipt ? `/doc/SC Purchase Receipt/${d.purchase_receipt}` : null },
         { label: 'Loại', value: (d) => d.is_debit_note ? 'Giấy báo nợ NCC (trả hàng — giảm công nợ)' : d.is_credit_note ? 'Hoàn tiền từ NCC' : 'Hóa đơn thường' },
         { label: 'Giải trình lệch', value: (d) => d.mismatch_explanation, pre: true },
+        // UX-V83: ghi chú hệ thống (hàng không đạt không tính tiền, tách giá VAT) và tham chiếu hóa đơn gốc
+        { label: 'Ghi chú', value: (d) => d.remarks, pre: true },
+      ]},
+      { title: 'Tiền hàng', icon: 'receipt', fields: [
+        { label: 'Tiền chưa VAT', value: (d) => d.subtotal != null ? fmtVND(d.subtotal) : '—' },
+        { label: 'Thuế suất VAT', value: (d) => d.vat_rate != null ? `${d.vat_rate}%` : '—' },
+        { label: 'Tiền VAT', value: (d) => d.vat_amount != null ? fmtVND(d.vat_amount) : '—' },
+        { label: 'Tổng cộng', value: (d) => fmtVND(d.grand_total) },
       ]},
       { title: 'Thanh toán', icon: 'credit-card', fields: [
         { label: 'Điều khoản', value: (d) => d.payment_terms },
