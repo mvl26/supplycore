@@ -96,6 +96,11 @@ class SCStockReconciliation(Document):
         if self.count_sheet:
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, {"status": "Counted", "stock_reconciliation": None})
 
+    def on_trash(self):
+        """UX-V70-04: xóa phiếu đối soát nháp → phiếu kiểm kê bỏ liên kết (không khóa vòng)."""
+        if self.count_sheet and frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation") == self.name:
+            frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation", None)
+
     @frappe.whitelist()
     def reject(self, reason: str = None):
         """UC-19 6a: Manager reject SR Draft kèm lý do."""
@@ -152,17 +157,24 @@ class SCStockReconciliation(Document):
         if not self.count_sheet:
             frappe.throw(_("Phải set count_sheet trước"))
         if self.docstatus != 0:
-            frappe.throw(_("Chỉ load khi Draft"))
+            frappe.throw(_("Chỉ tải lại khi phiếu còn nháp"))
+        if self.status == "Rejected":  # UX-V70-02
+            frappe.throw(_("Phiếu đối soát đã bị từ chối — lập phiếu mới từ phiếu kiểm kê"), title=_("Phiếu đã bị từ chối"))
+        from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import final_count_qty
         cs = frappe.get_doc("SC Inventory Count Sheet", self.count_sheet)
         self.items = []
         for ci in cs.items:
+            if abs(flt(ci.difference or 0)) <= 0.01:  # chỉ dòng có chênh lệch, như khi lập phiếu
+                continue
             self.append("items", {
                 "item": ci.item,
                 "uom": ci.uom,
                 "batch": ci.batch,
-                "bin_location": getattr(ci, "bin_location", None),
-                "actual_qty": flt(ci.counted_qty),
-                "valuation_rate": flt(getattr(ci, "valuation_rate", 0)),
+                "bin_location": ci.get("bin_location"),
+                "actual_qty": final_count_qty(ci),  # UX-V70-02: trước đây đọc trường không tồn tại → lỗi 500
+                "valuation_rate": flt(ci.get("valuation_rate")),
+                "reason": ci.get("reason"),
+                "remarks": ci.get("remarks"),
             })
         self._auto_fill_system_qty()
         self._compute_per_row()

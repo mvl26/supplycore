@@ -119,6 +119,7 @@ async function saveRow(row, key, val) {
       fieldname: updates,
     })
     Object.assign(row, updates)
+    if (key === 'recount_actual_qty') emit('after')  // UX-V70-06: tải lại để số "Cần đếm lại / Đã đếm lại" và dấu người đếm lần 2 khớp ngay
   } catch (e) {
     toast.error(`Lỗi lưu: ${e.message}`)
     emit('after')  // UX-V69-09: tải lại phiếu để ô trở về giá trị đã lưu
@@ -264,6 +265,7 @@ function reloadDoc() {
             <td class="font-mono hidden sm:table-cell">{{ r.item }}</td>
             <td class="max-w-[9rem] sm:max-w-none break-words">{{ r.item_name }}
               <span v-if="Number(r.added_in_count) === 1" class="sc-badge sc-badge-warning ml-1">Phát hiện khi đếm</span><!-- UX-V68-03 -->
+              <span v-if="r.counted_by_2" class="sc-badge sc-badge-info ml-1" :title="`Đếm lần 2: ${r.counted_by_2}`">Đã đếm lại</span><!-- UX-V70-06 -->
               <div class="sm:hidden font-mono text-[11px] text-sc-text-muted">{{ r.batch || '—' }}</div></td>
             <td class="font-mono hidden sm:table-cell">{{ r.batch || '—' }}</td>
             <td class="font-mono text-xs hidden sm:table-cell">{{ r.bin_location || '—' }}</td>

@@ -1046,3 +1046,30 @@ class TestUxV69(FrappeTestCase):
         import inspect
         from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import SCInventoryCountSheet
         self.assertIn("not row.counted_by_2", inspect.getsource(SCInventoryCountSheet._compute_variances))
+
+
+class TestUxV70(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v70_01_empty_batch_dispensing_blocked(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import SCStockEntry
+        src = inspect.getsource(SCStockEntry._block_unusable_batches_for_dispensing)
+        self.assertIn('not r.get("batch")', src)
+        self.assertIn("has_batch_no", src)
+
+    def test_v70_02_final_count_qty(self):
+        from frappe import _dict
+        from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import final_count_qty
+        self.assertEqual(final_count_qty(_dict(actual_qty=10, recount_actual_qty=0, counted_by_2=None, third_count_qty=0)), 10)
+        self.assertEqual(final_count_qty(_dict(actual_qty=10, recount_actual_qty=11, counted_by_2="x", third_count_qty=0)), 11)
+        self.assertEqual(final_count_qty(_dict(actual_qty=10, recount_actual_qty=11, counted_by_2="x", third_count_qty=12)), 12)
+
+    def test_v70_02_load_has_no_counted_qty(self):
+        import inspect
+        from supplycore.m9_stocktake.doctype.sc_stock_reconciliation.sc_stock_reconciliation import SCStockReconciliation
+        src = inspect.getsource(SCStockReconciliation.load_from_count_sheet)
+        self.assertNotIn("ci.counted_qty", src)
+        self.assertIn('"Rejected"', src)

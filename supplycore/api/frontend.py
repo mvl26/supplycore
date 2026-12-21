@@ -159,6 +159,9 @@ def get_doc(doctype, name):
     if doctype == "SC Dispensing Request" and out.get("docstatus") == 0:
         _dr = frappe.get_doc(doctype, name)
         out["sc_quota_over"] = _dr._quota_text() if (not _dr.quota_override_acknowledged and _dr.quota_status()[0]) else None
+    if doctype == "SC Dispensing Request" and out.get("docstatus") in (0, 1):  # UX-V70-03: cảnh báo thiếu hàng dùng được
+        _w = [w for w in frappe.get_doc(doctype, name).approval_warnings() if w.startswith(_("Kho cấp không đủ hàng dùng được"))]
+        out["sc_stock_warning"] = _w[0] if _w else None
     if doctype == "SC Dispensing Request" and out.get("quota_override_acknowledged"):  # UX-V68-06: lý do xác nhận vượt
         _c = frappe.db.get_value("Comment", {"reference_doctype": doctype, "reference_name": name, "comment_type": "Info",
                                              "content": ["like", "%Xác nhận vượt hạn mức%"]}, "content", order_by="creation desc")
@@ -320,6 +323,17 @@ def cancel_block(doctype, name):
 
 
 def _cancel_block(doctype, doc):
+    # UX-V70-09: phiếu kiểm kê còn phiếu đối soát nháp — báo ngay trong hộp thoại, không đợi bấm Hủy
+    if doctype == "SC Inventory Count Sheet" and doc.get("stock_reconciliation"):
+        _sr = frappe.db.get_value("SC Stock Reconciliation", doc.stock_reconciliation, ["docstatus", "status"], as_dict=True)
+        if _sr and _sr.docstatus == 0 and _sr.status != "Rejected":
+            return _("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này — Trưởng phòng VT từ chối hoặc xóa phiếu đó trước.").format(
+                doc.stock_reconciliation)
+    # UX-V70-09: phiếu nhập còn phiếu trả NCC hiệu lực
+    if doctype == "SC Purchase Receipt" and not doc.get("is_return"):
+        _ret = frappe.db.get_value("SC Purchase Receipt", {"return_against": doc.name, "docstatus": 1}, "name")
+        if _ret:
+            return _("Phiếu nhập đã có phiếu trả NCC {0} — hủy phiếu trả trước.").format(_ret)
     # UX-V58-05: phiếu đếm thuộc đợt còn hiệu lực — hủy qua đợt
     if doctype == "SC Inventory Count Sheet" and doc.get("campaign") \
             and frappe.db.get_value("SC Stock Count Campaign", doc.campaign, "status") != "Đã hủy":
@@ -676,8 +690,9 @@ def warehouse_stock_for_item(warehouse, item=None):
                GROUP_CONCAT(DISTINCT CASE WHEN sle.qty_change > 0 THEN sle.bin_location END) AS bin_location,
                COALESCE(SUM(sle.qty_change), 0) AS qty,
                MIN(sle.posting_date) AS received_date,
-               b.expiry_date, b.qc_status,
+               b.expiry_date, b.qc_status, b.sc_batch_status,
                CASE WHEN IFNULL(b.blocked, 0) = 1 OR b.qc_status IN ('Pending', 'Rejected') THEN 1 ELSE 0 END AS blocked,
+               -- UX-V70-10: trạng thái lô trả về để bảng đánh dấu "không xuất" (vẫn chọn được cho chuyển kho / hủy)
                i.safety_stock
         FROM `tabSC Stock Ledger Entry` sle
         LEFT JOIN `tabSC Item` i ON i.name = sle.item

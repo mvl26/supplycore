@@ -398,9 +398,9 @@ export const ACTIONS = {
       when: (d) => d.is_return === 1 && d.docstatus === 1 },
     { method: 'send_return_notification', label: 'Gửi NCC',            icon: 'mail', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.notification_sent_at },
-    { method: 'link_replacement',    label: 'Liên kết PR đổi hàng',   icon: 'link', variant: 'secondary',
+    { method: 'link_replacement',    label: 'Liên kết phiếu nhập đổi hàng',   icon: 'link', variant: 'secondary',
       when: (d) => d.is_return === 1 && d.docstatus === 1,
-      args: [{ key: 'replacement_pr_name', label: 'Mã PR đổi hàng', type: 'text', required: true }] },
+      args: [{ key: 'replacement_pr_name', label: 'Số phiếu nhập hàng đổi', type: 'text', required: true }] },
   ],
 
   // === M8 Purchase Invoice — UC-24 (3-way match indicator) ===

@@ -170,7 +170,7 @@ export const DETAIL_CONFIGS = {
           link: (d) => d.purchase_order ? `/doc/SC Purchase Order/${d.purchase_order}` : null },
         { label: 'Lý do không PO', value: (d) => d.no_po_reason, pre: true },
         { label: 'Bản scan giao hàng', value: (d) => d.delivery_note_attachment ? 'Đã đính kèm' : '—' },
-        { label: 'Đã nhập chính thức', value: (d) => d.officially_received_at ? fmtDateTime(d.officially_received_at) : '—' },
+        { label: 'Đã nhập chính thức', value: (d) => d.officially_received_at ? fmtDateTime(d.officially_received_at) : '—', show: (d) => !d.is_return },  // UX-V70-12
       ]},
       { title: 'Phiếu trả NCC (nếu có)', icon: 'undo-2', fields: [
         // UX-V36-08: phiếu nhập gốc — các phiếu trả đã lập từ phiếu này

@@ -71,7 +71,7 @@ const _person = (v) => (typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.te
 const sections = computed(() => (cfg.value?.sections || []).map(s => ({
   title: s.title,
   icon: s.icon,
-  fields: (s.fields || []).map(f => ({
+  fields: (s.fields || []).filter(f => !f.show || call(f.show, props.doc)).map(f => ({  // UX-V70-12: field.show(d)
     label: f.label,
     value: _person(call(f.value, props.doc)),  // UX-V54-06: email người dùng → họ tên
     link: call(f.link, props.doc),

@@ -176,18 +176,18 @@ const fmtVal = (v) => fmtVND(v)
       </div>
       <div v-else class="bg-green-50 border-l-4 border-green-400 p-3 rounded">
         <template v-if="doc.campaign"><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — quản lý kho bấm <em>"Chốt đếm"</em> trên đợt kiểm kê {{ doc.campaign }}.</template>
-        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Ghi sổ phiếu rồi bấm <em>"Tạo phiếu điều chỉnh tồn"</em> nếu có chênh lệch.</template>
+        <template v-else><Icon name="check" :size="16" /> <strong>Đã đếm xong</strong> — Ghi sổ phiếu rồi bấm <em>"Tạo phiếu đối soát kho (điều chỉnh tồn)"</em> nếu có chênh lệch.</template>
       </div>
     </div>
     <div v-else-if="doc.docstatus === 1 && doc.status === 'Counted' && !doc.stock_reconciliation"
       class="mt-4 bg-green-50 border-l-4 border-green-400 p-3 rounded text-sm">
       <Icon name="check" :size="16" /> <strong>Phiếu đã ghi sổ</strong> —
       <template v-if="doc.campaign">phiếu điều chỉnh tồn do đợt kiểm kê {{ doc.campaign }} tự lập sau khi hội đồng ký biên bản và đợt được duyệt.</template>
-      <template v-else>có chênh lệch thì bấm <em>"Tạo phiếu điều chỉnh tồn"</em> để điều chỉnh tồn kho theo kết quả đếm.</template>
+      <template v-else>có chênh lệch thì bấm <em>"Tạo phiếu đối soát kho (điều chỉnh tồn)"</em> để điều chỉnh tồn kho theo kết quả đếm.</template>
     </div>
     <div v-else-if="doc.stock_reconciliation"
       class="mt-4 bg-blue-50 border-l-4 border-blue-400 p-3 rounded text-sm">
-      <Icon name="settings" :size="16" /> SR đối soát đã tạo:
+      <Icon name="settings" :size="16" /> Phiếu đối soát kho đã tạo:
       <router-link :to="`/doc/SC Stock Reconciliation/${encodeURIComponent(doc.stock_reconciliation)}`"
         class="text-sc-royal hover:underline font-mono">{{ doc.stock_reconciliation }}</router-link>
     </div>

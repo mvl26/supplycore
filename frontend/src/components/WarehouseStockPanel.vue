@@ -205,9 +205,11 @@ const isBelowSafety = (r) => r.safety_stock > 0 && r.qty < r.safety_stock
                 <span v-if="r.qc_status" :class="['sc-badge',
                   r.qc_status === 'Accepted' ? 'sc-badge-success' :
                   r.qc_status === 'Rejected' ? 'sc-badge-critical' : 'sc-badge-warning']">
-                  {{ r.qc_status === 'Accepted' ? 'Đạt' : r.qc_status === 'Rejected' ? 'Không đạt' : r.qc_status === 'Pending' ? 'Chờ KCS' : r.qc_status }}
+                  {{ r.qc_status === 'Accepted' ? 'Đạt' : r.qc_status === 'Rejected' ? 'Không đạt' : r.qc_status === 'Pending' ? 'Chờ KCS' : r.qc_status === 'Conditional' ? 'Có điều kiện' : r.qc_status }}
                 </span>
                 <span v-if="r.blocked" class="sc-badge sc-badge-critical ml-1">Khóa</span>
+                <!-- UX-V70-10: lô không dùng được (biệt trữ / tạm khóa / thu hồi / chờ hủy) -->
+                <span v-if="r.sc_batch_status && !['Khả dụng', ''].includes(r.sc_batch_status)" class="sc-badge sc-badge-critical ml-1">{{ r.sc_batch_status }} — không xuất cấp phát</span>
               </td>
               <td class="text-xs">{{ r.received_date ? fmtDate(r.received_date) : '—' }}</td>
               <td class="text-xs">{{ r.expiry_date ? fmtDate(r.expiry_date) : '—' }}</td>

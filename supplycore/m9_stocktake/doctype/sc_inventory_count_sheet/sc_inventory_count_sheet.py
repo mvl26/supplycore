@@ -83,7 +83,7 @@ class SCInventoryCountSheet(Document):
             if o is not None and flt(r.recount_actual_qty) != flt(o.recount_actual_qty) and getattr(frappe.local, "request", None):
                 # UX-V69-01: chưa rõ người đếm lần 1 thì coi người đang sửa là người đếm lần 1 → cũng chặn
                 if (not r.counted_by_1 or r.counted_by_1 == user) and user != "Administrator":
-                    frappe.throw(_("Dòng {0}: lần đếm 2 phải do người khác người đếm lần 1 ({1})").format(
+                    frappe.throw(_("Dòng {0}: lần đếm 2 phải do một người khác với người đếm lần 1 ({1}) nhập").format(
                         r.idx, frappe.utils.get_fullname(r.counted_by_1 or user)), title=_("Cần người khác đếm lại"))
                 r.counted_by_2 = user
 
@@ -151,8 +151,8 @@ class SCInventoryCountSheet(Document):
         sr = self.get("stock_reconciliation")
         if sr and frappe.db.get_value("SC Stock Reconciliation", sr, "docstatus") == 0 \
                 and frappe.db.get_value("SC Stock Reconciliation", sr, "status") != "Rejected":
-            frappe.throw(_("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này. Nhờ Trưởng phòng VT từ chối hoặc kế toán xóa "
-                           "phiếu đối soát đó trước, rồi mới hủy phiếu kiểm kê.").format(sr), title=_("Còn phiếu đối soát nháp"))
+            frappe.throw(_("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này. Trưởng phòng VT mở phiếu đối soát đó, bấm "
+                           "\"Trưởng phòng VT từ chối\" (hoặc Xóa nháp), rồi mới hủy phiếu kiểm kê.").format(sr), title=_("Còn phiếu đối soát nháp"))
         # UX-V58-05: phiếu đếm thuộc đợt còn hiệu lực chỉ hủy qua "Hủy đợt"
         if self.get("campaign") and not self.flags.get("sc_campaign_cancel") \
                 and frappe.db.get_value("SC Stock Count Campaign", self.campaign, "status") not in ("Đã hủy",):
@@ -314,8 +314,7 @@ class SCInventoryCountSheet(Document):
                 "item": r.item, "uom": r.uom, "batch": r.batch,
                 "bin_location": r.bin_location,
                 "system_qty": flt(r.system_qty),
-                "actual_qty": flt(r.actual_qty) + (flt(r.recount_actual_qty) if r.recount_actual_qty else 0)
-                              if not r.recount_actual_qty else flt(r.recount_actual_qty),
+                "actual_qty": final_count_qty(r),  # UX-V70-02: lần 3 > lần 2 > lần 1
                 "difference": flt(r.difference),
                 "valuation_rate": flt(r.valuation_rate),
                 "amount_change": flt(r.variance_value),
@@ -326,6 +325,15 @@ class SCInventoryCountSheet(Document):
         sr.insert()
         self.db_set("stock_reconciliation", sr.name)
         return sr.name
+
+
+def final_count_qty(r):
+    """Số đếm cuối của một dòng phiếu kiểm kê: lần 3 (có chứng kiến) > lần 2 (người khác) > lần 1."""
+    if flt(r.get("third_count_qty")):
+        return flt(r.third_count_qty)
+    if r.get("counted_by_2") or flt(r.get("recount_actual_qty")):
+        return flt(r.recount_actual_qty)
+    return flt(r.actual_qty)
 
 
 def _sync_campaign_book_lines(doc, method=None):

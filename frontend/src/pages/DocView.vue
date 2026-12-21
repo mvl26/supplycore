@@ -369,7 +369,7 @@ const docLabel = computed(() => (doctype.value === 'SC Purchase Receipt' && doc.
 // UX-S02: tiêu đề tab theo loại thực của chứng từ (phiếu trả NCC thay vì "Phiếu nhập")
 watch(() => [doc.value?.name, docLabel.value], ([n, l]) => { if (n && l && name.value !== 'new') setPageTitle(`${n} — ${l}`) })
 
-const BUSINESS_STATUS_DT = new Set(['SC Award Decision', 'Framework Contract', 'SC Consumption Norm', 'SC Tender Plan',
+const BUSINESS_STATUS_DT = new Set(['SC Dispensing Request', 'SC Award Decision', 'Framework Contract', 'SC Consumption Norm', 'SC Tender Plan',  // UX-V70-11
   'SC Contract Amendment', 'SC Department Forecast', 'SC Forecast Consolidation'])
 const statusBadge = computed(() => {
   if (!doc.value) return null
@@ -692,7 +692,8 @@ async function doCancel() {
   try { details = await call('supplycore.api.frontend.cancel_impact', { doctype: doctype.value, name: name.value }) } catch (e) {}
   // UX-V33-06: bị chặn hủy theo thiết kế → báo ngay, không mở hộp nhập lý do
   if (details?.length && String(details[0]).startsWith('⛔')) { toast.error(String(details[0]).slice(2)); return }
-  const ok = await askConfirm({ title: `Hủy ${cfg.value?.label || ''} ${name.value}?`, details, danger: true,
+  const _lbl = doc.value?.is_return && doctype.value === 'SC Purchase Receipt' ? 'Phiếu trả NCC' : (cfg.value?.label || '')  // UX-V70-09
+  const ok = await askConfirm({ title: `Hủy ${_lbl} ${name.value}?`, details, danger: true,
     confirmText: 'Hủy chứng từ', cancelText: 'Quay lại', reasonLabel: 'Lý do hủy', reasonPlaceholder: 'Ví dụ: nhập sai số lượng, NCC không giao…' })
   if (!ok) return
   saving.value = true
@@ -745,7 +746,7 @@ const fieldGroups = computed(() => {
     'approval_steps', 'approval_log', 'step_started_at', 'amended_from', 'confirm_token', 'confirm_token_expires',
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
-    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets',  // UX-V59-04
+    'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason',  // UX-V59-04
     // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
     'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
   if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }
@@ -913,7 +914,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             :title="dirty ? 'Lưu thay đổi trước' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.'">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
-          <button v-if="can('write')" @click="save" :disabled="saving" class="sc-btn-primary text-sm">
+          <button v-if="can('write') && !(doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @click="save" :disabled="saving" class="sc-btn-primary text-sm"><!-- UX-V70-13 -->
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
@@ -1011,11 +1012,14 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         Khoa chưa phát sinh sử dụng vật tư trong kỳ tham chiếu ({{ doc.period_type === 'Năm' ? '12 tháng' : '3 tháng' }} gần nhất)
         nên phiếu nháp chưa có dòng. Thêm vật tư cần dự trù vào bảng chi tiết, hoặc nhập số ca dự kiến để tính theo định mức.
       </div>
+      <!-- UX-V70-03: yêu cầu cấp phát — kho cấp thiếu hàng dùng được (cả sau khi duyệt, trước khi lập phiếu xuất) -->
+      <div v-if="doctype === 'SC Dispensing Request' && doc?.sc_stock_warning" role="alert"
+        class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">{{ doc.sc_stock_warning }}</div>
       <!-- UX-V43-02: vai không có quyền sửa loại chứng từ này — form chỉ đọc, nói rõ ai hoàn thiện -->
       <div v-if="!isNew && !can('write') && doc?.docstatus === 0" class="sc-card border-l-4 border-sc-warning bg-amber-50 px-4 py-3 mb-4 text-sm">
         Vai trò của anh/chị chỉ xem {{ docLabel }} này. {{ doctype === 'Framework Contract' ? 'Trưởng phòng VT / Quản lý hợp đồng hoàn thiện số hợp đồng, bản scan, bảo đảm rồi trình duyệt.' : 'Người có quyền sửa sẽ hoàn thiện và trình duyệt.' }}
       </div>
-      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="(isNew && !can('create')) || (!isNew && !can('write'))" @submit="save" @create-new="onCreateNewLink" />
+      <DocForm ref="docFormRef" v-model="doc" :doctype="doctype" :editable-only="postApprovalFields" :readonly="(isNew && !can('create')) || (!isNew && !can('write')) || (doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @submit="save" @create-new="onCreateNewLink" />
       <!-- UX-R05: bảng chọn tồn nằm DƯỚI form — trước đây chèn lên đầu trang làm cả form tụt ~700px khi chọn kho nguồn -->
       <WarehouseStockPanel v-if="['SC Transfer Request', 'SC Stock Entry'].includes(doctype) && doc.from_warehouse"
         :warehouse="doc.from_warehouse" selectable

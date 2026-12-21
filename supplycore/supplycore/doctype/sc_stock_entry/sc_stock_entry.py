@@ -99,7 +99,16 @@ class SCStockEntry(Document):
         """UX-V69-03: phiếu xuất theo yêu cầu cấp phát không được xuất lô biệt trữ / tạm khóa / chưa đạt KCS."""
         if not str(self.get("purpose") or "").startswith("Dispensing Request "):
             return
-        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable, usable_qty_at
+        # UX-V70-01: vật tư quản lý lô mà để trống ô Lô → không xuất "chui" từ lô biệt trữ
+        for r in self.items or []:
+            if r.get("item") and not r.get("batch") and frappe.get_cached_value("SC Item", r.item, "has_batch_no"):
+                src = r.get("s_warehouse") or self.get("from_warehouse")
+                if src and usable_qty_at(r.item, src) <= 0:
+                    frappe.throw(_("Dòng {0}: kho cấp không còn lô dùng được của {1} (lô biệt trữ / tạm khóa / chưa đạt KCS không xuất).")
+                                 .format(r.idx, r.item), title=_("Không còn lô dùng được"))
+                frappe.throw(_("Dòng {0}: {1} quản lý theo lô — chọn lô (theo hạn dùng sớm nhất trong các lô dùng được).")
+                             .format(r.idx, r.item), title=_("Thiếu lô"))
         bad = [f"{r.batch} (dòng {r.idx})" for r in self.items or [] if r.get("batch") and not batch_usable(r.batch)]
         if bad:
             frappe.throw(_("Không xuất cấp phát lô chưa dùng được (biệt trữ / tạm khóa / chưa đạt KCS): {0}. Chọn lô khác "
