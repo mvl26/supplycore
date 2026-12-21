@@ -16,7 +16,10 @@ class TestF31HisConsumption(FrappeTestCase):
         self.src = frappe.get_doc({"doctype": "SC Integration Source", "source_code": "_T-HIS", "source_name": "HIS thử",
                                    "enabled": 1, "api_token": TOKEN}).insert().name
         row = frappe.db.sql("""SELECT s.item, s.warehouse, s.batch, SUM(s.qty_change) q FROM `tabSC Stock Ledger Entry` s
-            JOIN `tabSC Batch` b ON b.name = s.batch AND IFNULL(b.blocked, 0) = 0
+            JOIN `tabSC Batch` b ON b.name = s.batch AND IFNULL(b.blocked, 0) = 0 AND IFNULL(b.disabled, 0) = 0
+                AND IFNULL(b.sc_batch_status, '') IN ('', 'Khả dụng')
+                AND (b.qc_status IS NULL OR b.qc_status IN ('', 'Accepted', 'Conditional'))
+                AND (b.expiry_date IS NULL OR b.expiry_date >= CURDATE())
             WHERE s.is_cancelled = 0 AND s.batch IS NOT NULL GROUP BY s.item, s.warehouse, s.batch HAVING q >= 5
             ORDER BY q DESC LIMIT 1""", as_dict=True)
         if not row:
