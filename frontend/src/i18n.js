@@ -220,7 +220,7 @@ export const ROLE_LABEL = {
   'SupplyCore Purchaser': 'Nhân viên cung ứng', 'SupplyCore Tender Officer': 'Tổ đấu thầu',
   'SupplyCore Storekeeper': 'Thủ kho', 'Warehouse Officer': 'Nhân viên kho', 'QC Officer': 'KCS (kiểm tra chất lượng)',
   'SupplyCore Council Member': 'Thành viên hội đồng', 'SupplyCore Ward Staff': 'Khoa lâm sàng',
-  'Department Requester': 'Khoa lâm sàng', 'Pharmacy Officer': 'Dược sĩ', 'BHYT Officer': 'Cán bộ BHYT',
+  'Department Requester': 'Người yêu cầu (khoa/phòng)', 'Pharmacy Officer': 'Dược sĩ', 'BHYT Officer': 'Cán bộ BHYT',
   'SupplyCore Chemical Safety': 'An toàn hóa chất', 'SupplyCore Integration': 'Tài khoản tích hợp',
   'SupplyCore Auditor': 'Kiểm soát nội bộ', 'SupplyCore Item Master': 'Quản lý danh mục', 'SupplyCore User': 'Người dùng',
   'System Manager': 'Quản trị hệ thống',

@@ -61,7 +61,7 @@ ROLE_GUIDE: dict[str, dict] = {
     },
     "SupplyCore Manager": {
         "vn_name": "Quản lý hệ thống SupplyCore",
-        "scope": "Toàn bộ 11 module SupplyCore",
+        "scope": "Toàn bộ 11 phân hệ SupplyCore",
         "duties": [
             "Duyệt hợp đồng khung, đơn mua giá trị lớn",
             "Cấu hình quy tắc cảnh báo, hết hạn trước xuất trước, xếp kệ, BHYT",
@@ -130,15 +130,15 @@ ROLE_GUIDE: dict[str, dict] = {
         "vn_name": "Nhân viên khoa lâm sàng",
         "scope": "Cấp phát, đọc tồn kho kho khoa",
         "duties": [
-            "Tạo Yêu cầu cấp phát (yêu cầu cấp phát)",
-            "Ghi nhận cấp phát cho bệnh nhân (cấp phát cho bệnh nhân)",
+            "Tạo yêu cầu cấp phát cho khoa",
+            "Ghi nhận cấp phát cho bệnh nhân",
             "Đọc tồn kho khoa, lịch sử cấp phát",
         ],
         "limits": [
             "Chỉ truy cập kho thuộc khoa được gán",
             "Không cấu hình mã BHYT / tỷ lệ thanh toán",
             "Không duyệt phiếu khác khoa",
-            "Không truy cập //",
+            "Không truy cập hợp đồng, mua hàng, kế toán",
         ],
         "modules": ["M7"],
         "danger_level": "low",

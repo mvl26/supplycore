@@ -313,7 +313,7 @@ def on_warehouse_update(doc, method=None):
 
 
 def _summary_text(res):
-    return _("{0} kho, {1} khoa; thêm {2}, xóa {3} User Permission").format(
+    return _("{0} kho, {1} khoa; thêm {2}, bỏ {3} quyền xem").format(
         res["warehouses"] or _("mọi"), res["departments"] or _("mọi"), res["added"], res["removed"])
 
 

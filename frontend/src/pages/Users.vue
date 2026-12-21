@@ -256,7 +256,7 @@ const tickedRoleInfo = computed(() =>
           <tr>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Email / Tên đăng nhập</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Họ tên</th>
-            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Vai trò</th>
+            <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted" style="min-width:220px">Vai trò</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Phạm vi</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Trạng thái</th>
             <th class="px-4 py-2 text-left text-xs font-medium text-sc-text-muted">Đăng nhập gần nhất</th>
@@ -276,7 +276,7 @@ const tickedRoleInfo = computed(() =>
             <td class="px-4 py-2">
               <div class="flex flex-wrap gap-1">
                 <span v-for="r in u.sc_roles" :key="r"
-                  class="text-[10px] px-1.5 py-0.5 rounded bg-sc-royal/10 text-sc-royal font-medium">
+                  class="text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap bg-sc-royal/10 text-sc-royal font-medium">
                   {{ ROLE_LABEL[r] || r.replace(/^SupplyCore /, '') }}
                 </span>
                 <span v-if="!u.sc_roles.length" class="text-xs text-sc-text-muted">—</span>
@@ -351,7 +351,7 @@ const tickedRoleInfo = computed(() =>
         <template v-else>
           <p class="text-[13px] text-sc-text-muted">
             Người dùng chỉ thấy và thao tác trên kho, khoa được giao. Lưu thì hệ thống tự cập nhật phạm vi được xem tương ứng.
-            <span v-if="scope.synced_summary" class="block mt-1">Lần đồng bộ gần nhất: {{ scope.synced_summary }}</span>
+            <span v-if="scope.synced_summary" class="block mt-1">Lần đồng bộ gần nhất: {{ (scope.synced_summary || '').replace('xóa', 'bỏ').replace('User Permission', 'quyền xem') }}</span>
           </p>
 
           <section>
@@ -486,7 +486,7 @@ const tickedRoleInfo = computed(() =>
             Tích vai trò để gán ({{ form.roles.length }} đã chọn)
           </h4>
           <p class="text-xs text-sc-text-muted mb-3">
-            Mỗi role có chức năng + giới hạn riêng — xem giải thích bên trái sau khi tick.
+            Mỗi vai trò có nhiệm vụ và giới hạn riêng — xem giải thích bên trái sau khi tích chọn.
             Một người có thể giữ <i>nhiều</i> vai trò; quyền là <b>tổng</b> quyền của các vai trò.
           </p>
           <div class="space-y-1.5 max-h-[480px] overflow-y-auto pr-1">

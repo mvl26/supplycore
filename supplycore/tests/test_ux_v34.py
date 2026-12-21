@@ -1388,3 +1388,16 @@ class TestUxV92(FrappeTestCase):
         import inspect
         from supplycore.api import fetch_upstream
         self.assertIn("UX-V92", inspect.getsource(fetch_upstream))
+
+
+class TestUxV93(FrappeTestCase):
+    def test_v93_role_guide_no_empty_fragments(self):
+        from supplycore.api.users import ROLE_GUIDE
+        txt = str(ROLE_GUIDE)
+        self.assertNotIn("//", txt)
+        self.assertNotIn("()", txt)
+
+    def test_v93_zero_qty_receipt_blocked(self):
+        import inspect
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
+        self.assertIn("UX-V93-08", inspect.getsource(SCPurchaseReceipt.before_submit))

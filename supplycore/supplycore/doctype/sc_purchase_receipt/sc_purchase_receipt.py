@@ -225,6 +225,11 @@ class SCPurchaseReceipt(Document):
     def before_submit(self):
         if self.is_return:
             self._check_return_stock()  # UX-V90-01
+        # UX-V93-08: dòng số lượng 0 từng ghi sổ được và vẫn sinh phiếu KCS
+        zero = [str(r.idx) for r in self.items if flt(r.qty) <= 0]
+        if zero:
+            frappe.throw(_("Dòng {0}: số lượng phải lớn hơn 0 — xóa dòng không nhận hoặc nhập số thực nhận.").format(", ".join(zero)),
+                         title=_("Số lượng bằng 0"))
         if self.has_over_receipt and not self.over_receipt_acknowledged:
             # UX-V26-04: nêu dòng vượt và đúng tên ô cần tích
             rows = "; ".join(_("dòng {0}: nhận {1}, đơn {2}").format(r.idx, flt(r.qty), flt(r.po_qty))

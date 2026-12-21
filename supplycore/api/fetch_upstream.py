@@ -110,7 +110,7 @@ MAPPINGS: dict[tuple[str, str], dict] = {
 
     # ===== M2 PO → M3 Purchase Receipt =====
     ("SC Purchase Order", "SC Purchase Receipt"): {
-        "description": "Tạo phiếu nhập từ đơn mua — số lượng điền sẵn = số đặt trừ số đã nhận",
+        "description": "Tạo phiếu nhập từ đơn mua — số lượng điền sẵn là phần còn chưa nhận của đơn. Gõ số đơn vào ô tìm để thấy đơn khác.",
         "source_link_field": "purchase_order",
         "header_map": {
             "supplier": "supplier",
