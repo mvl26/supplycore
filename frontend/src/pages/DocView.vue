@@ -425,7 +425,7 @@ const statusBadge = computed(() => {
   if (doctype.value === 'SC Supplier Quotation' && doc.value.status === 'Hết hạn') return { text: 'Hết hạn', cls: 'sc-badge-critical' }
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
-  if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase()}`, cls: 'sc-badge-info' }
+  if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase().replace(/\bncc\b/g, "NCC")}`, cls: 'sc-badge-info' }
   if (usesApproval.value && doc.value.approval_status === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
   // Chứng từ duyệt theo trạng thái riêng (vd dự trù khoa "Đã gửi phòng VT") — hiện trạng thái thay cho "Nháp"
   if (!usesApproval.value && doc.value.status && !['Nháp', 'Draft'].includes(doc.value.status))
@@ -485,6 +485,9 @@ function isApprovalLocked(d) {
   return false
 }
 const approvalLocked = computed(() => isApprovalLocked(doc.value))
+// UX-V84-02: phiếu KCS đã kết luận (hoặc đã có biên bản ký) → chỉ đọc, ẩn Lưu / Xóa
+const qiLocked = computed(() => doctype.value === 'SC Quality Inspection' && !!doc.value &&
+  ['Accepted', 'Rejected', 'Conditional'].includes(doc.value.overall_status) && !isNew.value)
 // F03: chứng từ dùng bộ máy duyệt — nút Submit chỉ hiện khi đã duyệt (Trình/Duyệt ở khối Phê duyệt)
 const usesApproval = computed(() => APPROVAL_DOCTYPES.includes(doctype.value))
 
@@ -670,7 +673,7 @@ async function doSubmit() {
   saving.value = true
   try {
     await submitDoc(doctype.value, name.value)
-    toast.success(`Đã ${_sl.toLowerCase()} ${doc.value.name}`)
+    toast.success(`Đã ${_sl.toLowerCase().replace(/\bncc\b/g, "NCC")} ${doc.value.name}`)
     await load()
     const navFn = POST_SUBMIT_NAV[doctype.value]
     const nav = navFn?.(doc.value)
@@ -911,7 +914,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         </template>
         <template v-else-if="editing">
           <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
-          <button v-if="doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp' || can('delete')) && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch')" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="!qiLocked && doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp' || can('delete')) && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch')" @click="doDeleteDraft" :disabled="saving"
             class="sc-btn-secondary text-sm danger-outline"
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
@@ -923,7 +926,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
             :title="dirty ? 'Lưu thay đổi trước' : (NO_CANCEL.includes(doctype) ? 'Ghi sổ xong không sửa, không hủy được.' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.')">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
-          <button v-if="can('write') && !(doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @click="save" :disabled="saving" class="sc-btn-primary text-sm"><!-- UX-V70-13 -->
+          <button v-if="!qiLocked && can('write') && !(doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @click="save" :disabled="saving" class="sc-btn-primary text-sm"><!-- UX-V70-13 -->
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
@@ -991,6 +994,10 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
     <!-- Banner: HĐ đã duyệt 3-tier → khoá sửa -->
     <!-- UX-V10-02: chỉ cho HĐ theo luồng 3 bậc cũ; chứng từ dùng bộ máy duyệt F03 đã có khối Phê duyệt -->
+    <div v-if="qiLocked" class="sc-card border-l-4 border-sc-success bg-green-50 px-4 py-3 mb-4 text-sm">
+      <div class="font-semibold text-sc-navy"><Icon name="lock" :size="16" /> Phiếu KCS đã kết luận — đã khóa sửa</div>
+      <div class="text-sc-text-muted mt-1">Kết quả đã áp vào lô / biên bản kiểm nhập. Muốn đổi kết quả: hủy biên bản kiểm nhập (phiếu về Chờ kiểm) rồi kiểm lại.</div>
+    </div>
     <div v-if="approvalLocked && !usesApproval"
       class="sc-card border-l-4 border-sc-success bg-green-50 px-4 py-3 mb-4 text-sm">
       <div class="font-semibold text-sc-navy"><Icon name="lock" :size="16" /> Hợp đồng đã được duyệt — đã khoá sửa</div>

@@ -7,8 +7,11 @@
 import { fmtDate, fmtDateTime, fmtVND, userFullName } from './utils'
 import { statusLabel } from './modules'
 
+// UX-V84: so ngày lịch (không lấy giờ hiện tại) — tránh lệch 1 ngày
+const _ymd = (x) => { const d = x instanceof Date ? x : new Date(x); return x instanceof Date
+  ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) }
 const today = () => new Date()
-const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000)
+const daysBetween = (a, b) => Math.round((_ymd(b) - _ymd(a)) / 86400000)
 
 // ---------- Shared status resolvers -----------------------------------------
 

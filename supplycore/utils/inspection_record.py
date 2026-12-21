@@ -507,7 +507,12 @@ def _sync_qi(doc, signed):
         st = (("Accepted" if i.result == PASS and not flt(i.qty_rejected) else "Rejected" if i.result == FAIL else "Conditional")
               if signed else "Pending")
         for qi in frappe.get_all("SC Quality Inspection", filters=flt_, fields=["name", "overall_status", "action_taken", "remarks"]):
+            want_action = ({"Accepted": "Accept", "Rejected": "Return to Supplier", "Conditional": "Conditional Accept"}.get(st)
+                           if signed else "Pending")
             if qi.overall_status == st:
+                # UX-V84-01: kết quả KCS đã trùng (vd. KCS lưu Đạt, hội đồng cũng Đạt) → chỉ đồng bộ Hành động
+                if want_action and qi.action_taken != want_action:
+                    frappe.db.set_value("SC Quality Inspection", qi.name, "action_taken", want_action, update_modified=False)
                 continue
             # UX-V82-04: ghi chú hiện trên phiếu (ô Ghi chú), tiếng Việt; hủy biên bản → Hành động về Chờ xử lý
             _vi = {"Pending": "Chờ kiểm", "Accepted": "Đạt", "Rejected": "Không đạt", "Conditional": "Đạt có điều kiện"}

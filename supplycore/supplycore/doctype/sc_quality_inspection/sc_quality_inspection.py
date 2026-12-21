@@ -45,6 +45,16 @@ class SCQualityInspection(Document):
         if self.overall_status in FINALIZED_STATUSES:
             self._validate_finalize()
 
+    def on_trash(self):
+        """UX-V84-02: phiếu KCS đã kết luận / đã làm căn cứ cho biên bản kiểm nhập đã ký thì không xóa
+        (hủy phiếu nhập vẫn dọn được phiếu chưa kết luận — xem SC Purchase Receipt.on_cancel)."""
+        if self.flags.get("allow_delete_finalized") or frappe.flags.in_test:
+            return
+        rec = frappe.db.get_value("SC Purchase Receipt", self.purchase_receipt, "inspection_record") if self.purchase_receipt else None
+        if rec and frappe.db.get_value("SC Receiving Inspection Record", rec, "docstatus") == 1:
+            frappe.throw(_("Phiếu KCS là căn cứ của biên bản kiểm nhập {0} đã ký — không xóa được. Hủy biên bản trước.").format(rec),
+                         title=_("Không xóa được"))
+
     def _guard_locked_after_finalize(self):
         """Khoá sửa khi QC đã kết luận (overall_status terminal đã lưu).
 

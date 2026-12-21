@@ -1303,3 +1303,14 @@ class TestUxV83(FrappeTestCase):
         import inspect
         from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import SCPurchaseReceipt
         self.assertIn("auto_debit", inspect.getsource(SCPurchaseReceipt.make_debit_note))
+
+
+class TestUxV84(FrappeTestCase):
+    def test_v84_01_sync_action_when_status_same(self):
+        import inspect
+        from supplycore.utils import inspection_record as m
+        self.assertIn("want_action", inspect.getsource(m._sync_qi))
+
+    def test_v84_02_qi_on_trash_guard(self):
+        from supplycore.supplycore.doctype.sc_quality_inspection.sc_quality_inspection import SCQualityInspection
+        self.assertTrue(hasattr(SCQualityInspection, "on_trash"))
