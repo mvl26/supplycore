@@ -109,15 +109,13 @@ class SCDispensingRequest(Document):
             total += flt(r.approved_qty or r.requested_qty) * rate
         self.total_estimated_value = total
 
-    def _validate_quota(self):
+    def quota_status(self):
+        """UX-V67-02: (vượt?, đã dùng trong tháng, giá trị phiếu này, hạn mức) — dùng chung cho cảnh báo và chặn ghi sổ."""
         if not self.department:
-            return
-        quota = flt(frappe.db.get_value(
-            "SC Department", self.department, "monthly_dispensing_quota"))
+            return False, 0, 0, 0
+        quota = flt(frappe.db.get_value("SC Department", self.department, "monthly_dispensing_quota"))
         if quota <= 0:
-            return
-        if self.quota_override_acknowledged:
-            return
+            return False, 0, 0, 0
         from frappe.utils import get_first_day, get_last_day
         month_start = get_first_day(self.request_date or today())
         month_end = get_last_day(self.request_date or today())
@@ -130,18 +128,41 @@ class SCDispensingRequest(Document):
               AND status != 'Cancelled'
               AND name != %s
         """, (self.department, month_start, month_end, self.name or ""))[0][0])
-        projected = consumed + flt(self.total_estimated_value)
-        if projected > quota:
-            frappe.throw(_(
-                "SC-E-DR-QUOTA-EXCEEDED: Khoa {0} vượt hạn mức cấp phát tháng "
-                "(đã dùng {1}, DR này {2}, quota {3}). "
-                "Cần Trưởng phòng VT / Trưởng khoa Dược tích 'Xác nhận vượt hạn mức' để ghi sổ."
-            ).format(
-                self.department,
-                frappe.format(consumed, {"fieldtype": "Currency"}),
-                frappe.format(self.total_estimated_value, {"fieldtype": "Currency"}),
-                frappe.format(quota, {"fieldtype": "Currency"}),
-            ))
+        mine = flt(self.total_estimated_value)
+        return consumed + mine > quota, consumed, mine, quota
+
+    def _quota_text(self):
+        over, consumed, mine, quota = self.quota_status()
+        vnd = lambda x: "{:,.0f} đ".format(x).replace(",", ".")
+        return _("{0} vượt hạn mức cấp phát tháng: đã dùng {1}, phiếu này {2}, hạn mức {3}.").format(
+            self.department, vnd(consumed), vnd(mine), vnd(quota))
+
+    def _validate_quota(self):
+        if self.quota_override_acknowledged:
+            return
+        if self.quota_status()[0]:
+            frappe.throw(self._quota_text() + " " + _(
+                "Trưởng phòng VT / Trưởng khoa Dược bấm \"Xác nhận vượt hạn mức\" (ghi lý do) rồi ghi sổ lại."),
+                title=_("Vượt hạn mức cấp phát"))
+
+    def approval_warnings(self):
+        """UX-V67-02: báo ngay ở khung Phê duyệt (khi trình / duyệt), không đợi tới lúc ghi sổ."""
+        if self.docstatus == 0 and not self.quota_override_acknowledged and self.quota_status()[0]:
+            return [self._quota_text() + " " + _("Cần Trưởng phòng VT / Trưởng khoa Dược xác nhận vượt hạn mức.")]
+        return []
+
+    @frappe.whitelist()
+    def acknowledge_quota(self, reason=None):
+        """UX-V67-02: Trưởng phòng VT / Trưởng khoa Dược xác nhận cho vượt hạn mức (bắt buộc lý do)."""
+        if not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) and frappe.session.user != "Administrator":
+            frappe.throw(_("Chỉ Trưởng phòng VT / Trưởng khoa Dược xác nhận vượt hạn mức"), frappe.PermissionError)
+        if self.docstatus != 0:
+            frappe.throw(_("Phiếu đã ghi sổ hoặc đã hủy"))
+        if not (reason or "").strip():
+            frappe.throw(_("Nhập lý do cho vượt hạn mức"))
+        self.db_set("quota_override_acknowledged", 1)
+        self.add_comment("Info", _("Xác nhận vượt hạn mức: {0}. Lý do: {1}").format(self._quota_text(), reason.strip()))
+        return {"acknowledged": 1}
 
     def before_cancel(self):
         # UX-V23-03: hàng đã ra khỏi kho theo phiếu xuất — hủy phiếu xuất trước (yêu cầu tự về Đã duyệt)

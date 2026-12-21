@@ -401,7 +401,7 @@ const actionLabel = (a) => ({
                 <td class="px-2 py-1">
                   <span v-if="row.error" class="text-red-600">{{ row.error }}</span>
                   <span v-else-if="row.reason" class="text-sc-text-muted">{{ row.reason }}</span>
-                  <span v-else-if="row.fields_count" class="text-sc-text-muted">{{ row.fields_count }} trường</span>
+                  <span v-else-if="row.fields_count && !['error', 'failed', 'blocked'].includes(row.action)" class="text-sc-text-muted">{{ row.fields_count }} trường</span>
                 </td>
               </tr>
             </tbody>

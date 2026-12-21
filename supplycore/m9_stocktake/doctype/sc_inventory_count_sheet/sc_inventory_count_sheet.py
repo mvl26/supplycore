@@ -44,8 +44,16 @@ class SCInventoryCountSheet(Document):
             return
         old = {r.name: r for r in before.items}
         user = frappe.session.user
+        # UX-V67-01: "hàng ngoài sổ" chỉ khi phiếu đã bắt đầu đếm (hoặc thuộc đợt kiểm kê) và dòng do người dùng thêm tay;
+        # nạp vật tư theo phạm vi / phiếu nháp chưa đếm thì giữ tồn sổ thật
+        counting = (before.status not in (None, "", "Draft")) or bool(self.get("campaign"))
+        found_in_count = counting and not self.flags.get("sc_auto_load")
         for r in self.items:
             o = old.get(r.name)
+            if o is None and r.item and not found_in_count:
+                if r.system_qty in (None, ""):
+                    r.system_qty = self._get_system_qty(r.item, self.warehouse, r.batch)
+                continue
             # UX-V57-02: dòng thêm tay trên phiếu đã mở = hàng ngoài sổ phát hiện khi đếm (như add_line)
             if o is None and r.item:
                 r.added_in_count = 1
@@ -242,6 +250,7 @@ class SCInventoryCountSheet(Document):
                 "valuation_rate": self._get_last_valuation(r.item, self.warehouse),
             }
             self.append("items", row_data)
+        self.flags.sc_auto_load = True  # UX-V67-01
         self.save(ignore_permissions=True)
         return {"items_loaded": len(self.items)}
 

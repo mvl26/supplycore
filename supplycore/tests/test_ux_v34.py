@@ -902,7 +902,7 @@ class TestUxV65(FrappeTestCase):
         with patch("supplycore.api.data_io._cache", return_value=fake):
             out = data_io.guard_reimport("SC Item Group", "z", {"summary": {"would_create": 2, "failed": 0}, "errors": []}, True)
         self.assertEqual(out["summary"]["would_create"], 0)
-        self.assertEqual(out["summary"]["failed"], 2)
+        self.assertEqual(out["summary"]["blocked"], 2)
 
     def test_v65_10_issuer_change_reverifies(self):
         import inspect
@@ -947,3 +947,40 @@ class TestUxV66(FrappeTestCase):
         from supplycore.utils.payment_request import supplier_bank
         sup = frappe.get_all("SC Supplier", limit=1, pluck="name")[0]
         self.assertIn("bank_verified", supplier_bank(sup))
+
+
+class TestUxV67(FrappeTestCase):
+    def tearDown(self):
+        frappe.set_user("Administrator")
+        frappe.db.rollback()
+
+    def test_v67_01_auto_load_keeps_system_qty(self):
+        row = frappe.db.sql("""select warehouse, item, batch, sum(qty_change) q from `tabSC Stock Ledger Entry`
+                               where is_cancelled=0 and batch is not null group by warehouse, item, batch having q > 0 limit 1""", as_dict=True)
+        if not row:
+            self.skipTest("không có tồn theo lô")
+        ics = frappe.get_doc({"doctype": "SC Inventory Count Sheet", "warehouse": row[0].warehouse, "count_scope": "All Items",
+                              "posting_date": frappe.utils.today(), "remarks": "TEST DEV v67"})
+        ics.flags.ignore_mandatory = True
+        ics.insert(ignore_permissions=True)
+        ics.auto_load_items()
+        r = next(x for x in ics.items if x.item == row[0].item and x.batch == row[0].batch)
+        self.assertGreater(r.system_qty, 0)
+        self.assertFalse(r.added_in_count)
+
+    def test_v67_02_quota_ack_and_warning(self):
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import SCDispensingRequest
+        self.assertTrue(hasattr(SCDispensingRequest, "acknowledge_quota"))
+        self.assertIn(SCDispensingRequest.acknowledge_quota, frappe.whitelisted)
+
+    def test_v67_04_display_values_labels(self):
+        from supplycore.assistant.tools import display_values
+        out = dict((k, v) for k, v in display_values("SC Dispensing Request", {"purpose": "Routine", "required_by": "2026-12-28"}))
+        self.assertEqual(out.get("Mục đích"), "Thường quy")
+        self.assertIn("28/12/2026", out.values())
+
+    def test_v67_05_rules_read_escaped_strings(self):
+        from supplycore.assistant import kb
+        txt = "\n".join(c["text"] for c in kb.business_rules())
+        self.assertIn("Nhận vượt số lượng đơn mua", txt)
+        self.assertIn("Hủy Phiếu nhập bị chặn", txt)

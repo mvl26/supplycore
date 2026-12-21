@@ -156,6 +156,7 @@ function fmtVals(v) {
           <div class="sc-as-sugg">
             <button v-for="s in SUGGEST" :key="s" :disabled="info && !info.ready" @click="send(s)">{{ s }}</button>
           </div>
+          <p class="sc-as-muted"><router-link to="/list/SC Change Request" class="underline" @click="open = false">Xem các phiếu đề nghị thay đổi phần mềm của anh/chị</router-link></p><!-- UX-V67-08 -->
           <p v-if="info" class="sc-as-muted">Kho tri thức: {{ info.kb_sources }} tài liệu, {{ info.kb_chunks }} đoạn (dựng lúc {{ (info.kb_built_at || '').slice(0, 16) }}).</p>
         </div>
       </template>
@@ -175,7 +176,7 @@ function fmtVals(v) {
             <p><span class="sc-as-k">Rủi ro:</span> {{ pendingById[m.id].risks }}</p>
             <details v-if="pendingById[m.id].values || pendingById[m.id].args">
               <summary>Dữ liệu sẽ ghi</summary>
-              <pre>{{ fmtVals(pendingById[m.id].values || pendingById[m.id].args) }}</pre>
+              <pre>{{ pendingById[m.id].values_display ? pendingById[m.id].values_display.map(([k, v]) => `${k}: ${v}`).join('\n') : fmtVals(pendingById[m.id].values || pendingById[m.id].args) }}</pre>
             </details>
             <div v-if="pendingById[m.id].status === 'Chờ xác nhận'" class="sc-as-prop-a">
               <button class="sc-btn sc-btn-primary" :disabled="busy" @click="decide(pendingById[m.id], true)"><Icon name="check" :size="14" /> {{ pendingById[m.id].action === 'change_request' ? 'Đồng ý lập phiếu' : 'Đồng ý thực hiện' }}</button>

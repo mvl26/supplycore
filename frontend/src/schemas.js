@@ -643,9 +643,9 @@ export const FORM_SCHEMAS = {
       { field: 'invoices', label: 'Hóa đơn đề nghị thanh toán', dependsOn: "eval:doc.request_type!='Tạm ứng'",
         columns: [
           // UX-V27-07: chỉ hóa đơn đã ghi sổ, còn nợ, của NCC đang chọn; chọn xong tự điền Số HĐ, Hạn, Còn nợ
-          { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '18%',
+          { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '16%',
             filters: { docstatus: 1 }, scope: { supplierFromParent: 'supplier' } },
-          { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '10%',
+          { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '14%', minWidth: '10rem',  // UX-V67-07
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'supplier_invoice_no' } },
           { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%',
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'due_date' } },

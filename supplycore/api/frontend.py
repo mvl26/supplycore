@@ -151,6 +151,10 @@ def get_doc(doctype, name):
             ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", name)}
         out["sc_pos"] = [{"name": p, "status_label": "nháp" if frappe.db.get_value("SC Purchase Order", p, "docstatus") == 0 else "đã duyệt"}
                          for p in sorted(pos)]
+    # UX-V67-02: yêu cầu cấp phát vượt hạn mức tháng của khoa — giao diện hiện nút xác nhận cho Trưởng phòng
+    if doctype == "SC Dispensing Request" and out.get("docstatus") == 0:
+        _dr = frappe.get_doc(doctype, name)
+        out["sc_quota_over"] = _dr._quota_text() if (not _dr.quota_override_acknowledged and _dr.quota_status()[0]) else None
     # UX-V63-10: hồ sơ thẩm định nháp — tình trạng giấy tờ tính lại theo NCC hiện tại
     if doctype == "SC Supplier Onboarding" and out.get("docstatus") == 0 and out.get("supplier"):
         from supplycore.utils.supplier_docs import compute_status
@@ -1017,7 +1021,7 @@ def save_doc(doctype, name, fields):
     if isinstance(fields, str):
         fields = json.loads(fields)
     if not frappe.has_permission(doctype, "write", doc=name):
-        frappe.throw(_("Không có quyền sửa {0} {1}").format(doctype, name),
+        frappe.throw(_("Không có quyền sửa {0} {1}").format(_dt_vi(doctype), name),
                       frappe.PermissionError)
     doc = frappe.get_doc(doctype, name)
     for k, v in (fields or {}).items():
@@ -1042,7 +1046,7 @@ def save_and_submit(doctype, name, fields=None):
     if isinstance(fields, str):
         fields = json.loads(fields)
     if not frappe.has_permission(doctype, "write", doc=name):
-        frappe.throw(_("Không có quyền sửa {0} {1}").format(doctype, name),
+        frappe.throw(_("Không có quyền sửa {0} {1}").format(_dt_vi(doctype), name),
                       frappe.PermissionError)
     if not frappe.has_permission(doctype, "submit", doc=name):
         frappe.throw(_("Không có quyền submit {0} {1}").format(doctype, name),
@@ -1430,3 +1434,12 @@ def form_schema(doctype):
         out["items"] = tables[0]
         out["tables"] = tables[1:]
     return out
+
+
+def _dt_vi(doctype):
+    """UX-V67-03: tên loại chứng từ tiếng Việt trong câu báo."""
+    try:
+        from supplycore.assistant.kb import ui_map
+        return ui_map().get("doctypes", {}).get(doctype, {}).get("label") or doctype
+    except Exception:
+        return doctype

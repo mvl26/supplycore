@@ -320,3 +320,57 @@ def execute_proposal(p):
         res = fn(**(p.get("args") or {}))
         return f"Đã chạy '{method}' trên {dt} {doc.name}. Kết quả: {json.dumps(res, ensure_ascii=False, default=str)[:2000]}"
     frappe.throw(_("Thao tác không hỗ trợ: {0}").format(act))
+
+
+CR_LABELS = {"title": "Tiêu đề", "area": "Phân hệ / màn hình", "problem": "Vấn đề / nhu cầu", "proposal": "Đề xuất thay đổi",
+             "analysis": "Phân tích", "recommendation": "Kết luận", "impact": "Ảnh hưởng", "risks": "Rủi ro"}
+
+
+def display_values(doctype, values):
+    """UX-V67-04: "Dữ liệu sẽ ghi" trên thẻ đề xuất — nhãn như giao diện, giá trị tiếng Việt, ngày dd/mm/yyyy, liệt kê dòng."""
+    import re as _re
+    values = values or {}
+    if doctype == "SC Change Request":
+        return [[CR_LABELS.get(k, k), str(v)] for k, v in values.items() if v not in (None, "")]
+    if not frappe.db.exists("DocType", doctype):
+        return [[k, str(v)] for k, v in values.items()]
+    meta = frappe.get_meta(doctype)
+    e = kb.ui_map().get("doctypes", {}).get(doctype, {})
+    ui = {f.get("name"): f.get("label") for sec in (e.get("sections") or []) for f in (sec.get("fields") or []) if f.get("name")}
+    tables = {t.get("field"): t for t in (e.get("tables") or []) if t.get("field")}
+    st = kb.ui_map().get("status_labels", {})
+    cur_cols = {}
+
+    def lab(m, fn):
+        if m.name == doctype and fn in ui:
+            return ui[fn]
+        if fn in cur_cols:
+            return cur_cols[fn]
+        df = m.get_field(fn)
+        return (df.label if df and df.label else fn)
+
+    def val(m, fn, v):
+        df = m.get_field(fn)
+        if isinstance(v, str) and _re.match(r"^\d{4}-\d{2}-\d{2}$", v):
+            return "/".join(reversed(v.split("-")))
+        if isinstance(v, str) and v in st:
+            return st[v]
+        if df and df.fieldtype == "Link" and v:
+            t = kb.ui_map().get("doctypes", {}).get(df.options, {})
+            return f"{v}"
+        return v
+    out = []
+    for fn, v in values.items():
+        df = meta.get_field(fn)
+        if df and df.fieldtype in ("Table", "Table MultiSelect") and isinstance(v, list):
+            cm = frappe.get_meta(df.options)
+            cur_cols.clear(); cur_cols.update((tables.get(fn) or {}).get("column_fields") or {})
+            rows = []
+            for i, r in enumerate(v, 1):
+                parts = [f"{lab(cm, k)}: {val(cm, k, x)}" for k, x in (r or {}).items() if x not in (None, "") and k not in ("doctype", "idx")]
+                rows.append(f"{i}. " + "; ".join(parts))
+            tl = (tables.get(fn) or {}).get("label") or (df.label if df.label and not _re.match(r"^[A-Za-z ]+$", df.label) else "Chi tiết")
+            out.append([tl, "\n".join(rows) or "—"])
+        elif v not in (None, ""):
+            out.append([lab(meta, fn), str(val(meta, fn, v))])
+    return out

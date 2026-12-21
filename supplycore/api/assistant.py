@@ -98,6 +98,14 @@ def decide(name, proposal_id, approve):
             "Lỗi": f"[Hệ thống] Người dùng đồng ý đề xuất #{p['id']} nhưng hệ thống báo lỗi: {p['result']}. Giải thích lỗi và cách xử lý.",
             "Đã từ chối": f"[Hệ thống] Người dùng TỪ CHỐI đề xuất #{p['id']}. Không làm gì thêm, hỏi họ muốn làm gì khác nếu cần."}[p["status"]]
     messages.append({"role": "user", "content": note})
+    if p["status"] == "Đã từ chối":  # UX-V67-09: từ chối không cần trợ lý trả lời thêm (đỡ tốn lượt gọi)
+        ack = "Em đã bỏ đề xuất này, không có gì được ghi. Anh/chị cần em làm gì khác thì cứ nói."
+        messages.append({"role": "assistant", "content": ack})
+        display.append({"role": "assistant", "text": ack})
+        conv.db_set({"messages_json": json.dumps(messages, ensure_ascii=False), "pending_json": json.dumps(pending, ensure_ascii=False),
+                     "display_json": json.dumps(display, ensure_ascii=False), "status": "Sẵn sàng"})
+        frappe.db.commit()
+        return _view(conv)
     conv.db_set({"messages_json": json.dumps(messages, ensure_ascii=False), "pending_json": json.dumps(pending, ensure_ascii=False),
                  "display_json": json.dumps(display, ensure_ascii=False), "status": "Đang trả lời"})
     frappe.db.commit()

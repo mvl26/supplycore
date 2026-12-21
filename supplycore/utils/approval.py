@@ -834,6 +834,9 @@ def _send(doc, users, subject, body):
             frappe.get_doc({"doctype": "Notification Log", "for_user": u, "type": "Alert", "subject": subject,
                             "email_content": body, "document_type": doc.doctype, "document_name": doc.name,
                             "from_user": frappe.session.user}).insert(ignore_permissions=True)
+        # UX-V67-12: chưa cấu hình hộp thư gửi đi thì chỉ báo trong ứng dụng (tránh câu báo tiếng Anh của Frappe)
+        if not frappe.db.exists("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}):
+            return
         frappe.sendmail(recipients=users, subject=subject,
                         message=f"<p>{frappe.utils.escape_html(subject)}</p><p>{frappe.utils.escape_html(body)}</p>",
                         reference_doctype=doc.doctype, reference_name=doc.name)

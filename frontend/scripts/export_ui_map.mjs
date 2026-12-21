@@ -26,12 +26,13 @@ for (const dt of names) {
     e.sections = (s.sections || []).map(sec => ({
       title: sec.title,
       fields: (sec.fields || []).map(f => ({
-        label: f.label, type: f.type, ...(f.required ? { required: f.requiredWhen ? 'có điều kiện' : true } : {}),
+        label: f.label, name: f.name, type: f.type, ...(f.required ? { required: f.requiredWhen ? 'có điều kiện' : true } : {}),
         ...(f.readonly ? { readonly: true } : {}), ...(opts(f.options) ? { options: opts(f.options) } : {}),
         ...(cond(f) ? { shown_when: cond(f) } : {}), ...(f.hint ? { hint: f.hint } : {}),
       })),
     }))
-    e.tables = (s.tables || []).map(t => ({ label: t.label, columns: (t.columns || []).map(c => c.label).filter(Boolean) }))
+    e.tables = (s.tables || []).map(t => ({ label: t.label, field: t.field, columns: (t.columns || []).map(c => c.label).filter(Boolean),
+      column_fields: Object.fromEntries((t.columns || []).filter(c => c.label).map(c => [c.name, c.label])) }))
   }
   if (ACTIONS[dt]) e.buttons = ACTIONS[dt].map(a => ({ label: a.label, ...(a.roles ? { roles: a.roles.map(roleLabel) } : {}),
     ...(a.args && Array.isArray(a.args) ? { asks: a.args.map(x => x.label) } : {}) }))

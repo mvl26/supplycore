@@ -316,6 +316,12 @@ export const ACTIONS = {
 
   // === M7 Yêu cầu cấp phát — UX-V20-03: duyệt xong thì thủ kho lập phiếu xuất (lô điền sẵn theo hạn dùng) ===
   'SC Dispensing Request': [
+    // UX-V67-02: vượt hạn mức cấp phát tháng của khoa — Trưởng phòng xác nhận (có lý do) rồi ghi sổ
+    { method: 'acknowledge_quota', label: 'Xác nhận vượt hạn mức', icon: 'alert-triangle', variant: 'primary',
+      roles: ['SupplyCore Manager', 'System Manager'],
+      when: (d) => d.docstatus === 0 && !d.quota_override_acknowledged && !!d.sc_quota_over,
+      note: (d) => d.sc_quota_over,
+      args: [{ key: 'reason', label: 'Lý do cho vượt hạn mức', type: 'textarea', required: true }] },
     // UX-V24-02: người duyệt sửa SL duyệt (≤ SL yêu cầu), thấy tồn kho cấp ngay cạnh; xong bấm Duyệt ở khối Phê duyệt
     { method: 'set_approved_qty', label: 'Điều chỉnh SL duyệt', icon: 'edit', variant: 'secondary', selfApproval: true,
       roles: ['SupplyCore Manager', 'System Manager'],  // UX-V39-10: chỉ người duyệt
@@ -436,7 +442,7 @@ export const ACTIONS = {
     { method: 'get_count_sheet_print_data', label: 'Xem dữ liệu in phiếu',
       icon: 'printer', variant: 'secondary',
       when: (d) => d.docstatus === 0,
-      args: [{ key: 'hide_system_qty', label: 'Ẩn SL hệ thống (0/1)', type: 'number', default: 1 }] },
+      args: [{ key: 'hide_system_qty', label: 'Ẩn SL hệ thống', type: 'select', options: [{ value: '1', label: 'Có — in phiếu đếm mù' }, { value: '0', label: 'Không — in kèm SL hệ thống' }], default: '1' }] },  // UX-V67-11
     { method: 'make_stock_reconciliation', label: 'Tạo phiếu điều chỉnh tồn',
       icon: 'settings', variant: 'success',
       // UX-V32-11: chỉ khi có chênh lệch

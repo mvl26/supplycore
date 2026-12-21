@@ -662,7 +662,7 @@ def guard_reimport(doctype, content_b64, result, is_dry):
         summ = result.setdefault("summary", {})  # UX-V65-09: con số khớp với dòng báo lỗi
         summ["blocked"] = creating
         summ["would_create" if is_dry else "created"] = 0
-        summ["failed"] = (summ.get("failed") or 0) + creating
+        # UX-V67-06: dòng bị chặn chỉ đếm ở "Bị chặn", không cộng vào "Lỗi"
     return result
 
 
@@ -718,7 +718,7 @@ def import_data(doctype: str, content_b64: str, file_type: str = "csv",
         doc_dict = _build_doc_dict(doctype, row, fieldname_map, errors, i)
         # UX-V66-02: tạo mới mà thiếu ô bắt buộc → báo ngay ở bước Kiểm tra, bằng nhãn tiếng Việt
         if not (doc_dict.get("name") and frappe.db.exists(doctype, doc_dict.get("name"))):
-            _missing = [df.label or df.fieldname for df in frappe.get_meta(doctype).fields
+            _missing = [re.sub(r"\s*\([A-Za-z ]+\)$", "", df.label or df.fieldname) for df in frappe.get_meta(doctype).fields
                         if df.reqd and not df.default and df.fieldtype not in ("Table", "Table MultiSelect", "Section Break", "Column Break", "Tab Break")
                         and doc_dict.get(df.fieldname) in (None, "")]
             if _missing:

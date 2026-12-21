@@ -254,9 +254,55 @@ _THROW_RE = re.compile(r"frappe\.throw\(\s*_\(\s*((?:(?:\"(?:[^\"\\\\]|\\\\.)*\"
 _CODE_RE = re.compile(r"^SC-E[\w-]*(\s+[A-Z_]+)?:\s*")
 
 
+def _throw_messages(src):
+    """UX-V67-05: đọc frappe.throw(_("…")) bằng cú pháp Python (kể cả chuỗi có ngoặc kép thoát, chuỗi nối)."""
+    import ast as _ast
+    out = []
+    try:
+        tree = _ast.parse(src)
+    except Exception:
+        return out
+    for node in _ast.walk(tree):
+        if not (isinstance(node, _ast.Call) and isinstance(node.func, _ast.Attribute) and node.func.attr == "throw"
+                and isinstance(node.func.value, _ast.Name) and node.func.value.id == "frappe" and node.args):
+            continue
+        a = node.args[0]
+        if isinstance(a, _ast.Call) and isinstance(a.func, _ast.Attribute) and a.func.attr == "format":
+            a = a.func.value
+        if isinstance(a, _ast.Call) and isinstance(a.func, _ast.Name) and a.func.id == "_" and a.args:
+            a = a.args[0]
+        if isinstance(a, _ast.Constant) and isinstance(a.value, str):
+            out.append(a.value)
+    return out
+
+
+def _link_block_rules(labels):
+    """UX-V67-05: chặn hủy chuẩn của Frappe — chứng từ ghi sổ khác còn trỏ tới thì không hủy được."""
+    chunks = []
+    sub = {d.name for d in frappe.get_all("DocType", filters={"is_submittable": 1, "module": ["in", frappe.get_all(
+        "Module Def", filters={"app_name": "supplycore"}, pluck="name")]}, fields=["name"])}
+    for dt in sorted(sub):
+        refs = set()
+        for src in sub:
+            if src == dt:
+                continue
+            m = frappe.get_meta(src)
+            if any(f.fieldtype == "Link" and f.options == dt for f in m.fields):
+                refs.add(src)
+            for tf in m.get_table_fields():
+                if any(f.fieldtype == "Link" and f.options == dt for f in frappe.get_meta(tf.options).fields):
+                    refs.add(src)
+        if refs:
+            lab = labels.get(dt, {}).get("label") or dt
+            names = ", ".join(sorted(labels.get(r, {}).get("label") or r for r in refs))
+            chunks.append({"source": RULES_SOURCE, "heading": lab, "text":
+                f"Hủy {lab} bị chặn nếu còn chứng từ đã ghi sổ trỏ tới nó: {names}. Phải hủy các chứng từ đó trước "
+                f"(theo thứ tự ngược với lúc lập). Ví dụ: hủy phiếu nhập khi hóa đơn mua đã ghi sổ → hủy hóa đơn trước."})
+    return chunks
+
+
 def business_rules():
     """UX-V66-04: mọi câu hệ thống chặn (frappe.throw) gom theo chứng từ / tiện ích — luôn khớp mã đang chạy."""
-    import ast as _ast
     base = os.path.join(APP_DIR, "supplycore")
     labels = ui_map().get("doctypes", {})
     by_dt = {}
@@ -271,12 +317,9 @@ def business_rules():
             except Exception:
                 continue
             msgs = []
-            for m in _THROW_RE.finditer(src):
-                try:
-                    txt = _ast.literal_eval("(" + m.group(1) + ")")
-                except Exception:
-                    continue
-                txt = _CODE_RE.sub("", str(txt)).replace("{0}", "…").replace("{1}", "…").replace("{2}", "…").strip()
+            for txt in _throw_messages(src):
+                txt = re.sub(r"\(?\bSC-E[\w-]*(\s+[A-Z][A-Z_]+)?\)?:?\s*", "", txt)  # bỏ mã lỗi kỹ thuật ở mọi vị trí
+                txt = re.sub(r"\{\d*\}", "…", txt).strip()
                 if len(txt) > 12 and txt not in msgs:
                     msgs.append(txt)
             if not msgs:
@@ -290,7 +333,7 @@ def business_rules():
         for i in range(0, len(msgs), 25):
             chunks.append({"source": RULES_SOURCE, "heading": title,
                            "text": f"Các trường hợp hệ thống chặn / báo lỗi — {title}:\n- " + "\n- ".join(msgs[i:i + 25])})
-    return chunks
+    return chunks + _link_block_rules(labels)
 
 
 # ---------------------------------------------------------------------------

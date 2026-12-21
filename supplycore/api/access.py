@@ -86,6 +86,7 @@ FEATURE_ROLES: dict[str, list[str]] = {
 # Doctype được FE quan tâm — dùng để batch-load permission
 # Tránh fetch perm cho tất cả 200+ doctype Frappe — chỉ những doctype SC dùng.
 TRACKED_DOCTYPES: list[str] = [
+    "SC Change Request",  # UX-V67-03: người đề nghị chỉ xem — ẩn Lưu / Xóa / ô sửa
     # M0
     "SC Item", "SC Item Group", "SC UOM", "SC Supplier", "SC Warehouse",
     "Bin Location", "SC Department", "SC Patient", "SC BHYT Code Config",

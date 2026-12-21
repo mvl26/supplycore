@@ -89,6 +89,8 @@ def _tool_note(name, inp):
     dt_label = ui_map().get("doctypes", {}).get(inp.get("doctype") or "", {}).get("label")
     if dt_label:  # UX-V65-04: tên màn hình tiếng Việt, không tên DocType
         inp = {**inp, "doctype": dt_label}
+    if name == "get_document" and dt_label:  # UX-V67-10: "Xem Vật tư: VTTH-…" thay cho "Đọc chứng từ"
+        return f"Xem {dt_label}: {inp.get('name')}"
     labels = {"search_knowledge": "Tra tài liệu", "ui_screen": "Xem màn hình", "my_pending_approvals": "Xem việc chờ duyệt", "my_context": "Xem vai trò của anh/chị", "find_documents": "Tìm chứng từ",
               "get_document": "Đọc chứng từ", "stock_lookup": "Tra tồn kho", "create_change_request": "Lập phiếu đề nghị thay đổi"}
     detail = inp.get("query") or inp.get("name") or inp.get("doctype") or inp.get("item") or inp.get("title") or ""
@@ -140,7 +142,7 @@ def run_turn(conversation, user):
                     pending.append({"id": pid, "status": "Chờ xác nhận", "action": "change_request", "doctype": "SC Change Request",
                                     "doctype_label": "Phiếu đề nghị thay đổi phần mềm", "summary": inp.get("title"),
                                     "reasoning": f"{inp.get('recommendation')}: {inp.get('analysis')}", "risks": inp.get("risks") or inp.get("impact") or "",
-                                    "values": inp})
+                                    "values": inp, "values_display": __import__("supplycore.assistant.tools", fromlist=["x"]).display_values("SC Change Request", inp)})
                     display.append({"role": "proposal", "id": pid})
                     results.append({"type": "tool_result", "tool_use_id": b.id,
                                     "content": f"Đã đưa phiếu đề nghị thay đổi (#{pid}) để người dùng bấm Đồng ý lập phiếu / Từ chối. "
@@ -154,7 +156,9 @@ def run_turn(conversation, user):
                         pid = uuid.uuid4().hex[:8]
                         from supplycore.assistant.kb import ui_map
                         lab = ui_map().get("doctypes", {}).get(inp.get("doctype"), {}).get("label")
-                        pending.append({"id": pid, "status": "Chờ xác nhận", "doctype_label": lab, **inp})
+                        from supplycore.assistant.tools import display_values
+                        pending.append({"id": pid, "status": "Chờ xác nhận", "doctype_label": lab,
+                                        "values_display": display_values(inp.get("doctype"), inp.get("values") or inp.get("args")), **inp})
                         display.append({"role": "proposal", "id": pid})
                         out, err = (f"Đã gửi đề xuất #{pid} để người dùng bấm Đồng ý / Từ chối. Chưa có gì được thực hiện. "
                                     "Kết thúc lượt trả lời và chờ quyết định của họ."), False
