@@ -96,15 +96,19 @@ def sync_items(doc):
             if qi:
                 st, why = frappe.db.get_value("SC Quality Inspection", qi, ["overall_status", "failure_reason"]) or (None, None)
                 if st == "Rejected":
-                    w = (why or "").lower()
-                    reason = ("Hư hỏng" if "hỏng" in w or "rách" in w or "vỡ" in w else "Sai quy cách" if "quy cách" in w
-                              else "Hạn dùng ngắn" if "hạn" in w else "Thiếu chứng từ" if "chứng từ" in w else "Khác")
+                    reason = _reason_from_qi(why)
                     # UX-V96-02: điền sẵn Lý do (bắt buộc khi có SL không đạt) — người lập sửa lại nếu cần
                     row.update({"result": FAIL, "qty_accepted": 0, "qty_rejected": stock_qty(r), "check_quality": 0, "reject_reason": reason,
                                 "note": _("KCS {0} kết luận Không đạt{1}").format(qi, (": " + why) if why else "")})
                 elif st == "Conditional":
                     row.update({"result": COND, "conditional_reason": why or _("Theo phiếu KCS {0}").format(qi)})
             doc.append("items", row)
+
+
+def _reason_from_qi(why):
+    w = (why or "").lower()
+    return ("Hư hỏng" if "hỏng" in w or "rách" in w or "vỡ" in w else "Sai quy cách" if "quy cách" in w
+            else "Hạn dùng ngắn" if "hạn" in w else "Thiếu chứng từ" if "chứng từ" in w else "Khác")
 
 
 def _docs_ok(pr_name, batch):
@@ -126,6 +130,10 @@ def validate(doc):
     for i in doc.items:
         if i.result == PASS and not flt(i.qty_rejected) and i.reject_reason:
             i.reject_reason = None  # UX-V97-02: dòng Đạt không giữ lý do không đạt cũ
+        if flt(i.qty_rejected) and not i.reject_reason and i.quality_inspection:  # UX-V98-04: đổi lại Không đạt → điền lại theo KCS
+            st, why = frappe.db.get_value("SC Quality Inspection", i.quality_inspection, ["overall_status", "failure_reason"]) or (None, None)
+            if st == "Rejected":
+                i.reject_reason = _reason_from_qi(why)
         bad = bool(i.quality_inspection and i.result == PASS
                    and frappe.db.get_value("SC Quality Inspection", i.quality_inspection, "overall_status") == "Rejected")
         note = (i.note or "").replace(tag, "").strip()

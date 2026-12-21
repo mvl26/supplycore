@@ -5,6 +5,12 @@
 // F03: Trình duyệt / Duyệt / Từ chối của PO, HĐ khung, HĐ mua, phiếu chi, yêu cầu vật tư nằm ở
 // components/ApprovalCard.vue (bộ máy duyệt dùng chung), không khai báo ở đây.
 
+// UX-V98-01: dòng biên bản ghi Đạt trái với KCS Không đạt (máy chủ ghi dấu ⚠ vào ghi chú dòng)
+function recordClashNote(d) {
+  const rows = (d.items || []).filter(i => (i.note || '').startsWith('⚠ Lệch KCS')).map(i => i.idx)
+  return rows.length ? `⚠ Dòng ${rows.join(', ')}: biên bản ghi Đạt nhưng phiếu KCS kết luận Không đạt — xem Ghi chú dòng.` : ''
+}
+
 export const ACTIONS = {
   // === F38: phân tích ABC ===
   'SC ABC Analysis': [
@@ -216,7 +222,8 @@ export const ACTIONS = {
   ],
   'SC Receiving Inspection Record': [
     { method: 'send_for_confirmation', label: 'Gửi hội đồng xác nhận', icon: 'check', variant: 'primary',
-      when: (d) => d.docstatus === 0 && d.status === 'Nháp' },
+      when: (d) => d.docstatus === 0 && d.status === 'Nháp',
+      note: (d) => recordClashNote(d) || 'Gửi xong biên bản khóa sửa; muốn sửa thì bấm Rút lại để sửa (các xác nhận đã có mất hiệu lực).' },  // UX-V98-01
     // UX-V28-04: đã gửi hội đồng thì khóa; người lập rút lại để sửa (xác nhận cũ mất hiệu lực)
     { method: 'withdraw', label: 'Rút lại để sửa', icon: 'rotate-cw', variant: 'secondary',
       when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng' && (me === d.owner || me === 'Administrator'),
@@ -225,6 +232,7 @@ export const ACTIONS = {
     { method: 'confirm', label: 'Xác nhận biên bản', icon: 'check', variant: 'primary',
       when: (d, me) => d.docstatus === 0 && d.status === 'Chờ xác nhận hội đồng'
         && (d.members || []).some(m => m.member === me && !m.confirmed && m.role_in_council !== 'Chủ tịch'),
+      note: (d) => recordClashNote(d) || 'Xem kết quả từng dòng (▸ mở chi tiết) trước khi xác nhận.',  // UX-V98-01
       args: [
         { key: 'dissent', label: 'Ý kiến', type: 'select', options: ['Đồng ý', 'Bảo lưu ý kiến'], default: 'Đồng ý' },
         { key: 'opinion', label: 'Nội dung ý kiến (bắt buộc khi bảo lưu)', type: 'textarea' },
@@ -238,8 +246,14 @@ export const ACTIONS = {
         const acc = (d.items || []).reduce((a, i) => a + Number(i.qty_accepted || 0), 0)
         const rej = (d.items || []).reduce((a, i) => a + Number(i.qty_rejected || 0), 0)
         const n = (x) => Number(x).toLocaleString('vi-VN')
+        const cond = (d.items || []).filter(i => i.result === 'Đạt có điều kiện').length
+        const dis = (d.members || []).filter(m => m.dissent).map(m => m.full_name || m.member)
+        const clash = recordClashNote(d)
         return `Ký xong biên bản được ghi sổ ngay, không sửa được nữa:\n• ${n(acc)} đơn vị đạt chuyển vào kho khả dụng`
+          + (cond ? ` (trong đó ${cond} dòng chấp nhận có điều kiện)` : '')  // UX-V98-03
           + (rej ? `\n• ${n(rej)} đơn vị không đạt chuyển vào kho biệt trữ và sinh nháp phiếu trả NCC` : '')
+          + (dis.length ? `\n• Thành viên bảo lưu ý kiến: ${dis.join(', ')}` : '')  // UX-V98-02
+          + (clash ? `\n${clash}` : '')
       },
       args: [
         { key: 'dissent', label: 'Ý kiến', type: 'select', options: ['Đồng ý', 'Bảo lưu ý kiến'], default: 'Đồng ý' },

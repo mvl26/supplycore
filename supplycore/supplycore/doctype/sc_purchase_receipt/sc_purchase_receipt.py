@@ -448,6 +448,7 @@ class SCPurchaseReceipt(Document):
             msg = _("Không lập giấy báo nợ: hàng trả chưa được tính tiền trên hóa đơn (hàng hội đồng không chấp nhận) — không có công nợ để ghi giảm.")
             if self.flags.get("auto_debit"):
                 self.add_comment("Comment", msg)
+                frappe.msgprint(msg, indicator="blue", alert=True)  # UX-V98-05
                 return None
             frappe.throw(msg, title=_("Không cần giấy báo nợ"))
         pi.remarks = _("Giấy báo nợ cho phiếu trả {0} — {1}").format(self.name, self.return_reason or "")

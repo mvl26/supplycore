@@ -1769,14 +1769,16 @@ export const FORM_SCHEMAS = {
           { name: 'role_in_council', label: 'Vai trò', type: 'Select', options: ['Chủ tịch', 'Phó chủ tịch', 'Thư ký', 'Ủy viên'], width: '13%' },
           { name: 'substitute_for', label: 'Thay cho', type: 'Link', linkTo: 'User', width: '17%' },
           { name: 'confirmed', label: 'Đã xác nhận', type: 'Check', readonly: true, width: '10%' },
-          { name: 'opinion', label: 'Ý kiến', type: 'Data', readonly: true, width: '20%' },
+          { name: 'dissent', label: 'Bảo lưu', type: 'Check', readonly: true, width: '7%' },  // UX-V98-02
+          { name: 'opinion', label: 'Ý kiến', type: 'Data', readonly: true, width: '13%' },
         ] },
     ],
     items: {
       field: 'items', label: 'Kết quả theo dòng', noAdd: true,
       // UX-T04: lưới 7 cột chính; các ô kiểm và lý do nằm trong phần chi tiết dòng (▸) — trước đây 14 cột phải cuộn ngang.
       // Tự mở chi tiết khi dòng cần lý do (Không đạt / Có điều kiện) hoặc hạn dùng chưa đủ.
-      detailOpen: (r) => ['Không đạt', 'Đạt có điều kiện'].includes(r.result) || (r.item && !r.check_expiry_min) || Number(r.qty_rejected) > 0,  // UX-V26-05
+      detailOpen: (r) => ['Không đạt', 'Đạt có điều kiện'].includes(r.result) || (r.item && !r.check_expiry_min) || Number(r.qty_rejected) > 0  // UX-V26-05
+        || (r.note || '').startsWith('⚠'),  // UX-V98-01
       columns: [
         { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '20%' },
         { name: 'batch_no', label: 'Lô', type: 'Data', readonly: true, width: '15%' },
@@ -1793,6 +1795,8 @@ export const FORM_SCHEMAS = {
         { name: 'reject_reason', label: 'Lý do không đạt', type: 'Select', detail: true,
           options: ['', 'Sai quy cách', 'Hư hỏng', 'Thiếu chứng từ', 'Hạn dùng ngắn', 'Không đúng hãng-nước sản xuất', 'Khác'] },
         { name: 'conditional_reason', label: 'Lý do có điều kiện', type: 'Data', detail: true },
+        { name: 'conditional_approved_by', label: 'Người duyệt có điều kiện', type: 'Link', linkTo: 'User', readonly: true, detail: true },  // UX-V98-03
+        { name: 'note', label: 'Ghi chú', type: 'Small Text', detail: true },  // UX-V98-01: dấu ⚠ Lệch KCS hiện ở đây
       ],
     },
   },

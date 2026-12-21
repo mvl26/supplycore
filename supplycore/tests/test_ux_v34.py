@@ -1448,3 +1448,15 @@ class TestUxV97(FrappeTestCase):
         src = inspect.getsource(m.validate)
         self.assertIn("Lệch KCS", src)
         self.assertIn("i.reject_reason = None", src)
+
+
+class TestUxV98(FrappeTestCase):
+    def test_v98_reason_rederived(self):
+        from supplycore.utils.inspection_record import _reason_from_qi
+        self.assertEqual(_reason_from_qi("Hàng hư hỏng, rách"), "Hư hỏng")
+        self.assertEqual(_reason_from_qi(None), "Khác")
+
+    def test_v98_note_column_visible(self):
+        import os
+        src = open(os.path.join(frappe.get_app_path("supplycore"), "..", "frontend", "src", "schemas.js")).read()
+        self.assertIn("UX-V98-01: dấu ⚠ Lệch KCS hiện ở đây", src)
