@@ -1,6 +1,7 @@
 """SC Approval Delegation — ủy quyền duyệt trong khoảng ngày (F03-E3)."""
 
 import frappe
+from frappe.utils import formatdate, get_fullname
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate
@@ -30,6 +31,8 @@ class SCApprovalDelegation(Document):
                 frappe.get_doc({"doctype": "Notification Log", "for_user": self.delegator, "type": "Alert",
                                 "document_type": self.doctype, "document_name": self.name,
                                 "subject": _("{0} đã lập ủy quyền duyệt thay bạn cho {1} ({2} – {3})").format(
-                                    frappe.session.user, self.delegate, self.from_date, self.to_date)}).insert(ignore_permissions=True)
+                                    # UX-R3-G4-12: họ tên + ngày theo định dạng hệ thống (dd/mm/yyyy)
+                                    get_fullname(frappe.session.user), get_fullname(self.delegate),
+                                    formatdate(self.from_date), formatdate(self.to_date))}).insert(ignore_permissions=True)
             except Exception:
                 frappe.log_error(title="delegation notify")

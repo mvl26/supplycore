@@ -34,6 +34,7 @@ class TestF27StockReports(FrappeTestCase):
         pr.docstatus, pr.posting_date = 0, "2019-11-30"
         pr.items = pr.items[:1]
         pr.items[0].batch_no = None
+        pr.items[0].manufacturing_date = None  # NSX của phiếu mẫu có thể sau 30/11/2019 (kiểm M23-07)
         with self.assertRaises(frappe.ValidationError) as cm:
             pr.insert()
         self.assertIn("khóa", str(cm.exception))

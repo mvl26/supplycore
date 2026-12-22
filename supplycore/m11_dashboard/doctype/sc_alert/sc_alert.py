@@ -155,8 +155,17 @@ class SCAlert(Document):
     # UC-34 step 4 actions
     # ==================================================================
     @frappe.whitelist()
+    def _need(self, doctype=None):
+        """UX-R3-G4-04: hành động trên cảnh báo cần quyền ghi cảnh báo; tạo chứng từ cần quyền tạo chứng từ đó."""
+        if frappe.session.user == "Administrator":
+            return
+        self.check_permission("write")
+        if doctype and not frappe.has_permission(doctype, "create"):
+            frappe.throw(_("Vai trò của bạn không được tạo {0} từ cảnh báo").format(_(doctype)), frappe.PermissionError)
+
     def action_create_purchase_order(self):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
+        self._need("SC Purchase Order")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """Tạo SC Purchase Order draft khi alert là low_stock có MR linked."""
         if self.alert_type != "low_stock":
             frappe.throw(_("Action chỉ áp dụng cho low_stock"))
@@ -209,6 +218,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def action_priority_dispense(self, note: str = None):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
+        self._need(None)  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """expiring_batch → đánh dấu batch cần ưu tiên cấp phát.
         Hiện tại: ghi vào remarks + resolution_action=Acted Upon.
         Future: set batch.priority_pickup=1 khi field tồn tại."""
@@ -233,6 +243,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def action_contact_supplier(self, message: str = None):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
+        self._need(None)  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """Gửi email contact tới supplier liên quan."""
         # Resolve supplier theo reference type
         supplier = None
@@ -278,6 +289,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def action_quarantine_batch(self):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
+        self._need("SC Stock Entry")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """expiring_batch alert → tạo SE Material Transfer di chuyển batch
         từ warehouse hiện tại → Kho Cách ly QC.
 
@@ -341,6 +353,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def action_create_material_request(self):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
+        self._need("SC Material Request")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """low_stock alert → tạo SC Material Request draft với item này, qty = safety_stock × 2."""
         if self.alert_type != "low_stock":
             frappe.throw(_("Action chỉ áp dụng cho alert low_stock"),
@@ -387,6 +400,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def action_create_payment(self):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
+        self._need("SC Payment Entry")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """overdue_payment alert → tạo SC Payment Entry draft trỏ tới PI."""
         if self.alert_type != "overdue_payment":
             frappe.throw(_("Action chỉ áp dụng cho alert overdue_payment"),

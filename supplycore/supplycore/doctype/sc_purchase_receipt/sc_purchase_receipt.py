@@ -255,7 +255,7 @@ class SCPurchaseReceipt(Document):
                          title=_("Số lượng bằng 0"))
         if self.has_over_receipt and not self.over_receipt_acknowledged:
             # UX-V26-04: nêu dòng vượt và đúng tên ô cần tích
-            rows = "; ".join(_("dòng {0}: nhận {1}, đơn {2}").format(r.idx, flt(r.qty), flt(r.po_qty))
+            rows = "; ".join(_("dòng {0}: nhận {1}, đơn còn được nhận {2}").format(r.idx, _n(r.qty), _n(r.po_qty))  # UX-R3-G1-06
                              for r in self.items if flt(r.over_received_qty) > 0)
             frappe.throw(_("Nhận vượt số lượng đơn mua ({0}). Trưởng phòng VT / Trưởng khoa Dược tích ô "
                            "\"Xác nhận nhận vượt số lượng đơn\" rồi ghi nhập kho, hoặc sửa SL nhận về đúng đơn.").format(rows),

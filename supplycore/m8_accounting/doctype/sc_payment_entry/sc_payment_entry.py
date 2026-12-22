@@ -120,8 +120,8 @@ class SCPaymentEntry(Document):
             out = flt(frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice, "outstanding_amount"))
             if flt(r.allocated_amount) + pending > out + 0.5:
                 frappe.throw(_("Hóa đơn {0}: đã có phiếu chi đang chờ duyệt {1} ({2}); thêm {3} sẽ vượt số còn nợ {4}.").format(
-                    r.purchase_invoice, ", ".join(x.name for x in rows), frappe.format(pending, {"fieldtype": "Currency"}),
-                    frappe.format(r.allocated_amount, {"fieldtype": "Currency"}), frappe.format(out, {"fieldtype": "Currency"})),
+                    r.purchase_invoice, ", ".join(x.name for x in rows), _vnd(pending),
+                    _vnd(r.allocated_amount), _vnd(out)),  # UX-R3-G3-06: tiền thống nhất "66.000 ₫"
                     title=_("Trùng phiếu chi"))
 
     def before_cancel(self):
@@ -265,6 +265,7 @@ class SCPaymentEntry(Document):
                   "Vẫn ghi sổ được nhưng cần kiểm tra dòng tiền.").format(
                     acc,
                     _vnd(balance), _vnd(self.amount)),  # UX-V51-05
+                title=_("Cảnh báo số dư"),  # UX-R3-G3-06: không để tiêu đề mặc định "Tin nhắn"
                 indicator="orange", alert=True,
             )
 
@@ -328,7 +329,19 @@ class SCPaymentEntry(Document):
             return
         pool = [[dn, -flt(frappe.db.get_value("SC Purchase Invoice", dn, "outstanding_amount"))] for dn in cred["names"]]
         offsets = []
+        # UX-R3-G3-02: chỉ cấn giấy báo nợ vào hóa đơn mà đề nghị đã trừ phần đó (đề nghị trả < còn nợ) và khi các phiếu chi
+        # của đề nghị đã chi đủ số đề nghị cho hóa đơn đó — tránh cấn vào phiếu khấu trừ tạm ứng chạy trước phiếu chuyển khoản
+        req = frappe.get_doc("SC Payment Request", self.sc_payment_request)
+        target = {r.purchase_invoice: flt(r.amount_to_pay) for r in req.invoices if r.purchase_invoice}
         for ref in self.references:
+            if ref.purchase_invoice not in target:
+                continue
+            paid_req = flt(frappe.db.sql("""SELECT COALESCE(SUM(r.allocated_amount), 0) FROM `tabSC Payment Reference` r
+                JOIN `tabSC Payment Entry` p ON p.name = r.parent
+                WHERE p.sc_payment_request = %s AND p.docstatus = 1 AND r.purchase_invoice = %s""",
+                (self.sc_payment_request, ref.purchase_invoice))[0][0])
+            if paid_req < target[ref.purchase_invoice] - 0.5:
+                continue  # còn phiếu chi khác của đề nghị chưa ghi sổ cho hóa đơn này
             out = flt(frappe.db.get_value("SC Purchase Invoice", ref.purchase_invoice, "outstanding_amount"))
             for slot in pool:
                 if out <= 0.5:

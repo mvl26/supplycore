@@ -16,11 +16,13 @@ export const fmtQty = (v) => (v === '' || v == null || isNaN(Number(v))) ? '' :
 // Năm, mã số: không định dạng như số lượng (tránh "2.027")
 export const fmtPlain = (v) => (v == null ? '' : String(v))
 
+// UX-R3-G1-06: số rút gọn kiểu Việt — 4,4 tr (không 4.4 tr)
+const _vdec = (x, d) => Number(x.toFixed(d)).toLocaleString('vi-VN', { maximumFractionDigits: d })
 export const fmtShort = (v) => {
   const n = Number(v) || 0
-  if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + ' tỷ'
-  if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1) + ' tr'
-  if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + 'k'
+  if (Math.abs(n) >= 1e9) return _vdec(n / 1e9, 2) + ' tỷ'
+  if (Math.abs(n) >= 1e6) return _vdec(n / 1e6, 1) + ' tr'
+  if (Math.abs(n) >= 1e3) return _vdec(n / 1e3, 1) + 'k'
   return n.toLocaleString('vi-VN')
 }
 
@@ -29,8 +31,8 @@ export const fmtShort = (v) => {
 export const fmtVNDShort = (v) => {
   const n = Number(v)
   if (!Number.isFinite(n)) return fmtVND(0)
-  if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/, '') + ' tỷ ₫'
-  if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + ' tr ₫'
+  if (Math.abs(n) >= 1e9) return _vdec(n / 1e9, 2) + ' tỷ ₫'
+  if (Math.abs(n) >= 1e6) return _vdec(n / 1e6, 1) + ' tr ₫'
   // UX-V47-07: dưới 1 triệu ghi đủ số (trước đây 7.500 → "8k ₫", hai ô cùng trang lệch nhau)
   return fmtVND(n)
 }

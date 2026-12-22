@@ -11,7 +11,26 @@ class SCInventoryCountSheet(Document):
     def on_update(self):
         _sync_campaign_book_lines(self)
 
+    def onload(self):
+        """UX-R3-G2-04: đếm mù — người đếm lần 1 không thấy cờ "Đếm lại" của dòng mình đếm (cờ lộ ra tồn sổ có lệch hay không);
+        người đếm lại (người khác) và quản lý vẫn thấy để làm việc."""
+        if not self.get("blind_active"):
+            return
+        from supplycore.utils.stock_count import _is_manager
+        if _is_manager():
+            return
+        me = frappe.session.user
+        for r in self.items:
+            if r.get("counted_by_1") == me and not r.get("counted_by_2"):
+                r.needs_recount = 0
+
     def validate(self):
+        if self.get("blind_active") and not self.is_new():  # UX-R3-G2-04: cờ Đếm lại bị che lúc tải — giữ giá trị trong DB
+            old = {r.name: r.needs_recount for r in frappe.get_all("SC ICS Item",
+                                                                  filters={"parent": self.name}, fields=["name", "needs_recount"])}
+            for r in self.items:
+                if r.name in old and not r.get("counted_by_2"):
+                    r.needs_recount = old[r.name]
         # QAv3-BUG-M9-01: Block user submit value tùy ý vào summary fields.
         # Schema có read_only=1 nhưng Frappe Desk admin có thể bypass.
         # Lưu giá trị user submit để so sánh — nếu khác giá trị compute thì
@@ -105,10 +124,8 @@ class SCInventoryCountSheet(Document):
         """UC-27 6a: third_count_qty yêu cầu manager_witness."""
         has_third = any(flt(r.third_count_qty) > 0 for r in self.items)
         if has_third and not self.manager_witness:
-            frappe.throw(_(
-                "SC-E-ICS-WITNESS-REQUIRED: Đếm lần 3 yêu cầu Manager chứng kiến — "
-                "chọn 'Manager witness'"
-            ))
+            frappe.throw(_("Đếm lần 3 phải có quản lý chứng kiến — chọn người ở ô \"Quản lý chứng kiến\""),
+                         title=_("Thiếu người chứng kiến"))  # UX-R3-G2-13
         if has_third:  # UX-D4-13: người chứng kiến đúng vai (Trưởng phòng VT / Thủ kho trưởng) và khác người đếm
             w = self.manager_witness
             if w != "Administrator" and not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles(w))):
@@ -178,7 +195,7 @@ class SCInventoryCountSheet(Document):
             if row.system_qty is None:  # chưa snapshot
                 row.system_qty = self._get_system_qty(row.item, self.warehouse, row.batch)
             if not row.valuation_rate:
-                row.valuation_rate = self._get_last_valuation(row.item, self.warehouse)
+                row.valuation_rate = self._get_last_valuation(row.item, self.warehouse, row.batch)  # UX-R3-G2-01
 
     def _compute_variances(self):
         if self.get("blind_active"):  # F26-BR01: đang đếm mù — tồn sổ nằm trên đợt kiểm kê, chưa so chênh lệch
@@ -243,7 +260,12 @@ class SCInventoryCountSheet(Document):
         return flt(frappe.db.sql(sql, tuple(params))[0][0])
 
     @staticmethod
-    def _get_last_valuation(item, warehouse) -> float:
+    def _get_last_valuation(item, warehouse, batch=None) -> float:
+        if batch:  # UX-R3-G2-01: lô có giá vốn riêng — lấy giá vốn lô tại kho (bình quân phần đang tồn), không lấy giá lô khác
+            from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import _source_valuation
+            v = flt(_source_valuation(item, warehouse, batch))
+            if v > 0:
+                return v
         rate = frappe.db.sql("""
             SELECT valuation_rate FROM `tabSC Stock Ledger Entry`
             WHERE item = %s AND warehouse = %s AND is_cancelled = 0

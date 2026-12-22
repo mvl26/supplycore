@@ -237,6 +237,11 @@ def _create_item(doc, extra=None):
     it.flags.from_item_request = True
     it.flags.ignore_permissions = True
     it.insert()
+    if it.flags.get("legal_missing"):  # UX-R3-G1-03: nhắc bổ sung thông tin pháp lý
+        note = _("Mã {0} tạo từ đề nghị {1} còn thiếu thông tin pháp lý: {2} — chuyên viên danh mục bổ sung trên vật tư.").format(
+            it.name, doc.name, ", ".join(it.flags.legal_missing))
+        it.add_comment("Comment", note)
+        doc.add_comment("Comment", note)
     if doc.replaces_item:
         frappe.db.set_value("SC Item", doc.replaces_item, "replaced_by", it.name)
     return it.name

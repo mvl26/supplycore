@@ -323,6 +323,15 @@ def item_extra(doc):
 def validate_incident(doc):
     if not is_chem(doc.item):
         frappe.throw(_("{0} không phải hóa chất").format(doc.item))
+    # UX-R3-G2-10: lượng liên quan, số người bị ảnh hưởng không âm; thời điểm sự cố không ở tương lai
+    if frappe.utils.flt(doc.get("qty")) < 0:
+        frappe.throw(_("Lượng liên quan không được âm"), title=_("Số liệu không hợp lệ"))
+    if frappe.utils.cint(doc.get("injured_count")) < 0:
+        frappe.throw(_("Số người bị ảnh hưởng không được âm"), title=_("Số liệu không hợp lệ"))
+    if doc.get("incident_date") and frappe.utils.get_datetime(doc.incident_date) > frappe.utils.add_to_date(
+            frappe.utils.now_datetime(), minutes=10):
+        frappe.throw(_("Thời điểm sự cố {0} ở tương lai").format(
+            frappe.utils.format_datetime(doc.incident_date, "dd/MM/yyyy HH:mm")), title=_("Ngày không hợp lệ"))
     if doc.disposal_request and not frappe.db.exists("SC Disposal Request", doc.disposal_request):
         frappe.throw(_("Không có phiếu hủy {0}").format(doc.disposal_request))
 

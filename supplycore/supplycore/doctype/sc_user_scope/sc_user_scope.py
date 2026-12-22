@@ -18,6 +18,7 @@ class SCUserScope(Document):
                 self.all_departments = 1
 
     def validate(self):
+        self._guard_editor()  # UX-R3-G2-03 / D5-06
         if self.valid_from and self.valid_to and getdate(self.valid_to) < getdate(self.valid_from):
             frappe.throw(_("Hiệu lực đến phải sau Hiệu lực từ."))
         roles = set(frappe.get_roles(self.user))
@@ -36,6 +37,25 @@ class SCUserScope(Document):
         self._dedupe("warehouses", "warehouse")
         self._dedupe("departments", "department")
         self._dedupe("approval_item_groups", "item_group")
+
+    def _guard_editor(self):
+        """UX-R3-G2-03 / D5-06: mọi đường lưu (form, /api/resource, frappe.client.*) áp cùng quy tắc như users.save_scope —
+        chỉ quản trị / Trưởng phòng VT; không tự sửa phạm vi của mình; chỉ Quản trị hệ thống sửa phạm vi của
+        quản trị / Trưởng phòng VT / Giám đốc / Kế toán trưởng. Script và cài đặt (không có request) không áp."""
+        me = frappe.session.user
+        if me == "Administrator" or not getattr(frappe.local, "request", None) or self.flags.get("ignore_permissions"):
+            return
+        mine = set(frappe.get_roles(me))
+        if not ({"System Manager", "SupplyCore Manager"} & mine):
+            frappe.throw(_("Chỉ Quản trị hệ thống hoặc Trưởng phòng VT được sửa phạm vi dữ liệu"), frappe.PermissionError)
+        if self.user == me:
+            frappe.throw(_("Không tự gán phạm vi cho chính mình"), frappe.PermissionError)
+        if "System Manager" not in mine and (
+                self.user == "Administrator"
+                or {"System Manager", "SupplyCore Manager", "SupplyCore Executive", "SupplyCore Chief Accountant"}
+                & set(frappe.get_roles(self.user))):
+            frappe.throw(_("Chỉ Quản trị hệ thống sửa phạm vi dữ liệu của tài khoản quản trị / Trưởng phòng VT / Giám đốc / "
+                           "Kế toán trưởng"), frappe.PermissionError)
 
     def on_update(self):
         res = sc_scope.sync_user_permissions(self)

@@ -1,0 +1,26 @@
+{#- PF-25 Phiếu hạch toán hóa đơn mua (UX-R3-G4-11) -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures, money_words %}
+{{ styles(landscape=False) }}
+<div class="sc-print">
+{{ header(doc, "Giấy báo có (NCC hoàn tiền)" if doc.is_credit_note else ("Giấy báo nợ" if doc.is_debit_note else "Phiếu hạch toán hóa đơn mua"), "PF-25", "Số: " ~ doc.name) }}
+<div class="meta">
+  <div>Nhà cung cấp: <b>{{ doc.supplier_name or doc.supplier }}</b></div>
+  <div>Hóa đơn NCC: {{ doc.sc_invoice_series or '' }} {{ doc.supplier_invoice_no or '' }} · Ngày hóa đơn: {{ sc_fmt_date(doc.invoice_date) }} · Hạn thanh toán: {{ sc_fmt_date(doc.due_date) }}</div>
+  <div>Đơn mua: {{ doc.purchase_order or '—' }} · Phiếu nhập: {{ doc.purchase_receipt or (doc.return_against_pr or '—') }}</div>
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Vật tư</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+  <tbody>
+  {% for r in doc.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name or r.item }}{% if r.batch_no %} <i>(lô {{ r.batch_no }})</i>{% endif %}</td><td class="c">{{ r.uom or '' }}</td>
+    <td class="n">{{ sc_fmt_qty(r.qty) }}</td><td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="5" class="n">Cộng tiền hàng</td><td class="n">{{ sc_fmt_money(doc.subtotal) }}</td></tr>
+  <tr><td colspan="5" class="n">Thuế GTGT {{ (doc.vat_rate or 0)|int }}%</td><td class="n">{{ sc_fmt_money(doc.vat_amount) }}</td></tr>
+  <tr class="total"><td colspan="5" class="n">Tổng thanh toán</td><td class="n">{{ sc_fmt_money(doc.grand_total) }}</td></tr>
+  </tbody>
+</table>
+{{ money_words(doc.grand_total) }}
+<div class="meta">Đối chiếu ba chiều: {{ {"Match": "Khớp", "Mismatch": "Lệch", "Force Approved": "Chấp nhận chênh lệch", "Not Applicable": "Không áp dụng"}.get(doc.three_way_match_status, doc.three_way_match_status or "") }}{% if doc.payment_hold %} · <b>Đang giữ thanh toán</b>{% endif %}{% if doc.mismatch_explanation %} · Giải trình: {{ doc.mismatch_explanation }}{% endif %}</div>
+{{ signatures(["Người lập", "Kế toán trưởng", "Giám đốc"], doc.invoice_date) }}
+</div>

@@ -57,6 +57,7 @@ export const STATUS_LABEL = {
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý', 'In Transit': 'Đang chuyển', 'Partly Paid': 'Thanh toán một phần',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',
+  Generated: 'Đã tạo đề nghị mua',  // UX-R3-G2-13: Kế hoạch mua sắm / kiểm nhập
   Empty: 'Trống', 'In Use': 'Đang dùng', Full: 'Đầy',  // UX-V17-05: vị trí lưu trữ
   Investigating: 'Đang điều tra', Closed: 'Đã đóng',
   Paid: 'Đã thanh toán', Unpaid: 'Chưa thanh toán',

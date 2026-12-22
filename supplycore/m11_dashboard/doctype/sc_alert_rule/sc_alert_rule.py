@@ -78,7 +78,7 @@ class SCAlertRule(Document):
             try:
                 recipients = self._resolve_email_recipients()
                 if not recipients:
-                    raise Exception("Không có recipient email khả dụng")
+                    raise Exception("Không có địa chỉ email người nhận")
                 frappe.sendmail(
                     recipients=recipients,
                     subject=f"[TEST] {self.title}",

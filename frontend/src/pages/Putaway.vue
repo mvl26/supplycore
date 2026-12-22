@@ -26,7 +26,7 @@ const page = ref(1)
 const pageSize = ref(20)
 // UX-V17-02: xem / đổi vị trí của dòng đã xếp
 const showPlaced = ref(false)
-const QC_LABEL = { Accepted: 'Đạt', Rejected: 'Không đạt', Pending: 'Chờ kiểm', 'Under Inspection': 'Đang kiểm', Quarantine: 'Biệt trữ' }
+const QC_LABEL = { Accepted: 'Đạt', Rejected: 'Không đạt', Pending: 'Chờ kiểm', 'Under Inspection': 'Đang kiểm', Quarantine: 'Biệt trữ', Conditional: 'Đạt có điều kiện' }  // UX-R3-G2-13
 
 // Map: sle_name → bin_location
 const assignments = ref({})

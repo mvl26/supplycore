@@ -142,7 +142,7 @@ export const WORKSPACES = [
     items: [{ dt: 'SC Dispensing Request' }, { dt: 'SC Patient Dispensing' }, { dt: 'SC Consumption Record' },
       { dt: 'SC Integration Source' }],
     tools: [{ to: '/his-import', label: 'Nhập phiếu HIS', icon: 'upload', needDt: 'SC Patient Dispensing' },
-      { to: '/his-consumption', label: 'Tiêu hao từ HIS: hàng chờ xử lý', icon: 'list', needDt: 'SC Consumption Record' }],
+      { to: '/his-consumption', label: 'Tiêu hao từ HIS: hàng chờ xử lý', icon: 'list', needDt: 'SC Consumption Record', orRoles: ['SupplyCore Integration'] }],
     flow: [
       'Khoa lập phiếu lĩnh; kiểm tra hạn mức',
       'Trưởng khoa duyệt; vượt hạn mức thêm Trưởng khoa Dược',
@@ -209,7 +209,9 @@ export function canSee(access, it) {
   if (it.bhyt && !bhytOn(access)) return false   // F01-BR05
   if (it.dt) return access.canDoctype(it.dt)
   if (it.feature && !access.canFeature(it.feature)) return false
-  if (it.needDt && !access.canDoctype(it.needDt, it.needPerm || 'read')) return false  // UX-V101-05: màn thao tác cần quyền tạo
+  // UX-R3-G2-09: orRoles — vai kỹ thuật (Integration) thấy màn dù không có quyền đọc DocType (máy chủ kiểm vai riêng)
+  const _orRole = it.orRoles && (access.roles || []).some(r => it.orRoles.includes(r.role || r))
+  if (it.needDt && !_orRole && !access.canDoctype(it.needDt, it.needPerm || 'read')) return false  // UX-V101-05: màn thao tác cần quyền tạo
   // UX-RT-G4-03: màn chỉ dành cho một số vai (máy chủ cũng chặn) — ẩn khỏi menu vai khác
   if (it.needRoles && !(access.roles || []).some(r => it.needRoles.includes(r.role || r))) return false
   return true

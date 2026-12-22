@@ -136,6 +136,9 @@ def get_batch_trace(batch_no: str) -> dict:
     # UX-R2-G2-04 / D4-12: kho đang đếm mù — người không phải quản lý không thấy SL tồn sổ của kho đó
     from supplycore.utils.stock_count import blind_warehouses_for
     blind = set(blind_warehouses_for())
+    for m in movements:  # UX-R3-G2-05: lịch sử luân chuyển tại kho đang đếm mù — cộng lại ra tồn sổ, nên che số lượng
+        if m["warehouse"] in blind:
+            m.update({"qty_change": None, "blind_count": 1})
     for w in by_wh:
         if w["warehouse"] in blind:
             w.update({"qty": None, "bins": [], "blind_count": 1})

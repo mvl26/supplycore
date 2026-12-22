@@ -3,13 +3,25 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, today, now, add_days, getdate
+from frappe.utils import cint, flt, today, now, add_days, getdate
 
 
 # Tolerance & threshold (sẽ đọc từ SupplyCore Settings)
 DEFAULT_MATCH_TOLERANCE_PCT = 1.0
 DEFAULT_PO_OVERAGE_HARD_CAP_PCT = 5.0
 DEFAULT_EXEC_THRESHOLD = 50_000_000
+
+
+def _vm(v):
+    """UX-R3-G1-06: tiền kiểu Việt không ",00"."""
+    from supplycore.utils.printing import fmt_money
+    return fmt_money(v) + " ₫"
+
+
+def _vp(v):
+    """UX-R3-G1-06: phần trăm kiểu Việt — 36,36 (không 36.36)."""
+    from supplycore.utils.printing import fmt_money
+    return fmt_money(round(flt(v), 2))
 
 
 def _q(v):
@@ -262,11 +274,28 @@ class SCPurchaseInvoice(Document):
         ktt = {"SupplyCore Chief Accountant", "SupplyCore Executive", "System Manager"}
         if ktt & set(frappe.get_roles()) and frappe.session.user != "Administrator":
             return True
-        users = {r.user for r in (self.get("approval_log") or []) if r.get("action") == "Duyệt" and r.get("user")}
-        if not users:
-            users = set(frappe.get_all("SC Approval Log", filters={"parenttype": self.doctype, "parent": self.name, "action": "Duyệt"},
-                                       pluck="user"))
+        # UX-R3-G4-01: duyệt thay theo ủy quyền (on_behalf_of) có hiệu lực như người ủy quyền (GĐ / KTT) tự duyệt
+        logs = [r for r in (self.get("approval_log") or []) if r.get("action") == "Duyệt"]
+        if not logs:
+            logs = frappe.get_all("SC Approval Log", filters={"parenttype": self.doctype, "parent": self.name, "action": "Duyệt"},
+                                  fields=["user", "on_behalf_of"])
+        users = {u for r in logs for u in (r.get("user"), r.get("on_behalf_of")) if u}
         return any(ktt & set(frappe.get_roles(u)) for u in users if u)
+
+    def _notify_ktt_hold(self):
+        """UX-R3-G4-09: báo Kế toán trưởng có hóa đơn ghi sổ còn giữ thanh toán chờ gỡ."""
+        from supplycore.utils.payment_request import hold_reason
+        users = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Chief Accountant", "parenttype": "User"},
+                                           pluck="parent", distinct=True)
+                 if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+        reason = hold_reason(self)
+        for u in users[:10]:
+            try:
+                frappe.get_doc({"doctype": "Notification Log", "for_user": u, "type": "Alert", "document_type": self.doctype,
+                                "document_name": self.name, "subject": _("Hóa đơn {0} ({1}) {2}").format(
+                                    self.name, self.get("supplier_name") or self.supplier, reason)}).insert(ignore_permissions=True)
+            except Exception:
+                frappe.log_error(title="SupplyCore: báo KTT giữ thanh toán")
 
     def on_submit(self):
         self._post_gl_entries()
@@ -280,6 +309,7 @@ class SCPurchaseInvoice(Document):
             self.db_set("payment_hold", 0)
             self.add_comment("Info", _("Kế toán trưởng / Giám đốc đã duyệt hóa đơn ghi nhận chênh lệch — gỡ giữ thanh toán"))
         elif self.payment_hold:
+            self._notify_ktt_hold()  # UX-R3-G4-09
             self.add_comment("Info", _("Hóa đơn lệch / ghi nhận chênh lệch: đã ghi sổ nhưng còn giữ thanh toán — "
                                        "chờ Kế toán trưởng kiểm tra rồi bấm \"Gỡ giữ thanh toán\" trên hóa đơn."))
         if self.get("is_credit_note") and self.get("return_against_pr"):  # UX-RT-G3 D8-02
@@ -401,9 +431,11 @@ class SCPurchaseInvoice(Document):
             # UX-R2-G4-02: hóa đơn lập cho một phần phiếu nhập → so với giá trị đúng phần SL đã lập trên hóa đơn này
             _part = self._pr_part_value()
             if _part is not None:
+                # UX-R3-G1-01: SL trên hóa đơn đã là phần được lập (đã loại hàng không đạt) → không trừ hàng không đạt lần hai
                 pr_base = _part
-            # UX-V81-01: hàng hội đồng không chấp nhận (biên bản đã ký) không tính vào số phải trả
-            pr_base = max(pr_base - _rejected_value(self.purchase_receipt), 0)
+            else:
+                # UX-V81-01: hàng hội đồng không chấp nhận (biên bản đã ký) không tính vào số phải trả
+                pr_base = max(pr_base - _rejected_value(self.purchase_receipt), 0)
             po_base = pr_base
         elif billed_other or (pr_total and pr_total < po_total * (1 - tolerance / 100)):
             pr_base = max(pr_total - billed_other, 0)
@@ -431,15 +463,14 @@ class SCPurchaseInvoice(Document):
             self.three_way_match_status = "Match"
         else:
             self.three_way_match_status = "Mismatch"
-            frappe.msgprint(
-                _("Đối chiếu ba chiều lệch: hóa đơn {0}, đơn mua {1} (lệch {2}%), phiếu nhập {3} (lệch {4}%). {5} "
-                  "Nhập \"Giải trình chênh lệch\" trước khi trình duyệt.").format(
-                    frappe.format(pi_total, {"fieldtype": "Currency"}),
-                    frappe.format(po_base, {"fieldtype": "Currency"}),
-                    round(po_var_pct, 2),
-                    frappe.format(pr_base, {"fieldtype": "Currency"}),
-                    round(pr_var_pct, 2), self._line_diffs(),
-                ), indicator="orange", alert=True)
+            # UX-R3-G4-08: câu nhắc dành cho người lập — không hiện cho người duyệt / lúc ghi sổ
+            if self.docstatus == 0 and self.get("approval_status") in (None, "", "Nháp", "Từ chối"):
+                frappe.msgprint(
+                    _("Đối chiếu ba chiều lệch: hóa đơn {0}, đơn mua {1} (lệch {2}%), phiếu nhập {3} (lệch {4}%). {5} "
+                      "Nhập \"Giải trình chênh lệch\" trước khi trình duyệt.").format(
+                        _vm(pi_total), _vm(po_base), _vp(po_var_pct),  # UX-R3-G1-06: 300.000 ₫, 36,36
+                        _vm(pr_base), _vp(pr_var_pct), self._line_diffs(),
+                    ), indicator="orange", alert=True)
 
     # ------------------------------------------------------------------
     def _determine_approval_level(self):
@@ -566,11 +597,19 @@ def make_invoice_from_pr(pr_name: str) -> str:
             "SC Receiving Inspection Record", pr.inspection_record, "docstatus") == 1):
         frappe.throw(_("Phiếu nhập {0}: KCS kết luận Không đạt và chưa có biên bản kiểm nhập đã ký — không lập hóa đơn.").format(pr_name),
                      title=_("KCS không đạt"))
-    # Check duplicate
-    existing = frappe.db.get_value("SC Purchase Invoice",
-                                     {"purchase_receipt": pr_name, "docstatus": ["!=", 2]}, "name")
-    if existing:
-        frappe.throw(_("Phiếu nhập {0} đã có hóa đơn mua <a href=\"/supplycore/doc/SC Purchase Invoice/{1}\">{1}</a> — mở hóa đơn đó, không tạo thêm.").format(pr_name, existing),
+    # Check duplicate — UX-R3-G3-01: hóa đơn nháp đang có thì mở nó; đã có hóa đơn ghi sổ một phần → lập hóa đơn bổ sung
+    # cho phần SL chưa lập hóa đơn (theo dòng phiếu nhập)
+    # UX-R3-G4-02: đọc bằng locking read (REPEATABLE-READ: đọc thường thấy snapshot trước lúc chờ khóa → 5 request ra 5 nháp)
+    draft = frappe.db.sql("""SELECT name FROM `tabSC Purchase Invoice` WHERE purchase_receipt = %s AND docstatus = 0
+        AND IFNULL(is_debit_note, 0) = 0 AND IFNULL(is_credit_note, 0) = 0 ORDER BY creation LIMIT 1 FOR UPDATE""", pr_name)
+    if draft:
+        # đã có hóa đơn nháp (người này hoặc người khác vừa lập) → mở hóa đơn đó, không tạo thêm
+        frappe.msgprint(_("Phiếu nhập {0} đã có hóa đơn mua nháp {1} — mở hóa đơn đó.").format(pr_name, draft[0][0]),
+                        indicator="blue", alert=True)
+        return draft[0][0]
+    billed = pr_billed_qty(pr_name, for_update=True)
+    if billed and not any(v > 1e-9 for v in pr_remaining_qty(pr_name, billed).values()):
+        frappe.throw(_("Phiếu nhập {0} đã lập hóa đơn đủ số lượng — không còn phần nào để lập hóa đơn bổ sung.").format(pr_name),
                       title="SC-E007 PI_DUPLICATE")
 
     pi = frappe.new_doc("SC Purchase Invoice")
@@ -618,7 +657,8 @@ def make_invoice_from_pr(pr_name: str) -> str:
     for r in pr.items:
         rate = flt(flt(r.rate) / (1 + vat_of[r.name] / 100), 2) if r.name in vat_of else flt(r.rate)
         qty = accepted[r.name] if r.name in accepted else flt(r.qty)
-        if qty <= 0:
+        qty -= billed.get(r.name, 0)  # UX-R3-G3-01: chỉ phần chưa lập hóa đơn
+        if qty <= 1e-9:
             continue
         pi.append("items", {
             "item": r.item,
@@ -633,9 +673,53 @@ def make_invoice_from_pr(pr_name: str) -> str:
             "po_item_ref": r.po_item_ref,
             "pr_item_ref": r.name,
         })
+    if not pi.items:  # UX-R3-G2-12: hội đồng không chấp nhận hàng nào → báo rõ thay lỗi thiếu dòng
+        frappe.throw(_("Phiếu nhập {0}: hội đồng kiểm nhập không chấp nhận hàng nào — không có gì để lập hóa đơn; "
+                       "lập phiếu trả NCC cho hàng không đạt.").format(pr_name), title=_("Không có hàng đạt"))
+    if billed:
+        pi.remarks += " " + _("Hóa đơn bổ sung cho phần chưa lập hóa đơn của phiếu nhập.")
     pi.flags.ignore_permissions = True
     pi.insert()
     return pi.name
+
+
+def pr_billed_qty(pr_name, exclude=None, for_update=False):
+    """UX-R3-G3-01: SL đã lập trên hóa đơn mua chưa hủy (không tính giấy báo nợ / có) theo từng dòng phiếu nhập."""
+    rows = frappe.db.sql("""SELECT i.pr_item_ref, SUM(i.qty) FROM `tabSC PI Item` i
+        JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
+        JOIN `tabSC Purchase Receipt Item` pri ON pri.name = i.pr_item_ref
+        WHERE pri.parent = %s AND p.docstatus < 2 AND p.name != %s
+          AND IFNULL(p.is_debit_note, 0) = 0 AND IFNULL(p.is_credit_note, 0) = 0
+        GROUP BY i.pr_item_ref""" + (" FOR UPDATE" if for_update else ""), (pr_name, exclude or ""))
+    out = {r[0]: flt(r[1]) for r in rows}
+    # hóa đơn cũ gắn phiếu nhập ở đầu phiếu nhưng dòng không có tham chiếu → coi như đã lập đủ dòng cùng vật tư
+    legacy = frappe.db.sql("""SELECT i.item, SUM(i.qty) FROM `tabSC PI Item` i JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
+        WHERE p.purchase_receipt = %s AND p.docstatus < 2 AND p.name != %s AND IFNULL(i.pr_item_ref, '') = ''
+          AND IFNULL(p.is_debit_note, 0) = 0 AND IFNULL(p.is_credit_note, 0) = 0 GROUP BY i.item"""
+        + (" FOR UPDATE" if for_update else ""), (pr_name, exclude or ""))
+    if legacy:
+        left = {r[0]: flt(r[1]) for r in legacy}
+        for pri in frappe.get_all("SC Purchase Receipt Item", filters={"parent": pr_name}, fields=["name", "item", "qty"],
+                                  order_by="idx"):
+            take = min(left.get(pri.item, 0), flt(pri.qty) - out.get(pri.name, 0))
+            if take > 0:
+                out[pri.name] = out.get(pri.name, 0) + take
+                left[pri.item] -= take
+    return out
+
+
+def pr_remaining_qty(pr_name, billed=None):
+    """UX-R3-G3-01: SL còn được lập hóa đơn theo dòng phiếu nhập (SL nhận — hoặc SL hội đồng chấp nhận — trừ đã lập)."""
+    billed = pr_billed_qty(pr_name) if billed is None else billed
+    pr = frappe.db.get_value("SC Purchase Receipt", pr_name, ["inspection_record"], as_dict=True) or {}
+    accepted = {}
+    if pr.get("inspection_record") and frappe.db.get_value("SC Receiving Inspection Record", pr.inspection_record, "docstatus") == 1:
+        for it in frappe.get_all("SC Inspection Record Item", filters={"parent": pr.inspection_record, "purchase_receipt": pr_name},
+                                 fields=["receipt_item", "qty_accepted"]):
+            if it.receipt_item:
+                accepted[it.receipt_item] = accepted.get(it.receipt_item, 0) + flt(it.qty_accepted)
+    return {r.name: (accepted[r.name] if r.name in accepted else flt(r.qty)) - billed.get(r.name, 0)
+            for r in frappe.get_all("SC Purchase Receipt Item", filters={"parent": pr_name}, fields=["name", "qty"])}
 
 
 def _rejected_value(pr_name):
@@ -703,14 +787,17 @@ def release_payment_hold(name, note=None):
         frappe.throw(_("Chỉ Kế toán trưởng được gỡ giữ thanh toán"), frappe.PermissionError)
     if not (note or "").strip():
         frappe.throw(_("Nhập ghi chú (lý do chấp nhận chênh lệch / gỡ giữ thanh toán)"))
+    # UX-R3-G4-09 (c): khóa hóa đơn, đọc lại bằng locking read — hai lần bấm cùng lúc chỉ gỡ một lần
+    held = frappe.db.sql("SELECT payment_hold FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", name)
     doc = frappe.get_doc("SC Purchase Invoice", name)
     if doc.docstatus != 1:
         frappe.throw(_("Chỉ gỡ giữ thanh toán cho hóa đơn đã ghi sổ — hóa đơn nháp: duyệt và ghi sổ trước."))
-    if not doc.payment_hold:
+    if not (held and cint(held[0][0])):
         return {"payment_hold": 0}
     vals = {"payment_hold": 0}
     if doc.three_way_match_status == "Mismatch":
         vals["three_way_match_status"] = "Force Approved"
     doc.db_set(vals)
-    doc.add_comment("Info", _("Kế toán trưởng {0} gỡ giữ thanh toán: {1}").format(frappe.session.user, note.strip()))
+    doc.add_comment("Info", _("Kế toán trưởng {0} gỡ giữ thanh toán: {1}").format(
+        frappe.utils.get_fullname(frappe.session.user), note.strip()))  # UX-R3-G4-09: họ tên thay email
     return {"payment_hold": 0}

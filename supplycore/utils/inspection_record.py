@@ -570,6 +570,8 @@ def _sync_qi(doc, signed):
 @frappe.whitelist()
 def pending_receipts(supplier=None):
     """Phiếu nhận đã nhập kho, chưa có biên bản hiệu lực — để chọn lập biên bản."""
+    from supplycore.utils.guards import require, STOCK_REVIEW  # UX-R3-G4-07
+    require(STOCK_REVIEW | {"QC Officer", "Pharmacy Officer", "SupplyCore Council Member"}, 'phiếu nhận chờ lập biên bản')
     from supplycore.utils.scope import warehouse_condition
     cond, params = "", {}
     if supplier:

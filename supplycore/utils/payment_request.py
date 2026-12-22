@@ -60,13 +60,14 @@ def _receipts_of(pi_name):
 
 def blockers(pi_name):
     """E1: hóa đơn còn chênh lệch (F33) / bị giữ thanh toán / phiếu nhận thiếu chứng từ (F20)."""
-    pi = frappe.db.get_value("SC Purchase Invoice", pi_name, ["payment_hold", "sc_match_status", "docstatus"], as_dict=True)
+    pi = frappe.db.get_value("SC Purchase Invoice", pi_name, ["payment_hold", "sc_match_status", "docstatus",
+                                                             "three_way_match_status"], as_dict=True)
     out = []
     if not pi or pi.docstatus != 1:
         out.append(_("hóa đơn chưa ghi sổ"))  # UX-R2-G3-12
         return out
     if cint(pi.payment_hold):
-        out.append(_("đang giữ thanh toán (đối chiếu ba chiều chưa khớp)"))
+        out.append(hold_reason(pi))  # UX-R3-G4-09: nêu đúng lý do giữ
     if pi.sc_match_status == "Chênh lệch":
         out.append(_("hóa đơn điện tử còn chênh lệch"))
     # UX-R2-G3-12: nêu cụ thể thiếu chứng từ nào ở phiếu nhận nào
@@ -84,6 +85,37 @@ def blockers(pi_name):
     if miss:
         out.append(_("phiếu nhận thiếu chứng từ bắt buộc: {0}").format("; ".join(miss)))
     return out
+
+
+def hold_reason(pi):
+    """UX-R3-G4-09: lý do giữ thanh toán của hóa đơn (dict có sc_match_status, three_way_match_status)."""
+    if pi.get("sc_match_status") == "Ghi nhận có duyệt KTT" and pi.get("three_way_match_status") != "Mismatch":
+        return _("đang giữ thanh toán (ghi nhận chênh lệch HĐĐT — chờ Kế toán trưởng / Giám đốc duyệt hoặc KTT gỡ giữ)")
+    if pi.get("three_way_match_status") == "Mismatch":
+        return _("đang giữ thanh toán (lệch đối chiếu ba chiều — chờ Giám đốc duyệt hoặc Kế toán trưởng gỡ giữ)")
+    return _("đang giữ thanh toán (chờ Kế toán trưởng gỡ giữ)")
+
+
+def recheck_open_requests(doc):
+    """UX-R3-G4-03: khi trình / duyệt / ghi sổ đề nghị thanh toán — kiểm lại BR02 có khóa hóa đơn (FOR UPDATE, locking read):
+    tổng đề nghị đang mở khác (chưa hủy, chưa chi xong, chưa bị từ chối) + đề nghị này không vượt số còn nợ."""
+    if doc.get("request_type") == "Tạm ứng":
+        return
+    for r in doc.invoices or []:
+        if not r.purchase_invoice:
+            continue
+        row = frappe.db.sql("SELECT outstanding_amount FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", r.purchase_invoice)
+        out = flt(row[0][0]) if row else 0
+        others = frappe.db.sql("""SELECT r.name, i.amount_to_pay - i.paid_amount FROM `tabSC Payment Request Invoice` i
+            JOIN `tabSC Payment Request` r ON r.name = i.parent
+            WHERE i.purchase_invoice = %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s
+              AND IFNULL(r.approval_status, '') != 'Từ chối' FOR UPDATE""", (r.purchase_invoice, OPEN_EXCLUDE, doc.name or ""))
+        other = sum(flt(x[1]) for x in others)
+        left = flt(r.amount_to_pay) - flt(r.get("paid_amount"))
+        if left + other > out + 0.5:
+            frappe.throw(_("Hóa đơn {0}: đã có {1} trên đề nghị đang mở ({2}); đề nghị này thêm {3} sẽ vượt số còn nợ {4}.").format(
+                r.invoice_no or r.purchase_invoice, _vnd(other), ", ".join(x[0] for x in others), _vnd(left), _vnd(out)),
+                title=_("F34-BR02"))
 
 
 def requested_open(pi_name, exclude=None):
@@ -254,6 +286,11 @@ def sync_status(doc, persist=False):
     elif doc.docstatus == 1:
         paid, total = flt(doc.paid_amount), flt(doc.total)
         st = "Đã chi" if total and paid >= total - 0.5 else ("Đã chi một phần" if paid > 0 else "Đã duyệt")
+        # UX-R3-G3-02: phần còn lại đã được cấn trừ giấy báo nợ (hóa đơn hết nợ) → đề nghị coi như đã chi xong
+        if st == "Đã chi một phần" and doc.get("request_type") != "Tạm ứng" and doc.get("invoices") and all(
+                flt(frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice, "outstanding_amount")) <= 0.5
+                for r in doc.invoices if r.purchase_invoice):
+            st = "Đã chi"
     elif doc.get("approval_status") == "Chờ duyệt":
         st = "Chờ GĐ" if _step_role(doc) == "SupplyCore Executive" else "Chờ KTT"
     else:
@@ -429,7 +466,8 @@ def schedule(supplier=None, until=None):
             IFNULL(s.bank_account_no, '') != '' AS has_bank
         FROM `tabSC Purchase Invoice` pi JOIN `tabSC Supplier` s ON s.name = pi.supplier
         WHERE pi.docstatus = 1 AND pi.outstanding_amount > 0.5{cond}
-        ORDER BY pi.due_date, pi.supplier""", args, as_dict=True)
+          AND COALESCE(pi.is_credit_note, 0) = 0 AND COALESCE(pi.is_debit_note, 0) = 0
+        ORDER BY pi.due_date, pi.supplier""", args, as_dict=True)  # UX-R3-G3-03: giấy báo có (cả bản ghi cũ) không phải khoản phải trả
     credit = supplier_credits([r.supplier for r in rows])
     for r in rows:
         r.requested = requested_open(r.name)
@@ -469,7 +507,17 @@ def create_request(supplier, invoices, funding_source=None):
     if not frappe.has_permission("SC Payment Request", "create"):
         frappe.throw(_("Không có quyền lập đề nghị thanh toán"), frappe.PermissionError)
     invs = json.loads(invoices) if isinstance(invoices, str) else invoices
+    # UX-R3-G4-03: khóa các hóa đơn trước khi tính phần còn đề nghị được — 3 request cùng lúc chỉ ra 1 đề nghị
+    for i in sorted(set(invs)):
+        frappe.db.sql("SELECT name FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", i)
     _avail = {r.name: r.available for r in schedule(supplier)}  # UX-V52-05: đã trừ giấy báo nợ
+    for i in invs:
+        other = frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay - i.paid_amount), 0) FROM `tabSC Payment Request Invoice` i
+            JOIN `tabSC Payment Request` r ON r.name = i.parent WHERE i.purchase_invoice = %s AND r.docstatus < 2
+              AND r.status NOT IN %s AND IFNULL(r.approval_status, '') != 'Từ chối' FOR UPDATE""", (i, OPEN_EXCLUDE))
+        out = frappe.db.sql("SELECT outstanding_amount FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", i)
+        if i in _avail and out:
+            _avail[i] = min(_avail[i], max(0, flt(out[0][0]) - flt(other[0][0])))
     doc = frappe.get_doc({"doctype": "SC Payment Request", "supplier": supplier, "request_type": "Thanh toán",
                           "funding_source": funding_source or "Nguồn thu sự nghiệp",
                           "invoices": [{"purchase_invoice": i, "amount_to_pay": _avail.get(i, 0)} for i in invs]})

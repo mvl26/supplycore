@@ -49,16 +49,41 @@ class SCPatientDispensing(Document):
         se_rows, se_wh = {}, None
         if se:
             se_wh = frappe.db.get_value("SC Stock Entry", se, "from_warehouse")
-            for x in frappe.get_all("SC Stock Entry Item", filters={"parent": se}, fields=["item", "batch"]):
+            for x in frappe.get_all("SC Stock Entry Item", filters={"parent": se}, fields=["item", "batch", "stock_qty", "qty"],
+                                    order_by="idx asc"):
                 se_rows.setdefault(x.item, []).append(x)
+        new_rows = []
         for r in self.items:
             rows = se_rows.get(r.item) or []
             if not r.warehouse:
                 r.warehouse = se_wh or dr.from_warehouse
             if not r.batch:
-                batches = {x.batch for x in rows if x.batch}
-                if len(batches) == 1:
-                    r.batch = batches.pop()
+                batches = [x for x in rows if x.batch]
+                if len({x.batch for x in batches}) == 1:
+                    r.batch = batches[0].batch
+                elif batches:
+                    # UX-R3-G1-02: phiếu xuất nhiều lô → tách dòng theo lô (SL theo lô của phiếu xuất)
+                    need = flt(r.qty)
+                    for x in batches:
+                        if need <= 1e-9:
+                            break
+                        q = min(need, flt(x.stock_qty) or flt(x.qty))
+                        if q <= 0:
+                            continue
+                        d = r.as_dict(no_default_fields=True)
+                        d.update({"batch": x.batch, "qty": q, "name": None})
+                        new_rows.append(d)
+                        need -= q
+                    if need > 1e-9:
+                        d = r.as_dict(no_default_fields=True)
+                        d.update({"qty": need, "name": None})
+                        new_rows.append(d)
+                    continue
+            new_rows.append(r)
+        if any(isinstance(x, dict) for x in new_rows):
+            self.set("items", [])
+            for x in new_rows:
+                self.append("items", x if isinstance(x, dict) else x.as_dict(no_default_fields=True))
 
     def _set_unit_cost(self):
         """UX-V55-01: đơn giá = giá vốn của lô tại kho (không cho sửa tay) — dùng để tính BHYT và giá trị xuất kho."""

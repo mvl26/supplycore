@@ -77,6 +77,10 @@ def get_batch_trace(batch_no: str) -> dict:
     from supplycore.utils.stock_count import blind_warehouses_for  # UX-R2-G2-04: ẩn tồn kho đang đếm mù
     _blind = set(blind_warehouses_for())
     qty_wh = [r for r in qty_wh if r.warehouse not in _blind]
+    for m in movements:  # UX-R3-G2-05: che số lượng luân chuyển tại kho đang đếm mù
+        if m.warehouse in _blind:
+            m.qty_change = None
+            m.blind_count = 1
     remaining = sum(flt(r.qty) for r in qty_wh)
 
     return {
@@ -135,6 +139,10 @@ def get_audit_trail(item: str, warehouse: str = None,
     sql += " ORDER BY sle.posting_date ASC, sle.posting_time ASC"
 
     rows = frappe.db.sql(sql, params, as_dict=True)
+    from supplycore.utils.stock_count import blind_warehouses_for
+    _bl = set(blind_warehouses_for())
+    if _bl:  # UX-R3-G2-05: nhật ký giao dịch của kho đang đếm mù cũng lộ tồn sổ (balance_qty) — loại khỏi kết quả
+        rows = [r for r in rows if r.warehouse not in _bl]
     total_in = sum(flt(r.qty_change) for r in rows if flt(r.qty_change) > 0)
     total_out = abs(sum(flt(r.qty_change) for r in rows if flt(r.qty_change) < 0))
     net = total_in - total_out

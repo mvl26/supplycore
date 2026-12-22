@@ -6,6 +6,8 @@
 
 import { fmtDate, fmtDateTime, fmtVND, userFullName } from './utils'
 import { statusLabel } from './modules'
+// UX-R3-G1-07: tên khoa đã có chữ "Khoa" thì không thêm ("Khoa Khoa Nội tổng hợp")
+const _deptLabel = (n) => (/^khoa\s/i.test(String(n || '').trim()) ? String(n).trim() : `Khoa ${n}`)
 
 // UX-V84: so ngày lịch (không lấy giờ hiện tại) — tránh lệch 1 ngày
 const _ymd = (x) => { const d = x instanceof Date ? x : new Date(x); return x instanceof Date
@@ -435,7 +437,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'calendar', text: (d) => d.request_date ? `Yêu cầu ${fmtDate(d.request_date)}` : null },
       { icon: 'clock', text: (d) => d.required_by ? `Cần ${fmtDate(d.required_by)}` : null },
       { icon: 'user', text: (d) => d.requested_by ? `Bởi ${d.requested_by}` : null },
-      { icon: 'building-2', text: (d) => d.requested_for_department ? `Khoa ${d.requested_for_department}` : null },
+      { icon: 'building-2', text: (d) => d.requested_for_department ? _deptLabel(d.requested_for_department) : null },
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
@@ -584,7 +586,7 @@ export const DETAIL_CONFIGS = {
     subtitleMono: (d) => d.name,
     meta: [
       { icon: 'calendar', text: (d) => d.dispensing_date ? `Cấp ${fmtDate(d.dispensing_date)}` : null },
-      { icon: 'building-2', text: (d) => d.ward ? `Khoa ${d.ward}` : null },
+      { icon: 'building-2', text: (d) => d.ward ? _deptLabel(d.ward) : null },
       { icon: 'shield', text: (d) => d.bhyt_card_no ? `BHYT ${d.bhyt_card_no}` : null },
       { icon: 'link', text: (d) => d.dispensing_request ? `DR ${d.dispensing_request}` : null },
     ],

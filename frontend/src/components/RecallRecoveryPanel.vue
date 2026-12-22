@@ -153,7 +153,7 @@ function pct(part, whole) {
         </span>
       </h3>
       <div class="text-sm">
-        Tiến độ: <strong class="text-sc-success font-mono">{{ doc.recall_resolution_pct || 0 }}%</strong>
+        Tiến độ: <strong class="text-sc-success font-mono">{{ Number(doc.recall_resolution_pct || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) }}%</strong>
       </div>
     </div>
 

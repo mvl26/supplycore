@@ -18,8 +18,18 @@ def _mr_item():
 
 
 def _dr(qty=2, approved=None):
-    item = frappe.get_all("SC Item", filters={"disabled": 0}, fields=["name", "uom"], limit=1)[0]
-    wh = frappe.get_all("SC Warehouse", filters={"is_group": 0, "sc_is_usable": 1}, pluck="name", limit=1)[0]
+    # vật tư + kho còn tồn đủ (dữ liệu tester trên site local thay đổi liên tục)
+    row = frappe.db.sql("""SELECT sle.item, sle.warehouse FROM `tabSC Stock Ledger Entry` sle
+        JOIN `tabSC Item` i ON i.name = sle.item AND i.disabled = 0
+        JOIN `tabSC Warehouse` w ON w.name = sle.warehouse AND w.is_group = 0 AND w.sc_is_usable = 1
+        WHERE sle.is_cancelled = 0 GROUP BY sle.item, sle.warehouse HAVING SUM(sle.qty_change) >= %s
+        ORDER BY SUM(sle.qty_change) DESC LIMIT 1""", (max(qty, 10),), as_dict=True)
+    if row:
+        item = frappe._dict(name=row[0].item, uom=frappe.db.get_value("SC Item", row[0].item, "uom"))
+        wh = row[0].warehouse
+    else:
+        item = frappe.get_all("SC Item", filters={"disabled": 0}, fields=["name", "uom"], limit=1)[0]
+        wh = frappe.get_all("SC Warehouse", filters={"is_group": 0, "sc_is_usable": 1}, pluck="name", limit=1)[0]
     dept = frappe.get_all("SC Department", pluck="name", limit=1)[0]
     return frappe.get_doc({"doctype": "SC Dispensing Request", "department": dept, "from_warehouse": wh,
                            "purpose": "Routine", "request_date": frappe.utils.today(),

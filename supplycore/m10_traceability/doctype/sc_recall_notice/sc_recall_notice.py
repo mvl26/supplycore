@@ -41,7 +41,7 @@ class SCRecallNotice(Document):
         # Block batch — đẩy thông tin sang SC Batch
         frappe.db.set_value("SC Batch", self.batch_no, {
             "blocked": 1,
-            "block_reason": f"Recall {self.name}: {self.recall_reason or ''}",
+            "block_reason": f"Thu hồi {self.name}: {self.recall_reason or ''}",
             "blocked_by": frappe.session.user
                 if frappe.session.user not in (None, "", "Guest") else "Administrator",
             "blocked_at": now(),
@@ -57,7 +57,7 @@ class SCRecallNotice(Document):
         if other:
             frappe.db.set_value("SC Batch", self.batch_no, {
                 "blocked": 1,
-                "block_reason": "Recall {0}: {1}".format(other, frappe.db.get_value("SC Recall Notice", other, "recall_reason") or ""),
+                "block_reason": "Thu hồi {0}: {1}".format(other, frappe.db.get_value("SC Recall Notice", other, "recall_reason") or ""),
             })
         else:
             frappe.db.set_value("SC Batch", self.batch_no, {
@@ -174,7 +174,7 @@ class SCRecallNotice(Document):
         """UC-30 step 5: group affected_items theo department cho Print Format."""
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ gửi phiếu khi Recall Notice đã Issued"))
+            frappe.throw(_("Lệnh thu hồi chưa ban hành — ban hành rồi mới gửi phiếu cho khoa"))
         by_dept = {}
         for r in self.affected_items:
             # UX-D4-11: gom cả hàng đang ở kho / tủ của khoa và hàng đã cấp cho người bệnh theo khoa
@@ -229,7 +229,7 @@ class SCRecallNotice(Document):
         """UC-30 3a: gửi alert Pharmacy Officer + SupplyCore Manager khi có BN bị ảnh hưởng."""
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ notify khi Issued"))
+            frappe.throw(_("Lệnh thu hồi chưa ban hành — ban hành rồi mới gửi thông báo"))
         patient_rows = [r for r in self.affected_items if r.location_type == "Patient"]
         if not patient_rows:
             return {"notified": 0, "msg": "Không có BN bị ảnh hưởng"}
@@ -274,7 +274,7 @@ class SCRecallNotice(Document):
         """UC-30 step 6: cập nhật recovery của 1 affected_item row (allow_on_submit)."""
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ update khi Issued"))
+            frappe.throw(_("Lệnh thu hồi chưa ban hành (hoặc đã đóng) — chỉ cập nhật thu hồi khi lệnh đang hiệu lực"))
         row = next((r for r in self.affected_items if r.name == row_name), None)
         if not row:
             frappe.throw(_("SC-E-RCL-ROW-NOT-FOUND: Row {0} không tồn tại").format(row_name))
@@ -282,8 +282,9 @@ class SCRecallNotice(Document):
         if flt(recovered_qty) < 0 or flt(destroyed_qty) < 0:
             frappe.throw(_("Số thu hồi / tiêu hủy không được âm"))
         if flt(recovered_qty) + flt(destroyed_qty) > flt(row.qty_dispensed) + 1e-9:
+            from supplycore.utils.labels import qty_label  # UX-R3-G2-13
             frappe.throw(_("Thu hồi {0} + tiêu hủy {1} vượt số lượng ảnh hưởng {2}").format(
-                flt(recovered_qty), flt(destroyed_qty), flt(row.qty_dispensed)))
+                qty_label(recovered_qty), qty_label(destroyed_qty), qty_label(row.qty_dispensed)))
         if flt(destroyed_qty) > 0:
             witness = destruction_witnessed_by or row.destruction_witnessed_by
             reason_d = destruction_reason or row.destruction_reason
@@ -320,7 +321,7 @@ class SCRecallNotice(Document):
         """UC-30 step 7: tạo SC Purchase Receipt is_return=1 cho qty thu hồi từ kho."""
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ tạo Return PR khi Issued"))
+            frappe.throw(_("Lệnh thu hồi chưa ban hành — ban hành rồi mới lập phiếu trả NCC"))
         if self.return_pr:
             frappe.throw(_("Đã có Return PR {0}").format(self.return_pr))
         if not self.supplier:
@@ -403,7 +404,7 @@ class SCRecallNotice(Document):
         import json
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ tạo Write Off khi Issued"))
+            frappe.throw(_("Lệnh thu hồi chưa ban hành — ban hành rồi mới lập phiếu hủy"))
         frappe.db.sql("SELECT name FROM `tabSC Recall Notice` WHERE name = %s FOR UPDATE", self.name)
         self.reload()
         done = json.loads(self.write_off_rows or "{}")

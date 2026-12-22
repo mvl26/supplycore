@@ -3,7 +3,7 @@
 <div class="sc-print">
 {{ header(doc, "Phiếu xuất kho", "C31-HD") }}
 <div class="meta">
-  <div><span class="k">Loại xuất:</span> {{ sc_entry_type(doc.entry_type) }}{% if doc.purpose %} — {{ doc.purpose }}{% endif %}</div>
+  <div><span class="k">Loại xuất:</span> {{ sc_entry_type(doc.entry_type) }}</div>
   <div><span class="k">Xuất tại kho:</span> {{ doc.from_warehouse or '' }}</div>
   {#- UX-V14-06: khoa nhận = khoa của kho nhận, hoặc khoa của tủ trực / kho khoa xuất dùng tại khoa #}
   {% set dept = (frappe.db.get_value('SC Warehouse', doc.to_warehouse, 'department') if doc.to_warehouse else None)

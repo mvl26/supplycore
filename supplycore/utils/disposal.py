@@ -383,6 +383,8 @@ def daily_check():
 @frappe.whitelist()
 def value_report(from_date=None, to_date=None):
     """Báo cáo "Giá trị hủy theo kỳ, kho, lý do"."""
+    from supplycore.utils.guards import require, STOCK_REVIEW  # UX-R3-G4-07
+    require(STOCK_REVIEW | {"QC Officer", "Pharmacy Officer"}, 'báo cáo giá trị hủy')
     cond, params = ["d.docstatus = 1"], {}
     if from_date:
         cond.append("d.disposal_date >= %(f)s"); params["f"] = from_date

@@ -163,6 +163,11 @@ def ingest(src, rec):
     qty = flt(_pick(rec, "qty"))
     if not enc or qty <= 0:
         return {"his_record_id": rid, "status": "INVALID", "message": _("Thiếu encounter_id hoặc số lượng")}
+    _when = get_datetime(_pick(rec, "consumed_on") or now_datetime())
+    if _when > frappe.utils.add_to_date(now_datetime(), minutes=10):  # UX-R3-G2-08: thời điểm tiêu hao ở tương lai — không trừ kho
+        return {"his_record_id": rid, "status": "INVALID",
+                "message": _("Thời điểm tiêu hao {0} ở tương lai — kiểm tra đồng hồ / dữ liệu HIS").format(
+                    frappe.utils.format_datetime(_when, "dd/MM/yyyy HH:mm"))}
     doc = frappe.get_doc({
         "doctype": VOUCHER, "his_source": src.name, "his_record_id": rid, "encounter_id": enc[:140],
         "consumed_on": get_datetime(_pick(rec, "consumed_on") or now_datetime()), "qty": qty,
@@ -310,6 +315,10 @@ def _posting_date(d):
             return getdate(nowdate())
     except Exception:
         pass
+    # UX-R3-G2-08: lùi quá giới hạn ghi lùi (SupplyCore Settings.backdate_limit_days) → ghi sổ theo ngày hiện tại
+    limit = cint(frappe.db.get_single_value("SupplyCore Settings", "backdate_limit_days"))
+    if limit and d < frappe.utils.add_days(getdate(nowdate()), -limit):
+        return getdate(nowdate())
     return d
 
 
@@ -321,6 +330,9 @@ def post_stock(doc):
         picks, _avail = _picks(doc, cint(frappe.db.get_value("SC Integration Source", doc.his_source, "allow_negative_stock")))
         if picks is None:
             frappe.throw(_("Không đủ tồn tại {0}").format(doc.warehouse), title=_("F31-E2"))
+    if get_datetime(doc.consumed_on) > frappe.utils.add_to_date(now_datetime(), minutes=10):  # UX-R3-G2-08
+        frappe.throw(_("Thời điểm tiêu hao {0} ở tương lai — không trừ kho").format(
+            frappe.utils.format_datetime(doc.consumed_on, "dd/MM/yyyy HH:mm")), title=_("Ngày không hợp lệ"))
     pd = _posting_date(doc.consumed_on)
     rate = _source_valuation(doc.item, doc.warehouse, doc.batch_no)
     for i, (batch, q) in enumerate(picks):
@@ -416,13 +428,25 @@ def import_file(file_url, source):
     return {"total": len(recs), "summary": summary, "results": res[:200]}
 
 
+# UX-R3-G4-05/07: vai xử lý hàng chờ HIS; vai khác chỉ thấy / xử lý phiếu trong phạm vi kho / khoa của mình
+HIS_ADMIN = {"SupplyCore Integration", "SupplyCore Manager", "System Manager"}
+HIS_OPERATORS = HIS_ADMIN | {"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Ward Staff", "Department Requester"}
+
+
+def _his_guard():
+    from supplycore.utils.guards import require
+    require(HIS_OPERATORS, _("hàng chờ tiêu hao HIS"))
+    return frappe.session.user == "Administrator" or bool(HIS_ADMIN & set(frappe.get_roles()))
+
+
 @frappe.whitelist()
 def queue(status=None):
     """Hàng chờ xử lý (E1, E2) + tổng hợp."""
-    if not frappe.has_permission(VOUCHER, "read"):
-        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    admin = _his_guard()
+    if not admin and not frappe.has_permission(VOUCHER, "read"):  # UX-R3-G2-09: vai Integration (HIS_ADMIN) không cần DocPerm đọc
+        frappe.throw(_("Không có quyền xem hàng chờ tiêu hao HIS"), frappe.PermissionError)
     filters = {"docstatus": 0, "status": ["in", [status] if status else [MAP_ERR, SHORT, PENDING]]}
-    rows = frappe.get_all(VOUCHER, filters=filters, fields=["name", "his_source", "his_record_id", "encounter_id", "consumed_on", "warehouse",
+    rows = (frappe.get_all if admin else frappe.get_list)(VOUCHER, filters=filters, fields=["name", "his_source", "his_record_id", "encounter_id", "consumed_on", "warehouse",
                                                              "his_warehouse", "item", "his_item_code", "qty", "status", "error_message"],
                           order_by="consumed_on desc", limit=500)
     stats = dict(frappe.db.sql(f"""SELECT status, COUNT(*) FROM `tab{VOUCHER}` WHERE DATE(consumed_on) >= %s GROUP BY status""",
@@ -432,10 +456,11 @@ def queue(status=None):
 
 @frappe.whitelist(methods=["POST"])
 def retry_all(status=None):
-    if not frappe.has_permission(VOUCHER, "write"):
-        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    admin = _his_guard()
+    if not admin and not frappe.has_permission(VOUCHER, "write"):  # UX-R3-G2-09
+        frappe.throw(_("Không có quyền xử lý lại hàng chờ tiêu hao HIS"), frappe.PermissionError)
     out = {}
-    for n in frappe.get_all(VOUCHER, filters={"docstatus": 0, "status": ["in", [status] if status else [MAP_ERR, SHORT]]}, pluck="name"):
+    for n in (frappe.get_all if admin else frappe.get_list)(VOUCHER, filters={"docstatus": 0, "status": ["in", [status] if status else [MAP_ERR, SHORT]]}, pluck="name"):
         st = process(frappe.get_doc(VOUCHER, n), manual=True)
         out[st] = out.get(st, 0) + 1
     return out

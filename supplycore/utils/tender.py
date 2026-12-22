@@ -43,7 +43,7 @@ def validate_plan(doc):
     if flt(doc.total_value) <= 0:
         frappe.throw(_("Tổng giá trị kế hoạch phải > 0"))
     if doc.packages_value > flt(doc.total_value) + 0.5:  # BR01
-        frappe.throw(_("Tổng giá các gói ({0:,.0f}) vượt giá trị kế hoạch ({1:,.0f})").format(doc.packages_value, flt(doc.total_value)),
+        frappe.throw(_("Tổng giá các gói ({0}) vượt giá trị kế hoạch ({1})").format(_m(doc.packages_value), _m(doc.total_value)),  # UX-R3-G1-06
                      title=_("F14-BR01"))
     doc.set("packages", [{"package": p.name, "package_name": p.package_name, "selection_method": p.selection_method,
                           "package_value": p.package_value, "status": p.status} for p in pk])
@@ -185,13 +185,13 @@ def validate_package(doc):
     others = frappe.db.sql("""SELECT COALESCE(SUM(package_value), 0) FROM `tabSC Tender Package`
         WHERE tender_plan = %s AND name != %s AND status != %s""", (doc.tender_plan, doc.name, CANCELLED))[0][0]
     if flt(others) + doc.package_value > flt(plan.total_value) + 0.5:
-        frappe.throw(_("Tổng giá các gói ({0:,.0f}) vượt giá trị kế hoạch {1} ({2:,.0f})").format(
-            flt(others) + doc.package_value, plan.name, flt(plan.total_value)), title=_("F14-BR01"))
+        frappe.throw(_("Tổng giá các gói ({0}) vượt giá trị kế hoạch {1} ({2})").format(
+            _m(flt(others) + doc.package_value), plan.name, _m(plan.total_value)), title=_("F14-BR01"))  # UX-R3-G1-06
     # BR03: chỉ định thầu rút gọn theo hạn mức cấu hình
     if doc.selection_method == SHORT:
         limit = flt(settings.get("shortened_appointment_limit"))
         if limit and doc.package_value > limit:
-            frappe.throw(_("Chỉ định thầu rút gọn chỉ cho gói ≤ {0:,.0f} (cấu hình)").format(limit), title=_("F14-BR03"))
+            frappe.throw(_("Chỉ định thầu rút gọn chỉ cho gói ≤ {0} (cấu hình)").format(_m(limit)), title=_("F14-BR03"))
         if not limit:
             frappe.msgprint(_("Chưa cấu hình hạn mức chỉ định thầu rút gọn"), indicator="orange", alert=True)
     # E1: một vật tư ở nhiều gói của cùng kế hoạch
@@ -394,6 +394,8 @@ def make_from_procurement_plan(procurement_plan, items=None, plan_name=None, gro
 @frappe.whitelist()
 def plan_tree(plan):
     """Cây Kế hoạch → Gói → Phần, kèm tiến độ."""
+    from supplycore.utils.guards import require, PROCUREMENT  # UX-R3-G4-07
+    require(PROCUREMENT | {"SupplyCore Council Member", "SupplyCore Executive", "SupplyCore Auditor"}, 'kế hoạch lựa chọn nhà thầu')
     p = frappe.get_doc("SC Tender Plan", plan)
     out = []
     for r in _packages(plan):
@@ -408,6 +410,8 @@ def plan_tree(plan):
 @frappe.whitelist()
 def export_lots(package=None, plan=None):
     """Xuất Excel danh mục phần lô (nhập lên mạng đấu thầu)."""
+    from supplycore.utils.guards import require, PROCUREMENT  # UX-R3-G4-07
+    require(PROCUREMENT | {"SupplyCore Council Member", "SupplyCore Executive", "SupplyCore Auditor"}, 'danh mục phần lô')
     from frappe.utils.xlsxutils import make_xlsx
     names = [package] if package else [p.name for p in _packages(plan)]
     data = [["Mã gói", "Tên gói", "Phần số", "Tên phần", "Mã vật tư", "Tên vật tư", "Thông số kỹ thuật", "ĐVT", "Số lượng",
@@ -423,3 +427,9 @@ def export_lots(package=None, plan=None):
     frappe.response["filename"] = f"phan-lo-{package or plan}.xlsx"
     frappe.response["filecontent"] = x.getvalue()
     frappe.response["type"] = "binary"
+
+
+def _m(v):
+    """UX-R3-G1-06: số tiền trong câu báo kiểu Việt — 1.600.000 ₫ (không 1,600,000)."""
+    from supplycore.utils.printing import fmt_money
+    return fmt_money(v) + " ₫"

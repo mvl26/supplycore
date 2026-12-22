@@ -465,7 +465,8 @@ class TestUxV49(TestUxV48):
              patch.object(m.frappe.db, "sql", side_effect=lambda *a, **k: next(seq)), \
              patch.object(m, "_get_tolerance_pct", return_value=2), \
              patch.object(m.frappe, "msgprint", side_effect=lambda *a, **k: (_ for _ in ()).throw(k["raise_exception"](a[0]))
-                          if k.get("raise_exception") else None), patch.object(pi, "_line_diffs", return_value=""):
+                          if k.get("raise_exception") else None), patch.object(pi, "_line_diffs", return_value=""), \
+             patch.object(pi, "_line_price_mismatch", return_value=[]):  # so theo tổng — dòng xét ở test riêng
             pi._three_way_match()
         return pi.three_way_match_status
 

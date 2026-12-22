@@ -74,8 +74,12 @@ def validate_item(doc, method=None):
     else:
         before = doc.get_doc_before_save()
         touched = before is not None and any((before.get(f) or None) != (doc.get(f) or None) for f in LEGAL_FIELDS)
-    if touched or doc.flags.strict_legal:
+    # UX-R3-G1-03: mã tạo từ phiếu đề nghị (hội đồng duyệt) — phiếu đề nghị không có đủ trường pháp lý; tạo mã rồi
+    # nhắc chuyên viên danh mục bổ sung (cảnh báo + bình luận), không kẹt phiếu ở "Chờ hội đồng"
+    if (touched or doc.flags.strict_legal) and not doc.flags.from_item_request:
         frappe.throw(msg, title=_("Thiếu thông tin pháp lý"))
+    if doc.flags.from_item_request:
+        doc.flags.legal_missing = miss
     frappe.msgprint(msg, indicator="orange", alert=True)
 
 

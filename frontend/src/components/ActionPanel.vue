@@ -1,5 +1,10 @@
 <script setup>
 import { fieldLabel } from '../i18n'
+// UX-R3-G2-13: ô kết quả — đối tượng lồng (vd theo mức độ) thành "khóa: giá trị", số theo kiểu Việt
+const _cell = (v) => v == null || v === '' ? '—'
+  : typeof v === 'number' ? v.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
+  : typeof v === 'object' ? (Array.isArray(v) ? v.join(', ') : Object.entries(v).map(([a, b]) => `${fieldLabel(a)}: ${b}`).join('; '))
+  : v
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ACTIONS } from '../actions'
@@ -469,6 +474,32 @@ const btnClass = {
           </tbody>
         </table>
       </div>
+      <!-- UX-R3-G2-13: kết quả là danh sách dòng (vd Audit Trail) → bảng -->
+      <div v-else-if="Array.isArray(result) && result.length && typeof result[0] === 'object'" class="overflow-x-auto max-h-[60vh]">
+        <div class="text-xs text-sc-text-muted mb-1">{{ result.length }} dòng</div>
+        <table class="text-xs w-full">
+          <thead class="text-sc-text-muted">
+            <tr><th class="p-1.5 text-left">#</th>
+              <th v-for="k in Object.keys(result[0])" :key="k" class="p-1.5 text-left">{{ fieldLabel(k) }}</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="(it, ii) in result" :key="ii" class="border-t border-sc-border">
+              <td class="p-1.5 text-sc-text-muted">{{ ii + 1 }}</td>
+              <td v-for="k in Object.keys(result[0])" :key="k" class="p-1.5">{{ _cell(it[k]) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-else-if="Array.isArray(result) && !result.length" class="text-sm text-sc-text-muted">Không có dòng nào.</div>
+      <!-- UX-R3-G2-13: kết quả là các chỉ số (vd Phát hiện bất thường) → bảng hai cột -->
+      <table v-else-if="result && typeof result === 'object' && !Array.isArray(result)" class="text-sm w-full">
+        <tbody>
+          <tr v-for="(v, k) in result" :key="k" class="border-t border-sc-border">
+            <td class="p-1.5 text-sc-text-muted">{{ fieldLabel(k) }}</td>
+            <td class="p-1.5">{{ _cell(v) }}</td>
+          </tr>
+        </tbody>
+      </table>
       <!-- Generic fallback: pretty JSON -->
       <details v-else>
         <summary class="cursor-pointer text-sc-text-muted text-xs">Xem raw JSON</summary>

@@ -62,7 +62,8 @@ class TestF26CountCampaign(FrappeTestCase):
         b = book[row.name].book_qty
         frappe.set_user(self.c1)
         res = sc.record_count(sh.name, row.name, b * 0.95)
-        self.assertEqual(res["needs_recount"], 1)
+        self.assertNotIn("needs_recount", res)  # UX-R3-G2-04: đếm mù — người đếm không thấy cờ Đếm lại
+        self.assertEqual(frappe.db.get_value("SC ICS Item", row.name, "needs_recount"), 1)
         frappe.set_user("Administrator")
         self.assertEqual(frappe.db.get_value("SC Stock Count Campaign", c.name, "status"), sc.RECOUNT)
         todo = frappe.get_all("ToDo", filters={"reference_name": sh.name}, pluck="allocated_to")

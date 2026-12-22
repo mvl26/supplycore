@@ -323,7 +323,7 @@ export const ACTIONS = {
     { apiMethod: 'supplycore.utils.supplier_onboarding.set_blacklist_override', apiNameArg: 'contract',
       label: 'Cho phép NCC danh sách đen', icon: 'shield', variant: 'secondary',
       roles: ['SupplyCore Executive', 'System Manager'],
-      when: (d) => d.docstatus === 0 && !d.executive_override_blacklist,
+      when: (d) => d.docstatus === 0 && !d.executive_override_blacklist && !!d.sc_supplier_blacklisted,  // UX-R3-G1-09
       args: [{ key: 'value', label: 'Giá trị', type: 'select', options: [{ value: '1', label: 'Cho phép' }], default: '1' },
              { key: 'reason', label: 'Lý do cho phép', type: 'textarea', required: true }] },
     { apiMethod: 'supplycore.utils.supplier_onboarding.set_blacklist_override', apiNameArg: 'contract',
@@ -450,6 +450,13 @@ export const ACTIONS = {
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },
     { route: (d) => `/doc/SC Purchase Invoice/${encodeURIComponent(d.sc_invoice)}`, label: 'Mở hóa đơn mua', icon: 'receipt', variant: 'secondary',
       when: (d) => d.docstatus === 1 && d.is_return === 0 && !!d.sc_invoice },  // UX-V86-01
+    // UX-R3-G3-01: phiếu nhập đã có hóa đơn ghi sổ một phần → lập hóa đơn bổ sung cho phần SL chưa lập hóa đơn
+    { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.make_invoice_from_pr',
+      apiNameArg: 'pr_name',
+      label: 'Lập hóa đơn bổ sung', icon: 'receipt', variant: 'primary',
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
+      when: (d) => d.docstatus === 1 && d.is_return === 0 && !!d.sc_invoice && !d.sc_invoice_draft && Number(d.sc_unbilled_qty) > 0,
+      navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },
     // UX-V35-01: phiếu trả NCC lập từ phiếu nhập gốc — tự điền vật tư, lô, nơi đang tồn, đơn giá gốc
     { method: 'make_return', label: 'Lập phiếu trả NCC', icon: 'undo-2', variant: 'secondary',
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],
@@ -462,11 +469,19 @@ export const ACTIONS = {
       roles: ['SupplyCore Storekeeper', 'Warehouse Officer', 'SupplyCore Manager', 'System Manager'],  // UX-V39-10
       when: (d) => d.docstatus === 1 && d.is_return === 0
         && (!d.qc_required || ['Accepted', 'Pass', 'Partial Pass'].includes(d.qc_status)) },  // UX-V38-02
+    // UX-R3-G3-04: một phiếu trả chỉ một trong hai — ẩn nút khi đã có giấy báo có / giấy báo nợ (chưa hủy)
     { method: 'make_debit_note',     label: 'Lập giấy báo nợ NCC',          icon: 'file-text', variant: 'primary',
-      when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note && d.sc_orig_billed },  // UX-V96-04
+      when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note && d.sc_orig_billed
+        && !(d.credit_note && d.sc_credit_note_ds !== 2) },  // UX-V96-04
     { method: 'make_credit_note',    label: 'Ghi nhận NCC hoàn tiền',         icon: 'banknote', variant: 'success',
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],  // UX-V96-05
-      when: (d) => d.is_return === 1 && d.docstatus === 1 && d.sc_orig_billed },
+      when: (d) => d.is_return === 1 && d.docstatus === 1 && d.sc_orig_billed
+        && !(d.credit_note && d.sc_credit_note_ds !== 2) && !(d.debit_note && d.sc_debit_note_ds === 1),
+      navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Invoice', from: 'result' } },
+    { route: (d) => `/doc/SC Purchase Invoice/${encodeURIComponent(d.credit_note)}`, label: 'Mở giấy báo có', icon: 'receipt',
+      variant: 'secondary', when: (d) => d.is_return === 1 && !!d.credit_note && d.sc_credit_note_ds !== 2 },
+    { route: (d) => `/doc/SC Purchase Invoice/${encodeURIComponent(d.debit_note)}`, label: 'Mở giấy báo nợ', icon: 'file-text',
+      variant: 'secondary', when: (d) => d.is_return === 1 && !!d.debit_note && d.sc_debit_note_ds !== 2 },
     { method: 'send_return_notification', label: 'Gửi NCC',            icon: 'mail', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.notification_sent_at },
     { method: 'link_replacement',    label: 'Liên kết phiếu nhập đổi hàng',   icon: 'link', variant: 'secondary',
@@ -579,8 +594,8 @@ export const ACTIONS = {
     { method: 'detect_anomalies',    label: 'Phát hiện bất thường', icon: 'alert-triangle', variant: 'warning',
       when: (d) => d.docstatus === 0,
       args: [{ key: 'large_qty_threshold', label: 'Ngưỡng số lượng lớn', type: 'number', default: 1000 }] },
-    { method: 'lock_user',           label: 'Khóa user (Fraud)',    icon: 'lock', variant: 'danger',
-      when: () => true,
+    { method: 'lock_user',           label: 'Khóa tài khoản (gian lận)', icon: 'lock', variant: 'danger',
+      when: (d) => d.docstatus === 0,  // UX-R3-G2-13: đã ghi sổ thì không còn nút khóa
       args: [
         { key: 'user', label: 'Email user cần khóa', type: 'text', required: true },
         { key: 'reason', label: 'Lý do', type: 'textarea', required: true },

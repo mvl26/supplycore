@@ -163,6 +163,18 @@ export function friendlyError(rawMsg) {
   // UX-R2-G3 RT-G3-10: "User not allowed to delete SC Purchase Invoice: SC-PI-…"
   txt = txt.replace(/User (?:\S+ )?not allowed to delete ([A-Za-z][A-Za-z -]*?):\s*([\w.\-/]+)/g,
     (_m, dt, n) => `Không xóa được ${doctypeLabel(dt.trim())} ${n}: chỉ người lập (hoặc quản trị) được xóa bản nháp này.`)
+  // UX-R3-G3 RT-G3-10: từ khi ngôn ngữ hệ thống là tiếng Việt, Frappe trả bản dịch máy (vẫn tên doctype tiếng Anh) —
+  // đổi sang câu rõ nghĩa, tên chứng từ tiếng Việt
+  txt = txt.replace(/Người dùng \S+ không có quyền truy cập loại tài liệu thông qua quyền vai trò đối với tài liệu ([A-Za-z][A-Za-z -]*[A-Za-z])/g,
+    (_m, dt) => `Tài khoản của anh/chị không có quyền với ${doctypeLabel(dt.trim())} — thao tác này không thuộc vai trò được giao.`)
+  txt = txt.replace(/Bạn không được phép truy cập bản ghi ([A-Za-z][A-Za-z -]*?) này vì nó được liên kết với ([A-Za-z][A-Za-z -]*?) '([^']+)'(?: trong trường [^.\n<]+)?\.?/g,
+    (_m, dt, ldt, lname) => `Không lập / xem được ${doctypeLabel(dt.trim())} này: ${doctypeLabel(ldt.trim())} "${lname}" không thuộc phạm vi kho / khoa của anh/chị.`)
+  txt = txt.replace(/Người (?:sử )?dùng (?:\S+ )?không được phép xóa ([A-Za-z][A-Za-z -]*?):\s*([\w.\-/]+)/g,
+    (_m, dt, n) => `Không xóa được ${doctypeLabel(dt.trim())} ${n}: chỉ người lập (hoặc quản trị) được xóa bản nháp này.`)
+  txt = txt.replace(/(?:Không đủ quyền cho|Không được phép đối với) ([A-Za-z][A-Za-z -]*[A-Za-z])/g,
+    (_m, dt) => `Không đủ quyền với ${doctypeLabel(dt.trim())}`)
+  // bỏ đuôi "<Doctype> - None" Frappe nối sau lỗi quyền khi chứng từ chưa lưu
+  txt = txt.replace(/\s*(?:SC [A-Za-z ]+|Framework Contract|Procurement Plan) - None\b/g, '')
   // UX-V33-07: câu gợi ý tiếng Anh Frappe nối sau lỗi liên kết
   txt = txt.replace(/\s*You can disable this .+? instead of deleting it\.?/g, ' Có thể ngừng sử dụng thay vì xóa.')
   // UX-V14-09: "Data missing in table: <bảng>" cho mọi bảng (không chỉ Chi tiết)

@@ -57,6 +57,11 @@ class SCStockReconciliation(Document):
                 "SC-E-SR-MANAGER-REQUIRED: Submit SR yêu cầu role "
                 "SupplyCore Manager / Accountant"
             ))
+        # UX-R3-G2-02: dòng có chênh lệch mà chưa có đơn giá → không ghi sổ (giá trị / bút toán sẽ bằng 0)
+        zero = [f"{r.idx} ({r.item})" for r in self.items if abs(flt(r.difference)) > 0.01 and not flt(r.valuation_rate)]
+        if zero and not self.flags.from_campaign:
+            frappe.throw(_("Dòng {0}: chưa có đơn giá (vật tư chưa từng có giá nhập) — nhập đơn giá rồi ghi sổ.").format(
+                ", ".join(zero[:20])), title=_("Thiếu đơn giá"))
         # UC-19 ngoại lệ: actual_qty âm
         for r in self.items:
             if flt(r.actual_qty) < 0:
@@ -204,6 +209,10 @@ class SCStockReconciliation(Document):
             """, {"item": r.item, "wh": self.warehouse,
                    "batch": r.batch, "bin": r.bin_location})[0][0])
             r.system_qty = qty
+            # UX-R3-G2-02: phiếu lập tay để trống đơn giá → lấy giá vốn lô (hoặc vật tư) tại kho để giá trị và bút toán đúng
+            if not flt(r.valuation_rate) and self.docstatus == 0:
+                from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import _source_valuation
+                r.valuation_rate = flt(_source_valuation(r.item, self.warehouse, r.batch))
 
     def _validate_reason_per_row(self):
         """UC-19 step 5: row có difference≠0 phải có reason (chỉ enforce ở submit)."""

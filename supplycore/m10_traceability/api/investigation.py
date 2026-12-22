@@ -315,6 +315,8 @@ def verify_audit_integrity(doctype, docname) -> dict:
     Trả expected_min=0 (mọi doc có create event = 1 version) và actual_count.
     Spec: 'audit log không thể sửa' — Frappe Version table không bị xóa
     bởi user thông thường."""
+    from supplycore.utils.guards import require, TRACE  # UX-R3-G4-07
+    require(TRACE, 'nhật ký thay đổi chứng từ')
     count = frappe.db.count("Version", filters={
         "ref_doctype": doctype, "docname": docname
     })

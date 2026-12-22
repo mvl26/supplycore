@@ -71,6 +71,8 @@ def confirm_mappings(names):
 @frappe.whitelist()
 def mapping_overview(regime=None):
     """Tài khoản SupplyCore chi tiết + ánh xạ của chế độ — cho trang cấu hình."""
+    from supplycore.utils.guards import require, FINANCE  # UX-R3-G4-07
+    require(FINANCE, 'ánh xạ tài khoản')
     regime = regime or default_regime()
     accs = frappe.get_all("SC GL Account", filters={"is_group": 0}, fields=["name", "account_name", "root_type"], order_by="name")
     maps = {m.sc_account: m for m in frappe.get_all("SC Account Mapping", filters={"regime": regime},

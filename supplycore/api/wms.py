@@ -153,10 +153,14 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
                     bin_location: str = None, batch_no: str = None,
                     pda_session: str = None) -> dict:
     """PDA endpoint: xác nhận putaway, tạo SC Stock Entry draft."""
+    from supplycore.utils.guards import require  # UX-R3-G4-07
+    require({"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}, 'xác nhận xếp kệ')
     if flt(qty) <= 0:
         frappe.throw(_("qty phải > 0"))
     if not frappe.db.exists("SC Warehouse", warehouse):
         frappe.throw(_("Warehouse {0} không tồn tại").format(warehouse))
+    from supplycore.utils.scope import assert_warehouse_scope
+    assert_warehouse_scope(warehouse, _("xếp kệ"))  # UX-R3-G4-07
 
     item_uom = frappe.db.get_value("SC Item", item_code, "uom")
     se = frappe.new_doc("SC Stock Entry")

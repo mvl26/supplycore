@@ -55,7 +55,8 @@ def sle_query(user=None, doctype=None):
 def assert_not_blind(warehouse, user=None):
     """UX-D4-12: chặn xem tồn sổ một kho đang đếm mù (người không phải quản lý)."""
     if warehouse and warehouse in blind_warehouses_for(user):
-        frappe.throw(_("Kho {0} đang kiểm kê đếm mù — chưa xem được tồn sổ cho đến khi đợt đếm xong").format(warehouse),
+        frappe.throw(_("{0} đang kiểm kê đếm mù — chưa xem được tồn sổ cho đến khi đợt đếm xong").format(
+            __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(warehouse)),  # UX-R3-G2-13
                      frappe.PermissionError)
 
 
@@ -76,6 +77,7 @@ def _sle_qty(item, warehouse, batch, upto=None):
 def validate_campaign(c):
     if not c.warehouses:
         frappe.throw(_("Chọn kho kiểm kê"))
+    _freeze_opened(c)
     if flt(c.recount_threshold_pct) < 0:
         frappe.throw(_("Ngưỡng đếm lại không âm"))
     if c.council:
@@ -90,6 +92,25 @@ def validate_campaign(c):
         if busy:
             frappe.msgprint(_("Kho đang có đợt kiểm kê {0} chưa xong").format(busy[0][0]), indicator="orange")
     _summary(c)
+
+
+def _freeze_opened(c):
+    """UX-R3-G2-06: đợt đã mở (không còn Lập kế hoạch) — không đổi kho, đếm mù, khóa giao dịch, ngưỡng, nhóm hàng, thời điểm chốt
+    (phiếu đếm và tồn sổ đã chụp theo các thiết lập này)."""
+    if c.is_new():
+        return
+    before = c.get_doc_before_save()
+    if not before or before.status == "Lập kế hoạch":
+        return
+    changed = [lbl for f, lbl in (("blind_count", _("Đếm mù")), ("freeze_transactions", _("Khóa giao dịch kho")),
+                                  ("recount_threshold_pct", _("Ngưỡng đếm lại")), ("item_group", _("Nhóm hàng")),
+                                  ("cutoff_time", _("Thời điểm chốt")))
+               if str(c.get(f) or "") != str(before.get(f) or "") and not (f == "cutoff_time" and not before.get(f))]
+    if sorted(_whs(c)) != sorted(_whs(before)):
+        changed.append(_("Kho kiểm kê"))
+    if changed:
+        frappe.throw(_("Đợt kiểm kê đã mở — không đổi {0}. Cần thay đổi thì hủy đợt và lập đợt mới.").format(", ".join(changed)),
+                     title=_("Đợt đã mở"))
 
 
 def start(c):
@@ -116,7 +137,7 @@ def start(c):
                              "status": "In Progress",
                              "items": [{"item": r.item, "item_name": r.item_name, "uom": r.uom, "batch": r.batch,
                                         "system_qty": 0 if c.blind_count else flt(r.qty),
-                                        "valuation_rate": ICS._get_last_valuation(r.item, wh)} for r in rows]})
+                                        "valuation_rate": ICS._get_last_valuation(r.item, wh, r.batch)} for r in rows]})
         sh.flags.ignore_permissions = True
         sh.insert()
         for row, r in zip(sh.items, rows):
@@ -194,6 +215,11 @@ def record_count(sheet, row, qty, round=1, damaged_qty=None):
             frappe.throw(_("Dòng đã đếm lại — không sửa lần 1"))
         if r.counted_by_1 and r.counted_by_1 != user and not _is_manager():
             frappe.throw(_("Lần đếm 1 do {0} nhập").format(r.counted_by_1))
+        # UX-R3-G2-04: đếm mù — số đếm lần 1 đã ghi thì người đếm không sửa lại được (tránh dò tồn sổ qua cờ Đếm lại);
+        # cần sửa thì nhờ quản lý
+        if c and c.blind_count and r.counted_by_1 and not _is_manager():
+            frappe.throw(_("Đếm mù: số đếm lần 1 của dòng này đã ghi — cần sửa thì báo Trưởng phòng / quản lý kho."),
+                         title=_("Đã ghi số đếm"))
         book = flt(_book(c, r.name).book_qty) if c and _book(c, r.name) else flt(r.system_qty)
         thr = flt(c.recount_threshold_pct if c else sh.recount_threshold_pct or 5)
         var = abs(q - book) / book * 100 if book else (100 if q else 0)
@@ -217,8 +243,10 @@ def record_count(sheet, row, qty, round=1, damaged_qty=None):
         if rnd == 1 and upd.get("needs_recount"):
             _assign_recount(c, sh, r, user)
         refresh_status(c)
-    out = {k: v for k, v in upd.items() if k not in ("difference", "variance_pct", "variance_value")} \
-        if c and c.blind_count else upd
+    hidden = ("difference", "variance_pct", "variance_value")
+    if c and c.blind_count and not _is_manager():
+        hidden += ("needs_recount",)  # UX-R3-G2-04: người đếm không biết dòng có chênh quá ngưỡng hay không
+    out = {k: v for k, v in upd.items() if k not in hidden} if c and c.blind_count else upd
     return out
 
 
@@ -246,7 +274,7 @@ def add_line(sheet, item, qty, batch=None):
         frappe.throw(_("Đã có dòng {0} {1}").format(item, batch or ""))
     from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import SCInventoryCountSheet as ICS
     row = sh.append("items", {"item": item, "batch": batch, "uom": frappe.get_cached_value("SC Item", item, "uom"),
-                              "system_qty": 0, "added_in_count": 1, "valuation_rate": ICS._get_last_valuation(item, sh.warehouse)})
+                              "system_qty": 0, "added_in_count": 1, "valuation_rate": ICS._get_last_valuation(item, sh.warehouse, batch)})
     sh.flags.ignore_permissions = True
     sh.save()
     row = sh.items[-1]

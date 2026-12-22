@@ -208,11 +208,16 @@ def get_doc(doctype, name):
         st, _b, miss = compute_status(frappe.get_doc("SC Supplier", out["supplier"]))
         out["doc_status"], out["doc_missing"] = st, ", ".join(miss) or None
     # UX-V43-09: gói thầu thuộc kế hoạch đã hủy → giao diện khóa sửa
+    if doctype == "Framework Contract" and out.get("supplier"):  # UX-R3-G1-09: nút cho phép NCC danh sách đen chỉ khi cần
+        out["sc_supplier_blacklisted"] = 1 if frappe.db.get_value("SC Supplier", out["supplier"], "blacklist_flag") else 0
     if doctype == "SC Tender Package" and out.get("tender_plan"):
         out["sc_plan_cancelled"] = 1 if frappe.db.get_value("SC Tender Plan", out["tender_plan"], "docstatus") == 2 else 0
     if doctype == "SC Purchase Receipt":
         from supplycore.utils.batch_status import _pending_mode
         out["sc_pending_mode"] = 1 if _pending_mode() else 0  # UX-V96-03
+        if out.get("is_return"):  # UX-R3-G3-04: trạng thái giấy báo nợ / giấy báo có để ẩn nút đã dùng
+            for f in ("debit_note", "credit_note"):
+                out[f"sc_{f}_ds"] = frappe.db.get_value("SC Purchase Invoice", out.get(f), "docstatus") if out.get(f) else None
         if out.get("is_return") and out.get("return_against"):  # UX-V96-04/05: hàng trả đã được tính tiền chưa
             out["sc_orig_billed"] = 1 if frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": out["return_against"], "docstatus": 1,
                                                                                   "is_debit_note": 0, "is_credit_note": 0}) else 0
@@ -221,6 +226,12 @@ def get_doc(doctype, name):
         # UX-V86-01: hóa đơn mua đã có → nút "Mở hóa đơn mua" thay cho "Tạo hóa đơn mua"
         out["sc_invoice"] = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": name, "docstatus": ["!=", 2],
                                                 "is_debit_note": 0, "is_credit_note": 0}, "name")
+        # UX-R3-G3-01: còn SL chưa lập hóa đơn → hiện nút "Lập hóa đơn bổ sung"
+        if out.get("sc_invoice") and out.get("docstatus") == 1:
+            from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import pr_remaining_qty
+            out["sc_unbilled_qty"] = round(sum(v for v in pr_remaining_qty(name).values() if v > 0), 6)
+            out["sc_invoice_draft"] = 1 if frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": name, "docstatus": 0,
+                                                                                    "is_debit_note": 0, "is_credit_note": 0}) else 0
         out["sc_returns"] = frappe.get_all("SC Purchase Receipt", filters={"return_against": name, "docstatus": ["<", 2]},
                                            fields=["name", "docstatus", "total_qty", "total_value", "debit_note"],
                                            order_by="creation asc")
@@ -657,6 +668,9 @@ def related_docs(doctype, name):
 @frappe.whitelist()
 def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     """UC-16: tồn kho per item/warehouse/batch. Aggregate SLE. F02: chỉ kho trong phạm vi."""
+    from supplycore.utils.guards import technical_only
+    if technical_only():  # UX-R3-G2-09: tài khoản tích hợp không xem tồn kho / giá trị
+        frappe.throw(_("Tài khoản tích hợp không xem tồn kho"), frappe.PermissionError)
     from supplycore.utils.stock_count import blind_condition
     conds = ["sle.is_cancelled = 0" + warehouse_condition("sle.warehouse") + blind_condition("sle.warehouse")]  # UX-D4-12
     params = {}
@@ -916,6 +930,9 @@ def pending_putaway(warehouse=None, limit=50, placed=0):
     UX-V17-02: chỉ kho có khai vị trí (kho tạm / đang chuyển không xếp kệ); placed=1 → dòng đã xếp để xem / đổi vị trí.
     UX-V17-01: mỗi dòng hóa chất kèm blocked_bins {vị trí: lý do tương kỵ}.
     """
+    from supplycore.m4_wms.api.quick_stock import QUICK_ROLES
+    from supplycore.utils.guards import require
+    require(QUICK_ROLES, _("xếp hàng lên kệ"))  # UX-R3-G2-11: như assign_bin
     from frappe.utils import cint
     conds = ["sle.qty_change > 0", "sle.is_cancelled = 0" + warehouse_condition("sle.warehouse"),
               "(sle.bin_location IS NOT NULL AND sle.bin_location != '')" if cint(placed)
@@ -998,7 +1015,8 @@ def assign_bin(assignments):
                 frappe.throw(_("SC-E-BIN-CAPACITY: Vị trí {0} sức chứa {1}, đang có {2} — xếp thêm {3} sẽ vượt. "
                                "Chọn vị trí khác hoặc chia sang nhiều vị trí.").format(
                     frappe.db.get_value("Bin Location", a["bin_location"], "bin_code") or a["bin_location"],
-                    flt(cap), flt(cur), adding[a["bin_location"]]), title=_("Vượt sức chứa vị trí"))
+                    *[__import__("supplycore.utils.labels", fromlist=["qty_label"]).qty_label(x)
+                      for x in (cap, cur, adding[a["bin_location"]])]), title=_("Vượt sức chứa vị trí"))  # UX-R3-G2-13
         from supplycore.utils.item_master import check_storage  # F08-BR04
         item = frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "item")
         check_storage([(a["sle_name"], item, sle.warehouse, a["bin_location"])])

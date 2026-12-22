@@ -1,0 +1,27 @@
+{#- PF-26 Phiếu chi / Ủy nhiệm chi (UX-R3-G4-11) -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures, money_words %}
+{{ styles(landscape=False) }}
+<div class="sc-print">
+{{ header(doc, "Phiếu chi" if doc.payment_method == "Cash" else "Chứng từ chi (chuyển khoản)", "PF-26", "Số: " ~ doc.name) }}
+<div class="meta">
+  <div>Người nhận / đơn vị thụ hưởng: <b>{{ doc.supplier_name or doc.supplier }}</b></div>
+  <div>Ngày chi: {{ sc_fmt_date(doc.payment_date) }} · Hình thức: {{ {"Bank Transfer": "Chuyển khoản", "Cash": "Tiền mặt", "Check": "Séc", "Credit Card": "Thẻ", "Other": "Khác"}.get(doc.payment_method, doc.payment_method) }}{% if doc.bank_account %} · Tài khoản: {{ doc.bank_account }}{% endif %}</div>
+  {% if doc.reference_no %}<div>Số tham chiếu: {{ doc.reference_no }}{% if doc.reference_date %} ngày {{ sc_fmt_date(doc.reference_date) }}{% endif %}</div>{% endif %}
+  {% if doc.sc_payment_request %}<div>Theo đề nghị thanh toán: {{ doc.sc_payment_request }}</div>{% endif %}
+  {% if doc.remarks %}<div>Lý do chi: {{ doc.remarks }}</div>{% endif %}
+</div>
+{% if doc.references %}
+<table class="lines">
+  <thead><tr><th>STT</th><th>Hóa đơn</th><th>Ngày HĐ</th><th>Tổng HĐ</th><th>Còn nợ trước</th><th>Chi lần này</th><th>Còn nợ sau</th></tr></thead>
+  <tbody>
+  {% for r in doc.references %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.purchase_invoice }}</td><td class="c">{{ sc_fmt_date(r.invoice_date) }}</td><td class="n">{{ sc_fmt_money(r.invoice_total) }}</td>
+    <td class="n">{{ sc_fmt_money(r.outstanding_before) }}</td><td class="n">{{ sc_fmt_money(r.allocated_amount) }}</td><td class="n">{{ sc_fmt_money(r.outstanding_after) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<div class="meta"><b>Số tiền: {{ sc_fmt_money(doc.amount) }} đồng</b></div>
+{{ money_words(doc.amount) }}
+{{ signatures(["Người lập", "Kế toán trưởng", "Giám đốc", "Người nhận tiền"], doc.payment_date) }}
+</div>

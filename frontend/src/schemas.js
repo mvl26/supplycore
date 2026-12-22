@@ -2139,7 +2139,10 @@ export const FORM_SCHEMAS = {
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '15%' },
         { name: 'rate', label: 'Đơn giá', type: 'Currency', required: true, width: '18%' },
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', width: '15%' },
-        { name: 'purchase_receipt_item', label: 'Tham chiếu dòng phiếu nhập', type: 'Data', width: '15%' },
+        { name: 'batch_no', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '12%' },
+        // UX-R3-G3-01: trường thật của dòng hóa đơn là pr_item_ref (trước ghi nhầm purchase_receipt_item nên không lưu được);
+        // điền bởi "Lấy từ Phiếu nhập" / nút "Lập hóa đơn bổ sung"
+        { name: 'pr_item_ref', label: 'Tham chiếu dòng phiếu nhập', type: 'Data', width: '15%', readonly: true },
       ],
     },
   },

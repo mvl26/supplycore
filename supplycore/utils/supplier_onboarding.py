@@ -283,10 +283,13 @@ def assert_not_blacklisted(doc):
         if ok and rows and doc.doctype == "SC Purchase Order":
             ok = all(r.get("sc_framework_contract") or doc.get("framework_contract") for r in rows)
         if ok:
-            if not doc.is_new() and not doc.flags.get("sc_bl_noted"):
+            msg = _("NCC {0} trong danh sách đen — được phép theo hợp đồng khung {1} (Giám đốc cho phép).").format(
+                sup, ", ".join(sorted(fcs)))
+            # UX-R3-G3-05: chỉ ghi một lần cho mỗi chứng từ (trước ghi lặp mỗi lần lưu / trình)
+            if not doc.is_new() and not doc.flags.get("sc_bl_noted") and not frappe.db.exists(
+                    "Comment", {"reference_doctype": doc.doctype, "reference_name": doc.name, "comment_type": "Info", "content": msg}):
                 doc.flags.sc_bl_noted = True
-                doc.add_comment("Info", _("NCC {0} trong danh sách đen — được phép theo hợp đồng khung {1} (Giám đốc cho phép).").format(
-                    sup, ", ".join(sorted(fcs))))
+                doc.add_comment("Info", msg)
             return
     from supplycore.api.frontend import _dt_vi  # UX-RT-G3-07: tên loại chứng từ tiếng Việt
     frappe.throw(_("NCC {0} đang trong danh sách đen — không trình duyệt / ghi sổ {1}. {2}").format(

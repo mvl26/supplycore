@@ -199,7 +199,7 @@ class SCPurchaseOrder(Document):
         from supplycore.utils.validators import validate_supplier
         s = validate_supplier(self.supplier)
         if s and s.blacklist_flag and self.docstatus == 0:
-            frappe.msgprint(_("⚠ NCC này trong blacklist — cần xác nhận lãnh đạo"),
+            frappe.msgprint(_("⚠ NCC này trong danh sách đen — cần Giám đốc cho phép trên hợp đồng khung trước khi trình"),
                              indicator="orange", alert=True)
 
     def _validate_against_framework_contract(self):
@@ -441,7 +441,7 @@ def build_pr_from_po(po_name: str):
         frappe.throw(_("Không còn item nào chưa nhận trên PO {0}").format(po.name),
                       title="SC-E-PO-RECEIVED")
 
-    first_wh = pending[0][0].warehouse
+    first_wh = pending[0][0].warehouse or po.get("to_warehouse")  # UX-R3-G1-08: dòng trống kho → kho nhận đầu đơn
     pr = frappe.new_doc("SC Purchase Receipt")
     pr.supplier = po.supplier
     pr.purchase_order = po.name

@@ -208,7 +208,7 @@ def test_ics_third_count_requires_witness():
     except frappe.ValidationError as e:
         msg = str(e)
         frappe.db.rollback()
-        if "SC-E-ICS-WITNESS-REQUIRED" in msg:
+        if "SC-E-ICS-WITNESS-REQUIRED" in msg or "chứng kiến" in msg:  # UX-R3-G2-13
             return {"pass": True, "msg": f"OK: {msg[:120]}"}
         return {"pass": False, "msg": f"Wrong error: {msg[:120]}"}
 

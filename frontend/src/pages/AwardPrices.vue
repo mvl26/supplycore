@@ -42,7 +42,7 @@ onMounted(load)
             <td>{{ r.supplier_name }}</td><td>{{ r.brand }}</td><td class="text-right">{{ fmtNumber(r.qty) }}</td>
             <td class="text-right font-medium">{{ fmtVND(r.rate) }}</td><td class="text-right">{{ r.prev_rate ? fmtVND(r.prev_rate) : '—' }}</td>
             <td class="text-right" :class="r.diff_pct > 0 ? 'text-sc-critical' : r.diff_pct < 0 ? 'text-green-600' : ''">
-              {{ r.diff_pct === null || r.diff_pct === undefined ? '—' : (r.diff_pct > 0 ? '+' : '') + r.diff_pct + '%' }}</td>
+              {{ r.diff_pct === null || r.diff_pct === undefined ? '—' : (r.diff_pct > 0 ? '+' : '') + Number(r.diff_pct).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%' }}</td>
           </tr>
         </tbody>
       </table>

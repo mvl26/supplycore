@@ -294,7 +294,7 @@ def match(doc, learn=False):
         hard = hard or bool(notes)
     calc = sum(flt(ln.amount) for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại")))
     # UX-D10-02: so cả tiền trước thuế, tiền thuế, tổng thanh toán; lệch → Chênh lệch
-    money = lambda v: frappe.format(v, {"fieldtype": "Currency"})
+    money = lambda v: f"{flt(v):,.0f}".replace(",", ".") + " ₫"  # UX-R3-G4-10: VND không lẻ
     n_tol = tol * max(1, len(doc.lines))
     rows = [ln for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))]
     calc_tax = sum(flt(ln.amount) * flt(ln.vat_pct) / 100 for ln in rows)

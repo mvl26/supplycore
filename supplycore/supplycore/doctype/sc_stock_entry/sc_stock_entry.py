@@ -85,6 +85,12 @@ def _source_valuation(item, warehouse, batch=None):
 ISSUE_TYPES = ("Material Issue", "Material Transfer")
 
 
+
+def _fq(v):
+    from supplycore.utils.printing import fmt_qty  # UX-R3-G1-06: 205 thay 205.0, kiểu Việt
+    return fmt_qty(v)
+
+
 class SCStockEntry(Document):
 
     def validate(self):
@@ -527,7 +533,7 @@ class SCStockEntry(Document):
                 frappe.throw(
                     _("Không đủ tồn khả dụng cho {0}{1} tại {2}: "
                       "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa).")
-                    .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse), need, avail),  # UX-R2-G4-06
+                    .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse), _fq(need), _fq(avail)),  # UX-R2-G4-06 / UX-R3-G1-06
                     title="SC-E010 NEGATIVE_STOCK",
                 )
 

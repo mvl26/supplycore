@@ -25,5 +25,6 @@ class SCConsumptionRecord(Document):
     @frappe.whitelist()
     def retry(self):
         """E1/E2: xử lý lại sau khi sửa ánh xạ / bù tồn."""
+        self.check_permission("write")  # UX-R3-G4-05: vai chỉ đọc (BHYT) không chạy bước xử lý
         from supplycore.utils.his_consumption import process
         return process(self, manual=True)

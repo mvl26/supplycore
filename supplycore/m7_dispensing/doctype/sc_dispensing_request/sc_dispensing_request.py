@@ -421,17 +421,35 @@ class SCDispensingRequest(Document):
         pd.dispensing_request = self.name
         pd.stock_entry = self.stock_entry
         pd.ward = self.department
+        # UX-R3-G1-02: phiếu xuất tách nhiều lô (FEFO) → mỗi lô một dòng, SL theo lô, để truy xuất lô theo người bệnh
+        se_wh = frappe.db.get_value("SC Stock Entry", self.stock_entry, "from_warehouse") or self.from_warehouse
+        se_rows = {}
+        for x in frappe.get_all("SC Stock Entry Item", filters={"parent": self.stock_entry},
+                                fields=["item", "batch", "stock_qty", "qty"], order_by="idx asc"):
+            se_rows.setdefault(x.item, []).append(x)
         for row in self.items:
-            if flt(row.approved_qty) <= 0:
+            need = flt(row.approved_qty)
+            if need <= 0:
                 continue
-            pd.append("items", {
-                "item": row.item,
-                "qty": flt(row.approved_qty),
-                "uom": row.uom,
-                "batch": row.batch,
-                "unit_cost": _last_purchase_rate(row.item),
-                "warehouse": self.from_warehouse,
-            })
+            parts = []
+            for x in se_rows.get(row.item) or []:
+                if need <= 1e-9:
+                    break
+                q = min(need, flt(x.stock_qty) or flt(x.qty))
+                if q > 0:
+                    parts.append((x.batch, q))
+                    need -= q
+            if need > 1e-9 or not parts:
+                parts.append((row.batch, need if parts else flt(row.approved_qty)))
+            for batch, q in parts:
+                pd.append("items", {
+                    "item": row.item,
+                    "qty": q,
+                    "uom": row.uom,
+                    "batch": batch or row.batch,
+                    "unit_cost": _last_purchase_rate(row.item),
+                    "warehouse": se_wh,
+                })
         pd.insert()
         # UX-R2-G1-01: yêu cầu chuyển "Dispensed" khi phiếu cấp người bệnh ghi sổ (on_submit), không phải lúc lập nháp
         self.db_set("patient_dispensing", pd.name)

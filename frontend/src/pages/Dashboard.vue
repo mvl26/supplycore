@@ -123,8 +123,9 @@ async function load(force = 0) {
 
 async function loadOptions() {
   const [whs, depts] = await Promise.all([
-    getList('SC Warehouse', { fields: ['name', 'sc_is_usable', 'sc_parent_store', 'sc_warehouse_role'], filters: { is_group: 0, disabled: 0 }, limit: 300 }).catch(() => []),
-    getList('SC Department', { fields: ['name'], filters: { disabled: 0 }, limit: 100 }).catch(() => []),
+    // UX-R3-G2-09: vai không có quyền đọc danh mục (vd tài khoản tích hợp) — không gọi, tránh lỗi 403
+    access.canDoctype('SC Warehouse') ? getList('SC Warehouse', { fields: ['name', 'sc_is_usable', 'sc_parent_store', 'sc_warehouse_role'], filters: { is_group: 0, disabled: 0 }, limit: 300 }).catch(() => []) : Promise.resolve([]),
+    access.canDoctype('SC Department') ? getList('SC Department', { fields: ['name'], filters: { disabled: 0 }, limit: 100 }).catch(() => []) : Promise.resolve([]),
   ])
   whOptions.value = groupWarehouses(whs)
   deptOptions.value = depts

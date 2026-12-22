@@ -27,7 +27,7 @@ window.addEventListener('sc:server-messages', (e) => {
   for (const m of e.detail || []) {
     const text = vnNumbers(humanizeDoctypes(String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')))
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean)
-    const title = m.title && m.title !== 'Message' ? humanizeDoctypes(m.title) : ''
+    const title = m.title && !['Message', 'Tin nhắn', 'Thông báo'].includes(m.title) ? humanizeDoctypes(m.title) : ''  // UX-R3-G2-13: tiêu đề mặc định msgprint (vi: "Tin nhắn") không hiện
     _srvToasts.add(toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',
       8000, title ? lines : (lines.length > 1 ? lines.slice(1) : null)))
   }

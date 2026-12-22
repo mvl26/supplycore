@@ -140,7 +140,7 @@ MAPPINGS: dict[tuple[str, str], dict] = {
         },
         "items": {
             "source_child_field": "items",
-            "row_filter": lambda r: flt(r.get("qty")) > 0,
+            "row_filter": lambda r: _pr_line_remaining(r) > 1e-9,  # UX-R3-G3-01: chỉ phần chưa lập hóa đơn
             "row_map": {
                 "item": "item",
                 "uom": "uom",
@@ -151,7 +151,7 @@ MAPPINGS: dict[tuple[str, str], dict] = {
                 "name": "pr_item_ref",
                 "po_item_ref": "po_item_ref",
             },
-            "qty_logic": lambda r: flt(r.get("qty")),
+            "qty_logic": lambda r: _pr_line_remaining(r),
             "qty_target": "qty",
         },
     },
@@ -235,6 +235,18 @@ MAPPINGS: dict[tuple[str, str], dict] = {
         },
     },
 }
+
+
+def _pr_line_remaining(r) -> float:
+    """UX-R3-G3-01: SL dòng phiếu nhập còn được lập hóa đơn (trừ SL đã có trên hóa đơn chưa hủy)."""
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import pr_remaining_qty
+    cache = getattr(frappe.local, "sc_pr_remaining", None)
+    if cache is None:
+        cache = frappe.local.sc_pr_remaining = {}
+    parent = r.get("parent")
+    if parent not in cache:
+        cache[parent] = pr_remaining_qty(parent)
+    return flt(cache[parent].get(r.get("name"), flt(r.get("qty"))))
 
 
 def _doctype_label(dt: str) -> str:
@@ -408,10 +420,17 @@ def list_candidates(source_doctype: str, target_doctype: str,
     if (source_doctype, target_doctype) == ("SC Purchase Receipt", "SC Purchase Invoice"):
         # UX-V27-07: bỏ phiếu trả NCC và phiếu đã có hóa đơn (chưa hủy)
         filters["is_return"] = 0
-        invoiced = frappe.get_all("SC Purchase Invoice", filters={"docstatus": ["<", 2], "purchase_receipt": ["is", "set"]},
-                                  pluck="purchase_receipt")
-        if invoiced:
-            filters["name"] = ["not in", list(set(invoiced))]
+        invoiced = frappe.get_all("SC Purchase Invoice", filters={"docstatus": ["<", 2], "purchase_receipt": ["is", "set"],
+                                                                 "is_debit_note": 0, "is_credit_note": 0},
+                                  fields=["purchase_receipt", "docstatus"])
+        # UX-R3-G3-01: phiếu nhập đã có hóa đơn nháp → bỏ; đã có hóa đơn ghi sổ nhưng còn SL chưa lập → vẫn liệt kê
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import pr_remaining_qty
+        hide = {r.purchase_receipt for r in invoiced if r.docstatus == 0}
+        for pr in {r.purchase_receipt for r in invoiced if r.docstatus == 1} - hide:
+            if not any(v > 1e-9 for v in pr_remaining_qty(pr).values()):
+                hide.add(pr)
+        if hide:
+            filters["name"] = ["not in", list(hide)]
 
     or_filters = []
     if search:

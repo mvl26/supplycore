@@ -11,12 +11,18 @@ class SCPaymentRequest(Document):
         validate_request(self)
 
     def before_approval_start(self):
-        from supplycore.utils.payment_request import require_bank
+        from supplycore.utils.payment_request import recheck_open_requests, require_bank
         require_bank(self)  # UX-RT-G3 D9-05
+        recheck_open_requests(self)  # UX-R3-G4-03
+
+    def before_approval_step(self, step=None):
+        from supplycore.utils.payment_request import recheck_open_requests
+        recheck_open_requests(self)  # UX-R3-G4-03: đề nghị trùng không được duyệt
 
     def before_submit(self):
-        from supplycore.utils.payment_request import require_bank
+        from supplycore.utils.payment_request import recheck_open_requests, require_bank
         require_bank(self)
+        recheck_open_requests(self)  # UX-R3-G4-03
 
     def after_approval_set(self):
         from supplycore.utils.payment_request import sync_status

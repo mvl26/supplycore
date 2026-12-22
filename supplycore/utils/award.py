@@ -102,7 +102,7 @@ def validate(doc):
     doc.total_amount = total
     # BR02: Σ giá trúng ≤ giá gói
     if pkg and total > flt(pkg.package_value) + 0.5:
-        frappe.throw(_("Tổng giá trúng ({0:,.0f}) vượt giá gói ({1:,.0f})").format(total, flt(pkg.package_value)), title=_("F15-BR02"))
+        frappe.throw(_("Tổng giá trúng ({0}) vượt giá gói ({1})").format(_m(total), _m(pkg.package_value)), title=_("F15-BR02"))  # UX-R3-G1-06
     if doc.docstatus == 0:
         doc.status = "Nháp"
 
@@ -340,3 +340,9 @@ def export_publication(decision):
     frappe.response["filename"] = f"cong-khai-{doc.name}.xlsx"
     frappe.response["filecontent"] = x.getvalue()
     frappe.response["type"] = "binary"
+
+
+def _m(v):
+    """UX-R3-G1-06: số tiền trong câu báo kiểu Việt — 1.600.000 ₫ (không 1,600,000)."""
+    from supplycore.utils.printing import fmt_money
+    return fmt_money(v) + " ₫"

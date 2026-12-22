@@ -220,15 +220,23 @@ def get_bin_history(bin_location: str, limit: int = 20) -> list:
 @frappe.whitelist()
 def reconcile_bin(bin_name: str) -> dict:
     """UC-14 ngoại lệ: recompute current_qty + status của 1 bin từ SLE."""
+    from supplycore.utils.guards import require  # UX-R3-G4-07
+    require({"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}, 'đối soát vị trí kệ')
     return frappe.get_doc("Bin Location", bin_name).recompute_occupancy()
 
 
 @frappe.whitelist()
 def reconcile_all_bins(warehouse: str = None) -> dict:
     """UC-14 ngoại lệ: recompute tất cả Bin Location active."""
+    from supplycore.utils.guards import require  # UX-R3-G4-07
+    require({"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}, 'đối soát vị trí kệ')
     filters = {"enabled": 1}
     if warehouse:
         filters["warehouse"] = warehouse
+    from supplycore.utils.scope import allowed_warehouses  # UX-R3-G4-07: chỉ kho trong phạm vi
+    allowed = allowed_warehouses()
+    if allowed is not None:
+        filters["warehouse"] = ["in", [w for w in allowed if not warehouse or w == warehouse] or ["__none__"]]
     names = frappe.get_all("Bin Location", filters=filters, pluck="name")
     count = 0
     for n in names:

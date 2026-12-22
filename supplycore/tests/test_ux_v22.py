@@ -257,7 +257,11 @@ class TestUxV27(FrappeTestCase):
             if frappe.db.sql("""SELECT 1 FROM `tabSC Payment Reference` r JOIN `tabSC Payment Entry` p ON p.name = r.parent
                                 WHERE r.purchase_invoice = %s AND p.docstatus = 0 LIMIT 1""", pi.name):
                 continue  # dữ liệu tester: hóa đơn đang có phiếu chi nháp / chờ duyệt (UX-R2-G3-11 chặn trình thêm)
-            name = create_request(pi.supplier, [pi.name])
+            try:
+                name = create_request(pi.supplier, [pi.name])
+            except frappe.ValidationError:
+                frappe.db.rollback()
+                continue  # dữ liệu tester: NCC vừa đổi tài khoản ngân hàng chờ xác nhận…
             frappe.db.set_value("SC Payment Request", name, {"docstatus": 1, "status": "Đã duyệt", "approval_status": "Đã duyệt",
                                                              "bank_account_no": "0021000234567"})
             frappe.db.sql("UPDATE `tabSC Payment Request Invoice` SET docstatus = 1 WHERE parent = %s", name)
