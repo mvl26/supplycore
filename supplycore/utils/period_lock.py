@@ -73,6 +73,32 @@ def check(posting_date, warehouse=None):
             getdate(posting_date).strftime("%d/%m/%Y")), title=_("Kỳ đã khóa (F27)"))
 
 
+BACKDATE_EXEMPT_DOCTYPES = ("SC Purchase Invoice",)  # ngày hóa đơn là ngày NCC lập, thường trước ngày nhập máy
+BACKDATE_ROLES = {"SupplyCore Chief Accountant", "System Manager"}
+
+
+def _check_posting_window(doc, date):
+    """UX-D7-03: khi ghi sổ qua giao diện / API — ngày chứng từ không ở tương lai, không lùi quá
+    SupplyCore Settings.backdate_limit_days (trừ Kế toán trưởng / quản trị). Script nhập liệu (không có request) không áp."""
+    if not (doc.docstatus == 1 and getattr(doc, "_action", None) == "submit"):
+        return
+    if not getattr(frappe.local, "request", None) or frappe.session.user == "Administrator":
+        return
+    from frappe.utils import date_diff, today
+    d = getdate(date)
+    if d > getdate(today()):
+        frappe.throw(_("Ngày chứng từ {0} ở tương lai — không ghi sổ được").format(d.strftime("%d/%m/%Y")),
+                     title=_("Ngày ghi sổ không hợp lệ"))
+    if doc.doctype in BACKDATE_EXEMPT_DOCTYPES or BACKDATE_ROLES & set(frappe.get_roles()):
+        return
+    limit = frappe.utils.cint(frappe.db.get_single_value("SupplyCore Settings", "backdate_limit_days"))
+    # so với ngày LẬP chứng từ (không phải hôm nay): chứng từ chờ duyệt vài ngày không bị coi là ghi lùi
+    base = getdate(doc.creation) if doc.get("creation") else getdate(today())
+    if limit > 0 and date_diff(base, d) > limit:
+        frappe.throw(_("Ngày chứng từ {0} lùi quá {1} ngày so với ngày lập {2} — chỉ Kế toán trưởng ghi sổ lùi ngày quá giới hạn.").format(
+            d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), title=_("Ghi lùi ngày quá giới hạn"))
+
+
 def check_doc(doc, method=None):
     """Hook validate / before_cancel cho chứng từ nguồn (AC01)."""
     spec = DOC_DATES.get(doc.doctype)
@@ -85,6 +111,7 @@ def check_doc(doc, method=None):
     if not date:
         return
     warehouses = [doc.get(w) for w in whs if doc.get(w)] or [None]
+    _check_posting_window(doc, date)
     for w in warehouses:
         check(date, w)
     if doc.doctype in ("SC Purchase Receipt",):

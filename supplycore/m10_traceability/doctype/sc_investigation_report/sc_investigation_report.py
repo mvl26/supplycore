@@ -56,6 +56,17 @@ class SCInvestigationReport(Document):
             rate = flt(row[0][0]) if row else 0
         self.variance_value = self.variance_qty * rate
 
+    def before_submit(self):
+        # UX-D4-15: kết luận điều tra phải có nội dung và do người khác người lập (Trưởng phòng VT / Kiểm soát) duyệt
+        if not (self.conclusion or "").strip() or not (self.recommendation or "").strip():
+            frappe.throw(_("Nhập Kết luận và Khuyến nghị trước khi kết thúc điều tra"))
+        user = frappe.session.user
+        if user != "Administrator":
+            if user == self.owner:
+                frappe.throw(_("Người lập báo cáo điều tra không tự kết thúc — Trưởng phòng VT hoặc Kiểm soát nội bộ duyệt."))
+            if not set(frappe.get_roles(user)) & {"SupplyCore Manager", "SupplyCore Auditor", "System Manager"}:
+                frappe.throw(_("Chỉ Trưởng phòng VT hoặc Kiểm soát nội bộ kết thúc điều tra"), frappe.PermissionError)
+
     def on_submit(self):
         self.db_set("status", "Resolved")
         self.db_set("approved_by", frappe.session.user

@@ -33,30 +33,59 @@ def info(doctype, name):
     return eng.summary(_doc(doctype, name))
 
 
+BUSY_ERRORS = (frappe.QueryDeadlockError, frappe.QueryTimeoutError, frappe.TimestampMismatchError)
+
+
+def _busy():
+    """UX-D12-05: thao tác đồng thời (deadlock / hết thời gian chờ khóa / bản đã đổi) → báo tiếng Việt, không lỗi 500."""
+    frappe.db.rollback()
+    frappe.clear_last_message()
+    frappe.throw(_(eng.BUSY_MSG), title=_("Đang có người thao tác"))
+
+
+def _out(doctype, name):
+    out = eng.summary(frappe.get_doc(doctype, name))
+    err = frappe.local.flags.get("sc_post_error")
+    if err:  # UX-D15-03: duyệt xong nhưng ghi sổ không được — giao diện báo lỗi, không báo "Đã duyệt"
+        out["post_error"] = err
+    return out
+
+
 @frappe.whitelist(methods=["POST"])
 def submit_for_approval(doctype, name):
-    doc = _doc(doctype, name, "write")
-    if eng.cfg(doctype).get("post_submit") and doc.docstatus == 0:
-        # UX-V20-01: Yêu cầu vật tư duyệt sau khi submit — on_submit gọi bộ máy duyệt
-        doc.submit()
-    else:
-        eng.start(doc)
-    return eng.summary(frappe.get_doc(doctype, name))
+    try:
+        doc = _doc(doctype, name, "write")
+        if eng.cfg(doctype).get("post_submit") and doc.docstatus == 0:
+            # UX-V20-01: Yêu cầu vật tư duyệt sau khi submit — on_submit gọi bộ máy duyệt
+            doc.submit()
+        else:
+            frappe.db.sql(f"SELECT name FROM `tab{doctype}` WHERE name = %s FOR UPDATE", name)  # UX-D6-11
+            doc.reload()
+            eng.start(doc)
+    except BUSY_ERRORS:
+        _busy()
+    return _out(doctype, name)
 
 
 @frappe.whitelist(methods=["POST"])
-def approve(doctype, name, comment=None):
-    doc = _doc(doctype, name)
-    eng.approve(doc, comment)
-    return eng.summary(frappe.get_doc(doctype, name))
+def approve(doctype, name, comment=None, expected_step=None):
+    try:
+        doc = _doc(doctype, name)
+        eng.approve(doc, comment, expected_step=expected_step)  # UX-D6-11: khóa + kiểm lại bậc trong bộ máy
+    except BUSY_ERRORS:
+        _busy()
+    return _out(doctype, name)
 
 
 @frappe.whitelist(methods=["POST"])
-def reject(doctype, name, comment=None):
-    doc = _doc(doctype, name)
-    # Giữ hành vi nghiệp vụ riêng (MR đổi status, PO báo người lập) qua hook trong bộ máy
-    eng.reject(doc, comment)
-    return eng.summary(frappe.get_doc(doctype, name))
+def reject(doctype, name, comment=None, expected_step=None):
+    try:
+        doc = _doc(doctype, name)
+        # Giữ hành vi nghiệp vụ riêng (MR đổi status, PO báo người lập) qua hook trong bộ máy
+        eng.reject(doc, comment, expected_step=expected_step)
+    except BUSY_ERRORS:
+        _busy()
+    return _out(doctype, name)
 
 
 @frappe.whitelist(methods=["POST"])

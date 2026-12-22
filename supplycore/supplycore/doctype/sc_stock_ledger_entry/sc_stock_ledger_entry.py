@@ -23,13 +23,17 @@ class SCStockLedgerEntry(Document):
              remarks=None):
         """Helper: tạo SLE mới + tính balance_qty từ ledger trước đó."""
         from frappe.utils import flt, today, nowtime
+        posting_date = posting_date or today()
+        posting_time = posting_time or nowtime()
+        # UX-D7-04: số dư lũy kế tính theo thời điểm chứng từ (ngày, giờ), không theo thứ tự nhập máy
         previous = frappe.db.sql("""
             SELECT COALESCE(SUM(qty_change), 0)
             FROM `tabSC Stock Ledger Entry`
             WHERE item = %s AND warehouse = %s
               AND COALESCE(batch, '') = COALESCE(%s, '')
               AND is_cancelled = 0
-        """, (item, warehouse, batch))[0][0]
+              AND (posting_date < %s OR (posting_date = %s AND COALESCE(posting_time, '00:00:00') <= %s))
+        """, (item, warehouse, batch, posting_date, posting_date, posting_time))[0][0]
         new_balance = flt(previous) + flt(qty_change)
 
         sle = frappe.new_doc("SC Stock Ledger Entry")
@@ -57,6 +61,13 @@ class SCStockLedgerEntry(Document):
         sle.remarks = remarks
         sle.flags.allow_sle_edit = True
         sle.insert(ignore_permissions=True)
+        # UX-D7-04: ghi lùi ngày → cộng phần thay đổi vào số dư các dòng sổ kho sau thời điểm này
+        frappe.db.sql("""UPDATE `tabSC Stock Ledger Entry`
+            SET balance_qty = balance_qty + %s, stock_value = (balance_qty) * valuation_rate
+            WHERE item = %s AND warehouse = %s AND COALESCE(batch, '') = COALESCE(%s, '') AND is_cancelled = 0
+              AND name != %s
+              AND (posting_date > %s OR (posting_date = %s AND COALESCE(posting_time, '00:00:00') > %s))""",
+                      (flt(qty_change), item, warehouse, batch, sle.name, sle.posting_date, sle.posting_date, sle.posting_time))
         # QAv3-BUG-BIN-05: update Bin Location.current_qty + status sau mỗi SLE
         if bin_location:
             _refresh_bin_status(bin_location)
@@ -108,6 +119,34 @@ class SCStockLedgerEntry(Document):
             sql += " AND sle.batch = %s"
             params.append(batch)
         return flt(frappe.db.sql(sql, tuple(params))[0][0])
+
+
+@frappe.whitelist(methods=["POST"])
+def repost_balances(item=None, warehouse=None):
+    """UX-D7-04: tính lại số dư lũy kế (balance_qty, stock_value) theo thứ tự (ngày, giờ, lúc tạo) — chỉ quản trị."""
+    frappe.only_for("System Manager")
+    from frappe.utils import flt
+    cond, params = "", []
+    if item:
+        cond += " AND item = %s"
+        params.append(item)
+    if warehouse:
+        cond += " AND warehouse = %s"
+        params.append(warehouse)
+    rows = frappe.db.sql(f"""SELECT name, item, warehouse, COALESCE(batch, '') b, qty_change, valuation_rate, balance_qty
+        FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0 {cond}
+        ORDER BY item, warehouse, b, posting_date, COALESCE(posting_time, '00:00:00'), creation""", tuple(params), as_dict=True)
+    run, key, changed = 0.0, None, 0
+    for r in rows:
+        k = (r.item, r.warehouse, r.b)
+        if k != key:
+            key, run = k, 0.0
+        run += flt(r.qty_change)
+        if abs(flt(r.balance_qty) - run) > 1e-9:
+            frappe.db.sql("UPDATE `tabSC Stock Ledger Entry` SET balance_qty = %s, stock_value = %s WHERE name = %s",
+                          (run, run * flt(r.valuation_rate), r.name))
+            changed += 1
+    return {"rows": len(rows), "changed": changed}
 
 
 def _refresh_bin_status(bin_location: str):

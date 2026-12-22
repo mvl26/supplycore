@@ -96,7 +96,8 @@ for _dt in ("SC Purchase Order", "Framework Contract", "SC Purchase Invoice", "S
             "SC Cabinet Par Level", "SC Payment Request", "SC Supplier Reconciliation", "SC VEN Review", "SC Supplier Scorecard", "SC Consumption Norm",
             "SC Transfer Request",  # UX-R02
             "SC Dispensing Request",  # UX-V20-02
-            "SC Batch Status Change"):  # UX-W03
+            "SC Batch Status Change",  # UX-W03
+            "Procurement Plan"):  # UX-D5-04: kế hoạch mua sắm qua quy trình duyệt
     doc_events.setdefault(_dt, {}).update(_APPROVAL_EVENTS)
     # UX-P03: người duyệt không xóa chứng từ đang chờ duyệt — GỘP với on_trash sẵn có (vd F24-BR04 giữ hồ sơ hủy)
     _cur = doc_events[_dt].get("on_trash")
@@ -273,6 +274,14 @@ permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for
 permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"
 has_permission = {dt: "supplycore.utils.scope.multi_side_has_permission" for dt in _MULTI_SIDE}
 has_permission["SC User Scope"] = "supplycore.utils.scope.scope_has_permission"
+# UX-D6-10: đơn mua theo kho đầu đơn hoặc kho dòng (gồm cả phạm vi hết hạn của D6-01)
+permission_query_conditions["SC Purchase Order"] = "supplycore.utils.scope.po_query"
+has_permission["SC Purchase Order"] = "supplycore.utils.scope.po_has_permission"
+# UX-D6-05: lập / sửa chứng từ nhiều phía phải chạm phạm vi của người lập
+for _dt in _MULTI_SIDE:
+    _cur = doc_events.setdefault(_dt, {}).get("validate")
+    doc_events[_dt]["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + [
+        "supplycore.utils.scope.validate_multi_side_scope"]
 # UX-D6-01: phạm vi hết hạn không được xem chứng từ theo kho
 for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry", "SC Stock Reconciliation", "Bin Location",
             "SC Disposal Request", "SC Inventory Count Sheet", "SC Batch Status Change", "SC Consumption Record",

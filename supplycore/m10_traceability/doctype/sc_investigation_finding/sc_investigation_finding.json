@@ -22,7 +22,7 @@
  ],
  "fields": [
   {"fieldname": "finding_type", "fieldtype": "Select",
-   "options": "Large Qty Change\nOff-Hours\nCancelled Without Reason\nModified After Submit\nRepeated User Pattern\nBalance Mismatch\nBackdated Entry",
+   "options": "Large Qty Change\nOff-Hours\nCancelled Without Reason\nModified After Submit\nRepeated User Pattern\nBalance Mismatch\nBackdated Entry\nNegative Balance\nZero Qty\nMissing Batch",
    "label": "Loại bất thường", "reqd": 1, "in_list_view": 1, "columns": 2},
   {"fieldname": "severity", "fieldtype": "Select",
    "options": "Low\nMedium\nHigh\nCritical",

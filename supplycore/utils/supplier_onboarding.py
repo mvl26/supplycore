@@ -262,6 +262,19 @@ def on_approval_rejected(doc, comment=None):
 # ---------------------------------------------------------------------------
 # Kiểm soát trên chứng từ (BR01, BR02, E3)
 # ---------------------------------------------------------------------------
+def assert_not_blacklisted(doc):
+    """UX-D6-02: NCC có cờ danh sách đen → không trình / ghi sổ chứng từ, trừ khi Lãnh đạo đã bật override (HĐ khung)."""
+    sup = doc.get("supplier")
+    if not sup or not frappe.db.get_value("SC Supplier", sup, "blacklist_flag"):
+        return
+    if doc.get("executive_override_blacklist"):
+        return
+    frappe.throw(_("NCC {0} đang trong danh sách đen — không trình duyệt / ghi sổ {1}. {2}").format(
+        sup, _(doc.doctype),
+        _("Cần Giám đốc bật cờ \"Executive override blacklist\" trên hợp đồng.") if doc.meta.has_field("executive_override_blacklist")
+        else _("Gỡ NCC khỏi danh sách đen hoặc chọn NCC khác.")), title=_("NCC danh sách đen"))
+
+
 def check_doc(doc, method=None):
     """BR01: PO, báo giá, hợp đồng chỉ cho NCC Đã duyệt. Tạm ngừng chặn chứng từ mới; PO đã gửi giữ nguyên (E3)."""
     sup = doc.get("supplier")
@@ -269,6 +282,8 @@ def check_doc(doc, method=None):
     submitting = doc.docstatus == 1 and getattr(doc, "_action", None) == "submit"
     if not sup or (doc.docstatus != 0 and not submitting):
         return
+    if submitting:
+        assert_not_blacklisted(doc)  # UX-D6-02: NCC danh sách đen chặn khi ghi sổ (trừ có override của Lãnh đạo)
     st = status_of(sup)
     if st == APPROVED:
         if not submitting:

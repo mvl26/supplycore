@@ -45,6 +45,8 @@ class SCPurchaseOrder(Document):
     def before_approval_start(self):
         from supplycore.utils.supplier_docs import check_po_before_approval
         from supplycore.utils.po_source import before_submit_po
+        from supplycore.utils.supplier_onboarding import assert_not_blacklisted
+        assert_not_blacklisted(self)  # UX-D6-02: NCC danh sách đen chặn khi trình duyệt (trước chỉ cảnh báo)
         self._validate_rates_before_submit()  # UX-M23-09: dòng đơn giá 0 chặn ngay khi trình duyệt
         before_submit_po(self)  # UX-V38-03: dòng thiếu nguồn chặn ngay khi trình, không đợi duyệt xong mới báo
         self._lock_and_check_fc()  # UX-V91-02: HĐ khung hết trần → chặn ngay khi trình, không đợi duyệt xong

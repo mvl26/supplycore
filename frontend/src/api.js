@@ -482,13 +482,14 @@ export const fetchUpstream = {
 
 // === User management ===
 // F03 — bộ máy phê duyệt
-export const APPROVAL_DOCTYPES = ['SC Dispensing Request', 'SC Purchase Order', 'SC Supplier Quotation', 'SC Supplier Onboarding', 'SC Tender Plan', 'SC Contract Amendment', 'SC Forecast Consolidation', 'SC Stock Count Campaign', 'SC Cabinet Par Level', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Disposal Request', 'Framework Contract', 'SC Purchase Invoice',
+export const APPROVAL_DOCTYPES = ['Procurement Plan', 'SC Dispensing Request', 'SC Purchase Order', 'SC Supplier Quotation', 'SC Supplier Onboarding', 'SC Tender Plan', 'SC Contract Amendment', 'SC Forecast Consolidation', 'SC Stock Count Campaign', 'SC Cabinet Par Level', 'SC Payment Request', 'SC Supplier Reconciliation', 'SC VEN Review', 'SC Supplier Scorecard', 'SC Consumption Norm', 'SC Disposal Request', 'Framework Contract', 'SC Purchase Invoice',
   'SC Payment Entry', 'SC Material Request', 'SC Council', 'SC Transfer Request', 'SC Batch Status Change']
 export const approval = {
   info: (doctype, name) => call('supplycore.api.approval.info', { doctype, name }),
   submit: (doctype, name) => call('supplycore.api.approval.submit_for_approval', { doctype, name }),
-  approve: (doctype, name, comment) => call('supplycore.api.approval.approve', { doctype, name, comment }),
-  reject: (doctype, name, comment) => call('supplycore.api.approval.reject', { doctype, name, comment }),
+  // UX-D6-11: gửi kèm bậc đang thấy — người khác đã chuyển bậc thì máy chủ báo thay vì duyệt nhầm bậc sau
+  approve: (doctype, name, comment, expected_step) => call('supplycore.api.approval.approve', { doctype, name, comment, expected_step }),
+  reject: (doctype, name, comment, expected_step) => call('supplycore.api.approval.reject', { doctype, name, comment, expected_step }),
   withdraw: (doctype, name) => call('supplycore.api.approval.withdraw', { doctype, name }),
   returnToOwner: (doctype, name, comment) => call('supplycore.api.approval.return_to_owner', { doctype, name, comment }),
   myPending: (params = {}) => call('supplycore.api.approval.my_pending', params),

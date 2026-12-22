@@ -356,3 +356,69 @@ def expired_scope_query(user=None, doctype=None):
 
 def expired_scope_has_permission(doc, ptype=None, user=None, debug=False):
     return False if _scope_expired(user or frappe.session.user) and not doc.is_new() else None
+
+
+def validate_multi_side_scope(doc, method=None):
+    """UX-D6-05: lập / sửa chứng từ nhiều phía qua giao diện / API phải chạm ít nhất một kho hoặc khoa trong phạm vi
+    (Frappe bỏ qua User Permission với chứng từ mới vì các trường kho đặt ignore_user_permissions)."""
+    if doc.doctype not in MULTI_SIDE_DOCTYPES or doc.docstatus != 0 or doc.flags.ignore_permissions:
+        return
+    if not getattr(frappe.local, "request", None):
+        return  # luồng hệ thống (job, script, test) tự sinh chứng từ
+    user = frappe.session.user
+    if is_unrestricted(user):
+        return
+    cfg = MULTI_SIDE_DOCTYPES[doc.doctype]
+    fields = cfg["warehouse"] + cfg["department"]
+    if not doc.is_new():
+        before = doc.get_doc_before_save()
+        if before and all((before.get(f) or "") == (doc.get(f) or "") for f in fields):
+            return
+    whs, depts = allowed_warehouses(user), allowed_departments(user)
+    restricted, touched = False, []
+    for dim_vals, flds in ((whs, cfg["warehouse"]), (depts, cfg["department"])):
+        if dim_vals is None or not flds:
+            continue
+        restricted = True
+        if any(doc.get(f) and doc.get(f) in dim_vals for f in flds):
+            return
+        touched += [doc.get(f) for f in flds if doc.get(f)]
+    if restricted and touched:
+        frappe.throw(_("Bạn không phụ trách kho / khoa {0} — không lập được chứng từ này.").format(", ".join(touched)),
+                     frappe.PermissionError, title=_("Ngoài phạm vi"))
+
+
+# UX-D6-10: đơn mua — đầu đơn không có kho thì xét kho các dòng; phạm vi hết hạn → không thấy gì
+def _po_wh_clause(whs):
+    vals = ", ".join(frappe.db.escape(w) for w in whs)
+    return (f"(`tabSC Purchase Order`.`to_warehouse` IN ({vals}) OR EXISTS (SELECT 1 FROM `tabSC Purchase Order Item` poi "
+            f"WHERE poi.parent = `tabSC Purchase Order`.`name` AND poi.warehouse IN ({vals})))")
+
+
+def po_query(user=None, doctype=None):
+    user = user or frappe.session.user
+    if _scope_expired(user):
+        return "1=0"
+    if is_unrestricted(user):
+        return ""
+    whs = allowed_warehouses(user)
+    if whs is None:
+        return ""
+    own = f"`tabSC Purchase Order`.`owner` = {frappe.db.escape(user)}"
+    return f"({_po_wh_clause(whs)} OR {own})" if whs else f"({own})"
+
+
+def po_has_permission(doc, ptype=None, user=None, debug=False):
+    user = user or frappe.session.user
+    if doc.is_new():
+        return None
+    if _scope_expired(user):
+        return False
+    if is_unrestricted(user):
+        return None
+    whs = allowed_warehouses(user)
+    if whs is None:
+        return None
+    if doc.get("owner") == user or doc.get("to_warehouse") in whs or any(r.get("warehouse") in whs for r in doc.get("items") or []):
+        return None
+    return False

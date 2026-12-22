@@ -27,6 +27,7 @@ class ProcurementPlan(Document):
             self.status = "Draft"
 
     def on_submit(self):
+        # UX-D5-04: chỉ tới đây sau khi đi đủ quy trình duyệt F03 (approval.before_submit chặn ghi sổ thẳng khi còn bậc duyệt)
         self.db_set("status", "Approved")
         if self.auto_create_mr:
             self.make_material_request()
@@ -52,6 +53,11 @@ class ProcurementPlan(Document):
         if budget <= 0:
             return
         total = flt(self.total_estimated_cost)
+        if total > budget and self.budget_acknowledged and not (self.get("budget_override_reason") or "").strip():
+            # UX-D5-04: vượt ngân sách không chỉ tích ô — phải ghi lý do để người duyệt (F03) xem
+            frappe.throw(_("Kế hoạch vượt ngân sách ({0} > {1}) — nhập Lý do vượt ngân sách.").format(
+                frappe.format(total, {"fieldtype": "Currency"}), frappe.format(budget, {"fieldtype": "Currency"})),
+                title=_("Thiếu lý do vượt ngân sách"))
         if total > budget and not self.budget_acknowledged:
             frappe.throw(_(
                 "SC-E-BUDGET-EXCEEDED: Tổng chi phí ({0}) vượt ngân sách ({1}). "

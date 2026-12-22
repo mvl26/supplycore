@@ -288,11 +288,14 @@ class SCPurchaseInvoice(Document):
 
         # Hard cap: PI > PO + 5% → throw
         if pi_total + billed_other > po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100):
+            _c = lambda v: frappe.format(v, {"fieldtype": "Currency"})
+            # UX-D12-05: nêu đủ ba con số — tổng đơn mua, đã lập hóa đơn khác, hóa đơn này
             frappe.throw(
-                _("Tiền hàng hóa đơn {0} vượt đơn mua {1} quá {2}%. {3}")
-                .format(frappe.format(pi_total, {"fieldtype": "Currency"}),
-                        frappe.format(po_total, {"fieldtype": "Currency"}),
-                        DEFAULT_PO_OVERAGE_HARD_CAP_PCT, self._line_diffs()),
+                _("Đơn mua {0}: tổng {1}; đã lập hóa đơn khác {2}; hóa đơn này {3} → cộng {4}, vượt đơn mua quá {5}% "
+                  "(còn được lập tối đa {6}). {7}")
+                .format(self.purchase_order, _c(po_total), _c(billed_other), _c(pi_total), _c(pi_total + billed_other),
+                        DEFAULT_PO_OVERAGE_HARD_CAP_PCT,
+                        _c(max(po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100) - billed_other, 0)), self._line_diffs()),
                 title=_("Hóa đơn vượt đơn mua"))
 
         if po_var_pct <= tolerance and (pr_total == 0 or pr_var_pct <= tolerance):

@@ -284,22 +284,24 @@ class SCRecallNotice(Document):
         if not rows:
             frappe.throw(_("SC-E-RCL-NO-AFFECTED: Không có qty thu hồi từ kho để trả NCC"))
         uom = frappe.db.get_value("SC Item", self.item, "uom")
-        # PR validate yêu cầu to_warehouse — dùng warehouse của row đầu (= nơi đang giữ qty)
-        primary_wh = rows[0].warehouse
+        # UX-D4-03: xuất từ kho đang thực giữ lô (thường là kho Biệt trữ sau khi ban hành), đơn giá = giá vốn lô
+        from supplycore.utils.disposal import _valuation
+        alloc = self._holding(sum(flt(r.recovered_qty) for r in rows))
+        primary_wh = alloc[0][0]
         pr = frappe.new_doc("SC Purchase Receipt")
         pr.supplier = self.supplier
         pr.posting_date = frappe.utils.today()
         pr.to_warehouse = primary_wh
         pr.is_return = 1
         pr.return_reason = f"Recall {self.name}: {self.recall_reason or ''}"[:140]
-        for r in rows:
+        for wh, q in alloc:
             pr.append("items", {
                 "item": self.item,
                 "batch_no": self.batch_no,
-                "warehouse": r.warehouse,
-                "qty": flt(r.recovered_qty),
+                "warehouse": wh,
+                "qty": q,
                 "uom": uom,
-                "rate": 0,
+                "rate": _valuation(self.item, wh, self.batch_no),
             })
         pr.flags.ignore_permissions = True
         pr.insert()
@@ -307,6 +309,22 @@ class SCRecallNotice(Document):
         self.db_set("resolution", "Return to Supplier")
         self.db_set("resolution_date", frappe.utils.today())
         return {"return_pr": pr.name, "url": f"/app/sc-purchase-receipt/{pr.name}"}
+
+    def _holding(self, need):
+        """UX-D4-02/03: [(kho, SL)] lấy từ các kho đang thực giữ lô (ưu tiên kho tạm Biệt trữ / Chờ hủy)."""
+        from supplycore.utils.batch_status import stock_by_wh, wh_role, NORMAL
+        stocks = sorted(stock_by_wh(self.batch_no), key=lambda s: (wh_role(s.warehouse) == NORMAL, -flt(s.qty)))
+        out, left = [], flt(need)
+        for st in stocks:
+            if left <= 1e-9:
+                break
+            q = min(flt(st.qty), left)
+            out.append((st.warehouse, q))
+            left -= q
+        if left > 1e-9 or not out:
+            frappe.throw(_("Lô {0} chỉ còn {1} trong kho, không đủ {2} cần xử lý.").format(
+                self.batch_no, f"{flt(need) - left:g}", f"{flt(need):g}"), title=_("Không đủ tồn"))
+        return out
 
     @frappe.whitelist()
     def create_write_off(self):
@@ -320,15 +338,13 @@ class SCRecallNotice(Document):
                 if r.location_type == "Warehouse" and flt(r.destroyed_qty) > 0]
         if not rows:
             frappe.throw(_("SC-E-RCL-NO-AFFECTED: Không có qty destroyed từ kho để hủy"))
-        # Group rows theo warehouse — mỗi SE chỉ 1 from_warehouse
-        wh_groups = {}
-        for r in rows:
-            wh_groups.setdefault(r.warehouse, []).append(r)
-        if len(wh_groups) > 1:
+        # UX-D4-02: lô thu hồi đã bị khóa và chuyển sang kho Biệt trữ khi ban hành — hủy từ kho đang thực giữ hàng
+        alloc = self._holding(sum(flt(r.destroyed_qty) for r in rows))
+        if len(alloc) > 1:
             frappe.throw(_(
-                "SC-E-RCL-MULTI-WH: Hủy ở nhiều kho — phải tạo write off riêng từng kho ({0})"
-            ).format(", ".join(wh_groups.keys())))
-        wh, grp = next(iter(wh_groups.items()))
+                "SC-E-RCL-MULTI-WH: Hàng cần hủy đang ở nhiều kho ({0}) — lập Đề nghị hủy (F24) cho từng kho"
+            ).format(", ".join(w for w, _q in alloc)))
+        wh, qty = alloc[0]
         uom = frappe.db.get_value("SC Item", self.item, "uom")
         se = frappe.new_doc("SC Stock Entry")
         se.entry_type = "Material Issue"
@@ -336,14 +352,9 @@ class SCRecallNotice(Document):
         se.from_warehouse = wh
         se.purpose = f"Write Off — Recall {self.name}: {(self.recall_reason or '')[:120]}"
         se.recall_notice = self.name
-        for r in grp:
-            se.append("items", {
-                "item": self.item,
-                "uom": uom,
-                "batch": self.batch_no,
-                "qty": flt(r.destroyed_qty),
-            })
+        se.append("items", {"item": self.item, "uom": uom, "batch": self.batch_no, "qty": qty})
         se.flags.ignore_permissions = True
+        se.flags.sc_status_change = True  # UX-D4-02: xuất hủy lô đang khóa do chính lệnh thu hồi — tồn thực, không FEFO
         se.insert()
         se.submit()
         self.db_set("write_off_entry", se.name)

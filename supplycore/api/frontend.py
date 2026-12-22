@@ -251,8 +251,14 @@ def submit_doc(doctype, name):
     if not frappe.has_permission(doctype, "submit", doc=name):
         frappe.throw(_("Không có quyền submit {0} {1}").format(doctype, name),
                       frappe.PermissionError)
-    doc = frappe.get_doc(doctype, name)
-    doc.submit()
+    try:
+        frappe.db.sql(f"SELECT name FROM `tab{doctype}` WHERE name = %s FOR UPDATE", name)  # UX-D12-05
+        doc = frappe.get_doc(doctype, name)
+        doc.submit()
+    except (frappe.QueryDeadlockError, frappe.QueryTimeoutError, frappe.TimestampMismatchError):
+        frappe.db.rollback()
+        frappe.clear_last_message()
+        frappe.throw(_("Chứng từ đang được người khác thao tác — tải lại trang rồi thử lại."), title=_("Đang có người thao tác"))
     return doc.as_dict()
 
 

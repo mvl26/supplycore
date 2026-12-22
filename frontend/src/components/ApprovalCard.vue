@@ -64,7 +64,9 @@ async function run(fn, okMsg) {
   busy.value = true
   try {
     info.value = await fn()
-    toast.success(typeof okMsg === 'function' ? okMsg() : okMsg)
+    // UX-D15-03: duyệt xong nhưng ghi sổ không được — chứng từ quay về Chờ duyệt, báo lỗi thay vì "Đã duyệt"
+    if (info.value?.post_error) toast.error(`Chưa ghi sổ được: ${info.value.post_error}. Sửa lỗi rồi duyệt lại.`)
+    else toast.success(typeof okMsg === 'function' ? okMsg() : okMsg)
     dialog.value = null
     comment.value = ''
     emit('changed', info.value)
@@ -95,12 +97,12 @@ function confirmDialog() {
   }
   if (dialog.value === 'reject') {
     if (info.value.require_comment_on_reject && !comment.value.trim()) { toast.error('Nhập lý do từ chối'); return }
-    return run(() => api.reject(props.doctype, props.name, comment.value), 'Đã từ chối')
+    return run(() => api.reject(props.doctype, props.name, comment.value, info.value?.current_step), 'Đã từ chối')
   }
   // UX-V79: đơn mua duyệt bậc cuối — nói rõ đã gửi NCC hay chưa (máy chưa cấu hình email thì chưa gửi)
   _okMsg = 'Đã duyệt'
   return run(async () => {
-    const r = await api.approve(props.doctype, props.name, comment.value)
+    const r = await api.approve(props.doctype, props.name, comment.value, info.value?.current_step)
     if (props.doctype === 'SC Purchase Order') {
       try {
         const po = await getDoc(props.doctype, props.name)

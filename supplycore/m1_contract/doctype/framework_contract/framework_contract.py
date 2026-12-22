@@ -69,6 +69,8 @@ class FrameworkContract(Document):
         return miss
 
     def before_approval_start(self):
+        from supplycore.utils.supplier_onboarding import assert_not_blacklisted
+        assert_not_blacklisted(self)  # UX-D6-02: bộ máy duyệt đổi trạng thái bằng db_set nên validate không chặn kịp
         miss = self._award_missing()
         if miss:
             frappe.throw(_("Hợp đồng theo kết quả {0} còn thiếu: {1} — nhập khi ký rồi mới trình duyệt")
@@ -130,7 +132,22 @@ class FrameworkContract(Document):
         if self.contract_date and getdate(self.contract_date) > getdate(self.valid_from):
             frappe.throw(_("Ngày ký không được sau ngày hiệu lực"), title="SC-E-DATE")
 
+    def _guard_blacklist_override(self):
+        """UX-D6-02: chỉ Giám đốc (Executive) / quản trị bật hoặc tắt cờ override danh sách đen; ghi người bật, lúc nào."""
+        before = None if self.is_new() else self.get_doc_before_save()
+        old = before.get("executive_override_blacklist") if before else 0
+        new = self.get("executive_override_blacklist")
+        if bool(old) == bool(new):
+            return
+        if frappe.session.user != "Administrator" and not {"SupplyCore Executive", "System Manager"} & set(frappe.get_roles()):
+            self.executive_override_blacklist = old
+            frappe.throw(_("Chỉ Giám đốc được bật / tắt \"Executive override blacklist\""), frappe.PermissionError)
+        if not self.is_new():
+            self.add_comment("Info", _("{0} {1} override danh sách đen lúc {2}").format(
+                frappe.session.user, _("bật") if new else _("tắt"), frappe.utils.now()))
+
     def _validate_supplier_active(self):
+        self._guard_blacklist_override()
         from supplycore.utils.validators import validate_supplier
         sup = validate_supplier(self.supplier)
         if sup and sup.blacklist_flag:

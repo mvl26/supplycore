@@ -712,11 +712,13 @@ class SCPurchaseReceipt(Document):
             ym = getdate(r.expiry_date).strftime("%Y%m")
             key = (r.item, ym)
             if key not in seq_cache:
-                cnt = frappe.db.sql("""
-                    SELECT COUNT(*) FROM `tabSC Batch`
-                    WHERE batch_id LIKE %s
-                """, f"{r.item}-{ym}-%")[0][0]
-                seq_cache[key] = int(cnt or 0)
+                # UX-D12-05: khóa vật tư để hai phiếu nhập ghi sổ cùng lúc không sinh trùng số lô; lấy số lớn nhất
+                # (không đếm — đếm sai khi có lô bị xóa / đánh số tay)
+                frappe.db.sql("SELECT name FROM `tabSC Item` WHERE name = %s FOR UPDATE", r.item)
+                prefix = f"{r.item}-{ym}-"
+                mx = frappe.db.sql("""SELECT MAX(CAST(SUBSTRING(batch_id, %s) AS UNSIGNED)) FROM `tabSC Batch`
+                    WHERE batch_id LIKE %s""", (len(prefix) + 1, prefix.replace("%", "\\%").replace("_", "\\_") + "%"))[0][0]
+                seq_cache[key] = int(mx or 0)
             seq_cache[key] += 1
             bid = f"{r.item}-{ym}-{seq_cache[key]:03d}"
 
@@ -732,14 +734,19 @@ class SCPurchaseReceipt(Document):
             b.country_of_origin = r.get("country_of_origin") or None
             b.flags.ignore_permissions = True
             b.flags.ignore_short_expiry = 1
-            try:
-                b.insert()
-            except frappe.DuplicateEntryError:
-                # Edge case: race với PR khác. Retry với seq cao hơn.
-                seq_cache[key] += 1
-                bid = f"{r.item}-{ym}-{seq_cache[key]:03d}"
-                b.batch_id = bid
-                b.insert()
+            for attempt in range(6):  # UX-D12-05: trùng số lô (thao tác đồng thời) → thử số kế tiếp, tối đa 6 lần
+                frappe.db.savepoint("sc_batch_name")
+                try:
+                    b.insert()
+                    break
+                except frappe.DuplicateEntryError:
+                    frappe.db.rollback(save_point="sc_batch_name")
+                    if attempt == 5:
+                        frappe.throw(_("Không sinh được số lô cho dòng {0} (đang có người nhập cùng vật tư) — thử ghi sổ lại.")
+                                     .format(r.idx), title=_("Đang có người thao tác"))
+                    seq_cache[key] += 1
+                    b.name = None
+                    b.batch_id = f"{r.item}-{ym}-{seq_cache[key]:03d}"
             r.db_set("batch_no", b.name, update_modified=False)
 
         if skipped_no_expiry:

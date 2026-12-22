@@ -211,8 +211,50 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
 
     # 8. Balance Mismatch — replay cumulative theo (item, warehouse, batch)
     findings.extend(_detect_balance_mismatch(item, warehouse, start_date, end_date))
+    # UX-D4-15: 9–11. tồn âm theo (vật tư, kho, lô), dòng sổ kho SL 0, xuất thiếu lô với vật tư quản lý lô
+    findings.extend(_detect_stock_rules(item, warehouse, start_date, end_date))
 
     return findings
+
+
+def _detect_stock_rules(item, warehouse, start_date, end_date):
+    conds, params = ["sle.is_cancelled = 0"], {}
+    if item:
+        conds.append("sle.item = %(item)s"); params["item"] = item
+    if warehouse:
+        conds.append("sle.warehouse = %(wh)s"); params["wh"] = warehouse
+    where = " AND ".join(conds)
+    out = []
+    # tồn âm: tính tới hết kỳ (không lọc ngày bắt đầu — số dư là lũy kế)
+    neg_where = where + (" AND sle.posting_date <= %(end)s" if end_date else "")
+    if end_date:
+        params["end"] = end_date
+    for r in frappe.db.sql(f"""SELECT sle.item, sle.warehouse, sle.batch, SUM(sle.qty_change) bal
+            FROM `tabSC Stock Ledger Entry` sle WHERE {neg_where}
+            GROUP BY sle.item, sle.warehouse, sle.batch HAVING bal < -0.0000001 LIMIT 500""", params, as_dict=True):
+        out.append({"finding_type": "Negative Balance", "severity": "High", "voucher_type": "(aggregate)",
+                    "voucher_no": f"{r.item} / {r.warehouse} / {r.batch or '—'}", "qty_change": flt(r.bal),
+                    "balance_after": flt(r.bal),
+                    "evidence": _("Tồn âm {0} — vật tư {1}, kho {2}, lô {3}").format(flt(r.bal), r.item, r.warehouse,
+                                                                                    r.batch or _("(không lô)"))})
+    pwhere = where
+    if start_date:
+        pwhere += " AND sle.posting_date >= %(start)s"; params["start"] = start_date
+    if end_date:
+        pwhere += " AND sle.posting_date <= %(end)s"
+    for r in frappe.db.sql(f"""SELECT sle.voucher_type, sle.voucher_no, sle.posting_date, sle.owner, sle.item, sle.batch,
+            sle.qty_change, i.has_batch_no
+            FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Item` i ON i.name = sle.item
+            WHERE {pwhere} AND (ABS(sle.qty_change) < 0.0000001
+                OR (sle.qty_change < 0 AND IFNULL(sle.batch, '') = '' AND IFNULL(i.has_batch_no, 0) = 1))
+            LIMIT 1000""", params, as_dict=True):
+        zero = abs(flt(r.qty_change)) < 1e-7
+        out.append({"finding_type": "Zero Qty" if zero else "Missing Batch", "severity": "Medium" if zero else "High",
+                    "voucher_type": r.voucher_type, "voucher_no": r.voucher_no, "voucher_date": r.posting_date,
+                    "user_suspected": r.owner, "qty_change": flt(r.qty_change),
+                    "evidence": _("Dòng sổ kho số lượng 0 ({0})").format(r.item) if zero
+                    else _("Xuất {0} không ghi lô (vật tư quản lý lô)").format(r.item)})
+    return out
 
 
 def _detect_balance_mismatch(item, warehouse, start_date, end_date):

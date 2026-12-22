@@ -88,6 +88,8 @@ REGISTRY = {
                                "auto_submit": True, "party": "batch"},  # UX-W03 (F23 bảng "Ai duyệt")
     "SC Dispensing Request": {"label": "Yêu cầu cấp phát", "amount": "total_estimated_value", "items": ("items", "item"),
                               "warehouse": "from_warehouse", "auto_submit": True, "party": "department"},  # UX-V20-02
+    "Procurement Plan": {"label": "Kế hoạch mua sắm", "amount": "total_estimated_cost", "items": ("items", "item_code"),
+                         "warehouse": "warehouse", "auto_submit": True, "party": "period_type"},  # UX-D5-04
     "SC Material Request": {"label": "Yêu cầu vật tư", "amount": "total_estimated_cost", "items": ("items", "item"),
                             "warehouse": "warehouse", "post_submit": True, "party": "department"},
 }
@@ -454,8 +456,8 @@ def start(doc, persist=True):
                    "approval_steps": [], "step_started_at": None}, persist)
         _log(doc, LOG_SUBMIT, _no_rule_note(doc), step={}, persist=persist)
         _sync_legacy(doc, persist)
-        if persist:
-            _finish(doc)
+        if persist and not _finish(doc):
+            return DRAFT
         return APPROVED
     _set(doc, {"approval_status": PENDING, "current_step": steps[0]["step_no"], "approval_rule": rule.name,
                "approval_steps": steps, "step_started_at": now()}, persist)
@@ -466,7 +468,37 @@ def start(doc, persist=True):
     return PENDING
 
 
-def approve(doc, comment=None):
+BUSY_MSG = "Chứng từ đang được người khác thao tác — tải lại trang rồi thử lại."
+
+
+def lock_for_approval(doc, expected_step=None):
+    """UX-D6-11: khóa bản ghi trước khi duyệt / từ chối; nếu trong lúc chờ khóa người khác đã duyệt hoặc chuyển bậc
+    thì báo rõ thay vì ghi thêm một dòng "Duyệt"."""
+    if not doc.name or not is_registered(doc.doctype):
+        return
+    row = frappe.db.sql(f"SELECT approval_status, current_step, docstatus FROM `tab{doc.doctype}` WHERE name = %s FOR UPDATE",
+                        doc.name, as_dict=True)
+    if not row:
+        return
+    r = row[0]
+    moved = r.approval_status != doc.get("approval_status") or cint(r.current_step) != cint(doc.get("current_step")) \
+        or cint(r.docstatus) != cint(doc.docstatus)
+    if expected_step not in (None, "") and cint(expected_step) != cint(r.current_step) and r.approval_status == PENDING:
+        moved = True
+    if moved:
+        if r.approval_status == APPROVED or cint(r.docstatus) == 1:
+            msg = _("Chứng từ đã được người khác duyệt xong — tải lại trang để xem.")
+        elif r.approval_status == REJECTED:
+            msg = _("Chứng từ đã bị từ chối — tải lại trang để xem.")
+        elif r.approval_status == PENDING:
+            msg = _("Chứng từ đã chuyển sang bậc {0} — tải lại trang để xem.").format(cint(r.current_step))
+        else:
+            msg = _("Chứng từ đã đổi trạng thái ({0}) — tải lại trang để xem.").format(r.approval_status or DRAFT)
+        frappe.throw(msg, title=_("Đã có người thao tác trước"))
+
+
+def approve(doc, comment=None, expected_step=None):
+    lock_for_approval(doc, expected_step)  # UX-D6-11
     ok, behalf, reason = check_can_approve(doc)
     if not ok:
         frappe.throw(reason, frappe.PermissionError, title=_("Không duyệt được"))
@@ -484,11 +516,11 @@ def approve(doc, comment=None):
         return PENDING
     _set(doc, {"approval_status": APPROVED, "step_started_at": None})
     _sync_legacy(doc, approved_role=step.role, comment=comment)
-    _finish(doc)
-    return APPROVED
+    return APPROVED if _finish(doc) else PENDING
 
 
-def reject(doc, comment=None):
+def reject(doc, comment=None, expected_step=None):
+    lock_for_approval(doc, expected_step)  # UX-D6-11
     ok, behalf, reason = check_can_approve(doc)
     if not ok:
         frappe.throw(reason, frappe.PermissionError, title=_("Không từ chối được"))
@@ -513,6 +545,13 @@ def approval_warnings(doc):
         return []
     out = []
     # UX-V27-04: đã duyệt mà chưa ghi sổ được — hiện lý do lần thử gần nhất
+    if doc.get("approval_status") == PENDING and doc.name:  # UX-D15-03: lần ghi sổ gần nhất không được
+        c = frappe.get_all("Comment", filters={"reference_doctype": doc.doctype, "reference_name": doc.name,
+                                               "comment_type": "Comment", "content": ["like", POST_FAIL + "%"]},
+                           fields=["content", "creation"], order_by="creation desc", limit=1)
+        if c and doc.get("step_started_at") and frappe.utils.get_datetime(c[0].creation) >= \
+                frappe.utils.add_to_date(frappe.utils.get_datetime(doc.step_started_at), seconds=-5):
+            out.append(frappe.utils.strip_html(c[0].content))
     if doc.get("approval_status") == APPROVED and doc.name:
         c = frappe.get_all("Comment", filters={"reference_doctype": doc.doctype, "reference_name": doc.name,
                                                "comment_type": "Comment", "content": ["like", AUTOSUBMIT_FAIL + "%"]},
@@ -555,29 +594,57 @@ def return_to_owner(doc, comment):
     return REJECTED
 
 
+POST_FAIL = "Ghi sổ không được: "
+
+
 def _finish(doc):
-    """Đã duyệt: hook controller + tự submit nếu cấu hình."""
+    """Đã duyệt: hook controller + tự submit nếu cấu hình. Trả False khi ghi sổ không được.
+
+    UX-D15-03 / D9-06 (quyết định của Dev): bậc cuối duyệt xong mà ghi sổ lỗi thì KHÔNG để "Đã duyệt" với chứng từ nháp —
+    lượt duyệt bậc cuối không có hiệu lực (xóa dòng log đó), chứng từ quay về Chờ duyệt ở bậc cuối (không có bậc nào thì
+    về Nháp), lý do lưu thành bình luận "Ghi sổ không được: …" và báo đỏ cho người duyệt. Sửa lỗi rồi duyệt lại."""
     c = cfg(doc.doctype)
     _call_hook(doc, "on_approval_complete")
+    if not (c.get("auto_submit") and not c.get("post_submit") and doc.docstatus == 0):
+        _notify_owner(doc, APPROVED)
+        return True
+    fresh = frappe.get_doc(doc.doctype, doc.name)
+    fresh.flags.ignore_permissions = True
+    frappe.db.savepoint("f03_autosubmit")
+    try:
+        fresh.submit()
+        doc.docstatus = 1
+    except Exception as e:
+        frappe.db.rollback(save_point="f03_autosubmit")
+        frappe.clear_last_message()
+        msg = frappe.utils.strip_html(str(e))[:300].rstrip(". ")
+        _revert_failed_post(doc, msg)
+        return False
     _notify_owner(doc, APPROVED)
-    if c.get("auto_submit") and not c.get("post_submit") and doc.docstatus == 0:
-        fresh = frappe.get_doc(doc.doctype, doc.name)
-        fresh.flags.ignore_permissions = True
-        frappe.db.savepoint("f03_autosubmit")
-        try:
-            fresh.submit()
-            doc.docstatus = 1
-        except Exception as e:
-            frappe.db.rollback(save_point="f03_autosubmit")
-            frappe.clear_last_message()
-            msg = frappe.utils.strip_html(str(e))[:300]
-            frappe.msgprint(_("Đã duyệt nhưng chưa ghi sổ được: {0}. Sửa lỗi rồi bấm Ghi sổ.").format(str(msg).rstrip(". ")),  # UX-V72-07
-                            indicator="orange", alert=True)
-            # UX-V27-04: lý do lưu lại trên chứng từ để người lập thấy khi mở lại
-            try:
-                doc.add_comment("Comment", AUTOSUBMIT_FAIL + msg)
-            except Exception:
-                pass
+    return True
+
+
+def _revert_failed_post(doc, msg):
+    steps = _steps(doc)
+    who = _full_name(frappe.session.user)
+    if steps and cint(doc.get("current_step")):
+        last = next((r for r in reversed(doc.get("approval_log") or []) if r.action == LOG_APPROVE), None)
+        if last and cint(last.step_no) == cint(doc.current_step) and last.name:
+            frappe.db.delete("SC Approval Log", last.name)
+            doc.approval_log.remove(last)
+        _set(doc, {"approval_status": PENDING, "step_started_at": now()})
+        back = _("Chứng từ quay về Chờ duyệt bậc {0}").format(cint(doc.current_step))
+    else:
+        _set(doc, {"approval_status": DRAFT, "current_step": 0, "step_started_at": None})
+        back = _("Chứng từ quay về Nháp")
+    _sync_legacy(doc)
+    try:
+        doc.add_comment("Comment", POST_FAIL + msg + " — " + _("{0} duyệt nhưng chưa ghi sổ được; {1}.").format(who, back.lower()))
+    except Exception:
+        pass
+    frappe.local.flags.sc_post_error = msg
+    frappe.msgprint(_("Chưa ghi sổ được: {0}. {1} — sửa lỗi rồi duyệt / trình lại.").format(msg, back),
+                    title=_("Ghi sổ không được"), indicator="red")
 
 
 # ---------------------------------------------------------------------------
