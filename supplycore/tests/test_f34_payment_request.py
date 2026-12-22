@@ -105,7 +105,11 @@ class TestF34PaymentRequest(FrappeTestCase):
         pe.submit()
         self.assertEqual(flt(frappe.db.get_value("Framework Contract", self.fc.name, "sc_advance_paid")), 5_000_000)
         pi = self._pi(20_000_000)
-        r = self._req([(pi, 20_000_000, 5_000_000)], framework_contract=self.fc.name)
+        from unittest.mock import patch  # UX-V102-02: hóa đơn phải thuộc hợp đồng mới khấu trừ được
+        with self.assertRaises(frappe.ValidationError):
+            self._req([(pi, 20_000_000, 5_000_000)], framework_contract=self.fc.name)
+        with patch("supplycore.utils.payment_request.contract_of_pi", return_value=self.fc.name):
+            r = self._req([(pi, 20_000_000, 5_000_000)], framework_contract=self.fc.name)
         self.assertEqual(flt(r.net_total), 15_000_000)
         r.submit()
         pes = [frappe.get_doc("SC Payment Entry", n) for n in r.make_payment_entry()["payment_entries"]]

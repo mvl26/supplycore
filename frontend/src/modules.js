@@ -1078,9 +1078,10 @@ DT['SC Payment Request'] = {
   listColumns: [
     { key: 'name', label: 'Mã', mono: true }, { key: 'supplier_name', label: 'NCC' }, { key: 'request_type', label: 'Loại' },
     { key: 'request_date', label: 'Ngày', type: 'date' }, { key: 'net_total', label: 'Số tiền chi', type: 'currency' },
-    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },
+    { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE, labels: { 'Từ chối': 'Bị từ chối' },
+      value: (r) => (r.docstatus === 0 && r.approval_status === 'Từ chối') ? 'Từ chối' : r.status },  // UX-V102-03
   ],
-  listFields: ['name', 'supplier_name', 'request_type', 'request_date', 'net_total', 'status', 'docstatus'],
+  listFields: ['name', 'supplier_name', 'request_type', 'request_date', 'net_total', 'status', 'docstatus', 'approval_status'],
 }
 Object.assign(STATUS_BADGE, { 'Chờ KTT': 'sc-badge-warning', 'Chờ GĐ': 'sc-badge-warning', 'Đã chi một phần': 'sc-badge-info', 'Đã chi': 'sc-badge-success', 'Hủy': 'sc-badge-neutral' })
 DT['SC Supplier Reconciliation'] = {

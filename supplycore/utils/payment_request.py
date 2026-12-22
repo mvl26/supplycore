@@ -195,13 +195,23 @@ def _validate_invoices(doc):
                 _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR02"))
         if flt(r.advance_deduct) < 0 or flt(r.advance_deduct) > flt(r.amount_to_pay):
             frappe.throw(_("Hóa đơn {0}: khấu trừ tạm ứng không hợp lệ").format(r.purchase_invoice))
+    if doc.framework_contract and frappe.db.get_value("Framework Contract", doc.framework_contract, "supplier") != doc.supplier:
+        frappe.throw(_("Hợp đồng {0} không thuộc NCC {1}").format(doc.framework_contract, doc.supplier))  # UX-V102-02
     ded = sum(flt(r.advance_deduct) for r in doc.invoices)
     if ded and doc.docstatus == 0:
         if not doc.framework_contract:
             frappe.throw(_("Khấu trừ tạm ứng phải chọn hợp đồng"))
+        for r in doc.invoices:  # UX-V102-02: chỉ khấu trừ tạm ứng vào hóa đơn thuộc chính hợp đồng đó
+            if flt(r.advance_deduct) > 0:
+                fc = contract_of_pi(frappe.get_doc("SC Purchase Invoice", r.purchase_invoice))
+                if fc != doc.framework_contract:
+                    frappe.throw(_("Dòng {0} – hóa đơn {1} {2}, không khấu trừ được tạm ứng của hợp đồng {3}. Bỏ số khấu trừ ở dòng này.").format(
+                        r.idx, r.invoice_no or r.purchase_invoice,
+                        _("thuộc hợp đồng {0}").format(fc) if fc else _("không thuộc hợp đồng nào"), doc.framework_contract),
+                        title=_("Khấu trừ sai hợp đồng"))
         avail = advance_available(doc.framework_contract, doc.name)
         if ded > avail + 0.5:
-            frappe.throw(_("Khấu trừ {0} vượt số tạm ứng còn lại {1}").format(ded, avail))
+            frappe.throw(_("Khấu trừ {0} vượt số tạm ứng còn lại {1}").format(_vnd(ded), _vnd(avail)))
 
 
 def _step_role(doc):
@@ -304,8 +314,9 @@ def make_payment_entry(doc):
         frappe.throw(_("Chỉ Kế toán / Kế toán trưởng lập phiếu chi"), frappe.PermissionError)
     if doc.docstatus != 1 or doc.status not in ("Đã duyệt", "Đã chi một phần"):
         frappe.throw(_("Chỉ lập phiếu chi cho đề nghị đã duyệt"))
-    if frappe.db.exists("SC Payment Entry", {"sc_payment_request": doc.name, "docstatus": 0}):
-        frappe.throw(_("Đã có phiếu chi nháp cho đề nghị này"))
+    draft = frappe.db.get_value("SC Payment Entry", {"sc_payment_request": doc.name, "docstatus": 0}, "name")
+    if draft:  # UX-V102 nhỏ: nêu số phiếu nháp để mở tiếp
+        frappe.throw(_("Đã có phiếu chi nháp {0} cho đề nghị này — mở phiếu đó để ghi sổ hoặc xóa trước khi lập lại.").format(draft))
     base = {"doctype": "SC Payment Entry", "supplier": doc.supplier, "payment_date": nowdate(), "sc_payment_request": doc.name,
             "bank_account": doc.bank_account_no, "remarks": doc.remarks or _("Thanh toán theo đề nghị {0}").format(doc.name)}
     made = []
@@ -457,6 +468,10 @@ def export_unc(names):
     w.writerow([c[0].strip() for c in cols])
     for i, n in enumerate(names, 1):
         d = frappe.get_doc("SC Payment Request", n)
+        if not (d.bank_account_no or "").strip() or not (d.bank_name or "").strip():  # UX-V102-01
+            frappe.throw(_("Đề nghị {0} (NCC {1}) chưa có số tài khoản / ngân hàng thụ hưởng — không xuất ủy nhiệm chi được. "
+                           "Cập nhật tài khoản NCC, kế toán xác nhận, rồi lập lại đề nghị.").format(n, d.supplier_name or d.supplier),
+                         title=_("Thiếu tài khoản thụ hưởng"))
         if not frappe.has_permission("SC Payment Request", "read", d):
             frappe.throw(_("Không có quyền"), frappe.PermissionError)
         if d.docstatus != 1:

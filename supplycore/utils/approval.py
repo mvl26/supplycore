@@ -238,7 +238,7 @@ def _plan(doc, rule=None):
     # UX-V27-06: chứng từ tự khai báo không cần duyệt (vd phiếu chi theo đề nghị đã duyệt)
     ex = getattr(doc, "approval_exempt", None)
     if callable(ex) and ex():
-        return rule, []
+        return None, []  # UX-V102-04: miễn duyệt → không gắn quy tắc
     if not rule:
         return None, []
     return rule, applicable_steps(rule, doc_amount(doc, rule), doc)
@@ -419,6 +419,14 @@ def _sync_legacy(doc, persist=True, approved_role=None, comment=None, reject_rea
     _set(doc, vals, persist)
 
 
+def _no_rule_note(doc):
+    fn = getattr(doc, "approval_exempt_note", None)
+    ex = getattr(doc, "approval_exempt", None)
+    if callable(fn) and callable(ex) and ex():
+        return fn()
+    return _("Không có quy tắc duyệt áp dụng — tự duyệt")
+
+
 def _call_hook(doc, method, *args):
     fn = getattr(doc, method, None)
     if callable(fn):
@@ -444,7 +452,7 @@ def start(doc, persist=True):
         # E1: không quy tắc nào khớp → duyệt ngay
         _set(doc, {"approval_status": APPROVED, "current_step": 0, "approval_rule": rule.name if rule else None,
                    "approval_steps": [], "step_started_at": None}, persist)
-        _log(doc, LOG_SUBMIT, _("Không có quy tắc duyệt áp dụng — tự duyệt"), step={}, persist=persist)
+        _log(doc, LOG_SUBMIT, _no_rule_note(doc), step={}, persist=persist)
         _sync_legacy(doc, persist)
         if persist:
             _finish(doc)
@@ -754,7 +762,7 @@ def before_submit(doc, method=None):
         if not steps:
             doc.update({"approval_status": APPROVED, "current_step": 0, "approval_rule": rule.name if rule else None,
                         "approval_steps": "[]"})
-            _log(doc, LOG_SUBMIT, _("Không có quy tắc duyệt áp dụng — tự duyệt"), step={}, persist=False)
+            _log(doc, LOG_SUBMIT, _no_rule_note(doc), step={}, persist=False)
             _sync_legacy(doc, persist=False)
             return
         if admin_bypass:

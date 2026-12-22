@@ -1495,3 +1495,55 @@ class TestUxV101(FrappeTestCase):
             self.assertEqual(rows[0]["name"], sup)
         finally:
             frappe.set_user("Administrator")
+
+
+class TestUxV102(FrappeTestCase):
+    """V102: tài khoản thụ hưởng, khấu trừ tạm ứng đúng hợp đồng, phiếu chi miễn duyệt."""
+
+    def test_deduct_wrong_contract_blocked(self):
+        from supplycore.utils import payment_request as pr
+        pi = fc = None
+        for c in frappe.get_all("SC Purchase Invoice", filters={"docstatus": 1, "outstanding_amount": [">", 1000]},
+                                fields=["name", "supplier"], limit=200):
+            f = frappe.db.get_value("Framework Contract", {"supplier": c.supplier}, "name")
+            if f and not pr.requested_open(c.name) and not pr.blockers(c.name):
+                pi, fc = c, f
+                break
+        if not fc:
+            self.skipTest("no data")
+        inv = frappe.get_doc("SC Purchase Invoice", pi.name)
+        if pr.contract_of_pi(inv) == fc:
+            self.skipTest("pi belongs to fc")
+        d = frappe.get_doc({"doctype": "SC Payment Request", "request_type": "Thanh toán", "supplier": pi.supplier,
+                            "framework_contract": fc, "invoices": [{"purchase_invoice": pi.name, "amount_to_pay": 1000, "advance_deduct": 500}]})
+        with self.assertRaises(frappe.ValidationError) as cm:
+            pr._validate_invoices(d)
+        self.assertIn("hợp đồng", str(cm.exception))
+
+    def test_contract_supplier_mismatch(self):
+        from supplycore.utils import payment_request as pr
+        fc = frappe.db.get_value("Framework Contract", {"supplier": ["is", "set"]}, ["name", "supplier"], as_dict=True)
+        pi = fc and frappe.db.get_value("SC Purchase Invoice", {"docstatus": 1, "outstanding_amount": [">", 1000],
+                                                                "supplier": ["!=", fc.supplier]}, ["name", "supplier"], as_dict=True)
+        if not pi:
+            self.skipTest("no data")
+        d = frappe.get_doc({"doctype": "SC Payment Request", "request_type": "Thanh toán", "supplier": pi.supplier,
+                            "framework_contract": fc.name, "invoices": [{"purchase_invoice": pi.name, "amount_to_pay": 1000}]})
+        with self.assertRaises(frappe.ValidationError):
+            pr._validate_invoices(d)
+
+    def test_exempt_note_and_level(self):
+        from supplycore.utils.approval import _no_rule_note, _plan
+        pe = frappe.new_doc("SC Payment Entry")
+        pe.sc_payment_request = "X"
+        pe.approval_exempt = lambda: True
+        self.assertIn("đã duyệt", _no_rule_note(pe))
+        self.assertEqual(_plan(pe), (None, []))
+
+    def test_unc_requires_bank(self):
+        from supplycore.utils.payment_request import export_unc
+        n = frappe.db.get_value("SC Payment Request", {"docstatus": 1, "bank_account_no": ["in", ["", None]]}, "name")
+        if not n:
+            self.skipTest("no data")
+        with self.assertRaises(frappe.ValidationError):
+            export_unc(n)

@@ -76,7 +76,8 @@ async function run(fn, okMsg) {
 const submitForApproval = () => {
   // UX-V50-02: không trình bản đã lưu trước đó khi màn hình đang hiện số khác
   if (props.dirty) { toast.error('Còn thay đổi chưa lưu — bấm Lưu (và sửa lỗi nếu có) trước khi trình duyệt.'); return }
-  return run(() => api.submit(props.doctype, props.name), 'Đã trình duyệt')
+  return run(() => api.submit(props.doctype, props.name),  // UX-V102-04: miễn duyệt → ghi sổ ngay
+    () => ['Đã duyệt', 'Approved'].includes(info.value?.status) ? 'Đã duyệt và ghi sổ' : 'Đã trình duyệt')
 }
 async function withdraw() {
   const sent = info.value?.post_submit

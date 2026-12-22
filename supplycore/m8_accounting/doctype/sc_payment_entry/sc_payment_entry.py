@@ -33,6 +33,11 @@ class SCPaymentEntry(Document):
         # F34: phiếu chi lập từ đề nghị thanh toán đã duyệt (KTT, GĐ) → không duyệt lại
         if self.get("sc_payment_request") and frappe.db.get_value("SC Payment Request", self.sc_payment_request, "docstatus") == 1:
             self.flags.ignore_approval = True
+            # UX-V102-01: chuyển khoản theo đề nghị phải có tài khoản thụ hưởng
+            if self.payment_method == "Bank Transfer" and not (self.bank_account or "").strip():
+                frappe.throw(_("Đề nghị {0} chưa có số tài khoản thụ hưởng của NCC — không chi chuyển khoản được. "
+                               "Cập nhật tài khoản NCC (kế toán xác nhận) rồi lập lại đề nghị, hoặc chọn Tiền mặt.").format(
+                                   self.sc_payment_request), title=_("Thiếu tài khoản thụ hưởng"))
         # F03-BR01: người duyệt theo SC Approval Rule (supplycore.utils.approval.before_submit)
         # UC-25 ngoại lệ: bank balance warning (không block)
         self._check_bank_balance()
@@ -43,8 +48,12 @@ class SCPaymentEntry(Document):
         self._update_invoices()
         self._apply_debit_note_credits()
         self.db_set("status", "Approved")
-        self.db_set("approved_by", frappe.session.user
-                    if frappe.session.user not in (None, "", "Guest") else "Administrator")
+        by = frappe.session.user if frappe.session.user not in (None, "", "Guest") else "Administrator"
+        if self.approval_exempt():  # UX-V102-04: người duyệt cuối của đề nghị (GĐ), không phải kế toán ghi sổ
+            by = (frappe.get_all("SC Approval Log", filters={"parenttype": "SC Payment Request", "parent": self.sc_payment_request,
+                                                             "action": "Duyệt"}, fields=["user"], order_by="idx desc", limit=1)
+                  or [{}])[0].get("user") or by
+        self.db_set("approved_by", by)
         self.db_set("approved_at", now())
 
     def on_cancel(self):
@@ -73,6 +82,9 @@ class SCPaymentEntry(Document):
                                   "và duyệt lại đề nghị.").format(self.sc_payment_request, approved),
                                 title=_("Tài khoản thụ hưởng"), indicator="orange", alert=True)
             self.bank_account = approved
+
+    def approval_exempt_note(self):
+        return _("Ghi sổ theo đề nghị thanh toán {0} đã duyệt (KTT, GĐ) — không duyệt lại").format(self.sc_payment_request)
 
     def approval_exempt(self):
         """UX-V27-06 (F34): phiếu chi lập từ đề nghị đã được KTT, GĐ duyệt — không trình duyệt thêm bậc nào."""
@@ -198,6 +210,9 @@ class SCPaymentEntry(Document):
             )
 
     def _determine_approval_level(self):
+        if self.approval_exempt():  # UX-V102-04: đã duyệt ở đề nghị thanh toán, không có cấp duyệt riêng
+            self.approval_level = ""
+            return
         threshold = _get_exec_threshold()
         self.approval_level = "Executive" if flt(self.amount) >= threshold else "Manager"
 
