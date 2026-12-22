@@ -277,7 +277,7 @@ class SCRecallNotice(Document):
             frappe.throw(_("Lệnh thu hồi chưa ban hành (hoặc đã đóng) — chỉ cập nhật thu hồi khi lệnh đang hiệu lực"))
         row = next((r for r in self.affected_items if r.name == row_name), None)
         if not row:
-            frappe.throw(_("SC-E-RCL-ROW-NOT-FOUND: Row {0} không tồn tại").format(row_name))
+            frappe.throw(_("Không tìm thấy dòng {0} trong lệnh thu hồi — tải lại trang rồi thử lại").format(row_name))  # UX-R4-G2-07
         # UX-D4-10: số không âm, tổng thu hồi + hủy không vượt SL ảnh hưởng; hủy phải có lý do, người chứng kiến, ngày
         if flt(recovered_qty) < 0 or flt(destroyed_qty) < 0:
             frappe.throw(_("Số thu hồi / tiêu hủy không được âm"))
@@ -305,6 +305,8 @@ class SCRecallNotice(Document):
         if remarks:
             row.remarks = remarks
         row.outstanding_qty = flt(row.qty_dispensed) - flt(row.recovered_qty) - flt(row.destroyed_qty)
+        if row.status in ("Recovered", "Destroyed") and flt(row.outstanding_qty) > 1e-9:
+            row.status = "In Progress"  # UX-R4-G2-07 / R3-G2-13: hủy / thu một phần (5/28) chưa phải "Đã hủy"
         row.db_update()
         # Recompute aggregate on parent
         self.reload()
@@ -440,6 +442,8 @@ class SCRecallNotice(Document):
             se.flags.sc_status_change = True  # UX-D4-02: xuất hủy lô đang khóa do chính lệnh thu hồi — tồn thực, không FEFO
             se.insert()
             se.submit()
+            from supplycore.utils.disposal import post_disposal_gl  # UX-R4-G2-09: hạch toán như Đề nghị hủy
+            post_disposal_gl("SC Stock Entry", se.name, flt(se.total_value), se.posting_date, _("Thu hồi {0}").format(self.name))
             names.append(se.name)
         for r, q in todo:
             done[r.name] = flt(done.get(r.name)) + q

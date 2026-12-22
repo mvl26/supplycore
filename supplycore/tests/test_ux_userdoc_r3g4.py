@@ -85,7 +85,8 @@ class TestUxR3G4(FrappeTestCase):
         import inspect
         from supplycore.utils import einvoice
         src = inspect.getsource(einvoice)
-        self.assertIn('money = lambda v: f"{flt(v):,.0f}"', src)
+        self.assertIn('return f"{flt(v):,.0f}".replace(",", ".") + " ₫"', src)  # UX-R4: chuyển thành _money, dùng cả dòng đơn giá
+        self.assertEqual(einvoice._money(6000), "6.000 ₫")
 
     def test_r3g4_11_print_formats_exist_and_render(self):
         for dt, pf in (("SC Purchase Invoice", "PF-25 Hóa đơn mua"), ("SC Payment Entry", "PF-26 Phiếu chi")):

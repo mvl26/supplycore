@@ -149,7 +149,10 @@ def get_doc(doctype, name):
                          frappe.PermissionError)
         frappe.throw(_("Chứng từ {0} nằm ngoài phạm vi kho/khoa được giao cho anh/chị. Liên hệ quản trị viên nếu cần xem.")
                      .format(name), frappe.PermissionError)
-    out = frappe.get_doc(doctype, name).as_dict()
+    _d = frappe.get_doc(doctype, name)
+    if doctype == "SC Inventory Count Sheet":  # UX-R4-G2-05: SPA không qua getdoc của Desk — che cờ "Đếm lại" như onload
+        _d.onload()
+    out = _d.as_dict()
     if doctype == "SC Receiving Inspection Record":  # UX-T01: SPA biết khi nào Chủ tịch được ký
         from supplycore.utils.inspection_record import min_members
         out["min_members_required"] = min_members()

@@ -404,6 +404,7 @@ class SCPurchaseReceipt(Document):
         pois = frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
                               fields=["name", "item", "qty"], order_by="idx")
         by_name = {p.name: p for p in pois}
+        returned = None
         for r in self.items:
             ref = r.get("po_item_ref")
             if not ref or ref not in by_name:
@@ -416,7 +417,9 @@ class SCPurchaseReceipt(Document):
                 WHERE pri.po_item_ref = %s AND pr.docstatus = 1 AND pr.is_return = 0 AND pr.name != %s"""
                                     + (" FOR UPDATE" if self.docstatus == 1 else ""),  # UX-RT-G4-01: locking read
                                     (ref, self.name or ""))[0][0])
-            r.po_qty = max(flt(by_name[ref].qty) - got, 0)
+            if returned is None:
+                returned = po_returned_by_ref(frappe.get_doc("SC Purchase Order", self.purchase_order))
+            r.po_qty = max(flt(by_name[ref].qty) - got + flt(returned.get(ref)), 0)  # UX-R4-G1-02: cộng phần đã trả NCC
 
     def _compute_over_receipt(self):
         """UC-09 3a: flag per-row qty > po_qty, set parent has_over_receipt."""
@@ -447,6 +450,9 @@ class SCPurchaseReceipt(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def make_debit_note(self):
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        if not self.flags.get("auto_debit"):
+            need_create("SC Purchase Invoice", _("giấy báo nợ"))
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:
@@ -594,6 +600,8 @@ class SCPurchaseReceipt(Document):
 
     @frappe.whitelist()
     def send_return_notification(self):
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_write(self, _("phiếu nhập / trả"))
         self._send_return_notification(force=1)
         return {"sent_to": frappe.db.get_value("SC Supplier", self.supplier, "email_id")}
 
@@ -642,6 +650,8 @@ class SCPurchaseReceipt(Document):
         để user gọi lại nếu cần (vd: thêm item sau khi PR submit, hoặc auto failed).
         Idempotent: skip items đã có QI.
         """
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_create("SC Quality Inspection", _("phiếu kiểm tra chất lượng"))
         if self.docstatus != 1:
             frappe.throw(_("PR phải submitted để tạo QI"))
         self._auto_create_qi()
@@ -873,6 +883,7 @@ class SCPurchaseReceipt(Document):
         if not self.purchase_order:
             return
         po = frappe.get_doc("SC Purchase Order", self.purchase_order)
+        returned = po_returned_by_ref(po)  # UX-R4-G1-02
         # received_qty per PO Item = SUM(qty) across all submitted PR linked
         for poi in po.items:
             received = frappe.db.sql("""
@@ -882,6 +893,10 @@ class SCPurchaseReceipt(Document):
                 WHERE pr.purchase_order = %s AND pri.item = %s
                   AND pr.docstatus = 1 AND pr.is_return = 0
             """, (self.purchase_order, poi.item))[0][0]
+            # UX-R4-G1-02: "đã nhận" của đơn = nhận − hàng đã trả NCC (phiếu trả đã ghi sổ). Hàng trả về NCC coi như
+            # NCC chưa giao xong → đơn còn phải nhận phần đó (NCC giao bù theo đơn, không bị coi là nhận vượt).
+            # Trả để lấy tiền về (không giao bù) thì đóng phần còn lại của đơn ("Đóng phần còn lại").
+            received = max(flt(received) - flt(returned.get(poi.name)), 0)
             frappe.db.set_value("SC Purchase Order Item", poi.name,
                                   "received_qty", flt(received), update_modified=False)
             # Cập nhật in-memory để compute status đúng
@@ -937,3 +952,28 @@ def _rejected_qty(orig_pr, item, batch):
         return 0
     return flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_rejected), 0) FROM `tabSC Inspection Record Item`
         WHERE parent = %s AND purchase_receipt = %s AND item = %s AND batch_no = %s""", (rec, orig_pr, item, batch))[0][0])
+
+
+def po_returned_by_ref(po):
+    """UX-R4-G1-02: SL đã trả NCC (phiếu trả đã ghi sổ) theo dòng đơn mua. Dòng phiếu trả không có po_item_ref →
+    lấy dòng đơn của dòng phiếu nhập gốc cùng vật tư (cùng lô nếu có), không thấy thì dòng đơn đầu tiên cùng vật tư."""
+    rows = frappe.db.sql("""SELECT pr.return_against, pri.item, pri.batch_no, pri.qty, pri.po_item_ref
+        FROM `tabSC Purchase Receipt Item` pri JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
+        WHERE pr.purchase_order = %s AND pr.docstatus = 1 AND pr.is_return = 1""", po.name, as_dict=True)
+    out = {}
+    if not rows:
+        return out
+    by_item = {}
+    for p in po.items:
+        by_item.setdefault(p.item, p.name)
+    for r in rows:
+        ref = r.po_item_ref
+        if not ref and r.return_against:
+            src = frappe.db.sql("""SELECT po_item_ref FROM `tabSC Purchase Receipt Item`
+                WHERE parent = %s AND item = %s AND IFNULL(po_item_ref, '') != ''
+                ORDER BY (IFNULL(batch_no, '') = %s) DESC, idx LIMIT 1""", (r.return_against, r.item, r.batch_no or ""))
+            ref = src[0][0] if src else None
+        ref = ref or by_item.get(r.item)
+        if ref:
+            out[ref] = out.get(ref, 0) + abs(flt(r.qty))
+    return out

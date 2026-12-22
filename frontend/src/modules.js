@@ -138,7 +138,7 @@ const FIELD_STATUS_LABEL = {
   qc_status: { Pending: 'Chờ KCS', Pass: 'Đạt', Fail: 'Không đạt', 'Partial Pass': 'Đạt một phần', Accepted: 'Đạt', Rejected: 'Không đạt', Conditional: 'Đạt có điều kiện' },  // UX-V87-06
   overall_status: { Pending: 'Chờ KCS', Accepted: 'Đạt', Rejected: 'Không đạt', Conditional: 'Đạt có điều kiện', 'On Hold': 'Tạm giữ' },  // UX-V86-05  // SC Quality Inspection
   approval_stage: { Pending: 'Chờ phê duyệt' },
-  return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi' },
+  return_status: { 'Pending Supplier Response': 'Chờ NCC phản hồi', Refunded: 'Đã hoàn tiền', Replaced: 'Đã đổi hàng', Closed: 'Đã trừ nợ / đóng' },  // UX-R4-G3-07
   // UX-P08: đối chiếu 3 bên (đơn mua – phiếu nhập – hóa đơn)
   // UX-V51-04: cấp duyệt (phiếu chi, hóa đơn)
   approval_level: { Manager: 'Trưởng phòng', Executive: 'Giám đốc' },

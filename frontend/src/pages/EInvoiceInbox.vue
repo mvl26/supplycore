@@ -11,6 +11,10 @@ import { fmtNumber, fmtDate } from '../utils'
 const router = useRouter()
 const toast = useToastStore()
 const results = ref([])
+// UX-R4-G4-09: chứng thư chưa xác minh CA → không ghi "Hợp lệ" như trang chi tiết
+const caPending = (r) => r.signature_valid && (r.signature_note || '').includes('Chưa xác minh CA')
+const sigLabel = (r) => (caPending(r) ? 'Hợp lệ (chưa xác minh CA)' : r.signature_valid ? 'Hợp lệ' : 'Cần kiểm tra')
+const sigClass = (r) => (caPending(r) ? 'text-amber-700' : r.signature_valid ? 'text-teal-800' : 'text-red-700')
 const recent = ref([])
 const busy = ref(false)
 const drag = ref(false)
@@ -19,7 +23,7 @@ const BADGE = { 'Mới': 'sc-badge-neutral', 'Đã khớp': 'sc-badge-info', 'Ch
 async function loadRecent() {
   try {
     recent.value = await call('frappe.client.get_list', { doctype: 'SC E-Invoice Inbox', order_by: 'creation desc', limit_page_length: 20,
-      fields: ['name', 'seller_name', 'invoice_series', 'invoice_no', 'invoice_date', 'total', 'status', 'purchase_invoice', 'signature_valid'] })
+      fields: ['name', 'seller_name', 'invoice_series', 'invoice_no', 'invoice_date', 'total', 'status', 'purchase_invoice', 'signature_valid', 'signature_note'] })
   } catch (e) { toast.error(e.message) }
 }
 async function handle(files) {
@@ -80,7 +84,7 @@ onMounted(loadRecent)
           <tr v-for="r in recent" :key="r.name" class="border-t border-sc-border hover:bg-slate-50 cursor-pointer" @click="router.push(`/doc/SC E-Invoice Inbox/${r.name}`)">
             <td class="p-2 font-mono text-xs">{{ r.name }}</td><td>{{ r.seller_name }}</td><td class="font-mono text-xs">{{ r.invoice_series }}/{{ r.invoice_no }}</td>
             <td>{{ fmtDate(r.invoice_date) }}</td><td class="text-right font-mono pr-4">{{ fmtNumber(r.total) }}</td>
-            <td><span :class="r.signature_valid ? 'text-teal-800' : 'text-red-700'">{{ r.signature_valid ? 'Hợp lệ' : 'Cần kiểm tra' }}</span></td>
+            <td><span :class="sigClass(r)">{{ sigLabel(r) }}</span></td>
             <td><span class="sc-badge" :class="BADGE[r.status]">{{ r.status }}</span></td>
             <td class="font-mono text-xs">{{ r.purchase_invoice || '—' }}</td>
           </tr>

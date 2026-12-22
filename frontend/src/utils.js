@@ -64,7 +64,8 @@ export function fmtCell(v, c = {}) {
   const t = c.type
   if (t === 'date') return fmtDate(v)
   if (t === 'datetime') return fmtDateTime(v)
-  if (t === 'currency') return fmtNumber(Math.round((Number(v) || 0) * 100) / 100) + ' ₫'  // UX-V44-02
+  // UX-V44-02 / UX-R4-G2-06: thành tiền tròn đồng; cột đơn giá giữ tối đa 2 số lẻ
+  if (t === 'currency') return fmtNumber(/rate|price/i.test(c.key || '') ? Math.round((Number(v) || 0) * 100) / 100 : Math.round(Number(v) || 0)) + ' ₫'
   if (PLAIN_KEY.test(c.key || '') || /Năm/.test(c.label || '')) return String(v)
   if (t === 'int' || t === 'float' || t === 'number' || typeof v === 'number') return fmtQty(v)
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})/.test(v)) return fmtDateTime(v)

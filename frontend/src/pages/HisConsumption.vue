@@ -2,7 +2,7 @@
 // F31 — Hàng chờ tiêu hao từ HIS: lỗi ánh xạ (E1), thiếu tồn (E2); nhập file CSV/Excel khi HIS không có API.
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { call, getList, uploadFile } from '../api'
+import { call, uploadFile } from '../api'
 import { useToastStore } from '../stores/toast'
 import PageHeader from '../components/PageHeader.vue'
 import { fmtNumber, fmtDate } from '../utils'
@@ -46,7 +46,7 @@ const rows = computed(() => data.value.rows || [])
 onMounted(async () => {
   load()
   try {
-    sources.value = await getList('SC Integration Source', { fields: ['name', 'source_name', 'enabled'], limit: 50 })
+    sources.value = await call('supplycore.utils.his_consumption.sources')  // UX-R4-G2-10
     source.value = sources.value.find(s => s.enabled)?.name || sources.value[0]?.name || ''
   } catch (e) { /* không có quyền xem nguồn */ }
 })

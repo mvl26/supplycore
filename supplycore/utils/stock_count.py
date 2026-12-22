@@ -23,10 +23,24 @@ def _is_manager():
     return frappe.session.user == "Administrator" or bool(MANAGER_ROLES & set(frappe.get_roles()))
 
 
-def blind_warehouses_for(user=None):
-    """UX-D4-12: kho đang đếm mù (đợt Đang đếm / Đếm lại) — người không phải quản lý không xem tồn sổ của các kho này."""
+# UX-R4-G2-04: đếm mù chỉ che tồn sổ với người đếm. KTT, kế toán, GĐ, kiểm soát nội bộ không đếm → vẫn xem tồn kho / sổ kho
+# (đối soát cuối tháng giữa Tồn kho, Sổ kho, Báo cáo giá trị tồn không lệch trong lúc đếm) — trừ khi họ cũng mang vai đếm.
+BOOK_VIEW_ROLES = {"SupplyCore Chief Accountant", "SupplyCore Accountant", "SupplyCore Executive", "SupplyCore Auditor"}
+COUNTER_ROLES = {"SupplyCore Storekeeper", "SupplyCore Council Member"}
+
+
+def sees_book_during_blind(user=None):
     user = user or frappe.session.user
-    if user == "Administrator" or MANAGER_ROLES & set(frappe.get_roles(user)):
+    if user == "Administrator":
+        return True
+    roles = set(frappe.get_roles(user))
+    return bool(MANAGER_ROLES & roles) or bool(BOOK_VIEW_ROLES & roles and not COUNTER_ROLES & roles)
+
+
+def blind_warehouses_for(user=None):
+    """UX-D4-12: kho đang đếm mù (đợt Đang đếm / Đếm lại) — người đếm không xem tồn sổ của các kho này."""
+    user = user or frappe.session.user
+    if sees_book_during_blind(user):
         return []
     return frappe.db.sql("""SELECT DISTINCT w.warehouse FROM `tabSC User Scope Warehouse` w
         JOIN `tabSC Stock Count Campaign` c ON c.name = w.parent AND w.parenttype = 'SC Stock Count Campaign'
@@ -84,14 +98,35 @@ def validate_campaign(c):
         from supplycore.utils.council import assert_council_valid
         for wh in _whs(c):
             assert_council_valid(c.council, "Kiểm kê", wh, c.cutoff_time or now())
-    if c.status == "Lập kế hoạch" and c.is_new() is False:
-        busy = frappe.db.sql("""SELECT c.name FROM `tabSC Stock Count Campaign` c JOIN `tabSC User Scope Warehouse` w
-            ON w.parent = c.name AND w.parenttype = 'SC Stock Count Campaign'
-            WHERE c.status IN ('Đang đếm', 'Đếm lại') AND c.name != %s AND w.warehouse IN %s LIMIT 1""",
-                             (c.name, tuple(_whs(c))))
-        if busy:
-            frappe.msgprint(_("Kho đang có đợt kiểm kê {0} chưa xong").format(busy[0][0]), indicator="orange")
+    if c.status == "Lập kế hoạch":
+        _assert_no_open_campaign(c)  # UX-R4-G2-01: chặn cả lúc tạo mới (trước chỉ nhắc màu cam khi lưu lại nháp)
     _summary(c)
+
+
+# UX-R4-G2-01: đợt đã chụp tồn sổ mà chưa xong (chưa Hoàn tất / Đã hủy) — mở thêm đợt cùng kho sẽ điều chỉnh chênh lệch 2 lần
+OPEN_STATUSES = (COUNTING, RECOUNT, TO_SIGN, TO_APPROVE)
+
+
+def open_campaigns_on(warehouses, exclude=None, for_update=False):
+    """[(đợt, kho, trạng thái)] của các đợt chưa xong trên các kho cho trước."""
+    whs = [w for w in (warehouses or []) if w]
+    if not whs:
+        return []
+    return frappe.db.sql("""SELECT c.name, w.warehouse, c.status FROM `tabSC Stock Count Campaign` c
+        JOIN `tabSC User Scope Warehouse` w ON w.parent = c.name AND w.parenttype = 'SC Stock Count Campaign'
+        WHERE c.docstatus < 2 AND c.status IN %(st)s AND c.name != %(me)s AND w.warehouse IN %(whs)s
+        ORDER BY c.name {lock}""".format(lock="FOR UPDATE" if for_update else ""),
+                         {"st": OPEN_STATUSES, "me": exclude or "", "whs": tuple(whs)})
+
+
+def _assert_no_open_campaign(c, for_update=False):
+    busy = open_campaigns_on(_whs(c), exclude=c.name, for_update=for_update)
+    if busy:
+        from supplycore.utils.labels import wh_label
+        frappe.throw(_("Không mở được đợt kiểm kê: {0}. Hoàn tất hoặc hủy đợt đang dở trước khi kiểm kê lại cùng kho "
+                       "(tránh điều chỉnh chênh lệch hai lần).").format(
+            "; ".join(_("{0} đang có đợt {1} ({2})").format(wh_label(w), n, _(st)) for n, w, st in busy)),
+                     title=_("Kho đang có đợt kiểm kê chưa xong"))
 
 
 def _freeze_opened(c):
@@ -119,6 +154,11 @@ def start(c):
         frappe.throw(_("Quản lý kho lập và mở đợt kiểm kê"), frappe.PermissionError)
     if c.docstatus != 0 or c.status != "Lập kế hoạch":
         frappe.throw(_("Đợt đã mở"))
+    # UX-R4-G2-01: kiểm lại lúc mở đợt; khóa dòng kho để hai người mở 2 đợt cùng kho cùng lúc thì người sau phải chờ
+    # và thấy đợt kia đã mở (REPEATABLE-READ → đọc khóa FOR UPDATE)
+    if _whs(c):
+        frappe.db.sql("SELECT name FROM `tabSC Warehouse` WHERE name IN %s ORDER BY name FOR UPDATE", (tuple(_whs(c)),))
+    _assert_no_open_campaign(c, for_update=True)
     c.cutoff_time = now()
     c.set("sheets", [])
     c.set("book_lines", [])
@@ -171,6 +211,7 @@ def _summary(c):
             sur += sum(flt(r.variance_value) for r in rows if flt(r.variance_value) > 0)
             sho += sum(-flt(r.variance_value) for r in rows if flt(r.variance_value) < 0)
     c.total_lines, c.counted_lines, c.recount_lines, c.diff_lines = tot, cnt, rec, diff
+    sur, sho = flt(sur, 0), flt(sho, 0)  # UX-R4-G2-06
     c.surplus_value, c.shortage_value, c.total_abs_diff_value = sur, sho, sur + sho
 
 

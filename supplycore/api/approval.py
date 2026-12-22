@@ -48,6 +48,17 @@ def _out(doctype, name):
     err = frappe.local.flags.get("sc_post_error")
     if err:  # UX-D15-03: duyệt xong nhưng ghi sổ không được — giao diện báo lỗi, không báo "Đã duyệt"
         out["post_error"] = err
+        out["post_error_text"] = frappe.local.flags.get("sc_post_error_text")
+        # UX-R4-G4-07: giao diện tự báo post_error_text — bỏ lỗi gốc + msgprint trùng khỏi _server_messages (trước hiện 3 lần)
+        import json as _json
+        def _dup(m):
+            try:
+                o = _json.loads(m) if isinstance(m, str) else m
+            except Exception:
+                return False
+            t = str((o or {}).get("message") or "")
+            return bool((o or {}).get("raise_exception")) or (o or {}).get("title") == _("Ghi sổ không được") or (err and err[:60] in t)
+        frappe.local.message_log = [m for m in (frappe.local.message_log or []) if not _dup(m)]
     return out
 
 

@@ -78,6 +78,8 @@ class SCAlert(Document):
     @frappe.whitelist()
     def mark_resolved(self, action: str = "Acknowledged", remarks: str = None):
         """Đánh dấu alert đã xử lý kèm ghi chú hành động."""
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_write(self, _("cảnh báo"))
         if self.resolved:
             frappe.throw(_("Cảnh báo đã được xử lý"))
         if action not in ("Acknowledged", "Acted Upon", "Dismissed", "Escalated"):
@@ -103,6 +105,8 @@ class SCAlert(Document):
     @frappe.whitelist()
     def snooze_alert(self, hours, reason: str = None):
         """Tạm ẩn alert X giờ kèm lý do."""
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_write(self, _("cảnh báo"))
         if self.resolved:
             frappe.throw(_("Cảnh báo đã xử lý — không tạm ẩn được"))
         try:
@@ -127,6 +131,8 @@ class SCAlert(Document):
     # ==================================================================
     @frappe.whitelist()
     def assign_alert(self, user: str, note: str = None):
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_write(self, _("cảnh báo"))
         if not user or not frappe.db.exists("User", user):
             frappe.throw(_(
                 "SC-E-ALERT-NO-USER: User {0} không tồn tại"
@@ -154,15 +160,16 @@ class SCAlert(Document):
     # ==================================================================
     # UC-34 step 4 actions
     # ==================================================================
-    @frappe.whitelist()
     def _need(self, doctype=None):
         """UX-R3-G4-04: hành động trên cảnh báo cần quyền ghi cảnh báo; tạo chứng từ cần quyền tạo chứng từ đó."""
         if frappe.session.user == "Administrator":
             return
-        self.check_permission("write")
+        from supplycore.utils.guards import need_write
+        need_write(self, _("cảnh báo"))  # UX-R4-G4-12b: check_permission báo lỗi rỗng → câu tiếng Việt
         if doctype and not frappe.has_permission(doctype, "create"):
             frappe.throw(_("Vai trò của bạn không được tạo {0} từ cảnh báo").format(_(doctype)), frappe.PermissionError)
 
+    @frappe.whitelist()  # UX-R4-G4-01: decorator bị tách khỏi hàm khi chèn _need
     def action_create_purchase_order(self):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         self._need("SC Purchase Order")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ

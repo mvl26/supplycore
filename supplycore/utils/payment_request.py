@@ -518,6 +518,21 @@ def create_request(supplier, invoices, funding_source=None):
         out = frappe.db.sql("SELECT outstanding_amount FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", i)
         if i in _avail and out:
             _avail[i] = min(_avail[i], max(0, flt(out[0][0]) - flt(other[0][0])))
+    # UX-R4-G3-08: hóa đơn không còn gì để đề nghị vì đã nằm trên đề nghị đang mở → nêu đề nghị đó (số, số tiền)
+    for i in invs:
+        if flt(_avail.get(i, 0)) <= 0.5:
+            opens = frappe.db.sql("""SELECT r.name, SUM(i.amount_to_pay - i.paid_amount) amt FROM `tabSC Payment Request Invoice` i
+                JOIN `tabSC Payment Request` r ON r.name = i.parent WHERE i.purchase_invoice = %s AND r.docstatus < 2
+                  AND r.status NOT IN %s AND IFNULL(r.approval_status, '') != 'Từ chối' AND i.amount_to_pay - i.paid_amount > 0
+                GROUP BY r.name ORDER BY r.name""", (i, OPEN_EXCLUDE), as_dict=True)
+            if opens:
+                frappe.throw(_("Hóa đơn {0} đã nằm trên đề nghị thanh toán đang mở {1} — không lập đề nghị trùng. "
+                               "Mở đề nghị đó để xử lý, hoặc hủy / từ chối nó trước khi lập lại.").format(
+                    i, ", ".join(f"{o.name} ({_vnd(o.amt)})" for o in opens)), title=_("Đề nghị trùng (F34-BR02)"))
+            b = blockers(i)
+            frappe.throw(_("Hóa đơn {0}: {1}").format(i, "; ".join(b)) if b else
+                         _("Hóa đơn {0} không còn số tiền nào để đề nghị thanh toán (đã thanh toán / cấn trừ hết).").format(i),
+                         title=_("Không lập được đề nghị"))
     doc = frappe.get_doc({"doctype": "SC Payment Request", "supplier": supplier, "request_type": "Thanh toán",
                           "funding_source": funding_source or "Nguồn thu sự nghiệp",
                           "invoices": [{"purchase_invoice": i, "amount_to_pay": _avail.get(i, 0)} for i in invs]})

@@ -268,7 +268,7 @@
   {
    "fieldname": "executive_override_blacklist",
    "fieldtype": "Check",
-   "label": "Lãnh đạo xác nhận override blacklist",
+   "label": "Cho phép NCC danh sách đen (Giám đốc)",
    "default": "0",
    "description": "Bật khi NCC trong blacklist nhưng Lãnh đạo cho phép HĐ này"
   },
@@ -674,7 +674,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 15:33:29.981274",
+ "modified": "2026-12-22 12:00:00.000000",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

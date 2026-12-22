@@ -222,17 +222,19 @@ class SCInventoryCountSheet(Document):
             # UX-V69-05: đã có người khác đếm lần 2 (hoặc đếm lần 3 có chứng kiến) → lệch được ghi nhận, tắt cờ "Đếm lại"
             row.needs_recount = 1 if (abs(flt(row.variance_pct)) > threshold and not row.counted_by_2
                                       and not flt(row.third_count_qty)) else 0
-            row.variance_value = flt(row.difference) * flt(row.valuation_rate or 0)
+            row.variance_value = flt(flt(row.difference) * flt(row.valuation_rate or 0), 0)  # UX-R4-G2-06: tiền VND tròn đồng
 
     def _check_batch_on_variance(self):
         """UX-RT-G1-05 / D3-06: dòng vật tư quản lý lô có chênh lệch mà không ghi lô → không lưu / ghi sổ
         (trước đây ghi sổ thành tồn âm không lô)."""
+        from supplycore.m9_stocktake.doctype.sc_stock_reconciliation.sc_stock_reconciliation import _legacy_loose_writedown  # UX-R4-G2-08
         bad = [f"{r.idx} ({r.item})" for r in self.items
                if r.item and not r.batch and abs(flt(r.difference)) > 1e-9
-               and frappe.get_cached_value("SC Item", r.item, "has_batch_no")]
+               and frappe.get_cached_value("SC Item", r.item, "has_batch_no") and not _legacy_loose_writedown(r)]
         if bad:
             frappe.throw(_("Dòng {0}: vật tư quản lý theo lô có chênh lệch nhưng chưa chọn lô — chọn lô cho dòng "
-                           "(tách dòng theo từng lô nếu cần) rồi lưu lại.").format(", ".join(bad[:20])), title=_("Thiếu lô"))
+                           "(tách dòng theo từng lô nếu cần) rồi lưu lại. Tồn cũ chưa gắn lô chỉ được ghi giảm "
+                           "khi đếm thiếu; đếm thừa phải ghi theo lô.").format(", ".join(bad[:20])), title=_("Thiếu lô"))
 
     def _compute_summary(self):
         self.total_items = len(self.items)
@@ -266,6 +268,15 @@ class SCInventoryCountSheet(Document):
             v = flt(_source_valuation(item, warehouse, batch))
             if v > 0:
                 return v
+        else:
+            # UX-R4-G2-02: dòng không lô — giá vốn bình quân phần đang tồn không lô của vật tư tại kho (như báo cáo giá trị
+            # tồn), không lấy giá của giao dịch cuối (phiếu chuyển vào/ra trong ngày có thể mang giá khác hẳn)
+            for cond in ("AND IFNULL(batch, '') = ''", ""):
+                q, v = frappe.db.sql(f"""SELECT SUM(qty_change), SUM(qty_change * valuation_rate)
+                    FROM `tabSC Stock Ledger Entry` WHERE item = %s AND warehouse = %s AND is_cancelled = 0 {cond}""",
+                                     (item, warehouse))[0]
+                if flt(q) > 0 and flt(v) > 0:
+                    return flt(v) / flt(q)
         rate = frappe.db.sql("""
             SELECT valuation_rate FROM `tabSC Stock Ledger Entry`
             WHERE item = %s AND warehouse = %s AND is_cancelled = 0
@@ -332,6 +343,8 @@ class SCInventoryCountSheet(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def make_stock_reconciliation(self):
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_create("SC Stock Reconciliation", _("phiếu điều chỉnh tồn"))
         if self.docstatus != 1:
             frappe.throw(_("ICS phải submit (Counted) trước"))
         if self.status == "Reconciled" or self.stock_reconciliation:

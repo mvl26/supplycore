@@ -33,6 +33,11 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
         where.append("i.item_group = %(ig)s"); params["ig"] = item_group
     if as_of_date:
         where.append("sle.posting_date <= %(asof)s"); params["asof"] = as_of_date
+    # UX-R4-G2-04: cùng quy tắc đếm mù với trang Tồn kho / Sổ kho (người đếm không thấy tồn sổ kho đang đếm)
+    from supplycore.utils.stock_count import blind_condition
+    _bc = blind_condition("sle.warehouse")
+    if _bc:
+        where.append(_bc[len(" AND "):])
 
     sql = f"""
         SELECT sle.item, i.item_name, i.item_group, i.uom,
@@ -87,7 +92,7 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     _require_report_access(bhyt=False)
     asof = as_of_date or today()
     # F35 R-08: dư nợ tại ngày as_of (HĐ lập đến ngày đó trừ phiếu chi đến ngày đó), không phải dư nợ hiện tại
-    where = ["pi.docstatus = 1", "pi.invoice_date <= %(asof)s", "IFNULL(pi.is_credit_note, 0) = 0"]
+    where = ["pi.docstatus = 1", "pi.invoice_date <= %(asof)s"]  # UX-R4-G3-03: gồm cả giấy báo có (âm) để khớp sổ 331
     params = {"asof": asof, "lim": int(limit)}
     if supplier:
         where.append("pi.supplier = %(supp)s"); params["supp"] = supplier
@@ -117,8 +122,14 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
         for o in _j.loads(raw or "[]"):
             inv_cred[o["inv"]] = inv_cred.get(o["inv"], 0) + flt(o["amt"])
             dn_cred[o["dn"]] = dn_cred.get(o["dn"], 0) + flt(o["amt"])
+    # UX-R4-G3-03 / R4-G3-02: tiền NCC đã hoàn cho giấy báo có (Có 331) đến ngày báo cáo
+    refunded = dict(frappe.db.sql("""SELECT voucher_no, SUM(credit) FROM `tabSC GL Entry`
+        WHERE voucher_type = 'SC Purchase Invoice' AND voucher_detail_no LIKE 'REFUND-%%' AND is_cancelled = 0 AND credit > 0
+          AND posting_date <= %(asof)s
+        GROUP BY voucher_no""", params))
     for r in rows:
-        r["outstanding_amount"] = flt(r["grand_total"]) - flt(r["paid_amount"]) - inv_cred.get(r["name"], 0) + dn_cred.get(r["name"], 0)
+        r["outstanding_amount"] = (flt(r["grand_total"]) - flt(r["paid_amount"]) - inv_cred.get(r["name"], 0)
+                                   + dn_cred.get(r["name"], 0) + flt(refunded.get(r["name"], 0)))
     rows = [r for r in rows if abs(flt(r["outstanding_amount"])) > 0.5]
 
     buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}

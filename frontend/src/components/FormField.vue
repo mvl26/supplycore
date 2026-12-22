@@ -172,7 +172,10 @@ const currencyDisplay = computed(() => {
   const v = props.modelValue
   if (v === '' || v == null) return ''
   const n = Number(v)
-  return isNaN(n) ? '' : fmtNumber(n)
+  if (isNaN(n)) return ''
+  // UX-R4-G2-06: ô tiền chỉ đọc (thành tiền, giá trị chênh lệch…) hiện tròn đồng; đơn giá giữ tối đa 2 số lẻ
+  if (isReadonly()) return fmtNumber(/rate|price|don_gia/i.test(props.field.name || '') ? Math.round(n * 100) / 100 : Math.round(n))
+  return fmtNumber(n)
 })
 function parseVnMoney(raw) {
   // UX-V44-01: gõ và dán cùng một quy tắc (giống nhập Excel):
@@ -350,7 +353,7 @@ function removeAttachAt(idx) {
       <option value="">— Chọn —</option>
       <!-- UX-V12-05: bỏ phương án rỗng trùng với "— Chọn —"; UX-V77-02: field.optionsFilter(value, doc) lọc theo dữ liệu phiếu -->
       <option v-for="o in (field.options || []).filter(x => (x?.value ?? x) !== '' && (!field.optionsFilter || field.optionsFilter(x?.value ?? x, context, parentDoc)))" :key="o.value ?? o" :value="o.value ?? o">
-        {{ o.label ?? o }}
+        {{ o.label ?? statusLabel(o, field.name) }}<!-- UX-R4-G2-07 -->
       </option>
     </select>
 

@@ -16,10 +16,11 @@ class SCStockReconciliation(Document):
         # UX-RT-G1-05 / D3-06: điều chỉnh vật tư quản lý lô phải ghi lô (không sinh tồn âm không lô)
         bad = [f"{r.idx} ({r.item})" for r in self.items
                if r.item and not r.batch and abs(flt(r.difference)) > 0.01
-               and frappe.get_cached_value("SC Item", r.item, "has_batch_no")]
+               and frappe.get_cached_value("SC Item", r.item, "has_batch_no") and not _legacy_loose_writedown(r)]
         if bad:
             frappe.throw(_("Dòng {0}: vật tư quản lý theo lô có chênh lệch nhưng chưa chọn lô — chọn lô cho dòng "
-                           "rồi lưu lại.").format(", ".join(bad[:20])), title=_("Thiếu lô"))
+                           "rồi lưu lại. (Tồn cũ chưa gắn lô chỉ được ghi giảm khi đếm thiếu; đếm thừa phải ghi theo lô.)")
+                         .format(", ".join(bad[:20])), title=_("Thiếu lô"))
         self._set_investigation_flag()
         if self.docstatus == 0 and self.status not in ("Rejected",):
             self.status = "Draft"
@@ -205,9 +206,12 @@ class SCStockReconciliation(Document):
                 FROM `tabSC Stock Ledger Entry`
                 WHERE item = %(item)s AND warehouse = %(wh)s AND is_cancelled = 0
                   AND (%(batch)s IS NULL OR batch = %(batch)s)
+                  AND (%(loose)s = 0 OR IFNULL(batch, '') = '')
                   AND (%(bin)s IS NULL OR bin_location = %(bin)s)
             """, {"item": r.item, "wh": self.warehouse,
-                   "batch": r.batch, "bin": r.bin_location})[0][0])
+                   "batch": r.batch or None, "bin": r.bin_location,
+                   # UX-R4-G2-08: dòng không lô của vật tư quản lý lô = phần tồn cũ chưa gắn lô (không cộng các lô)
+                   "loose": 1 if (not r.batch and frappe.get_cached_value("SC Item", r.item, "has_batch_no")) else 0})[0][0])
             r.system_qty = qty
             # UX-R3-G2-02: phiếu lập tay để trống đơn giá → lấy giá vốn lô (hoặc vật tư) tại kho để giá trị và bút toán đúng
             if not flt(r.valuation_rate) and self.docstatus == 0:
@@ -220,15 +224,14 @@ class SCStockReconciliation(Document):
             return
         for r in self.items:
             if abs(flt(r.difference)) > 0.01 and not r.reason:
-                frappe.throw(_(
-                    "SC-E-SR-REASON-REQUIRED: Row {0} (item {1}): "
-                    "phải nhập 'Lý do điều chỉnh' khi có chênh lệch"
-                ).format(r.idx, r.item))
+                frappe.throw(_(  # UX-R4-G2-07
+                    "Dòng {0} ({1}): có chênh lệch — nhập \"Lý do điều chỉnh\" trước khi ghi sổ"
+                ).format(r.idx, r.item), title=_("Thiếu lý do điều chỉnh"))
 
     def _compute_per_row(self):
         for r in self.items:
             r.difference = flt(r.actual_qty) - flt(r.system_qty)
-            r.amount_change = flt(r.difference) * flt(r.valuation_rate)
+            r.amount_change = flt(flt(r.difference) * flt(r.valuation_rate), 0)  # UX-R4-G2-06: tròn đồng → bút toán không lẻ
 
     def _compute_totals(self):
         self.total_difference_qty = sum(flt(r.difference) for r in self.items)
@@ -332,6 +335,12 @@ class SCStockReconciliation(Document):
             voucher_type="SC Stock Reconciliation", voucher_no=self.name,
             posting_date=self.posting_date,
         )
+
+
+def _legacy_loose_writedown(r):
+    """UX-R4-G2-08: tồn cũ chưa gắn lô của vật tư quản lý lô — cho ghi giảm (đếm thiếu) về đúng số đếm, không âm.
+    Đếm thừa vẫn phải chọn lô (không sinh thêm tồn không lô)."""
+    return flt(r.system_qty) > 0 and flt(r.difference) < 0 and flt(r.system_qty) + flt(r.difference) >= -1e-9
 
 
 def _resolve_account(code: str) -> str:

@@ -151,7 +151,7 @@ class ProcurementPlan(Document):
         self.save(ignore_permissions=False)
         if neg:
             frappe.msgprint(_("Tồn kho âm (đã tính như 0): {0}. Kiểm kê / điều chỉnh tồn các mặt hàng này.").format(", ".join(neg[:20])),
-                            indicator="orange", title=_("Tồn kho âm"))
+                            indicator="orange")  # UX-R4-G2-07: toast ghép tiêu đề + nội dung → bỏ tiêu đề lặp
 
         if added == 0:
             frappe.msgprint(
@@ -238,7 +238,7 @@ class ProcurementPlan(Document):
         self.save(ignore_permissions=False)
         if neg:
             frappe.msgprint(_("Tồn kho âm (đã tính như 0): {0}. Kiểm kê / điều chỉnh tồn các mặt hàng này.").format(", ".join(neg[:20])),
-                            indicator="orange", title=_("Tồn kho âm"))
+                            indicator="orange")  # UX-R4-G2-07: toast ghép tiêu đề + nội dung → bỏ tiêu đề lặp
         return {"items_loaded": added, "total_estimated_cost": self.total_estimated_cost, "negative_stock": neg}
 
     # ------------------------------------------------------------------

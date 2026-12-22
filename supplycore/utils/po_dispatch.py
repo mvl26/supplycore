@@ -110,6 +110,8 @@ def pending_lines(warehouse=None, item_group=None, supplier=None):
             r.notes.append(_("HĐ chỉ còn {0:g} — phần còn lại đặt sau hoặc chọn NCC khác").format(r.fc_remaining))
         if not r.supplier:
             r.notes.append(_("Chưa có NCC đặt được — chọn NCC"))
+        if not r.fc and _law_on():  # UX-R4-G1-04: báo trước khi bấm tạo đơn
+            r.notes.append(_("Chưa có hợp đồng khung — cần báo giá còn hiệu lực của NCC, hoặc lập đơn mua nguồn \"Khẩn cấp\""))
         if supplier and r.supplier != supplier:
             continue
         out.append(r)
@@ -208,6 +210,7 @@ def _make_one_po(sup, wh, g, mrs):
         po.append("items", {"item": item, "uom": uom, "qty": ln["qty"], "rate": ln["rate"], "warehouse": wh,
                             "schedule_date": po.schedule_date, "sc_fc_item": ln.get("fc_item")})
     po.insert()
+    _check_sources(po)  # UX-R4-G1-04
     for row, ((item, uom), ln) in zip(po.items, g["lines"].items()):
         for l in ln["links"]:
             po.append("sc_mr_links", dict(l, po_item=row.name))
@@ -215,6 +218,28 @@ def _make_one_po(sup, wh, g, mrs):
     for mr in mrs:
         _sync_mr_status(mr)
     return po.name
+
+
+def _law_on():
+    from supplycore.utils import po_source as ps
+    return ps._law()
+
+
+def _check_sources(po):
+    """UX-R4-G1-04: báo ngay ở màn Gộp (không đợi tới lúc trình) khi dòng không có hợp đồng khung / báo giá còn hiệu lực
+    — chỉ khi áp Luật Đấu thầu (cùng điều kiện với kiểm lúc trình F17-BR01). Không chặn tạo nháp: trên đơn nháp người mua
+    còn chọn được báo giá hoặc đổi nguồn sang "Khẩn cấp" kèm lý do (F19 vẫn gộp được); câu này hiện ngay trong kết quả Gộp."""
+    from supplycore.utils import po_source as ps
+    if not ps._law():
+        return
+    bad = [r for r in po.items if r.sc_source_type == ps.UNKNOWN
+           or (r.sc_source_type == ps.CONTRACT and not r.sc_fc_item)
+           or (r.sc_source_type == ps.QUOTE and not r.sc_quotation_item)]
+    if bad:
+        frappe.msgprint(_("Đơn {0} ({1}): {2} chưa có hợp đồng khung hoặc báo giá còn hiệu lực — trước khi trình, chọn báo giá "
+                          "cho dòng hoặc đổi nguồn sang \"Khẩn cấp\" kèm lý do; nếu không, đơn sẽ không trình được.").format(
+            po.name, frappe.get_cached_value("SC Supplier", po.supplier, "supplier_name") or po.supplier,
+            ", ".join(r.item for r in bad)), indicator="orange", alert=True, title=_("Dòng thiếu nguồn mua (F17-BR01)"))
 
 
 def _sync_mr_status(mr):

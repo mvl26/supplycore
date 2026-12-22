@@ -580,4 +580,15 @@ def pending_receipts(supplier=None):
             p.sc_doc_complete, DATEDIFF(CURDATE(), p.posting_date) age
         FROM `tabSC Purchase Receipt` p WHERE p.docstatus = 1 AND p.is_return = 0 AND IFNULL(p.inspection_record, '') = ''
         AND p.qc_required = 1{cond}{warehouse_condition('p.to_warehouse')} ORDER BY p.posting_date LIMIT 300""", params, as_dict=True)
-    return [r for r in rows if not active_record_for(r.name)]
+    rows = [r for r in rows if not active_record_for(r.name)]
+    if rows:  # UX-R4-G1-04: SL theo từng ĐVT ("1.000 Cái + 500 Đôi"), không cộng lẫn
+        from supplycore.utils.labels import qty_label
+        by = {}
+        for q in frappe.db.sql("""SELECT parent, IFNULL(uom, '') uom, SUM(qty) qty FROM `tabSC Purchase Receipt Item`
+                WHERE parent IN %s GROUP BY parent, uom ORDER BY parent, uom""", ([r.name for r in rows],), as_dict=True):
+            by.setdefault(q.parent, []).append(q)
+        for r in rows:
+            parts = by.get(r.name) or []
+            if len(parts) > 1:
+                r.qty_by_uom = " + ".join(f"{qty_label(q.qty)} {q.uom}".strip() for q in parts)
+    return rows

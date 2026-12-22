@@ -292,10 +292,19 @@ def assert_not_blacklisted(doc):
                 doc.add_comment("Info", msg)
             return
     from supplycore.api.frontend import _dt_vi  # UX-RT-G3-07: tên loại chứng từ tiếng Việt
+    # UX-R4-G3-05: nhãn tiếng Việt, tên NCC; chứng từ theo HĐ khung → nêu HĐ cần Giám đốc cho phép
+    sup_name = frappe.db.get_value("SC Supplier", sup, "supplier_name") or sup
+    label = f"{sup_name} ({sup})" if sup_name != sup else sup
+    if doc.meta.has_field("executive_override_blacklist"):
+        hint = _("Cần Giám đốc bấm \"Cho phép NCC danh sách đen\" trên hợp đồng này.")
+    elif fcs:
+        hint = _("Đề nghị Giám đốc cho phép trên hợp đồng khung {0} (nút \"Cho phép NCC danh sách đen\"), "
+                 "hoặc gỡ NCC khỏi danh sách đen.").format(", ".join(sorted(fcs)))
+    else:
+        hint = _("Gỡ NCC khỏi danh sách đen hoặc chọn NCC khác.")
     frappe.throw(_("NCC {0} đang trong danh sách đen — không trình duyệt / ghi sổ {1}. {2}").format(
-        sup, _dt_vi(doc.doctype).lower() if _dt_vi(doc.doctype) != doc.doctype else _(doc.doctype),
-        _("Cần Giám đốc bật cờ \"Executive override blacklist\" trên hợp đồng.") if doc.meta.has_field("executive_override_blacklist")
-        else _("Gỡ NCC khỏi danh sách đen hoặc chọn NCC khác.")), title=_("NCC danh sách đen"))
+        label, _dt_vi(doc.doctype).lower() if _dt_vi(doc.doctype) != doc.doctype else _(doc.doctype), hint),
+        title=_("NCC danh sách đen"))
 
 
 @frappe.whitelist(methods=["POST"])

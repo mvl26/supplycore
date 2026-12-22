@@ -330,6 +330,12 @@ class SCPurchaseInvoice(Document):
                                 (f"%{self.name}%",), pluck=True)
             frappe.throw(_("Giấy báo nợ đã được cấn trừ vào hóa đơn theo phiếu chi {0} — hủy phiếu chi trước.").format(", ".join(pes)),
                          title=_("Không hủy được"))
+        # UX-R4-G3-02: giấy báo có đã ghi nhận NCC hoàn tiền → không hủy (bút toán thu tiền treo)
+        refunded = supplier_refunded(self.name) if self.get("is_credit_note") else 0
+        if refunded > 0.5:
+            from supplycore.utils.payment_request import _vnd
+            frappe.throw(_("Giấy báo có đã ghi nhận NCC hoàn tiền {0} — không hủy được. Liên hệ Kế toán trưởng để điều chỉnh.").format(
+                _vnd(refunded)), title=_("Không hủy được"))
 
     def on_cancel(self):
         from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
@@ -374,10 +380,21 @@ class SCPurchaseInvoice(Document):
             self.outstanding_amount = -abs(flt(self.grand_total))
 
     def _auto_due_date(self):
+        from supplycore.utils.payment_request import due_date_for
         if not self.due_date:
             # F34: ngày hóa đơn + thời hạn thanh toán của hợp đồng (mặc định 90) / điều khoản NCC / 30 ngày
-            from supplycore.utils.payment_request import due_date_for
             self.due_date = due_date_for(self)
+        elif self.docstatus == 0 and not self.is_new():
+            # UX-R4-G3-01: đổi ngày hóa đơn → tính lại hạn nếu hạn cũ là hạn tự tính (người dùng không tự nhập / sửa hạn)
+            before = self.get_doc_before_save()
+            if before and str(before.invoice_date or "") != str(self.invoice_date or "") \
+                    and str(before.due_date or "") == str(self.due_date or ""):
+                try:
+                    auto_old = due_date_for(before)
+                except Exception:
+                    auto_old = None
+                if auto_old and str(auto_old) == str(before.due_date):
+                    self.due_date = due_date_for(self)
         # UX-D4-16 / D8-04: ngày hóa đơn không ở tương lai; hạn thanh toán không trước ngày hóa đơn (chỉ khi còn nháp)
         from frappe.utils import getdate, today as _today
         if self.docstatus == 0 and self.invoice_date:
@@ -464,7 +481,9 @@ class SCPurchaseInvoice(Document):
         else:
             self.three_way_match_status = "Mismatch"
             # UX-R3-G4-08: câu nhắc dành cho người lập — không hiện cho người duyệt / lúc ghi sổ
-            if self.docstatus == 0 and self.get("approval_status") in (None, "", "Nháp", "Từ chối"):
+            # UX-R4-G4-05: đã có giải trình thì không nhắc nữa
+            if (self.docstatus == 0 and self.get("approval_status") in (None, "", "Nháp", "Từ chối")
+                    and not (self.get("mismatch_explanation") or "").strip()):
                 frappe.msgprint(
                     _("Đối chiếu ba chiều lệch: hóa đơn {0}, đơn mua {1} (lệch {2}%), phiếu nhập {3} (lệch {4}%). {5} "
                       "Nhập \"Giải trình chênh lệch\" trước khi trình duyệt.").format(
@@ -763,8 +782,19 @@ def update_outstanding(invoice_name: str):
     outstanding = grand - paid - inv_cred
     new_status = pi.status
     if pi.get("is_debit_note") or pi.get("is_credit_note"):  # UX-V37-01 / UX-R2-G3-01: giấy báo nợ — khoản giảm công nợ, không có trạng thái thanh toán
-        frappe.db.set_value("SC Purchase Invoice", invoice_name, {"paid_amount": paid, "outstanding_amount": -abs(grand) + dn_cred},
+        # UX-R4-G3-02: tiền NCC đã hoàn (Nợ 112 / Có 331) giảm phần còn phải thu của giấy báo có
+        refunded = supplier_refunded(invoice_name) if pi.get("is_credit_note") else 0
+        frappe.db.set_value("SC Purchase Invoice", invoice_name, {"paid_amount": paid, "outstanding_amount": -abs(grand) + dn_cred + refunded},
                             update_modified=False)
+        # UX-R4-G3-07: giấy báo nợ đã cấn trừ hết → phiếu trả hoàn tất ("Closed"); hủy phiếu chi cấn trừ → chờ NCC lại
+        if pi.get("is_debit_note") and pi.docstatus == 1 and pi.get("return_against_pr"):
+            cur = frappe.db.get_value("SC Purchase Receipt", pi.return_against_pr, "return_status")
+            done = abs(-abs(grand) + dn_cred) <= 0.5
+            if done and cur == "Pending Supplier Response":
+                frappe.db.set_value("SC Purchase Receipt", pi.return_against_pr, "return_status", "Closed", update_modified=False)
+            elif not done and cur == "Closed":
+                frappe.db.set_value("SC Purchase Receipt", pi.return_against_pr, "return_status", "Pending Supplier Response",
+                                    update_modified=False)
         return
     if outstanding <= 0.01:
         new_status = "Paid"
@@ -801,3 +831,67 @@ def release_payment_hold(name, note=None):
     doc.add_comment("Info", _("Kế toán trưởng {0} gỡ giữ thanh toán: {1}").format(
         frappe.utils.get_fullname(frappe.session.user), note.strip()))  # UX-R3-G4-09: họ tên thay email
     return {"payment_hold": 0}
+
+
+# ---------------------------------------------------------------------------
+# UX-R4-G3-02: NCC hoàn tiền cho giấy báo có — Nợ 1121 (1111) / Có 331
+# ---------------------------------------------------------------------------
+REFUND_PREFIX = "REFUND-"  # voucher_detail_no của bút toán hoàn tiền (chứng từ gốc = giấy báo có)
+
+
+def supplier_refunded(name):
+    """Tổng tiền NCC đã hoàn cho giấy báo có `name` (bút toán Có 331 chưa hủy)."""
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(credit), 0) FROM `tabSC GL Entry`
+        WHERE voucher_type = 'SC Purchase Invoice' AND voucher_no = %s AND is_cancelled = 0 AND credit > 0
+          AND voucher_detail_no LIKE %s""", (name, REFUND_PREFIX + "%"))[0][0])
+
+
+@frappe.whitelist(methods=["POST"])
+def record_supplier_refund(name, amount, posting_date=None, account_code="1121", bank_account=None, note=None):
+    """Ghi nhận NCC đã chuyển trả tiền cho giấy báo có (hoàn tiền) đã ghi sổ.
+
+    Bút toán: Nợ 1121 (chuyển khoản) / 1111 (tiền mặt) — Có 331 (đối tượng NCC); giảm phần còn phải thu của
+    giấy báo có (outstanding âm → 0). Hạch toán theo đề xuất của dev, chờ KTT chốt D8-01.
+    """
+    from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
+    from supplycore.utils.payment_request import _vnd
+    if not ({"SupplyCore Accountant", "SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles())):
+        frappe.throw(_("Chỉ Kế toán / Kế toán trưởng được ghi nhận tiền NCC hoàn"), frappe.PermissionError)
+    frappe.db.sql("SELECT name FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", name)
+    doc = frappe.get_doc("SC Purchase Invoice", name)
+    if not doc.get("is_credit_note") or doc.docstatus != 1:
+        frappe.throw(_("Chỉ ghi nhận tiền hoàn cho giấy báo có (NCC hoàn tiền) đã ghi sổ"))
+    amount = flt(amount)
+    remaining = flt(abs(flt(doc.grand_total)) - supplier_refunded(name))
+    if amount <= 0:
+        frappe.throw(_("Số tiền NCC hoàn phải lớn hơn 0"))
+    if amount - remaining > 0.01:
+        frappe.throw(_("Số tiền {0} vượt phần NCC còn phải hoàn của giấy báo có {1} ({2})").format(
+            _vnd(amount), name, _vnd(remaining)))
+    posting_date = getdate(posting_date or today())
+    if posting_date > getdate(today()):
+        frappe.throw(_("Ngày nhận tiền không được ở tương lai"))
+    if posting_date < getdate(doc.invoice_date):
+        frappe.throw(_("Ngày nhận tiền không được trước ngày giấy báo có"))
+    if account_code not in ("1121", "1111"):
+        frappe.throw(_("Tài khoản nhận tiền phải là 1121 (ngân hàng) hoặc 1111 (tiền mặt)"))
+    from supplycore.utils.period_lock import check as _period_check
+    _period_check(posting_date)
+    acc_cash, acc_payable = _resolve_account(account_code), _resolve_account("331")
+    if not (acc_cash and acc_payable):
+        frappe.throw(_("Chưa cấu hình tài khoản {0} / 331").format(account_code))
+    detail = REFUND_PREFIX + frappe.generate_hash(length=10)
+    bank_txt = f" — TK {bank_account.strip()}" if (bank_account or "").strip() else ""
+    rem = f"NCC hoàn tiền giấy báo có {name}{bank_txt}"
+    for e in ({"account": acc_cash, "debit": amount, "party_type": None, "party": None},
+              {"account": acc_payable, "credit": amount, "party_type": "SC Supplier", "party": doc.supplier}):
+        SCGLEntry.post(e["account"], debit=e.get("debit", 0), credit=e.get("credit", 0),
+                       voucher_type="SC Purchase Invoice", voucher_no=name, posting_date=posting_date,
+                       party_type=e["party_type"], party=e["party"], voucher_detail_no=detail, remarks=rem)
+    update_outstanding(name)
+    doc.add_comment("Info", _("{0} ghi nhận NCC hoàn {1} ngày {2} vào tài khoản {3}{4}{5}").format(
+        frappe.utils.get_fullname(frappe.session.user), _vnd(amount),
+        frappe.format(posting_date, {"fieldtype": "Date"}), account_code, bank_txt,
+        f": {note.strip()}" if (note or "").strip() else ""))
+    return {"outstanding_amount": frappe.db.get_value("SC Purchase Invoice", name, "outstanding_amount"),
+            "refunded": supplier_refunded(name)}

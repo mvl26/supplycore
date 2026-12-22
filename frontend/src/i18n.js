@@ -20,6 +20,7 @@ const FIELD_LABEL = {
   name: 'Mã', doctype: 'Loại CT', idx: 'Thứ tự',
   owner: 'Người tạo', creation: 'Ngày tạo',
   modified: 'Cập nhật', modified_by: 'Người sửa',
+  posting_time: 'Giờ hạch toán', creator: 'Người tạo', ip_address: 'Địa chỉ IP',  // UX-R4-G2-07: cột Audit trail
   comment: 'Ghi chú', remark: 'Diễn giải', remarks: 'Diễn giải',
   // Item / Master
   item: 'Vật tư', item_code: 'Mã vật tư', item_name: 'Tên vật tư',

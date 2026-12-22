@@ -4,8 +4,17 @@
 //
 // Field accessor `(d) => ...` runs against the loaded doc.
 
-import { fmtDate, fmtDateTime, fmtVND, userFullName } from './utils'
+import { fmtDate, fmtDateTime, fmtNumber, fmtVND, userFullName } from './utils'
 import { statusLabel } from './modules'
+
+// UX-R4-G1-04: không cộng lẫn số lượng khác ĐVT — một ĐVT thì trả số, nhiều ĐVT thì trả chuỗi "1.800 Cái + 1.200 Đôi"
+function qtyByUom(items, field) {
+  const m = new Map()
+  for (const r of items || []) m.set(r.uom || '', (m.get(r.uom || '') || 0) + (Number(r[field]) || 0))
+  if (m.size <= 1) return [...m.values()][0] || 0
+  return [...m.entries()].map(([u, q]) => `${fmtNumber(q)} ${u}`.trim()).join(' + ')
+}
+const mixedUom = (items) => new Set((items || []).map((r) => r.uom || '')).size > 1
 // UX-R3-G1-07: tên khoa đã có chữ "Khoa" thì không thêm ("Khoa Khoa Nội tổng hợp")
 const _deptLabel = (n) => (/^khoa\s/i.test(String(n || '').trim()) ? String(n).trim() : `Khoa ${n}`)
 
@@ -92,19 +101,23 @@ export const DETAIL_CONFIGS = {
       { icon: 'wallet', label: 'Tổng giá trị', value: (d) => d.grand_total, fmt: 'moneyShort',
         sublabel: (d) => d.grand_total ? fmtVND(d.grand_total) : null },
       { icon: 'list', label: 'Số dòng vật tư', value: (d) => (d.items || []).length, fmt: 'number' },
-      { icon: 'boxes', label: 'Tổng SL đặt', value: (d) => d.total_qty, fmt: 'number' },
+      { icon: 'boxes', label: 'Tổng SL đặt', value: (d) => mixedUom(d.items) ? qtyByUom(d.items, 'qty') : d.total_qty, fmt: 'number' },
       { icon: 'package-check', label: 'Đã nhận',
-        value: (d) => (d.items || []).reduce((s, r) => s + (Number(r.received_qty) || 0), 0),
+        value: (d) => qtyByUom(d.items, 'received_qty'),
         fmt: 'number',
         sublabel: (d) => {
+          if (mixedUom(d.items)) {  // UX-R4-G1-04: % theo từng dòng (mỗi dòng một ĐVT)
+            const its = d.items || []
+            const full = its.filter((r) => (Number(r.received_qty) || 0) >= (Number(r.qty) || 0)).length
+            return `${full}/${its.length} dòng đã nhận đủ`
+          }
           const total = Number(d.total_qty) || 0
           const got = (d.items || []).reduce((s, r) => s + (Number(r.received_qty) || 0), 0)
           return total > 0 ? `${((got / total) * 100).toFixed(1).replace('.', ',')}% tổng SL` : null
         },
         accent: (d) => {
-          const total = Number(d.total_qty) || 0
-          const got = (d.items || []).reduce((s, r) => s + (Number(r.received_qty) || 0), 0)
-          return total > 0 && got >= total ? 'emerald' : 'default'
+          const its = d.items || []
+          return its.length && its.every((r) => (Number(r.received_qty) || 0) >= (Number(r.qty) || 0)) ? 'emerald' : 'default'
         },
       },
     ],
@@ -189,7 +202,7 @@ export const DETAIL_CONFIGS = {
         { label: 'Trả phiếu', value: (d) => d.return_against,
           link: (d) => d.return_against ? `/doc/SC Purchase Receipt/${d.return_against}` : null },
         { label: 'Lý do trả', value: (d) => d.return_reason, pre: true },
-        { label: 'Trạng thái', value: (d) => ({ 'Pending Supplier Response': 'Chờ NCC phản hồi', Refunded: 'Đã hoàn tiền', Replaced: 'Đã đổi hàng', Closed: 'Đã đóng' })[d.return_status] || d.return_status },  // UX-V36-11
+        { label: 'Trạng thái', value: (d) => ({ 'Pending Supplier Response': 'Chờ NCC phản hồi', Refunded: 'Đã hoàn tiền', Replaced: 'Đã đổi hàng', Closed: 'Đã trừ nợ / đóng' })[d.return_status] || d.return_status },  // UX-V36-11
         { label: 'Giấy báo nợ', value: (d) => d.debit_note,
           link: (d) => d.debit_note ? `/doc/SC Purchase Invoice/${d.debit_note}` : null },
         { label: 'PR đổi hàng', value: (d) => d.replacement_pr,
@@ -720,7 +733,9 @@ export const DETAIL_CONFIGS = {
   'SC Investigation Report': {
     icon: 'search',
     accentLabel: 'Báo cáo điều tra',
-    title: (d) => d.investigation_type || d.name,
+    // UX-R4-G2-07: loại sự cố hiện tiếng Việt (giá trị lưu tiếng Anh)
+    title: (d) => ({ 'Stock Loss': 'Thất thoát kho', Discrepancy: 'Sai lệch', Fraud: 'Gian lận', 'System Error': 'Lỗi hệ thống',
+                     Other: 'Khác' })[d.investigation_type] || d.investigation_type || d.name,
     subtitleMono: (d) => d.name,
     meta: [
       { icon: 'calendar', text: (d) => d.investigation_date ? `Mở ${fmtDate(d.investigation_date)}` : null },

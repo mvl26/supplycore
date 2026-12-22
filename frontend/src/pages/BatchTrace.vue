@@ -244,7 +244,7 @@ const missingLabel = {
     <!-- Section 2: Origin -->
     <div class="sc-card p-5">
       <h3 class="font-semibold text-sc-navy mb-3 flex items-center gap-2">
-        <span class="text-xl"><Icon name="building-2" :size="18" /></span> Nguồn gốc (HĐK → YCMH → PO → PR → QC)
+        <span class="text-xl"><Icon name="building-2" :size="18" /></span> Nguồn gốc (HĐ khung → đề nghị mua → đơn mua → phiếu nhập → kiểm tra chất lượng)
       </h3>
       <div v-if="!trace.origin" class="text-sc-text-muted text-sm">
         <Icon name="alert-triangle" :size="14" /> Không tìm thấy PR gốc — có thể là lô nhập từ kho khác hoặc data import

@@ -207,6 +207,23 @@ def _ref_vat(po_item):
     return None
 
 
+def _money(v):
+    return f"{flt(v):,.0f}".replace(",", ".") + " ₫"
+
+
+def _stale_alloc(doc):
+    """UX-R4-G4-03: phân bổ phiếu nhập tính lúc tải lên — hóa đơn khác (cùng lô tải) có thể đã lấy SL đó."""
+    if not doc.matched_supplier:
+        return False
+    left = {r.name: r.remaining for r in _open_receipt_items(doc.matched_supplier, doc.purchase_invoice)}
+    for ln in doc.lines:
+        for a in json.loads(ln.allocations or "[]"):
+            if flt(a.get("qty")) > flt(left.get(a.get("pr_item"))) + 1e-9:
+                return True
+            left[a.get("pr_item")] = flt(left.get(a.get("pr_item"))) - flt(a.get("qty"))
+    return False
+
+
 def match(doc, learn=False):
     """(3)(4): đối chiếu ba chiều theo dòng; cập nhật status / issues / matched_receipts."""
     if doc.status in (DONE, REJECTED):
@@ -253,6 +270,7 @@ def match(doc, learn=False):
         hard = True
     pool = _open_receipt_items(doc.matched_supplier, doc.purchase_invoice) if doc.matched_supplier else []
     left = {r.name: r.remaining for r in pool}
+    money = _money  # UX-R3-G4-10: VND không lẻ — cả dòng đơn giá
     tol = _tol()
     recs = {}
     for ln in doc.lines:
@@ -278,9 +296,9 @@ def match(doc, learn=False):
                           "warehouse": r.warehouse or r.to_warehouse, "batch_no": r.batch_no, "po_item": r.po_item_ref})
             ref = flt(frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, "rate")) if r.po_item_ref else flt(r.rate)
             if abs(flt(ln.rate) - ref) > tol + 1e-9:
-                notes.append(_("Đơn giá HĐ {0} ≠ đơn giá {1} {2}").format(frappe.format(ln.rate, {"fieldtype": "Currency"}),
+                notes.append(_("Đơn giá HĐ {0} ≠ đơn giá {1} {2}").format(money(ln.rate),
                                                                        "PO" if r.po_item_ref else _("phiếu nhận"),
-                                                                       frappe.format(ref, {"fieldtype": "Currency"})))
+                                                                       money(ref)))
             rv = _ref_vat(r.po_item_ref)
             if rv is not None and abs(rv - flt(ln.vat_pct)) > 1e-6:
                 notes.append(_("Thuế suất HĐ {0}% ≠ báo giá {1}%").format(flt(ln.vat_pct), rv))
@@ -294,7 +312,6 @@ def match(doc, learn=False):
         hard = hard or bool(notes)
     calc = sum(flt(ln.amount) for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại")))
     # UX-D10-02: so cả tiền trước thuế, tiền thuế, tổng thanh toán; lệch → Chênh lệch
-    money = lambda v: f"{flt(v):,.0f}".replace(",", ".") + " ₫"  # UX-R3-G4-10: VND không lẻ
     n_tol = tol * max(1, len(doc.lines))
     rows = [ln for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))]
     calc_tax = sum(flt(ln.amount) * flt(ln.vat_pct) / 100 for ln in rows)
@@ -307,6 +324,12 @@ def match(doc, learn=False):
     if doc.total and abs(flt(doc.total_before_tax) + flt(doc.vat_amount) - flt(doc.total)) > tol:
         issues.append(_("Tiền trước thuế + thuế {0} ≠ tổng thanh toán {1}").format(
             money(flt(doc.total_before_tax) + flt(doc.vat_amount)), money(doc.total)))
+        hard = True
+    multi_po = sorted({po for (_pr, po) in recs if po})
+    if len(multi_po) > 1:  # UX-R4-G4-04: hóa đơn mua chỉ gắn được một PO → không tự tạo, KTT xem trước khi ghi nhận
+        issues.append(_("Hóa đơn gồm hàng của nhiều đơn mua ({0}) — đơn giá từng dòng đã đối chiếu theo PO của dòng; hóa đơn mua "
+                        "không gắn được một PO nên không đối chiếu ba chiều tự động. Kế toán kiểm tra rồi chọn \"Ghi nhận có duyệt KTT\" "
+                        "(hoặc đề nghị NCC tách hóa đơn theo đơn mua).").format(", ".join(multi_po)))
         hard = True
     doc.set("matched_receipts", [{"purchase_receipt": pr, "purchase_order": po, "amount": v} for (pr, po), v in recs.items()])
     bad = [f"#{ln.line_no} {ln.item_name[:40]}: {ln.match_note or ln.match_status}" for ln in doc.lines
@@ -324,6 +347,15 @@ def make_pi(doc, force=False, note=None):
         return doc.purchase_invoice
     if doc.status != OK and not force:
         frappe.throw(_("Hóa đơn còn chênh lệch — không tự tạo hóa đơn mua"))
+    if _stale_alloc(doc):  # UX-R4-G4-03: đối chiếu lại theo SL phiếu nhập còn chưa lập hóa đơn hiện tại
+        decision = (doc.decision, doc.decision_note, doc.decided_by)
+        match(doc)
+        doc.decision, doc.decision_note, doc.decided_by = decision
+        doc.flags.ignore_permissions = True
+        doc.save()
+        if doc.status != OK and not force:
+            frappe.throw(_("Phiếu nhập đã được hóa đơn khác lập — hệ thống đã đối chiếu lại, hóa đơn chuyển Chênh lệch:\n{0}").format(
+                doc.issues or ""))
     items = []
     for ln in doc.lines:
         if (ln.match_note or "").startswith(_("Dòng loại")):
@@ -343,6 +375,7 @@ def make_pi(doc, force=False, note=None):
     prs = [r.purchase_receipt for r in doc.matched_receipts]
     # UX-D10-06: các dòng cùng một PO → gắn PO để đối chiếu ba chiều
     pos = {a.get("po") for ln in doc.lines for a in json.loads(ln.allocations or "[]")}
+    pos_all = set(pos)
     po = pos.pop() if len(pos) == 1 else None
     pi = frappe.get_doc({
         "doctype": "SC Purchase Invoice", "supplier": doc.matched_supplier, "supplier_invoice_no": doc.invoice_no,
@@ -352,7 +385,9 @@ def make_pi(doc, force=False, note=None):
         "purchase_order": po,
         "mismatch_explanation": note if force else None,
         "remarks": _("Tạo từ hóa đơn điện tử {0}{1} số {2} ({3})").format(doc.invoice_template, doc.invoice_series, doc.invoice_no,
-                                                                          doc.name),
+                                                                          doc.name)
+                   + (_(" — gồm phiếu nhập {0}; đơn mua {1}").format(", ".join(dict.fromkeys(prs)), ", ".join(sorted(p for p in pos_all if p)))
+                      if len(set(prs)) > 1 or len(pos_all) > 1 else ""),  # UX-R4-G4-04
         "items": items})
     pi.flags.ignore_permissions = True
     pi.insert()

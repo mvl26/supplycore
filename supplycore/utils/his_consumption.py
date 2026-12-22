@@ -440,6 +440,14 @@ def _his_guard():
 
 
 @frappe.whitelist()
+def sources():
+    """UX-R4-G2-10: danh sách nguồn tích hợp cho bộ lọc / nhập tệp trên trang Tiêu hao HIS — vai Integration không cần
+    DocPerm đọc SC Integration Source (trước gọi list_docs → 403)."""
+    _his_guard()
+    return frappe.get_all("SC Integration Source", fields=["name", "source_name", "enabled"], limit=50, order_by="name")
+
+
+@frappe.whitelist()
 def queue(status=None):
     """Hàng chờ xử lý (E1, E2) + tổng hợp."""
     admin = _his_guard()

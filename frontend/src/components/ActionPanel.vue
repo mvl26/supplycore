@@ -399,7 +399,7 @@ const btnClass = {
           <div>Đã đưa vào PO: <strong>{{ result.summary?.grouped_items ?? '—' }}</strong></div>
           <div>Số PO tạo: <strong>{{ result.created_pos?.length ?? 0 }}</strong></div>
           <div :class="result.summary?.unmatched_items ? 'text-sc-danger font-semibold' : ''">
-            Chưa khớp HĐK: <strong>{{ result.summary?.unmatched_items ?? 0 }}</strong>
+            Chưa khớp hợp đồng khung: <strong>{{ result.summary?.unmatched_items ?? 0 }}</strong>
           </div>
         </div>
 
@@ -419,7 +419,7 @@ const btnClass = {
                 </button>
                 <span v-else class="font-mono text-sc-text-muted">(chưa tạo)</span>
                 <span class="text-xs text-sc-text-muted ml-2">
-                  NCC {{ g.supplier_name || g.supplier }} · HĐK {{ g.framework_contract }}
+                  NCC {{ g.supplier_name || g.supplier }} · HĐ khung {{ g.framework_contract }}
                 </span>
               </div>
               <span class="text-xs font-mono">
@@ -450,7 +450,7 @@ const btnClass = {
         <div v-if="result.unmatched_items?.length"
           class="mt-3 border-l-4 border-amber-500 bg-amber-50 p-2 rounded">
           <div class="font-semibold text-amber-900 text-sm mb-1">
-            ⚠ {{ result.unmatched_items.length }} vật tư chưa có HĐK phù hợp — chưa vào PO
+            ⚠ {{ result.unmatched_items.length }} vật tư chưa có hợp đồng khung phù hợp — chưa vào đơn mua
           </div>
           <div v-for="(u, ui) in result.unmatched_items" :key="ui"
             class="text-xs text-amber-800">

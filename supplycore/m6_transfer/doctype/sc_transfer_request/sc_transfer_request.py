@@ -132,6 +132,8 @@ class SCTransferRequest(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def make_stock_entry(self):
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_create("SC Stock Entry", _("phiếu xuất chuyển kho"))
         from supplycore.utils.scope import assert_warehouse_scope
 
         assert_warehouse_scope(self.from_warehouse, _("xuất kho cho phiếu chuyển này"))  # F02-BR04

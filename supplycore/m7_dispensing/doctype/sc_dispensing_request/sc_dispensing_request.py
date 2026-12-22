@@ -230,6 +230,9 @@ class SCDispensingRequest(Document):
     @frappe.whitelist()
     def make_stock_entry(self):
         """Tạo SC Stock Entry Material Issue từ DR Approved (UC-21)."""
+        # UX-R4-G4-02: chỉ vai được lập phiếu xuất kho (thủ kho / kho / dược / QL) — phiếu insert với ignore_permissions
+        from supplycore.utils.guards import need_create
+        need_create("SC Stock Entry", _("phiếu xuất kho (chỉ thủ kho / nhân viên kho)"))
         if self.docstatus != 1:
             frappe.throw(_("DR phải submit trước"))
         # UX-D13-02: khóa yêu cầu để hai người bấm "Lập phiếu xuất" cùng lúc không tạo hai phiếu

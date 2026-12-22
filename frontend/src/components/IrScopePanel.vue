@@ -77,7 +77,7 @@ const fmt = (v) => Number(v || 0).toLocaleString('vi-VN')
           <div class="text-xs text-sc-text-muted">Δ Giá trị (VND)</div>
           <div class="text-lg font-bold font-mono"
             :class="doc.variance_value < 0 ? 'text-red-700' : (doc.variance_value > 0 ? 'text-blue-700' : 'text-green-700')">
-            {{ doc.variance_value > 0 ? '+' : '' }}{{ fmt(doc.variance_value) }}
+            {{ doc.variance_value > 0 ? '+' : '' }}{{ fmt(Math.round(doc.variance_value || 0)) }}
           </div>
         </div>
       </div>

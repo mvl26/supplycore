@@ -415,6 +415,8 @@ def on_recall_cancel(doc, method=None):
     from supplycore.m10_traceability.doctype.sc_recall_notice.sc_recall_notice import other_active_recall
     if doc.batch_no and other_active_recall(doc.batch_no, doc.name):  # UX-D4-01: lô vẫn đang bị thu hồi theo lệnh khác
         return
+    if doc.batch_no:
+        _reverse_recall_transfers(doc)  # UX-R4-G2-03
     prev = doc.get("prev_batch_status")
     if doc.batch_no and prev in LOCK_STATUSES and prev != RECALLED \
             and frappe.db.get_value("SC Batch", doc.batch_no, "sc_batch_status") == RECALLED:
@@ -425,6 +427,26 @@ def on_recall_cancel(doc, method=None):
         set_status(doc.batch_no, QUARANTINE, _("Hủy lệnh thu hồi {0}").format(doc.name))
         frappe.db.set_value("SC Batch", doc.batch_no, "sc_batch_status", AVAILABLE)
         refresh(doc.batch_no)
+
+
+def _reverse_recall_transfers(doc):
+    """UX-R4-G2-03 / D4-01: hủy lệnh thu hồi (không còn lệnh khác) → chuyển trả phần hàng còn nằm ở kho Biệt trữ về kho gốc
+    theo đúng các phiếu chuyển lúc ban hành (đảo chiều). Phần đã hủy / trả NCC từ Biệt trữ thì không còn để chuyển."""
+    reason = _("Lệnh thu hồi {0}").format(doc.name)
+    moves = frappe.db.sql("""SELECT se.from_warehouse, se.to_warehouse, SUM(i.qty) qty
+        FROM `tabSC Stock Entry` se JOIN `tabSC Stock Entry Item` i ON i.parent = se.name
+        WHERE se.docstatus = 1 AND se.entry_type = 'Material Transfer' AND se.remarks = %s AND i.batch = %s
+        GROUP BY se.from_warehouse, se.to_warehouse""", (reason, doc.batch_no), as_dict=True)
+    if not moves:
+        return
+    here = {s.warehouse: flt(s.qty) for s in stock_by_wh(doc.batch_no)}
+    back = _("Hủy lệnh thu hồi {0} — trả hàng từ Biệt trữ về kho").format(doc.name)
+    for m in moves:
+        qty = min(flt(m.qty), here.get(m.to_warehouse, 0))
+        if qty <= 0 or not m.from_warehouse or not m.to_warehouse:
+            continue
+        transfer(doc.batch_no, m.to_warehouse, m.from_warehouse, qty=qty, reason=back)
+        here[m.to_warehouse] = here.get(m.to_warehouse, 0) - qty
 
 
 def daily_check():

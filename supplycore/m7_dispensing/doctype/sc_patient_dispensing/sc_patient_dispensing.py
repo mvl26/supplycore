@@ -41,6 +41,12 @@ class SCPatientDispensing(Document):
             self.encounter_id, self.patient = dr.encounter_id, (dr.patient if not dr.encounter_id else None)
         if not self.ward and dr.department:
             self.ward = dr.department
+        # UX-R4-G1-01: có mã lượt khám thì không lưu người bệnh (F31-BR01) nhưng vẫn phải giữ quyền lợi BHYT:
+        # chỉ chép loại thẻ + tỷ lệ chi trả (không phải thông tin định danh) từ người bệnh của yêu cầu.
+        if self.encounter_id and not self.patient and dr.patient and not self.get("bhyt_payment_rate"):
+            p = frappe.db.get_value("SC Patient", dr.patient, ["bhyt_card_no", "bhyt_type", "bhyt_payment_rate"], as_dict=True)
+            if p and (p.bhyt_card_no or "").strip() and flt(p.bhyt_payment_rate) > 0:
+                self.bhyt_type, self.bhyt_payment_rate = p.bhyt_type, p.bhyt_payment_rate
         se = None
         if dr.stock_entry and frappe.db.get_value("SC Stock Entry", dr.stock_entry, "docstatus") == 1:
             se = dr.stock_entry
@@ -205,6 +211,8 @@ class SCPatientDispensing(Document):
         from supplycore.api.bhyt import get_active_config
 
         no_bhyt_card = not (self.bhyt_card_no and str(self.bhyt_card_no).strip())
+        if no_bhyt_card and self.encounter_id and not self.patient and flt(self.bhyt_payment_rate) > 0:
+            no_bhyt_card = False  # UX-R4-G1-01: quyền lợi BHYT chép từ yêu cầu (lượt khám), không lưu số thẻ
         if no_bhyt_card:
             self.bhyt_payment_rate = 0  # UX-V35-08: không thẻ BHYT → tỷ lệ 0%, khớp "tự trả 100%"
         patient_rate = flt(self.bhyt_payment_rate) if self.bhyt_payment_rate else None

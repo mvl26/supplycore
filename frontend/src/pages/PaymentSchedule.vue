@@ -45,6 +45,7 @@ async function create() {
   if (selSupplier.value.length !== 1) return toast.error('Chọn hóa đơn của cùng một nhà cung cấp')
   try {
     const name = await call('supplycore.utils.payment_request.create_request', { supplier: selSupplier.value[0], invoices: JSON.stringify(sel.value.map((r) => r.name)), funding_source: fund.value })
+    toast.success(`Đã lập đề nghị thanh toán ${name} (${sel.value.length} hóa đơn) — kiểm tra rồi trình duyệt`)  // UX-R4-G3-08
     router.push(`/doc/SC Payment Request/${name}`)
   } catch (e) { toast.error(e.message) }
 }

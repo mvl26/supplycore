@@ -4,7 +4,7 @@
 <div class="sc-print">
 {{ header(doc, "Giấy báo có (NCC hoàn tiền)" if doc.is_credit_note else ("Giấy báo nợ" if doc.is_debit_note else "Phiếu hạch toán hóa đơn mua"), "PF-25", "Số: " ~ doc.name) }}
 <div class="meta">
-  <div>Nhà cung cấp: <b>{{ doc.supplier_name or doc.supplier }}</b></div>
+  <div>Nhà cung cấp: <b>{{ doc.supplier_name or doc.supplier }}</b> · Ngày hạch toán: {{ sc_fmt_date(doc.posting_date or doc.invoice_date) }}</div>
   <div>Hóa đơn NCC: {{ doc.sc_invoice_series or '' }} {{ doc.supplier_invoice_no or '' }} · Ngày hóa đơn: {{ sc_fmt_date(doc.invoice_date) }} · Hạn thanh toán: {{ sc_fmt_date(doc.due_date) }}</div>
   <div>Đơn mua: {{ doc.purchase_order or '—' }} · Phiếu nhập: {{ doc.purchase_receipt or (doc.return_against_pr or '—') }}</div>
 </div>
@@ -22,5 +22,6 @@
 </table>
 {{ money_words(doc.grand_total) }}
 <div class="meta">Đối chiếu ba chiều: {{ {"Match": "Khớp", "Mismatch": "Lệch", "Force Approved": "Chấp nhận chênh lệch", "Not Applicable": "Không áp dụng"}.get(doc.three_way_match_status, doc.three_way_match_status or "") }}{% if doc.payment_hold %} · <b>Đang giữ thanh toán</b>{% endif %}{% if doc.mismatch_explanation %} · Giải trình: {{ doc.mismatch_explanation }}{% endif %}</div>
-{{ signatures(["Người lập", "Kế toán trưởng", "Giám đốc"], doc.invoice_date) }}
+{#- UX-R4-G4-11: phiếu hạch toán ký theo ngày hạch toán (= "Ngày" đầu phiếu); ngày hóa đơn ghi riêng ở dòng Hóa đơn NCC #}
+{{ signatures(["Người lập", "Kế toán trưởng", "Giám đốc"], doc.posting_date or doc.invoice_date) }}
 </div>

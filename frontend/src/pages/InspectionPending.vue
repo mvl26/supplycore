@@ -78,7 +78,7 @@ async function make() {
             <td :class="r.age > 7 ? 'text-sc-critical font-semibold' : ''">{{ r.age }}</td>
             <td>{{ r.supplier_name || r.supplier }}</td>
             <td>{{ r.to_warehouse }}</td>
-            <td class="text-right font-mono">{{ fmtNumber(r.total_qty) }}</td>
+            <td class="text-right font-mono">{{ r.qty_by_uom || fmtNumber(r.total_qty) }}</td>
             <td><span v-if="r.sc_doc_complete" :class="['sc-badge', r.sc_doc_complete === 'Đủ' ? 'sc-badge-success' : 'sc-badge-warning']">{{ statusLabel(r.sc_doc_complete) }}</span></td>
           </tr>
         </tbody>

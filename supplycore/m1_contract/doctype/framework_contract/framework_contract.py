@@ -155,9 +155,9 @@ class FrameworkContract(Document):
             return
         if frappe.session.user != "Administrator" and not {"SupplyCore Executive", "System Manager"} & set(frappe.get_roles()):
             self.executive_override_blacklist = old
-            frappe.throw(_("Chỉ Giám đốc được bật / tắt \"Executive override blacklist\""), frappe.PermissionError)
+            frappe.throw(_("Chỉ Giám đốc được bật / tắt \"Cho phép NCC danh sách đen\""), frappe.PermissionError)  # UX-R4-G3-05
         if not self.is_new():
-            self.add_comment("Info", _("{0} {1} override danh sách đen lúc {2}").format(
+            self.add_comment("Info", _("{0} {1} cho phép NCC danh sách đen lúc {2}").format(
                 frappe.session.user, _("bật") if new else _("tắt"), frappe.utils.now()))
 
     def _validate_supplier_active(self):
@@ -453,6 +453,10 @@ class FrameworkContract(Document):
     def recalculate_used_value(self):
         """Tính lại used_value, committed_value, ordered_qty / remaining_qty / qty_received / option_qty_used.
         F17: một chỗ duy nhất — supplycore.utils.po_source.recalc_fc (dòng PO trỏ dòng HĐ + PO cũ theo header)."""
+        from supplycore.utils.guards import need_write, called_directly  # UX-R4-G4: kiểm quyền ngay trong hàm
+        # tính lại cũng chạy nội bộ khi duyệt / hủy PO, RO (người duyệt có thể không có quyền ghi HĐ) → chỉ chặn khi gọi thẳng
+        if called_directly("recalculate_used_value") and not frappe.has_permission("SC Purchase Order", "create"):
+            need_write(self, _("hợp đồng"))
         from supplycore.utils.po_source import recalc_fc
         recalc_fc(self.name)
         self.reload()

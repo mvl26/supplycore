@@ -159,6 +159,10 @@ def validate_closing(doc):
         doc.status = "Mở"
 
 
+def _d(v):
+    return getdate(v).strftime("%d/%m/%Y") if v else ""
+
+
 def _log_line(doc, action, ts):
     from frappe.utils import format_datetime
     name = frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
@@ -176,7 +180,7 @@ def lock(doc):
     doc.db_set({"status": LOCKED, "closed_by": frappe.session.user, "closed_on": ts,
                 "lock_log": _log_line(doc, _("Khóa"), ts)})
     clear_cache()
-    doc.add_comment("Info", _("Khóa kỳ {0} – {1}").format(doc.from_date, doc.to_date))
+    doc.add_comment("Info", _("Khóa kỳ {0} – {1}").format(_d(doc.from_date), _d(doc.to_date)))  # UX-R4-G4-08: dd/mm/yyyy
     return LOCKED
 
 
@@ -210,4 +214,4 @@ def before_cancel_closing(doc):
 
 def after_cancel_closing(doc):
     clear_cache()
-    doc.add_comment("Info", _("Hủy kỳ khóa {0} – {1}").format(doc.from_date, doc.to_date))
+    doc.add_comment("Info", _("Hủy kỳ khóa {0} – {1}").format(_d(doc.from_date), _d(doc.to_date)))  # UX-R4-G4-08: dd/mm/yyyy

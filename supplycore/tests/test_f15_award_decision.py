@@ -14,7 +14,7 @@ class TestF15AwardDecision(FrappeTestCase):
         frappe.db.set_single_value("SupplyCore Settings", "apply_procurement_law", 1)
         frappe.cache.delete_value("supplycore:settings")
         self.items = frappe.get_all("SC Item", filters={"disabled": 0, "is_discontinued": 0}, fields=["name", "uom"], limit=3)
-        self.sups = frappe.get_all("SC Supplier", filters={"sc_supplier_status": "Đã duyệt", "disabled": 0}, pluck="name", limit=2)
+        self.sups = frappe.get_all("SC Supplier", filters={"sc_supplier_status": "Đã duyệt", "disabled": 0, "blacklist_flag": 0}, pluck="name", limit=2)
         plan = frappe.get_doc({"doctype": "SC Tender Plan", "plan_name": "_T F15", "fiscal_year": 2027, "funding_source": "Quỹ BHYT",
                                "total_value": 1_000_000_000}).insert()
         self.pkg = frappe.get_doc({"doctype": "SC Tender Package", "tender_plan": plan.name, "package_code": "G01", "package_name": "Gói F15",

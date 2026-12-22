@@ -188,7 +188,14 @@ def _account(field, default):
 
 
 def _post_gl(doc, value, date):
-    if flt(value) <= 0:
+    post_disposal_gl("SC Disposal Request", doc.name, value, date, doc.reason_type)
+
+
+def post_disposal_gl(voucher_type, voucher_no, value, date, reason_label):
+    """Bút toán hàng hủy Nợ chi phí hủy / Có hàng tồn kho (TK cấu hình). UX-R4-G2-09: dùng chung cho Đề nghị hủy và
+    phiếu hủy theo lệnh thu hồi — hai đường hủy hạch toán như nhau (TK cuối cùng vẫn chờ BA chốt D5-02)."""
+    value = flt(value, 0)
+    if value <= 0:
         return
     exp, inv = _account("disposal_expense_account", "642"), _account("disposal_inventory_account", "152")
     if not (exp and inv):
@@ -196,9 +203,9 @@ def _post_gl(doc, value, date):
         return
     from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
     SCGLEntry.post_journal(entries=[
-        {"account": exp, "debit": flt(value), "remarks": _("{0} — chi phí hủy ({1})").format(doc.name, doc.reason_type)},
-        {"account": inv, "credit": flt(value), "remarks": _("{0} — xuất hủy hàng tồn kho").format(doc.name)},
-    ], voucher_type="SC Disposal Request", voucher_no=doc.name, posting_date=date)
+        {"account": exp, "debit": value, "remarks": _("{0} — chi phí hủy ({1})").format(voucher_no, reason_label)},
+        {"account": inv, "credit": value, "remarks": _("{0} — xuất hủy hàng tồn kho").format(voucher_no)},
+    ], voucher_type=voucher_type, voucher_no=voucher_no, posting_date=date)
 
 
 def _make_return(doc, rows):

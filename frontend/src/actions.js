@@ -50,6 +50,9 @@ export const ACTIONS = {
       args: [{ key: 'supplier_closing', label: 'Số dư cuối kỳ theo NCC (đồng)', type: 'text', required: true },
              { key: 'source', label: 'Nguồn', type: 'select', options: ['Bản ký scan', 'Email', 'Điện thoại'], required: true },
              { key: 'note', label: 'Ý kiến NCC', type: 'textarea' }] },
+    // UX-R4-G3-04: Kế toán lập, Kế toán trưởng ký chốt
+    { method: 'request_sign', label: 'Chuyển KTT ký', icon: 'send', variant: 'primary', roles: ['SupplyCore Accountant'],
+      when: (d) => d.docstatus === 0 && !d.__islocal && !!d.supplier_confirm_source },
   ],
   // === F34: đề nghị thanh toán ===
   'SC Payment Request': [
@@ -323,13 +326,13 @@ export const ACTIONS = {
     { apiMethod: 'supplycore.utils.supplier_onboarding.set_blacklist_override', apiNameArg: 'contract',
       label: 'Cho phép NCC danh sách đen', icon: 'shield', variant: 'secondary',
       roles: ['SupplyCore Executive', 'System Manager'],
-      when: (d) => d.docstatus === 0 && !d.executive_override_blacklist && !!d.sc_supplier_blacklisted,  // UX-R3-G1-09
+      when: (d) => d.docstatus < 2 && !d.executive_override_blacklist && !!d.sc_supplier_blacklisted,  // UX-R3-G1-09 / UX-R4-G3-05: cả HĐ đang hiệu lực
       args: [{ key: 'value', label: 'Giá trị', type: 'select', options: [{ value: '1', label: 'Cho phép' }], default: '1' },
              { key: 'reason', label: 'Lý do cho phép', type: 'textarea', required: true }] },
     { apiMethod: 'supplycore.utils.supplier_onboarding.set_blacklist_override', apiNameArg: 'contract',
       label: 'Bỏ cho phép NCC danh sách đen', icon: 'x', variant: 'secondary',
       roles: ['SupplyCore Executive', 'System Manager'],
-      when: (d) => d.docstatus === 0 && !!d.executive_override_blacklist,
+      when: (d) => d.docstatus < 2 && !!d.executive_override_blacklist,  // UX-R4-G3-05
       args: [{ key: 'value', label: 'Giá trị', type: 'select', options: [{ value: '0', label: 'Bỏ cho phép' }], default: '0' },
              { key: 'reason', label: 'Lý do', type: 'textarea' }] },
     { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',
@@ -496,6 +499,16 @@ export const ACTIONS = {
       label: 'Gỡ giữ thanh toán', icon: 'unlock', variant: 'primary', roles: ['SupplyCore Chief Accountant', 'System Manager'],
       when: (d) => d.docstatus === 1 && !!d.payment_hold,
       args: [{ key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
+    // UX-R4-G3-02: NCC chuyển trả tiền cho giấy báo có — Nợ 1121 / 1111, Có 331 (đề xuất, chờ KTT chốt D8-01)
+    { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.record_supplier_refund', apiNameArg: 'name',
+      label: 'Ghi nhận NCC hoàn tiền', icon: 'banknote', variant: 'primary',
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
+      when: (d) => d.docstatus === 1 && !!d.is_credit_note && Number(d.outstanding_amount) < -0.5,
+      args: [{ key: 'amount', label: 'Số tiền NCC đã trả (đồng)', type: 'number', required: true, default: (d) => Math.abs(Number(d.outstanding_amount) || 0) },
+             { key: 'posting_date', label: 'Ngày nhận tiền', type: 'date', required: true },
+             { key: 'account_code', label: 'Nhận vào', type: 'select', options: [{ value: '1121', label: 'Tiền gửi ngân hàng (1121)' }, { value: '1111', label: 'Tiền mặt (1111)' }], default: '1121', required: true },
+             { key: 'bank_account', label: 'Số tài khoản / số chứng từ ngân hàng', type: 'text' },
+             { key: 'note', label: 'Ghi chú', type: 'textarea' }] },
     // UC-24 step 6: nếu mismatch → field mismatch_explanation reqd; UI hiển thị
     // payment_hold; submit để post GL Dr152+Dr1331/Cr331 (via doc.submit).
     // Không cần button riêng — workflow theo docstatus chuẩn.

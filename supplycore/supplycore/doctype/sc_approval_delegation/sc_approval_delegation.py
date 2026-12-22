@@ -21,7 +21,9 @@ class SCApprovalDelegation(Document):
         if (getdate(self.to_date) - getdate(self.from_date)).days > 90:  # UX-D16-01
             frappe.throw(_("Ủy quyền tối đa 90 ngày — lập ủy quyền mới khi cần gia hạn"))
         if self.role and self.role not in frappe.get_roles(self.delegator):
-            frappe.throw(_("{0} không có vai trò {1}").format(self.delegator, self.role))
+            from supplycore.utils.approval import role_label  # UX-R4-G4-10: họ tên + tên vai tiếng Việt
+            frappe.throw(_("{0} không có vai trò {1}").format(
+                frappe.db.get_value("User", self.delegator, "full_name") or self.delegator, role_label(self.role)))
 
 
     def after_insert(self):

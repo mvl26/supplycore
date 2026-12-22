@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 
 let _id = 0
+const _recent = new Map()
 
 // UX-U02: mã kỹ thuật (SC-E-PR-MISSING-EXPIRY:, (Mã: SC-E103)) không hiện cho người dùng — chỉ ghi console
 export function cleanMessage(msg) {
@@ -24,8 +25,14 @@ export const useToastStore = defineStore('toast', {
       // Cùng một lỗi bấm Lưu nhiều lần → không chồng thêm thẻ
       const dup = this.toasts.find(t => t.msg === text && t.variant === variant && JSON.stringify(t.items) === JSON.stringify(list))
       if (dup) return dup.id
+      // UX-R4-G4-07: cùng câu vừa hiện (< 3 giây, kể cả thẻ đã bị thay / đóng) → không hiện lại lần hai
+      const key = variant + '|' + text + '|' + list.join('|')
+      const now = Date.now()
+      if (_recent.has(key) && now - _recent.get(key) < 3000) return null
+      _recent.set(key, now)
+      if (_recent.size > 50) _recent.delete(_recent.keys().next().value)
       const id = ++_id
-      this.toasts.push({ id, msg: text, variant, items: list })
+      this.toasts.push({ id, msg: text, variant, items: list, key })
       if (timeout) setTimeout(() => this.dismiss(id), timeout)
       return id
     },
@@ -38,7 +45,11 @@ export const useToastStore = defineStore('toast', {
       if (!items && lines.length > 1) return this.push('Chưa lưu được:', 'error', 0, lines)
       return this.push(msg, 'error', 0, items)
     },
-    dismiss(id)  { this.toasts = this.toasts.filter(t => t.id !== id) },
+    dismiss(id)  {
+      const t = this.toasts.find(x => x.id === id)
+      if (t) _recent.delete(t.key)  // thay thẻ bằng kết quả mới (App.vue) → câu giống hệt vẫn hiện lại được
+      this.toasts = this.toasts.filter(x => x.id !== id)
+    },
     clearErrors() { this.toasts = this.toasts.filter(t => t.variant !== 'error') },
   },
 })

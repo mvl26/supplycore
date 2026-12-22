@@ -113,7 +113,7 @@ def test_sr_reason_required_when_difference():
     except frappe.ValidationError as e:
         msg = str(e)
         frappe.db.rollback()
-        if "SC-E-SR-REASON-REQUIRED" in msg:
+        if "Lý do điều chỉnh" in msg:
             return {"pass": True, "msg": f"OK: {msg[:120]}"}
         return {"pass": False, "msg": f"Wrong error: {msg[:120]}"}
 

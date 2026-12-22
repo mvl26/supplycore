@@ -104,6 +104,8 @@ class SCPurchaseOrder(Document):
 
     @frappe.whitelist()
     def record_supplier_ack(self, lines=None, source=None, note=None):
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_write(self, _("đơn mua"))
         from supplycore.utils.po_dispatch import record_ack
         if not lines:  # nhập nhanh: NCC xác nhận đủ theo đơn
             lines = {r.name: {"confirmed_qty": r.qty, "promised_date": r.schedule_date or self.schedule_date} for r in self.items}
@@ -391,6 +393,8 @@ class SCPurchaseOrder(Document):
     def make_purchase_receipt(self):
         """Tạo Draft PR pre-fill từ PO items + warehouse + rate.
         Trả {message: <pr_name>, url} để ActionPanel auto-navigate."""
+        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
+        need_create("SC Purchase Receipt", _("phiếu nhập kho"))
         pr_name = make_pr_from_po(self.name)  # giữ cho API/tự động hoá; giao diện dùng pr_draft_from_po (UX-U11)
         return {
             "message": pr_name,

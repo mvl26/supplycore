@@ -65,7 +65,8 @@ async function run(fn, okMsg) {
   try {
     info.value = await fn()
     // UX-D15-03: duyệt xong nhưng ghi sổ không được — chứng từ quay về Chờ duyệt, báo lỗi thay vì "Đã duyệt"
-    if (info.value?.post_error) toast.error(`Chưa ghi sổ được: ${info.value.post_error}. Sửa lỗi rồi duyệt lại.`)
+    // UX-R4-G4-07: dùng đúng câu máy chủ (một lần, cùng đuôi gợi ý) — máy chủ đã bỏ thông báo trùng
+    if (info.value?.post_error) toast.error(info.value.post_error_text || `Chưa ghi sổ được: ${info.value.post_error}. Sửa lỗi rồi duyệt lại.`)
     else toast.success(typeof okMsg === 'function' ? okMsg() : okMsg)
     dialog.value = null
     comment.value = ''

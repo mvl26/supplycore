@@ -246,6 +246,9 @@ class SCStockEntry(Document):
 
     def on_cancel(self):
         self._reverse_stock_ledger()
+        if self.get("recall_notice"):  # UX-R4-G2-09: phiếu hủy theo lệnh thu hồi có bút toán hủy → đảo khi hủy phiếu
+            from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
+            SCGLEntry.cancel_voucher("SC Stock Entry", self.name)
         self._notify_linked_transfer_request("cancel")
         self._sync_dispensing_request("cancel")
 
@@ -372,7 +375,8 @@ class SCStockEntry(Document):
             if batch.expiry_date and getdate(batch.expiry_date) < today_d:
                 frappe.throw(_("Lô {0} đã hết hạn ({1}) — không xuất được.").format(row.batch, frappe.utils.formatdate(batch.expiry_date)),
                              title="SC-E003 EXPIRY_TOO_CLOSE")
-            if batch.blocked and not self.recall_notice:
+            # UX-R4-G2-03: phiếu chuyển nội bộ do chứng từ đổi trạng thái lô sinh ra (vd. hủy lệnh thu hồi trả hàng từ Biệt trữ)
+            if batch.blocked and not self.recall_notice and not (self.flags.sc_status_change and self.entry_type == "Material Transfer"):
                 frappe.throw(_("Lô {0} đang bị khóa{1} — không xuất được. Chọn lô khác hoặc xử lý trạng thái lô trước.").format(  # UX-RT-G4-06
                     row.batch, (" (" + batch.block_reason + ")") if batch.block_reason else _(" (chưa ghi lý do khóa)")),
                              title="SC-E008 BATCH_RECALLED")

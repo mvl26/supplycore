@@ -56,7 +56,9 @@ const router = createRouter({
     { path: '/norm-report', name: 'normReport', component: () => import('./pages/NormReport.vue'), meta: { title: 'Tiêu hao thực so với định mức' } },
     { path: '/supplier-scorecards', name: 'supplierScorecards', component: () => import('./pages/SupplierScorecards.vue'), meta: { title: 'Đánh giá nhà cung cấp' } },
     { path: '/supplier-recon', name: 'supplierRecon', component: () => import('./pages/SupplierRecon.vue'), meta: { title: 'Đối chiếu công nợ NCC' } },
-    { path: '/payment-schedule', name: 'paymentSchedule', component: () => import('./pages/PaymentSchedule.vue'), meta: { title: 'Lịch thanh toán' } },
+    { path: '/payment-schedule', name: 'paymentSchedule', component: () => import('./pages/PaymentSchedule.vue'), meta: { title: 'Lịch thanh toán',
+      // UX-R4-G4-12: cùng nhóm vai với API schedule (guards.PAYMENT) — vai khác vào thẳng URL thấy trang "Không có quyền"
+      requireRoles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Executive', 'SupplyCore Manager', 'System Manager'] } },
     { path: '/einvoice', name: 'einvoice', component: () => import('./pages/EInvoiceInbox.vue'), meta: { title: 'Hóa đơn điện tử đầu vào' } },
     { path: '/dept-cost', name: 'deptCost', component: () => import('./pages/DeptCost.vue'), meta: { title: 'Chi phí vật tư theo khoa' } },
     { path: '/ward-cabinets', name: 'wardCabinets', component: () => import('./pages/WardCabinets.vue'), meta: { title: 'Tủ trực tại khoa' } },
@@ -67,7 +69,7 @@ const router = createRouter({
     { path: '/tender-plans', name: 'tenderPlans', component: () => import('./pages/TenderPlans.vue'), meta: { title: 'Kế hoạch lựa chọn nhà thầu' } },
     { path: '/item-requests', name: 'itemRequests', component: () => import('./pages/ItemRequestCouncil.vue'), meta: { title: 'Duyệt danh mục vật tư' } },
     { path: '/transfer-receiving', name: 'transferReceiving', component: () => import('./pages/TransferReceiving.vue'), meta: { title: 'Hàng chuyển đến chờ nhận' } },
-    { path: '/stock-reports', name: 'stockReports', component: () => import('./pages/StockReports.vue'), meta: { title: 'Báo cáo kho' } },
+    { path: '/stock-reports', name: 'stockReports', component: () => import('./pages/StockReports.vue'), meta: { title: 'Báo cáo kho', denyOnlyRoles: ['SupplyCore Integration'] } },
     { path: '/disposal', name: 'disposal', component: () => import('./pages/DisposalSuggestions.vue'), meta: { title: 'Hủy vật tư' } },
     { path: '/inspection-pending', name: 'inspectionPending', component: () => import('./pages/InspectionPending.vue'), meta: { title: 'Chờ kiểm nhập' } },
     { path: '/receipt-docs', name: 'receiptDocs', component: () => import('./pages/ReceiptDocs.vue'), meta: { title: 'Chứng từ nhận hàng còn thiếu' } },
@@ -142,6 +144,22 @@ router.beforeEach(async (to, from, next) => {
       from: to.fullPath,
       r: `Tính năng "${to.meta.title}" không nằm trong phạm vi quyền của bạn`,
     }})
+  }
+
+  // UX-R4-G4-12: trang chỉ dành cho một số vai
+  const _rr = to.meta.requireRoles
+  if (_rr && !(access.roles || []).some((r) => _rr.includes(r))) {
+    return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của bạn không được xem "${to.meta.title}"` } })
+  }
+
+  // UX-R4-G2-10: tài khoản chỉ mang vai tích hợp (không có vai nghiệp vụ SupplyCore khác) không vào các trang này
+  const _dr = to.meta.denyOnlyRoles
+  if (_dr) {
+    const biz = (access.roles || []).filter((r) => r.startsWith('SupplyCore ') && r !== 'SupplyCore User' && !_dr.includes(r))
+    const admin = (access.roles || []).includes('System Manager')
+    if (!admin && !biz.length && (access.roles || []).some((r) => _dr.includes(r))) {
+      return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của bạn không được xem "${to.meta.title}"` } })
+    }
   }
 
   // Phân hệ: phải có quyền với ít nhất một danh sách / màn hình trong phân hệ

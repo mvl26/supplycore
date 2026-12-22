@@ -50,7 +50,7 @@ class TestF35SupplierRecon(FrappeTestCase):
 
     def test_ac02_difference_needs_explanation(self):
         self._pi(10_000_000, "2026-11-10")
-        r = self._recon("2026-10-01", "2026-12-31")
+        r = self._recon("2026-10-01", "2026-11-30")  # UX-R4-G3-04: kỳ đã kết thúc mới chốt được
         r.record_supplier_balance(flt(r.closing) - 2_000_000, "Bản ký scan")
         r.reload()
         self.assertEqual((flt(r.difference), r.status), (2_000_000, "Có chênh lệch"))

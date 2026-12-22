@@ -63,13 +63,13 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
             match = _validate_specific_fc(
                 row.framework_contract, row.item, flt(row.qty), fc_qty_cache)
             reason_if_none = _(
-                "HĐK {0} đã chọn không dùng được cho vật tư này "
+                "Hợp đồng khung {0} đã chọn không dùng được cho vật tư này "
                 "(hết hiệu lực / không chứa vật tư / không đủ tồn). "
-                "Điều chỉnh HĐK hoặc số lượng trên dòng MR."
+                "Điều chỉnh hợp đồng khung hoặc số lượng trên dòng đề nghị."
             ).format(row.framework_contract)
         else:
             match = _find_best_fc_for_item(row.item, flt(row.qty), fc_qty_cache)
-            reason_if_none = _("Không có HĐK Active phù hợp với vật tư + số lượng còn lại")
+            reason_if_none = _("Không có hợp đồng khung còn hiệu lực phù hợp với vật tư và số lượng còn lại")
         if not match:
             # F06: nới khâu tạo PO cho khớp khâu duyệt MR — vật tư không có HĐK
             # phù hợp nhưng có NCC mặc định thì vẫn tạo PO (không-HĐK).
@@ -103,7 +103,7 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
                 "item": row.item,
                 "qty": flt(row.qty),
                 "uom": row.uom,
-                "reason": reason_if_none + _(" (và vật tư chưa có NCC mặc định để tạo PO không-HĐK)"),
+                "reason": reason_if_none + _(" (và vật tư chưa có NCC mặc định để tạo đơn mua ngoài hợp đồng khung)"),  # UX-R4-G1-04
             })
             continue
         # Cập nhật cache: trừ qty đã claim
@@ -135,12 +135,12 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
     fc_subtotals = {}
     for (sup, fc), g in groups.items():
         if not fc:
-            continue  # F06: group không-HĐK không kiểm remaining_value FC
+            continue  # F06: group ngoài hợp đồng khung không kiểm remaining_value FC
         fc_subtotals[fc] = fc_subtotals.get(fc, 0) + g["subtotal"]
     for fc, total in fc_subtotals.items():
         rem = flt(frappe.db.get_value("Framework Contract", fc, "remaining_value"))
         if total > rem + 1:  # +1 buffer chống lỗi rounding
-            frappe.throw(_("HĐK {0}: tổng PO đề xuất ({1}) vượt remaining_value ({2})").format(
+            frappe.throw(_("Hợp đồng khung {0}: tổng đơn mua đề xuất ({1}) vượt giá trị còn lại ({2})").format(
                 fc, frappe.format(total, {"fieldtype": "Currency"}),
                 frappe.format(rem, {"fieldtype": "Currency"})),
                 title="SC-E002 FC_BUDGET")

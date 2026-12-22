@@ -542,7 +542,8 @@ AUTOSUBMIT_FAIL = "Đã duyệt nhưng chưa ghi sổ được: "
 
 def approval_warnings(doc):
     """UX-V10-01: cảnh báo nghiệp vụ cho người lập / người duyệt thấy TRƯỚC khi duyệt (controller.approval_warnings)."""
-    if doc.docstatus != 0:
+    # UX-R4-G1-03: chứng từ duyệt sau khi ghi sổ (vd Đề nghị mua: docstatus 1, Chờ duyệt) vẫn cần cảnh báo cho người duyệt
+    if doc.docstatus != 0 and not (doc.docstatus == 1 and doc.get("approval_status") == PENDING):
         return []
     out = []
     # UX-V27-04: đã duyệt mà chưa ghi sổ được — hiện lý do lần thử gần nhất
@@ -673,8 +674,15 @@ def _revert_failed_post(doc, msg):
     except Exception:
         pass
     frappe.local.flags.sc_post_error = msg
-    frappe.msgprint(_("Chưa ghi sổ được: {0}. {1} — sửa lỗi rồi duyệt / trình lại.").format(msg, back),
-                    title=_("Ghi sổ không được"), indicator="red")
+    # UX-R4-G4-07: một câu duy nhất (giao diện dùng lại post_error_text); kỳ đã khóa → gợi ý KTT mở lại kỳ
+    hint = (_("đề nghị Kế toán trưởng mở lại kỳ (hoặc đổi ngày chứng từ sang kỳ đang mở) rồi duyệt lại")
+            if "đã khóa" in msg and "Kỳ" in msg else _("sửa lỗi rồi duyệt lại"))
+    if msg.rstrip().endswith("."):
+        text = _("Chưa ghi sổ được: {0} {1} — {2}.").format(msg.rstrip(), back, hint)
+    else:
+        text = _("Chưa ghi sổ được: {0}. {1} — {2}.").format(msg, back, hint)
+    frappe.local.flags.sc_post_error_text = text
+    frappe.msgprint(text, title=_("Ghi sổ không được"), indicator="red")
 
 
 # ---------------------------------------------------------------------------

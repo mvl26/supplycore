@@ -28,3 +28,27 @@ def technical_only(user=None):
         return False
     roles = {r for r in frappe.get_roles(user) if r.startswith("SupplyCore") or r in _OP_EXTRA}
     return roles == {"SupplyCore Integration"}
+
+
+def need_create(doctype, what=None):
+    """UX-R4-G4-02: hàm whitelisted tạo chứng từ với ignore_permissions phải tự kiểm quyền tạo của người gọi."""
+    if frappe.session.user == "Administrator" or frappe.has_permission(doctype, "create"):
+        return
+    frappe.throw(_("Vai trò của bạn không được lập {0}").format(what or _(doctype)), frappe.PermissionError)
+
+
+def need_write(doc, what=None):
+    """UX-R4-G4 (Auditor): hàm whitelisted ghi qua db_set phải tự kiểm quyền ghi — câu báo tiếng Việt (UX-R4-G4-12b)."""
+    if frappe.session.user == "Administrator" or frappe.has_permission(doc.doctype, "write", doc=doc):
+        return
+    frappe.throw(_("Vai trò của bạn chỉ được xem {0} — không thực hiện được thao tác này").format(what or _(doc.doctype)),
+                 frappe.PermissionError)
+
+
+def called_directly(method):
+    """True khi request HTTP hiện tại gọi thẳng hàm `method` (run_doc_method / api v2) — không phải gọi nội bộ khi ghi sổ PO / RO."""
+    req = getattr(frappe.local, "request", None)
+    if not req:
+        return False
+    fd = frappe.local.form_dict or {}
+    return fd.get("method") == method or (getattr(req, "path", "") or "").rstrip("/").endswith("/" + method)

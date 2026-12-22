@@ -18,6 +18,14 @@ def _vnd(v):
 
 class SCPaymentEntry(Document):
 
+    def on_trash(self):
+        # UX-R4-G3 (ghi chú): phiếu chi nháp chỉ người lập, Kế toán trưởng hoặc quản trị xóa được (giống hóa đơn mua)
+        user = frappe.session.user
+        if self.docstatus == 0 and user not in ("Administrator", self.owner) and not (
+                {"SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles(user))):
+            frappe.throw(_("Chỉ người lập phiếu chi {0} ({1}) hoặc Kế toán trưởng được xóa phiếu nháp này").format(
+                self.name, frappe.utils.get_fullname(self.owner)), frappe.PermissionError, title=_("Không có quyền xóa"))
+
     def validate(self):
         from supplycore.utils.validators import validate_supplier
         validate_supplier(self.supplier)

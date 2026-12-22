@@ -54,7 +54,7 @@ class SCInvestigationReport(Document):
                 ORDER BY posting_date DESC, creation DESC LIMIT 1
             """, params)
             rate = flt(row[0][0]) if row else 0
-        self.variance_value = self.variance_qty * rate
+        self.variance_value = flt(flt(self.variance_qty) * flt(rate), 0)  # UX-R4-G2-06
 
     def before_submit(self):
         # UX-D4-15: kết luận điều tra phải có nội dung và do người khác người lập (Trưởng phòng VT / Kiểm soát) duyệt
@@ -127,14 +127,27 @@ class SCInvestigationReport(Document):
             self.append("findings", f)
         self.anomalies_detected = len(self.findings)
         self.save(ignore_permissions=True)
-        return {"anomalies_detected": self.anomalies_detected,
-                "by_severity": _group_severity(self.findings)}
+        # UX-R4-G2-07 / R3-G2-13: kết quả hiện thành bảng tiếng Việt (tóm tắt theo mức độ + danh sách bất thường)
+        sev = _group_severity(self.findings)
+        return {"anomalies_detected": self.anomalies_detected, "by_severity": sev,
+                "title": _("Phát hiện {0} bất thường").format(self.anomalies_detected),
+                "summary": {_("Số bất thường"): self.anomalies_detected,
+                            **{_(SEVERITY_VI[k]): v for k, v in sev.items() if v}},
+                "rows": [{_("Mức độ"): _(SEVERITY_VI.get(f.severity or "Medium", f.severity)),
+                          _("Loại"): _(FINDING_VI.get(f.finding_type, f.finding_type or "")),
+                          _("Chứng từ"): " ".join(x for x in (_(f.voucher_type or ""), f.voucher_no or "") if x),
+                          _("Ngày"): frappe.format(f.voucher_date, {"fieldtype": "Date"}) if f.voucher_date else "",
+                          _("Người dùng"): f.user_suspected or "",
+                          _("Chi tiết"): (f.evidence or "")[:200]} for f in self.findings][:200]}
 
     # ==================================================================
     # UC-31 5a: lock user (fraud)
     # ==================================================================
     @frappe.whitelist()
     def lock_user(self, user, reason):
+        # UX-R4-G4 (Auditor): khóa tài khoản chỉ dành cho Trưởng phòng VT / quản trị
+        if frappe.session.user != "Administrator" and not set(frappe.get_roles()) & {"SupplyCore Manager", "System Manager"}:
+            frappe.throw(_("Chỉ Trưởng phòng Vật tư / quản trị hệ thống được khóa tài khoản"), frappe.PermissionError)
         if not user or not frappe.db.exists("User", user):
             frappe.throw(_("SC-E-INV-USER-NOT-FOUND: User {0} không tồn tại").format(user))
         if user in ADMIN_USERS:
@@ -267,6 +280,14 @@ class SCInvestigationReport(Document):
             },
             "url": f"/app/sc-investigation-report/{self.name}",
         }
+
+
+SEVERITY_VI = {"Low": "Thấp", "Medium": "Trung bình", "High": "Cao", "Critical": "Nghiêm trọng"}
+FINDING_VI = {"Large Qty Change": "Biến động số lượng lớn", "Off-Hours": "Ngoài giờ làm việc",
+              "Cancelled Without Reason": "Hủy không ghi lý do", "Modified After Submit": "Sửa sau khi ghi sổ",
+              "Repeated User Pattern": "Một người thao tác lặp lại", "Balance Mismatch": "Lệch số dư",
+              "Backdated Entry": "Ghi lùi ngày", "Negative Balance": "Tồn âm", "Zero Qty": "Số lượng 0",
+              "Missing Batch": "Thiếu lô"}
 
 
 def _group_severity(findings):

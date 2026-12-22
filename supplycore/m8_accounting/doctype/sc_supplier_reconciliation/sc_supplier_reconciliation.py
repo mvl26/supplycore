@@ -15,9 +15,19 @@ class SCSupplierReconciliation(Document):
         before_submit(self)
 
     def before_approval_start(self):
-        # Không trình KTT ký khi NCC chưa xác nhận / chênh lệch chưa giải thích / BR01
+        # Không trình KTT ký khi NCC chưa xác nhận / chênh lệch chưa giải thích / BR01; UX-R4-G3-04: chỉ KTT chốt
         from supplycore.utils.supplier_recon import before_submit
         before_submit(self)
+
+    def before_cancel(self):
+        from supplycore.utils.supplier_recon import before_cancel
+        before_cancel(self)
+
+    @frappe.whitelist()
+    def request_sign(self):
+        # UX-R4-G3-04: Kế toán chuyển Kế toán trưởng ký chốt
+        from supplycore.utils.supplier_recon import request_sign
+        return request_sign(self)
 
     def on_submit(self):
         from supplycore.utils.supplier_recon import on_submit
