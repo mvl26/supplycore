@@ -1,9 +1,9 @@
-"""UX-U05: định dạng Việt Nam cho chuỗi server tạo ra — số #.###,## (tiền không lẻ), ngày dd-mm-yyyy, tiền không lẻ."""
+"""UX-U05: định dạng Việt Nam cho chuỗi server tạo ra — số #.###,## (tiền không lẻ), ngày dd/mm/yyyy, tiền không lẻ."""
 import frappe
 from frappe.utils import flt
 
-FORMATS = {"number_format": "#.###,##", "date_format": "dd-mm-yyyy", "currency_precision": "0", "float_precision": "2",
-           "first_day_of_the_week": "Monday"}
+FORMATS = {"number_format": "#.###,##", "date_format": "dd/mm/yyyy", "currency_precision": "0", "float_precision": "2",
+           "first_day_of_the_week": "Monday", "language": "vi"}
 
 
 def apply():
