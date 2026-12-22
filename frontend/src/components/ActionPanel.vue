@@ -143,7 +143,7 @@ async function runAction(a, argsObj) {
     }
     const msg = r?.message ?? r
     result.value = typeof msg === 'object' ? msg : { result: msg }
-    toast.success(`Đã thực hiện: ${a.label}`)
+    toast.success(typeof a.successMsg === 'function' ? a.successMsg(result.value) : `Đã thực hiện: ${a.label}`)  // UX-R2-G2-07
     selected.value = null
 
     // Show result modal cho method trả về data

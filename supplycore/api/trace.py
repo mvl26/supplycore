@@ -24,8 +24,10 @@ def get_batch_trace(batch_no: str) -> dict:
           remaining_qty: total
         }
     """
+    from supplycore.utils.guards import TRACE, require
+    require(TRACE, _("truy xuất lô (nguồn NCC, đơn mua, người bệnh)"))  # UX-R2-G2-05 / D4-17: như bản m10_traceability
     if not frappe.db.exists("SC Batch", batch_no):
-        frappe.throw(_("Batch {0} không tồn tại").format(batch_no))
+        frappe.throw(_("Lô {0} không tồn tại").format(batch_no))
 
     batch = frappe.db.get_value("SC Batch", batch_no,
         ["name", "item", "item_name", "expiry_date", "manufacturing_date",
@@ -72,6 +74,9 @@ def get_batch_trace(batch_no: str) -> dict:
         GROUP BY warehouse
         HAVING qty != 0
     """, batch_no, as_dict=True)
+    from supplycore.utils.stock_count import blind_warehouses_for  # UX-R2-G2-04: ẩn tồn kho đang đếm mù
+    _blind = set(blind_warehouses_for())
+    qty_wh = [r for r in qty_wh if r.warehouse not in _blind]
     remaining = sum(flt(r.qty) for r in qty_wh)
 
     return {

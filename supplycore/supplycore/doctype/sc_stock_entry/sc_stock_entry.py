@@ -525,9 +525,9 @@ class SCStockEntry(Document):
             if need > avail:
                 batch_label = f" lô {batch}" if batch else ""
                 frappe.throw(
-                    _("Không đủ tồn khả dụng cho {0}{1} tại kho {2}: "
+                    _("Không đủ tồn khả dụng cho {0}{1} tại {2}: "
                       "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa).")
-                    .format(item, batch_label, self.from_warehouse, need, avail),
+                    .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse), need, avail),  # UX-R2-G4-06
                     title="SC-E010 NEGATIVE_STOCK",
                 )
 

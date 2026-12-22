@@ -10,7 +10,11 @@ from supplycore.utils import payment_request as pr
 class TestF34PaymentRequest(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.fc = frappe.db.get_value("Framework Contract", {"docstatus": 1}, ["name", "supplier"], as_dict=True)
+        # HĐ khung chưa có tạm ứng / đề nghị thanh toán nào (dữ liệu tester trên site local có thể đã tạm ứng HĐ khác)
+        used = set(frappe.get_all("SC Payment Request", filters={"framework_contract": ["is", "set"]}, pluck="framework_contract"))
+        self.fc = next((f for f in frappe.get_all("Framework Contract", filters={"docstatus": 1}, fields=["name", "supplier"],
+                                                  order_by="creation asc") if f.name not in used), None) \
+            or frappe.db.get_value("Framework Contract", {"docstatus": 1}, ["name", "supplier"], as_dict=True)
         self.sup = self.fc.supplier
         frappe.db.set_value("SC Supplier", self.sup, {"bank_account_no": "0123456789", "bank_name": "Vietcombank",
                                                       "bank_account_holder": "CONG TY TNHH THU NGHIEM", "bank_verified": 1,

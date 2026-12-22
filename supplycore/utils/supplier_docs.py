@@ -200,11 +200,26 @@ def _notify(user, doc, subject):
         frappe.log_error(frappe.get_traceback(), "F11 notify")
 
 
+def bank_last_editor(supplier):
+    """UX-R2-G3-06: người nhập / đổi tài khoản ngân hàng gần nhất (bình luận "Đổi tài khoản ngân hàng", không có thì người
+    tạo NCC nếu tài khoản có từ lúc tạo)."""
+    c = frappe.db.sql("""SELECT owner FROM `tabComment` WHERE reference_doctype = 'SC Supplier' AND reference_name = %s
+        AND comment_type = 'Info' AND content LIKE %s ORDER BY creation DESC LIMIT 1""", (supplier, "Đổi tài khoản ngân hàng%"))
+    if c:
+        return c[0][0]
+    return frappe.db.get_value("SC Supplier", supplier, "owner")
+
+
 @frappe.whitelist(methods=["POST"])
 def confirm_bank(supplier):
     """BR03: KT xác nhận tài khoản ngân hàng."""
     if not (ACCOUNTANT_ROLES & set(frappe.get_roles())) and frappe.session.user != "Administrator":
         frappe.throw(_("Chỉ kế toán được xác nhận tài khoản ngân hàng"), frappe.PermissionError)
+    editor = bank_last_editor(supplier)
+    if editor and editor == frappe.session.user and frappe.session.user != "Administrator":
+        # UX-R2-G3-06: tách người — người nhập / đổi tài khoản không tự xác nhận (chống đổi TK nhận tiền)
+        frappe.throw(_("Bạn vừa nhập / đổi tài khoản ngân hàng của NCC này — cần kế toán khác hoặc Kế toán trưởng xác nhận."),
+                     frappe.PermissionError, title=_("Cần người thứ hai xác nhận"))
     frappe.db.set_value("SC Supplier", supplier, {"bank_verified": 1, "bank_verified_by": frappe.session.user,
                                                   "bank_verified_on": now()})
     frappe.get_doc("SC Supplier", supplier).add_comment("Info", _("Kế toán xác nhận tài khoản ngân hàng"))

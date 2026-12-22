@@ -15,6 +15,7 @@ from frappe import _
 from frappe.utils import flt
 
 from supplycore.utils.scope import has_warehouse_link, scope_missing, warehouse_condition
+from supplycore.utils.labels import wh_label  # UX-R2-G2-01
 
 
 def _scoped_list(doctype, **kwargs):
@@ -251,14 +252,24 @@ def submit_doc(doctype, name):
     if not frappe.has_permission(doctype, "submit", doc=name):
         frappe.throw(_("Không có quyền submit {0} {1}").format(doctype, name),
                       frappe.PermissionError)
-    try:
-        frappe.db.sql(f"SELECT name FROM `tab{doctype}` WHERE name = %s FOR UPDATE", name)  # UX-D12-05
-        doc = frappe.get_doc(doctype, name)
-        doc.submit()
-    except (frappe.QueryDeadlockError, frappe.QueryTimeoutError, frappe.TimestampMismatchError):
-        frappe.db.rollback()
-        frappe.clear_last_message()
-        frappe.throw(_("Chứng từ đang được người khác thao tác — tải lại trang rồi thử lại."), title=_("Đang có người thao tác"))
+    import time
+    for attempt in range(3):  # UX-R2-G1-04: deadlock giữa các giao dịch đồng thời → InnoDB đã hủy giao dịch, thử lại
+        try:
+            frappe.db.sql(f"SELECT name FROM `tab{doctype}` WHERE name = %s FOR UPDATE", name)  # UX-D12-05
+            doc = frappe.get_doc(doctype, name)
+            doc.submit()
+            break
+        except frappe.QueryDeadlockError:
+            frappe.db.rollback()
+            frappe.clear_last_message()
+            if attempt < 2:
+                time.sleep(0.3 * (attempt + 1))
+                continue
+            frappe.throw(_("Đang có người thao tác cùng vật tư / chứng từ — bấm ghi sổ lại sau ít giây."), title=_("Đang có người thao tác"))
+        except (frappe.QueryTimeoutError, frappe.TimestampMismatchError):
+            frappe.db.rollback()
+            frappe.clear_last_message()
+            frappe.throw(_("Chứng từ đang được người khác thao tác — tải lại trang rồi thử lại."), title=_("Đang có người thao tác"))
     return doc.as_dict()
 
 
@@ -627,11 +638,12 @@ def related_docs(doctype, name):
             order_by="creation desc", limit=15)
 
     elif doctype == "SC Recall Notice":
-        out["affected_items"] = frappe.db.get_all("SC Recall Affected Item",
-            filters={"parent": name},
-            fields=["name", "warehouse", "department", "patient", "qty_dispensed",
-                     "recovered_qty", "destroyed_qty", "status"],
-            limit=50)
+        # UX-R2-G2-07: cột "Số chứng từ" hiện số chứng từ gốc (không phải mã dòng nội bộ), trạng thái tiếng Việt ở frontend
+        out["affected_items"] = frappe.db.sql("""SELECT
+                CASE WHEN voucher_type = 'Stock Balance' OR IFNULL(voucher_no, '') IN ('', '—') THEN 'Tồn kho hiện tại'
+                     ELSE voucher_no END AS voucher_no,
+                warehouse, department, patient, qty_dispensed, recovered_qty, destroyed_qty, status
+            FROM `tabSC Recall Affected Item` WHERE parent = %s ORDER BY idx LIMIT 50""", name, as_dict=True)
 
     # UX-V63-08: khối liên quan hiện tên NCC thay cho mã
     for rows in out.values():
@@ -766,6 +778,8 @@ def warehouse_stock_for_item(warehouse, item=None):
     """
     if not warehouse:
         return []
+    from supplycore.utils.stock_count import blind_warehouses_for
+    _blind = warehouse in blind_warehouses_for()  # UX-R2-G2-04 / D4-12: kho đang đếm mù → không trả SL tồn sổ
     conds = ["sle.warehouse = %(wh)s", "sle.is_cancelled = 0" + warehouse_condition("sle.warehouse")]
     params = {"wh": warehouse}
     if item:
@@ -803,6 +817,9 @@ def warehouse_stock_for_item(warehouse, item=None):
             # UX-V87-07: lô đang Biệt trữ / Tạm khóa / Thu hồi / Chờ hủy tại kho thường → không cho chọn để chuyển / xuất
             if normal_wh and r["sc_batch_status"] in (_bs.QUARANTINE,) + _bs.LOCK_STATUSES:
                 r["blocked"] = 1
+    if _blind:  # UX-R2-G2-04: giữ danh sách lô / thứ tự FEFO, ẩn số lượng
+        for r in rows:
+            r.update({"qty": None, "blind_count": 1})
     return rows
 
 
@@ -948,21 +965,40 @@ def assign_bin(assignments):
     Args: assignments = [{sle_name, bin_location}]
     """
     import json
+    from supplycore.m4_wms.api.quick_stock import QUICK_ROLES
+    from supplycore.utils.guards import require
+    from supplycore.utils.scope import allowed_warehouses
+    require(QUICK_ROLES, _("xếp hàng lên kệ"))  # UX-R2-G2-01: chỉ thủ kho / nhân viên kho / quản lý
     if isinstance(assignments, str):
         assignments = json.loads(assignments)
+    whs = allowed_warehouses()
     updated, touched = 0, set()
+    adding = {}  # UX-R2-G2-01: SL thêm vào từng vị trí trong lượt này (kiểm sức chứa)
     for a in assignments or []:
         if not (a.get("sle_name") and a.get("bin_location")):
             continue
         # Verify bin thuộc warehouse của SLE
         sle = frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"],
-            ["warehouse"], as_dict=True)
+            ["warehouse", "qty_change", "bin_location", "item"], as_dict=True)
         if not sle:
             continue
+        if whs is not None and sle.warehouse not in whs:  # UX-R2-G2-01: phạm vi kho
+            frappe.throw(_("{0} nằm ngoài phạm vi kho được giao cho tài khoản của anh/chị").format(wh_label(sle.warehouse)),
+                         frappe.PermissionError, title=_("Ngoài phạm vi kho"))
         bin_wh = frappe.db.get_value("Bin Location", a["bin_location"], "warehouse")
         if bin_wh != sle.warehouse:
             frappe.throw(_("Bin {0} không thuộc kho {1}").format(
                 a["bin_location"], sle.warehouse))
+        if sle.bin_location != a["bin_location"]:
+            adding[a["bin_location"]] = adding.get(a["bin_location"], 0) + flt(sle.qty_change)
+            cap, cur, cuom = frappe.db.get_value("Bin Location", a["bin_location"],
+                                                 ["capacity_qty", "current_qty", "capacity_uom"]) or (0, 0, None)
+            if flt(cap) > 0 and not (cuom and cuom != frappe.db.get_value("SC Item", sle.item, "uom")) \
+                    and flt(cur) + adding[a["bin_location"]] > flt(cap) + 1e-9:
+                frappe.throw(_("SC-E-BIN-CAPACITY: Vị trí {0} sức chứa {1}, đang có {2} — xếp thêm {3} sẽ vượt. "
+                               "Chọn vị trí khác hoặc chia sang nhiều vị trí.").format(
+                    frappe.db.get_value("Bin Location", a["bin_location"], "bin_code") or a["bin_location"],
+                    flt(cap), flt(cur), adding[a["bin_location"]]), title=_("Vượt sức chứa vị trí"))
         from supplycore.utils.item_master import check_storage  # F08-BR04
         item = frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "item")
         check_storage([(a["sle_name"], item, sle.warehouse, a["bin_location"])])

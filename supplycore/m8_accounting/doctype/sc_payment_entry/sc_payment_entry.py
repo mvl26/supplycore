@@ -102,6 +102,27 @@ class SCPaymentEntry(Document):
         if not self._is_advance() and abs(flt(self.amount) - flt(self.allocated_total)) > 0.01:
             frappe.throw(_("Số tiền thanh toán {0} khác tổng phân bổ cho hóa đơn {1} — sửa cho bằng nhau trước khi trình.").format(
                 frappe.format(self.amount, {"fieldtype": "Currency"}), frappe.format(self.allocated_total, {"fieldtype": "Currency"})))
+        self._check_pending_others()  # UX-R2-G3-11
+
+    def _check_pending_others(self):
+        """UX-R2-G3-11: phiếu chi khác đang chờ duyệt cho cùng hóa đơn cũng tính vào số đã chi khi trình (như đề nghị
+        thanh toán dùng requested_open) — hai phiếu chi tay cho cùng toàn bộ nợ không cùng trình được."""
+        for r in self.references or []:
+            if not r.get("purchase_invoice"):
+                continue
+            rows = frappe.db.sql("""SELECT pe.name, ref.allocated_amount FROM `tabSC Payment Reference` ref
+                JOIN `tabSC Payment Entry` pe ON pe.name = ref.parent
+                WHERE ref.purchase_invoice = %s AND pe.docstatus = 0 AND pe.name != %s
+                  AND pe.approval_status = 'Chờ duyệt'""", (r.purchase_invoice, self.name or ""), as_dict=True)
+            if not rows:
+                continue
+            pending = sum(flt(x.allocated_amount) for x in rows)
+            out = flt(frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice, "outstanding_amount"))
+            if flt(r.allocated_amount) + pending > out + 0.5:
+                frappe.throw(_("Hóa đơn {0}: đã có phiếu chi đang chờ duyệt {1} ({2}); thêm {3} sẽ vượt số còn nợ {4}.").format(
+                    r.purchase_invoice, ", ".join(x.name for x in rows), frappe.format(pending, {"fieldtype": "Currency"}),
+                    frappe.format(r.allocated_amount, {"fieldtype": "Currency"}), frappe.format(out, {"fieldtype": "Currency"})),
+                    title=_("Trùng phiếu chi"))
 
     def before_cancel(self):
         # UX-V27-02: đề nghị thanh toán trỏ tới phiếu này không chặn hủy — on_cancel trả đề nghị về Đã duyệt / Đã chi một phần

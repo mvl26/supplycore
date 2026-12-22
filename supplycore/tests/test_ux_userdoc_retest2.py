@@ -102,6 +102,16 @@ class TestPurchaseInvoiceRT(_Base):
             frappe.set_user(acc)
             self.assertFalse(pi._ktt_approved())
             frappe.set_user("Administrator")
+        # quyết định 22/12: Giám đốc duyệt cũng đủ để mở thanh toán
+        ex = frappe.db.get_value("Has Role", {"role": "SupplyCore Executive", "parenttype": "User",
+                                             "parent": ["like", "test.%"]}, "parent")
+        if ex:
+            pi2 = frappe.copy_doc(pi)
+            pi2.approval_log = []
+            pi2.append("approval_log", {"action": "Duyệt", "user": ex, "step_no": 1})
+            frappe.set_user(acc if frappe.db.exists("User", acc) else "Administrator")
+            self.assertTrue(pi2._ktt_approved())
+            frappe.set_user("Administrator")
         ktt = "test.ktt@sc.local"
         if frappe.db.exists("User", ktt):
             pi.append("approval_log", {"action": "Duyệt", "user": ktt, "step_no": 1})
@@ -306,11 +316,11 @@ class TestScopeExpiredRT(_Base):
 
 class TestReturnNotesRT(_Base):
     def test_credit_note_blocked_by_draft_debit_note(self):
-        """D8-02: phiếu trả đã có giấy báo nợ (kể cả nháp) → không lập giấy báo có, và ngược lại."""
+        """D8-02: phiếu trả đã có giấy báo nợ ĐÃ GHI SỔ → không lập giấy báo có (nháp tự sinh thì được thay — R2-G3-02)."""
         row = frappe.db.sql("""SELECT pr.name FROM `tabSC Purchase Receipt` pr JOIN `tabSC Purchase Invoice` pi ON pi.name = pr.debit_note
-            WHERE pr.is_return = 1 AND pr.docstatus = 1 AND pi.docstatus = 0 LIMIT 1""", pluck=True)
+            WHERE pr.is_return = 1 AND pr.docstatus = 1 AND pi.docstatus = 1 LIMIT 1""", pluck=True)
         if not row:
-            self.skipTest("no return with draft DN")
+            self.skipTest("no return with submitted DN")
         pr = frappe.get_doc("SC Purchase Receipt", row[0])
         with self.assertRaises(frappe.ValidationError):
             pr.make_credit_note()

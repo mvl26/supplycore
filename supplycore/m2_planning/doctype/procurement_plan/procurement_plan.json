@@ -100,7 +100,7 @@
   {
    "fieldname": "consumption_lookback_months",
    "fieldtype": "Int",
-   "label": "Số tháng lịch sử để tính avg",
+   "label": "Số tháng lịch sử tính tiêu hao bình quân",
    "default": "3",
    "description": "Lấy bình quân tiêu thụ N tháng gần nhất"
   },
@@ -111,7 +111,7 @@
   {
    "fieldname": "safety_stock_factor",
    "fieldtype": "Percent",
-   "label": "Hệ số safety stock (%)",
+   "label": "Hệ số tồn an toàn (%)",
    "default": "20",
    "description": "% bổ sung trên nhu cầu cơ bản"
   },
@@ -130,7 +130,7 @@
    "fieldname": "items",
    "fieldtype": "Table",
    "options": "Procurement Plan Item",
-   "label": "Items"
+   "label": "Danh sách vật tư"
   },
   {
    "fieldname": "section_total",
@@ -188,7 +188,7 @@
    "fieldname": "material_request",
    "fieldtype": "Link",
    "options": "SC Material Request",
-   "label": "Material Request đã tạo",
+   "label": "Đề nghị mua đã tạo",
    "read_only": 1,
    "no_copy": 1
   },
@@ -201,7 +201,7 @@
   {
    "fieldname": "auto_create_mr",
    "fieldtype": "Check",
-   "label": "Tự tạo Material Request sau Submit",
+   "label": "Tự tạo đề nghị mua sau khi duyệt",
    "default": "0"
   },
   {
@@ -213,7 +213,7 @@
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "options": "Procurement Plan",
-   "label": "Amended From",
+   "label": "Sửa đổi từ",
    "no_copy": 1,
    "print_hide": 1,
    "read_only": 1

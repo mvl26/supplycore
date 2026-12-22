@@ -81,6 +81,11 @@ def get_suggested_batches(item_code: str, warehouse: str, qty: float = 0, uom: s
                 break
 
     total_available = sum(b["available_qty"] for b in suggested)
+    from supplycore.utils.stock_count import blind_warehouses_for
+    if warehouse and warehouse in blind_warehouses_for():  # UX-R2-G2-04 / D4-12: kho đang đếm mù → ẩn SL tồn sổ
+        for b in suggested:
+            b["available_qty"] = None
+        total_available = None
     return {
         "batches":          suggested,
         "total_available":  total_available,

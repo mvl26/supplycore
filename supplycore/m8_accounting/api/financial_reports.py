@@ -97,8 +97,8 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
           SELECT pi.name, pi.supplier, pi.supplier_name, pi.supplier_invoice_no,
                pi.invoice_date, pi.due_date,
                -- UX-V37-01: giấy báo nợ (trả hàng) làm GIẢM công nợ — ghi âm
-               IF(IFNULL(pi.is_debit_note, 0) = 1, -ABS(pi.grand_total), pi.grand_total) AS grand_total,
-               IFNULL(pi.is_debit_note, 0) AS is_debit_note,
+               IF(IFNULL(pi.is_debit_note, 0) = 1 OR IFNULL(pi.is_credit_note, 0) = 1, -ABS(pi.grand_total), pi.grand_total) AS grand_total,  -- UX-R2-G3-01
+               IF(IFNULL(pi.is_debit_note, 0) = 1 OR IFNULL(pi.is_credit_note, 0) = 1, 1, 0) AS is_debit_note,
                (SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabSC Payment Reference` ref
                   JOIN `tabSC Payment Entry` pe ON pe.name = ref.parent
                   WHERE ref.purchase_invoice = pi.name AND pe.docstatus = 1 AND pe.payment_date <= %(asof)s) AS paid_amount,
@@ -164,7 +164,7 @@ def period_cost_report(from_date: str, to_date: str,
 
     # Total cost
     total = flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(CASE WHEN COALESCE(is_debit_note, 0) = 1 THEN -ABS(grand_total) ELSE grand_total END), 0)
+        SELECT COALESCE(SUM(CASE WHEN COALESCE(is_debit_note, 0) = 1 OR COALESCE(is_credit_note, 0) = 1 THEN -ABS(grand_total) ELSE grand_total END), 0)
         FROM `tabSC Purchase Invoice`
         WHERE invoice_date BETWEEN %s AND %s
           AND docstatus = 1 AND status != 'Cancelled'
@@ -178,9 +178,9 @@ def period_cost_report(from_date: str, to_date: str,
         where.append("i.item_group = %(ig)s"); params["ig"] = item_group
 
     breakdown = frappe.db.sql(f"""
-        SELECT i.item_group, COUNT(DISTINCT CASE WHEN COALESCE(pi.is_debit_note, 0) = 0 THEN pi.name END) AS pi_count,
-               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 THEN -ABS(pii.qty) ELSE pii.qty END) AS total_qty,
-               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END) AS subtotal
+        SELECT i.item_group, COUNT(DISTINCT CASE WHEN COALESCE(pi.is_debit_note, 0) = 0 AND COALESCE(pi.is_credit_note, 0) = 0 THEN pi.name END) AS pi_count,
+               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.qty) ELSE pii.qty END) AS total_qty,
+               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END) AS subtotal
         FROM `tabSC PI Item` pii
         JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
         JOIN `tabSC Item` i ON i.name = pii.item

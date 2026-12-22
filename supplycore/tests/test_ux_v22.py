@@ -254,6 +254,9 @@ class TestUxV27(FrappeTestCase):
                                  fields=["name", "supplier"], limit=50):
             if requested_open(pi.name) or blockers(pi.name):
                 continue
+            if frappe.db.sql("""SELECT 1 FROM `tabSC Payment Reference` r JOIN `tabSC Payment Entry` p ON p.name = r.parent
+                                WHERE r.purchase_invoice = %s AND p.docstatus = 0 LIMIT 1""", pi.name):
+                continue  # dữ liệu tester: hóa đơn đang có phiếu chi nháp / chờ duyệt (UX-R2-G3-11 chặn trình thêm)
             name = create_request(pi.supplier, [pi.name])
             frappe.db.set_value("SC Payment Request", name, {"docstatus": 1, "status": "Đã duyệt", "approval_status": "Đã duyệt",
                                                              "bank_account_no": "0021000234567"})

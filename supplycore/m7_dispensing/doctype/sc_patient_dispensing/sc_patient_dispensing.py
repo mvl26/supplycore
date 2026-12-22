@@ -9,6 +9,7 @@ from frappe.utils import flt
 class SCPatientDispensing(Document):
 
     def validate(self):
+        self._fill_from_request()  # UX-R2-G1-01
         # F31-BR01 / UX-B02: định danh bằng mã lượt khám; trường patient chỉ còn cho dữ liệu cũ
         if self.encounter_id:
             self.encounter_id = self.encounter_id.strip()
@@ -26,6 +27,38 @@ class SCPatientDispensing(Document):
         self._set_unit_cost()
         self._calculate_bhyt()
         self._compute_totals()
+
+    def _fill_from_request(self):
+        """UX-R2-G1-01: phiếu lấy từ Yêu cầu cấp phát — chép mã lượt khám, phiếu xuất, kho xuất (và lô khi phiếu xuất
+        chỉ có một lô cho vật tư) để không phải gõ lại và lấy được giá vốn."""
+        if self.docstatus != 0 or not self.get("dispensing_request"):
+            return
+        dr = frappe.db.get_value("SC Dispensing Request", self.dispensing_request,
+                                 ["encounter_id", "patient", "stock_entry", "from_warehouse", "department"], as_dict=True)
+        if not dr:
+            return
+        if not self.encounter_id and not self.patient:
+            self.encounter_id, self.patient = dr.encounter_id, (dr.patient if not dr.encounter_id else None)
+        if not self.ward and dr.department:
+            self.ward = dr.department
+        se = None
+        if dr.stock_entry and frappe.db.get_value("SC Stock Entry", dr.stock_entry, "docstatus") == 1:
+            se = dr.stock_entry
+        if se and not self.get("stock_entry"):
+            self.stock_entry = se
+        se_rows, se_wh = {}, None
+        if se:
+            se_wh = frappe.db.get_value("SC Stock Entry", se, "from_warehouse")
+            for x in frappe.get_all("SC Stock Entry Item", filters={"parent": se}, fields=["item", "batch"]):
+                se_rows.setdefault(x.item, []).append(x)
+        for r in self.items:
+            rows = se_rows.get(r.item) or []
+            if not r.warehouse:
+                r.warehouse = se_wh or dr.from_warehouse
+            if not r.batch:
+                batches = {x.batch for x in rows if x.batch}
+                if len(batches) == 1:
+                    r.batch = batches.pop()
 
     def _set_unit_cost(self):
         """UX-V55-01: đơn giá = giá vốn của lô tại kho (không cho sửa tay) — dùng để tính BHYT và giá trị xuất kho."""
@@ -92,10 +125,14 @@ class SCPatientDispensing(Document):
         self._post_stock_ledger()
         if self.dispensing_request and frappe.db.exists("SC Dispensing Request", self.dispensing_request):
             frappe.db.set_value("SC Dispensing Request", self.dispensing_request,
-                                 "status", "Dispensed")
+                                 {"status": "Dispensed", "patient_dispensing": self.name})  # UX-R2-G1-01
 
     def on_cancel(self):
         self._reverse_stock_ledger()
+        if self.dispensing_request and frappe.db.get_value("SC Dispensing Request", self.dispensing_request,
+                                                           "patient_dispensing") in (self.name, None):
+            frappe.db.set_value("SC Dispensing Request", self.dispensing_request,
+                                {"status": "Issued", "patient_dispensing": None})  # UX-R2-G1-01
 
     def _post_stock_ledger(self):
         """UC-22: PD submit → SLE âm để giảm tồn kho per item+batch+warehouse."""

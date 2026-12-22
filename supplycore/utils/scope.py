@@ -240,7 +240,7 @@ def assert_not_self_approval(doc, user=None):
         return
     if self_approval_allowed(doc.doctype):
         return
-    frappe.throw(_("Người lập không được tự duyệt chứng từ của mình ({0} {1}).").format(_(doc.doctype), doc.name),
+    frappe.throw(_("Người lập không được tự duyệt chứng từ của mình ({0} {1}).").format(_dt_label(doc.doctype), doc.name),  # UX-R2-G3-07
                  frappe.PermissionError, title=_("Người lập không được tự duyệt"))
 
 
@@ -371,7 +371,7 @@ def block_expired_scope_create(doc, method=None):
     scope = _get_scope(user)
     frappe.throw(_("Phạm vi kho / khoa của bạn đã hết hiệu lực{0} — không lập được {1}. Liên hệ Trưởng phòng VT gia hạn phạm vi.").format(
         (_(" (đến {0})").format(getdate(scope.valid_to).strftime("%d/%m/%Y")) if scope and scope.get("valid_to") else ""),
-        _(doc.doctype)), frappe.PermissionError, title=_("Phạm vi hết hạn"))
+        _dt_label(doc.doctype)), frappe.PermissionError, title=_("Phạm vi hết hạn"))  # UX-R2-G3-07
 
 
 def validate_multi_side_scope(doc, method=None):
@@ -438,3 +438,10 @@ def po_has_permission(doc, ptype=None, user=None, debug=False):
     if doc.get("owner") == user or doc.get("to_warehouse") in whs or any(r.get("warehouse") in whs for r in doc.get("items") or []):
         return None
     return False
+
+
+def _dt_label(doctype):
+    """UX-R2-G3-07: tên loại chứng từ tiếng Việt cho câu báo."""
+    from supplycore.api.frontend import _dt_vi
+    v = _dt_vi(doctype)
+    return v if v != doctype else _(doctype)

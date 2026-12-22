@@ -21,7 +21,8 @@ def _guard(warehouse=None):
         from supplycore.utils.scope import allowed_warehouses
         whs = allowed_warehouses()
         if whs is not None and warehouse not in whs:
-            frappe.throw(frappe._("Kho {0} nằm ngoài phạm vi kho được giao cho tài khoản của anh/chị").format(warehouse),
+            from supplycore.utils.labels import wh_label  # UX-R2-G2-08: bỏ lặp "Kho Kho"
+            frappe.throw(frappe._("{0} nằm ngoài phạm vi kho được giao cho tài khoản của anh/chị").format(wh_label(warehouse)),
                          frappe.PermissionError, title=frappe._("Ngoài phạm vi kho"))
 
 

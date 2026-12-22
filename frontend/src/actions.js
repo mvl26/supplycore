@@ -63,14 +63,16 @@ export const ACTIONS = {
   ],
   // === F33: hóa đơn điện tử ===
   'SC E-Invoice Inbox': [
-    { method: 'rematch', label: 'Đối chiếu lại', icon: 'refresh-ccw', variant: 'primary', when: (d) => ['Mới', 'Chênh lệch'].includes(d.status) },
+    { method: 'rematch', label: 'Đối chiếu lại', icon: 'refresh-ccw', variant: 'primary', when: (d) => ['Mới', 'Chênh lệch'].includes(d.status),
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'] },  // UX-R2-G4-04
     { method: 'apply_decision', label: 'Xử lý chênh lệch', icon: 'edit', variant: 'secondary', when: (d) => d.status === 'Chênh lệch',
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],
       args: [{ key: 'decision', label: 'Cách xử lý', type: 'select', options: ['Yêu cầu NCC điều chỉnh', 'Ghi nhận có duyệt KTT'], required: true },
              { key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
     // UX-RT-G4 D10-09: từ chối hóa đơn điện tử (sai / giả / không thuộc bệnh viện) — API reject có sẵn
     { apiMethod: 'supplycore.utils.einvoice.reject', apiNameArg: 'name', label: 'Từ chối hóa đơn', icon: 'x-circle', variant: 'danger',
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],
-      when: (d) => ['Mới', 'Chênh lệch', 'Đã khớp'].includes(d.status) && !d.__islocal,
+      when: (d) => ['Mới', 'Chênh lệch', 'Đã khớp', 'Đã tạo hóa đơn'].includes(d.status) && !d.__islocal,  // UX-R2-G4-04
       args: [{ key: 'reason', label: 'Lý do từ chối', type: 'textarea', required: true }] },
   ],
   // === F29: bù tủ trực ===
@@ -85,7 +87,7 @@ export const ACTIONS = {
     // UX-V36-02: ghi nguyên nhân cho các dòng chênh chưa có ngay trong hộp ký
     { method: 'sign_minutes', label: 'Hội đồng ký biên bản', icon: 'edit', variant: 'primary', when: (d) => d.docstatus === 0 && d.status === 'Chờ ký biên bản',
       note: 'Dòng chênh lệch phải có nguyên nhân. Chọn nguyên nhân bên dưới để ghi cho các dòng chênh chưa ghi (dòng đã ghi giữ nguyên).',
-      args: [{ key: 'reason', label: 'Nguyên nhân chênh lệch', type: 'select', options: ['Hư hỏng', 'Thất thoát', 'Sai ghi chép', 'Nhầm lô', 'Chưa rõ'] }] },
+      args: [{ key: 'reason', label: 'Nguyên nhân chênh lệch', type: 'select', options: ['Hư hỏng', 'Thất thoát', 'Sai ghi chép', 'Nhầm lô', 'Hết hạn / loại bỏ', 'Chưa rõ'] }] },  // UX-R2-G2-06: cùng danh sách phiếu điều chỉnh
     { method: 'cancel_campaign', label: 'Hủy đợt', icon: 'x', variant: 'danger', when: (d) => d.docstatus === 0 && !['Hoàn tất', 'Đã hủy'].includes(d.status),
       // UX-V56-11: nói trước điều sẽ xảy ra
       note: 'Đợt chuyển "Đã hủy", mọi phiếu đếm của đợt chuyển "Đã hủy" và không nhập số đếm được nữa; kho được mở khóa giao dịch (nếu đợt có khóa). Không sửa lại được — muốn kiểm kê lại thì lập đợt mới.',
@@ -107,6 +109,19 @@ export const ACTIONS = {
     { method: 'approve_supplement', label: 'Duyệt dự trù bổ sung', icon: 'check', variant: 'primary', when: (d) => d.docstatus === 0 && d.period_type === 'Bổ sung' && ['Đã gửi phòng VT', 'Đã điều chỉnh'].includes(d.status) },
     { route: () => '/doc/SC Item Request/new', label: 'Đề nghị vật tư ngoài danh mục', icon: 'tag', variant: 'secondary', when: (d) => d.docstatus === 0,
       roles: ['SupplyCore Ward Staff', 'SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Storekeeper', 'Pharmacy Officer', 'BHYT Officer', 'SupplyCore Item Master', 'SupplyCore Council Member', 'Purchase Officer', 'System Manager'] },  // UX-V78-10: vai chỉ xem không thấy nút
+  ],
+  // UX-R2-G2-03: Kế hoạch mua sắm — nạp vật tư tự động và tạo đề nghị mua trên giao diện
+  'Procurement Plan': [
+    { method: 'auto_load_items', label: 'Nạp vật tư theo tiêu hao', icon: 'bar-chart', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
+      when: (d) => d.docstatus === 0 && !d.__islocal && (!d.approval_status || ['Nháp', 'Từ chối'].includes(d.approval_status)) },
+    { method: 'auto_load_reorder_items', label: 'Nạp theo mức tái đặt hàng', icon: 'rotate-cw', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
+      when: (d) => d.docstatus === 0 && !d.__islocal && (!d.approval_status || ['Nháp', 'Từ chối'].includes(d.approval_status)) },
+    { method: 'make_material_request', label: 'Tạo đề nghị mua', icon: 'file-text', variant: 'primary',
+      roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
+      when: (d) => d.docstatus === 1 && !d.material_request,
+      navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'result' } },
   ],
   'SC Forecast Consolidation': [
     { method: 'open_round', label: 'Mở đợt — tạo phiếu nháp cho các khoa', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 0 && !(d.forecasts || []).length },
@@ -250,15 +265,21 @@ export const ACTIONS = {
         && (d.members || []).filter(m => m.confirmed).length + 1 >= (d.min_members_required || 3),
       // UX-S04: ký = ghi sổ — báo trước hệ quả
       note: (d) => {
-        const acc = (d.items || []).reduce((a, i) => a + Number(i.qty_accepted || 0), 0)
-        const rej = (d.items || []).reduce((a, i) => a + Number(i.qty_rejected || 0), 0)
         const n = (x) => Number(x).toLocaleString('vi-VN')
+        // UX-R2-G1-02: không cộng lẫn các ĐVT khác nhau — cộng theo từng ĐVT ("300 Đôi, 400 Chai")
+        const byUom = (f) => {
+          const m = {}
+          for (const i of (d.items || [])) { const q = Number(i[f] || 0); if (q) m[i.uom || 'đơn vị'] = (m[i.uom || 'đơn vị'] || 0) + q }
+          return Object.entries(m).map(([u, q]) => `${n(q)} ${u}`).join(', ')
+        }
+        const acc = byUom('qty_accepted') || '0'
+        const rej = byUom('qty_rejected')
         const cond = (d.items || []).filter(i => i.result === 'Đạt có điều kiện').length
         const dis = (d.members || []).filter(m => m.dissent).map(m => m.full_name || m.member)
         const clash = recordClashNote(d)
-        return `Ký xong biên bản được ghi sổ ngay, không sửa được nữa:\n• ${n(acc)} đơn vị đạt chuyển vào kho khả dụng`
+        return `Ký xong biên bản được ghi sổ ngay, không sửa được nữa:\n• ${acc} đạt chuyển vào kho khả dụng`
           + (cond ? ` (trong đó ${cond} dòng chấp nhận có điều kiện)` : '')  // UX-V98-03
-          + (rej ? `\n• ${n(rej)} đơn vị không đạt chuyển vào kho biệt trữ và sinh nháp phiếu trả NCC` : '')
+          + (rej ? `\n• ${rej} không đạt chuyển vào kho biệt trữ và sinh nháp phiếu trả NCC` : '')
           + (dis.length ? `\n• Thành viên bảo lưu ý kiến: ${dis.join(', ')}` : '')  // UX-V98-02
           + (clash ? `\n${clash}` : '')
       },
@@ -358,6 +379,11 @@ export const ACTIONS = {
 
   // === M7 Yêu cầu cấp phát — UX-V20-03: duyệt xong thì thủ kho lập phiếu xuất (lô điền sẵn theo hạn dùng) ===
   'SC Dispensing Request': [
+    // UX-R2-G1-01: yêu cầu theo người bệnh đã xuất kho → lập phiếu cấp cho người bệnh (chép mã lượt khám, lô, kho)
+    { method: 'make_patient_dispensing', label: 'Lập phiếu cấp cho người bệnh', icon: 'user-check', variant: 'primary',
+      roles: ['SupplyCore Ward Staff', 'SupplyCore Storekeeper', 'SupplyCore Manager', 'System Manager'],
+      when: (d) => d.docstatus === 1 && d.status === 'Issued' && d.purpose === 'Patient-Specific',
+      navigateOnSuccess: { type: 'doc', dt: 'SC Patient Dispensing', from: 'result' } },
     // UX-V67-02: vượt hạn mức cấp phát tháng của khoa — Trưởng phòng xác nhận (có lý do) rồi ghi sổ
     { method: 'acknowledge_quota', label: 'Xác nhận vượt hạn mức', icon: 'alert-triangle', variant: 'primary',
       roles: ['SupplyCore Manager', 'System Manager'],
@@ -450,6 +476,11 @@ export const ACTIONS = {
 
   // === M8 Purchase Invoice — UC-24 (3-way match indicator) ===
   'SC Purchase Invoice': [
+    // UX-R2-G4-01: Kế toán trưởng gỡ giữ thanh toán cho hóa đơn đã ghi sổ (lệch / ghi nhận chênh lệch)
+    { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.release_payment_hold', apiNameArg: 'name',
+      label: 'Gỡ giữ thanh toán', icon: 'unlock', variant: 'primary', roles: ['SupplyCore Chief Accountant', 'System Manager'],
+      when: (d) => d.docstatus === 1 && !!d.payment_hold,
+      args: [{ key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
     // UC-24 step 6: nếu mismatch → field mismatch_explanation reqd; UI hiển thị
     // payment_hold; submit để post GL Dr152+Dr1331/Cr331 (via doc.submit).
     // Không cần button riêng — workflow theo docstatus chuẩn.
@@ -513,7 +544,9 @@ export const ACTIONS = {
     { method: 'populate_affected_items', label: 'Tìm vật tư, lô bị ảnh hưởng', icon: 'search', variant: 'primary',
       when: (d) => d.docstatus === 0 },
     { method: 'notify_departments',  label: 'Gửi phiếu cho khoa',  icon: 'mail', variant: 'primary',
-      when: (d) => d.docstatus === 1 },
+      when: (d) => d.docstatus === 1,
+      // UX-R2-G2-07: báo rõ đã gửi cho bao nhiêu khoa / người nhận
+      successMsg: (r) => r?.message || (r?.letter_count ? `Đã lập phiếu thu hồi cho ${r.letter_count} khoa` : 'Không có khoa nào liên quan đến lô này') },
     { method: 'notify_clinical_staff', label: 'Báo BS điều trị',   icon: 'user', variant: 'warning',
       when: (d) => d.docstatus === 1 && !d.clinical_notified_at },
     { method: 'create_return_to_supplier', label: 'Lập phiếu trả NCC', icon: 'package', variant: 'primary',
@@ -534,19 +567,7 @@ export const ACTIONS = {
         { key: 'start_date', label: 'Từ ngày', type: 'date' },
         { key: 'end_date',   label: 'Đến ngày', type: 'date' },
       ]},
-    // UC-30 step 6: cập nhật thu hồi 1 dòng affected_item
-    { method: 'update_recovery', label: 'Cập nhật thu hồi (dòng)', icon: 'file-text', variant: 'secondary',
-      when: (d) => d.docstatus === 1 && d.status !== 'Closed',
-      args: [
-        { key: 'row_name',      label: 'Tên row affected_item', type: 'text', required: true },
-        { key: 'recovered_qty', label: 'SL đã thu hồi', type: 'number', default: 0 },
-        { key: 'destroyed_qty', label: 'SL đã hủy', type: 'number', default: 0 },
-        { key: 'status',        label: 'Trạng thái', type: 'select',
-          options: ['In Progress', 'Recovered', 'Destroyed', 'Closed'], default: 'In Progress' },
-        { key: 'remarks',       label: 'Ghi chú', type: 'textarea' },
-        { key: 'destruction_reason', label: 'Lý do tiêu hủy (khi có SL hủy)', type: 'textarea' },  // UX-D4-10
-        { key: 'destruction_witnessed_by', label: 'Người chứng kiến tiêu hủy', type: 'link', linkTo: 'User' },
-      ]},
+    // UX-R2-G2-07: cập nhật thu hồi theo dòng dùng nút "Cập nhật" trên từng dòng (bảng Vị trí ảnh hưởng) — bỏ nút gõ tên dòng
   ],
 
   // === M10 Investigation Report — UC-31 ===

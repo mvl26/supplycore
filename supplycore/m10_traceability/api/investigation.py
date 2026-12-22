@@ -46,7 +46,7 @@ def get_audit_trail(item=None, warehouse=None, start_date=None, end_date=None,
         WHERE {where}
         ORDER BY sle.posting_date DESC, sle.creation DESC
         LIMIT %(lim)s
-    """, {**params, "lim": int(limit)}, as_dict=True)
+    """, {**params, "lim": int(limit or 500)}, as_dict=True)  # UX-R2-G2-02: giao diện gửi limit=null
     # Annotate IP best-effort qua Activity Log (Login event nearest)
     for r in rows:
         r["ip_address"] = _lookup_ip_for_user_near_time(r["creator"], r["creation"])

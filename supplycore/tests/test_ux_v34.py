@@ -529,9 +529,9 @@ class TestUxV52(FrappeTestCase):
         from supplycore.m8_accounting.api.financial_reports import period_cost_report
         r = period_cost_report("2026-01-01", "2026-12-31")
         dn = frappe.db.sql("""SELECT COALESCE(SUM(pii.amount),0) FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name=pii.parent
-            WHERE pi.docstatus=1 AND pi.is_debit_note=1 AND pi.invoice_date BETWEEN '2026-01-01' AND '2026-12-31'""")[0][0]
+            WHERE pi.docstatus=1 AND (pi.is_debit_note=1 OR pi.is_credit_note=1) AND pi.invoice_date BETWEEN '2026-01-01' AND '2026-12-31'""")[0][0]  # UX-R2-G3-01
         gross = frappe.db.sql("""SELECT COALESCE(SUM(pii.amount),0) FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name=pii.parent
-            WHERE pi.docstatus=1 AND COALESCE(pi.is_debit_note,0)=0 AND pi.status!='Cancelled' AND pi.invoice_date BETWEEN '2026-01-01' AND '2026-12-31'""")[0][0]
+            WHERE pi.docstatus=1 AND COALESCE(pi.is_debit_note,0)=0 AND COALESCE(pi.is_credit_note,0)=0 AND pi.status!='Cancelled' AND pi.invoice_date BETWEEN '2026-01-01' AND '2026-12-31'""")[0][0]
         self.assertAlmostEqual(float(r["net_total"]), float(gross) - float(dn), places=0)
 
     def test_v52_04_partial_to_destroy_keeps_rest_usable(self):

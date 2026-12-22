@@ -13,15 +13,19 @@ class SCPurchaseOrder(Document):
         from supplycore.utils.approval import _direct_api_save
         before = self.get_doc_before_save()
         if before and _direct_api_save():
-            for f in ("sc_supplier_ack", "sc_ack_on", "sc_ack_source", "sc_promised_date", "sc_ack_note", "sc_ack_token",
-                      "sc_ack_token_expires"):
-                self.set(f, before.get(f))
+            _n = lambda v: None if v in (None, "", 0, 0.0) else str(v)
+            # UX-R2-G4 D12-04: báo lỗi rõ thay vì lặng lẽ bỏ qua (API trả 200 khiến người gọi tưởng đã lưu)
+            changed = [f for f in ("sc_supplier_ack", "sc_ack_on", "sc_ack_source", "sc_promised_date", "sc_ack_note", "sc_ack_token",
+                                   "sc_ack_token_expires") if _n(self.get(f)) != _n(before.get(f))]
             old = {r.name: r for r in before.items}
             for r in self.items:
                 o = old.get(r.name)
                 if o:
-                    for f in ("sc_confirmed_qty", "sc_promised_date", "sc_closed_qty"):
-                        r.set(f, o.get(f))
+                    changed += [f"dòng {r.idx}: {f}" for f in ("sc_confirmed_qty", "sc_promised_date", "sc_closed_qty")
+                                if _n(r.get(f)) != _n(o.get(f))]
+            if changed:
+                frappe.throw(_("Đơn mua đã duyệt: không sửa trực tiếp {0} — xác nhận NCC qua cổng NCC, đóng dòng bằng nút Đóng dòng.")
+                             .format(", ".join(changed)), frappe.PermissionError)
         for r in self.items:
             for f, label in (("sc_confirmed_qty", _("SL xác nhận")), ("sc_closed_qty", _("SL đóng"))):
                 v = r.get(f) or 0

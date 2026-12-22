@@ -191,6 +191,28 @@ class SCRecallNotice(Document):
                 "outstanding": flt(r.outstanding_qty),
                 "status": r.status,
             })
+        # UX-R2-G2-07: gửi thông báo trong hệ thống cho người được giao phạm vi khoa liên quan, báo kết quả cho người bấm
+        notified = 0
+        if by_dept:
+            users = set(frappe.db.sql("""SELECT DISTINCT s.user FROM `tabSC User Scope` s
+                JOIN `tabSC User Scope Department` d ON d.parent = s.name AND d.parenttype = 'SC User Scope'
+                WHERE d.department IN %(d)s AND s.user IS NOT NULL""", {"d": tuple(by_dept)}, pluck=True))
+            users = [u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+            for u in users[:50]:
+                try:
+                    frappe.get_doc({"doctype": "Notification Log", "for_user": u, "type": "Alert",
+                                    "document_type": self.doctype, "document_name": self.name,
+                                    "subject": _("Thu hồi lô {0} ({1}) — kiểm tra và trả hàng tại khoa").format(
+                                        self.batch_no or "", self.item_name if self.get("item_name") else self.item)
+                                    }).insert(ignore_permissions=True)
+                    notified += 1
+                except Exception:
+                    frappe.log_error(title="SupplyCore: thông báo thu hồi cho khoa")
+            self.add_comment("Info", _("Gửi phiếu thu hồi cho {0} khoa ({1}), thông báo {2} người").format(
+                len(by_dept), ", ".join(by_dept), notified))
+        msg = (_("Đã lập phiếu thu hồi cho {0} khoa ({1}); đã thông báo {2} người dùng của khoa.").format(
+            len(by_dept), ", ".join(by_dept), notified) if by_dept
+            else _("Không có khoa nào đang giữ / đã cấp lô này — không có phiếu cần gửi."))
         return {
             "recall_notice": self.name,
             "batch_no": self.batch_no,
@@ -198,6 +220,8 @@ class SCRecallNotice(Document):
             "recall_reason": self.recall_reason,
             "by_department": by_dept,
             "letter_count": len(by_dept),
+            "notified_users": notified,
+            "message": msg,
         }
 
     @frappe.whitelist()
@@ -315,7 +339,7 @@ class SCRecallNotice(Document):
         pr.posting_date = frappe.utils.today()
         pr.to_warehouse = primary_wh
         pr.is_return = 1
-        pr.return_reason = f"Recall {self.name}: {self.recall_reason or ''}"[:140]
+        pr.return_reason = f"Thu hồi {self.name}: {self.recall_reason or ''}"[:140]  # UX-R2-G2-07
         for wh, q in alloc:
             pr.append("items", {
                 "item": self.item,

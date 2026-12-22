@@ -400,12 +400,19 @@ class SCDispensingRequest(Document):
     @frappe.whitelist()
     def make_patient_dispensing(self):
         """Tạo SC Patient Dispensing draft (chỉ khi purpose=Patient-Specific)."""
+        frappe.has_permission("SC Patient Dispensing", "create", throw=True)  # UX-R2-G1-01
+        if self.patient_dispensing and frappe.db.get_value("SC Patient Dispensing", self.patient_dispensing, "docstatus") == 2:
+            self.db_set("patient_dispensing", None)
+        if self.docstatus != 1 or self.status not in ("Issued",):
+            frappe.throw(_("Chỉ lập phiếu cấp cho người bệnh khi yêu cầu đã xuất kho (Issued)"))
         if self.purpose != "Patient-Specific" or not (self.encounter_id or self.patient):
             frappe.throw(_("Chỉ áp dụng cho phiếu cấp theo người bệnh có mã lượt khám"))
         if self.patient_dispensing:
-            frappe.throw(_("DR đã có Patient Dispensing: {0}").format(self.patient_dispensing))
-        if not self.stock_entry:
-            frappe.throw(_("Lập phiếu xuất kho trước"))
+            if frappe.db.get_value("SC Patient Dispensing", self.patient_dispensing, "docstatus") == 0:
+                return self.patient_dispensing  # UX-R2-G1-01: mở lại phiếu nháp đã lập
+            frappe.throw(_("Yêu cầu đã có phiếu cấp cho người bệnh {0}").format(self.patient_dispensing))
+        if not self.stock_entry or frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus") != 1:
+            frappe.throw(_("Ghi sổ phiếu xuất kho trước"))
 
         pd = frappe.new_doc("SC Patient Dispensing")
         pd.encounter_id = self.encounter_id
@@ -423,11 +430,11 @@ class SCDispensingRequest(Document):
                 "uom": row.uom,
                 "batch": row.batch,
                 "unit_cost": _last_purchase_rate(row.item),
+                "warehouse": self.from_warehouse,
             })
-        pd.flags.ignore_permissions = True
         pd.insert()
+        # UX-R2-G1-01: yêu cầu chuyển "Dispensed" khi phiếu cấp người bệnh ghi sổ (on_submit), không phải lúc lập nháp
         self.db_set("patient_dispensing", pd.name)
-        self.db_set("status", "Dispensed")
         return pd.name
 
 

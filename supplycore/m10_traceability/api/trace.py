@@ -133,8 +133,14 @@ def get_batch_trace(batch_no: str) -> dict:
             LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
             WHERE sle.batch = %s AND sle.warehouse = %s AND sle.is_cancelled = 0 AND IFNULL(sle.bin_location, '') != ''
             GROUP BY sle.bin_location HAVING q > 0""", (batch_no, w["warehouse"]))]
-    total_current = sum(r["qty"] for r in by_wh)
-    current_stock = {"total_qty": total_current, "by_warehouse": by_wh}
+    # UX-R2-G2-04 / D4-12: kho đang đếm mù — người không phải quản lý không thấy SL tồn sổ của kho đó
+    from supplycore.utils.stock_count import blind_warehouses_for
+    blind = set(blind_warehouses_for())
+    for w in by_wh:
+        if w["warehouse"] in blind:
+            w.update({"qty": None, "bins": [], "blind_count": 1})
+    total_current = sum(r["qty"] for r in by_wh if r["qty"] is not None)
+    current_stock = {"total_qty": total_current, "by_warehouse": by_wh, "hidden_blind": bool(blind & {w["warehouse"] for w in by_wh})}
 
     # Data quality
     missing = []
@@ -194,5 +200,5 @@ def list_batches_for_item(item_code_or_name: str, limit: int = 20) -> list:
         FROM `tabSC Batch` b
         JOIN `tabSC Item` i ON i.name = b.item
         WHERE b.item IN ({placeholders})
-        ORDER BY b.expiry_date DESC LIMIT {int(limit)}
+        ORDER BY b.expiry_date DESC LIMIT {int(limit or 50)}
     """, tuple(items), as_dict=True)

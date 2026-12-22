@@ -41,6 +41,17 @@ def blind_condition(col="sle.warehouse", user=None):
     return " AND {0} NOT IN ({1})".format(col, ", ".join(frappe.db.escape(w) for w in blind))
 
 
+def sle_query(user=None, doctype=None):
+    """UX-R2-G2-04 / D4-12: danh sách sổ kho (get_list / màn danh sách) — phạm vi hết hạn không thấy gì (D6-01),
+    kho đang đếm mù bị loại với người không phải quản lý."""
+    from supplycore.utils.scope import expired_scope_query
+    exp = expired_scope_query(user, doctype)
+    if exp:
+        return exp
+    cond = blind_condition("`tabSC Stock Ledger Entry`.warehouse", user)
+    return cond[len(" AND "):] if cond else ""
+
+
 def assert_not_blind(warehouse, user=None):
     """UX-D4-12: chặn xem tồn sổ một kho đang đếm mù (người không phải quản lý)."""
     if warehouse and warehouse in blind_warehouses_for(user):

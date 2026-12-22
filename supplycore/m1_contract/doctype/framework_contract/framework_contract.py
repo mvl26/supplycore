@@ -13,6 +13,7 @@ DEFAULT_FC_EXECUTIVE_THRESHOLD = 100_000_000
 class FrameworkContract(Document):
 
     def validate(self):
+        self._check_contract_number_unique()  # UX-R2-G3-08
         self._guard_locked_after_approval()
         self._default_dates()
         self._validate_dates()
@@ -67,6 +68,17 @@ class FrameworkContract(Document):
         if flt(self.get("performance_bond_amount")) <= 0:
             miss.append(_("Bảo đảm thực hiện hợp đồng"))
         return miss
+
+    def _check_contract_number_unique(self):
+        """UX-R2-G3-08: trùng số hợp đồng báo tiếng Việt (trước đây lỗi cơ sở dữ liệu thô IntegrityError)."""
+        no = (self.get("contract_number") or "").strip()
+        if not no:
+            return
+        self.contract_number = no
+        other = frappe.db.get_value("Framework Contract", {"contract_number": no, "name": ["!=", self.name or ""]}, "name")
+        if other:
+            frappe.throw(_("Số hợp đồng {0} đã có ở hợp đồng khung {1} — nhập số hợp đồng khác.").format(no, other),
+                         frappe.UniqueValidationError, title=_("Trùng số hợp đồng"))
 
     def before_approval_start(self):
         from supplycore.utils.supplier_onboarding import assert_not_blacklisted

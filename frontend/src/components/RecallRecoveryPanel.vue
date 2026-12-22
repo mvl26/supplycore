@@ -59,6 +59,14 @@ function openRecovery(row) {
   }
 }
 
+// UX-R2-G2-07: nhãn dòng dễ đọc (số chứng từ / kho / khoa), không hiện mã dòng nội bộ
+function rowLabel(r) {
+  if (!r) return ''
+  const where = r.warehouse || r.department || r.patient || ''
+  if (r.voucher_type === 'Stock Balance' || !r.voucher_no || r.voucher_no === '—') return where ? `Tồn tại ${where}` : 'Tồn kho hiện tại'
+  return where ? `${r.voucher_no} (${where})` : r.voucher_no
+}
+
 async function quickFullRecover(row) {
   await doQuickUpdate(row, {
     recovered_qty: Number(row.qty_dispensed || 0),
@@ -82,7 +90,7 @@ async function doQuickUpdate(row, payload, successMsg) {
     await runDocMethod(props.doctype, props.doc.name, 'update_recovery', {
       row_name: row.name, ...payload,
     })
-    toast.success(`${successMsg} · ${row.voucher_no || row.warehouse || row.name}`)
+    toast.success(`${successMsg} · ${rowLabel(row)}`)
     emit('after')
   } catch (e) {
     toast.error(e.message)
@@ -118,7 +126,7 @@ async function saveRecovery() {
       destruction_witnessed_by: form.value.destruction_witnessed_by || null,
       destruction_date: form.value.destruction_date || null,
     })
-    toast.success(`Đã cập nhật ${row.voucher_no || row.warehouse || row.name}`)
+    toast.success(`Đã cập nhật ${rowLabel(row)}`)
     editing.value = null
     emit('after')
   } catch (e) {
@@ -204,7 +212,7 @@ function pct(part, whole) {
               <div class="text-xs text-sc-text-muted">{{ ({ Warehouse: 'Kho', Department: 'Khoa', Patient: 'Người bệnh', Supplier: 'NCC' })[r.location_type] || r.location_type }}</div>
             </td>
             <td>
-              <div class="font-mono text-xs">{{ r.voucher_no }}</div>
+              <div class="font-mono text-xs">{{ r.voucher_type === 'Stock Balance' ? '—' : (r.voucher_no || '—') }}</div>
               <div class="text-xs text-sc-text-muted">{{ r.voucher_type === 'Stock Balance' ? 'Tồn kho hiện tại' : doctypeLabel(r.voucher_type) }}</div>
             </td>
             <td class="text-right font-mono font-semibold">{{ r.qty_dispensed }}</td>
@@ -239,7 +247,7 @@ function pct(part, whole) {
     </div>
 
     <Modal :open="!!editing"
-      :title="editing ? `Cập nhật thu hồi · ${editing.voucher_no || editing.name}` : ''"
+      :title="editing ? `Cập nhật thu hồi · ${rowLabel(editing)}` : ''"
       size="md" @close="editing = null">
       <div v-if="editing" class="space-y-3">
         <div class="bg-sc-bg p-3 rounded text-sm">

@@ -69,7 +69,10 @@ async function request(path, options = {}) {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('sc:unauth'))
   }
   if (!res.ok) {
-    const msg = parseFrappeError(body) || `HTTP ${res.status}`
+    // UX-R2-G3 RT-G3-10: lỗi quyền không có nội dung (403 trống) → câu tiếng Việt thay "HTTP 403"
+    const msg = parseFrappeError(body) || (res.status === 403 || body.exc_type === 'PermissionError'
+      ? 'Bạn không có quyền thực hiện thao tác này (vai trò hiện tại không được lập / sửa loại chứng từ này). (Mã: SC-E106)'
+      : `HTTP ${res.status}`)
     const err = new Error(msg)
     err.status = res.status
     err.body = body
@@ -152,8 +155,14 @@ export function friendlyError(rawMsg) {
   txt = txt.replace(/(?:[\w ]+ )?Row #?(\d+):\s*Value cannot be negative for ([^\n<]+)/gi,
     (_m, n, f) => `Dòng ${n}: ${f.trim()} không được âm.`)
   // UX-V37-06: lỗi quyền Frappe tiếng Anh → tiếng Việt
-  txt = txt.replace(/User \S+ does not have doctype access via role permission for document ([A-Za-z ]+)/g,
+  txt = txt.replace(/User \S+ does not have doctype access via role permission for document ([A-Za-z][A-Za-z -]*[A-Za-z])/g,
     (_m, dt) => `Tài khoản của anh/chị không có quyền xem ${doctypeLabel(dt.trim())} — trang này không thuộc phạm vi vai trò.`)
+  // UX-R2-G3 RT-G3-10: chứng từ liên kết tới kho / khoa ngoài phạm vi (User Permission của Frappe)
+  txt = txt.replace(/You are not allowed to access this ([A-Za-z][A-Za-z -]*?) record because it is linked to ([A-Za-z][A-Za-z -]*?) '([^']+)'(?: in field [^.\n]+)?\.?/g,
+    (_m, dt, ldt, lname) => `Không lập / xem được ${doctypeLabel(dt.trim())} này: ${doctypeLabel(ldt.trim())} "${lname}" không thuộc phạm vi kho / khoa của anh/chị.`)
+  // UX-R2-G3 RT-G3-10: "User not allowed to delete SC Purchase Invoice: SC-PI-…"
+  txt = txt.replace(/User (?:\S+ )?not allowed to delete ([A-Za-z][A-Za-z -]*?):\s*([\w.\-/]+)/g,
+    (_m, dt, n) => `Không xóa được ${doctypeLabel(dt.trim())} ${n}: chỉ người lập (hoặc quản trị) được xóa bản nháp này.`)
   // UX-V33-07: câu gợi ý tiếng Anh Frappe nối sau lỗi liên kết
   txt = txt.replace(/\s*You can disable this .+? instead of deleting it\.?/g, ' Có thể ngừng sử dụng thay vì xóa.')
   // UX-V14-09: "Data missing in table: <bảng>" cho mọi bảng (không chỉ Chi tiết)

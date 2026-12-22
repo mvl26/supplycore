@@ -159,6 +159,11 @@ const FIELD_STATUS_LABEL = {
     chem_threshold: 'Vượt ngưỡng tồn hóa chất', chem_incident: 'Sự cố hóa chất', cabinet_over_par: 'Tủ trực vượt cơ số',
     approval_overdue: 'Quá hạn duyệt',
   },
+  // UX-R2-G2-06: nguyên nhân chênh lệch kiểm kê — giá trị tiếng Anh cũ hiển thị tiếng Việt
+  reason: { Theft: 'Thất thoát', Damage: 'Hư hỏng', 'System Error': 'Lỗi hệ thống', 'Counting Error': 'Đếm sai',
+            'Expired/Discarded': 'Hết hạn / loại bỏ', 'Receiving Error': 'Sai khi nhận hàng', Other: 'Khác' },
+  // UX-R2-G2-03: Kế hoạch mua sắm
+  period_type: { Monthly: 'Tháng', Quarterly: 'Quý', Yearly: 'Năm', Adhoc: 'Đột xuất' },
   three_way_match_status: { Pending: 'Chờ đối chiếu', Match: 'Khớp', Mismatch: 'Lệch', 'Force Approved': 'Duyệt bỏ qua lệch',
                             'Not Applicable': 'Không áp dụng' },
 }

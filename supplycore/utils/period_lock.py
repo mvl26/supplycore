@@ -93,6 +93,10 @@ def _check_posting_window(doc, date):
                      title=_("Ngày ghi sổ không hợp lệ"))
     if doc.doctype in BACKDATE_EXEMPT_DOCTYPES or BACKDATE_ROLES & set(frappe.get_roles()):
         return
+    # UX-R2-G3-04: phiếu kho hệ thống sinh khi đổi trạng thái lô (đề nghị hủy đã duyệt, biên bản kiểm nhập, thu hồi,
+    # chuyển biệt trữ) mang ngày nghiệp vụ của chứng từ gốc — chứng từ gốc đã qua duyệt, không áp giới hạn lùi ngày
+    if (getattr(doc, "flags", None) or {}).get("sc_status_change"):
+        return
     limit = frappe.utils.cint(frappe.db.get_single_value("SupplyCore Settings", "backdate_limit_days"))
     # so với ngày LẬP chứng từ (không phải hôm nay): chứng từ chờ duyệt vài ngày không bị coi là ghi lùi
     base = getdate(doc.creation) if doc.get("creation") else getdate(today())

@@ -291,6 +291,8 @@ for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry",
             "SC Environment Incident", "SC Chemical Incident", "SC Cabinet Par Level", "SC Batch"):
     permission_query_conditions.setdefault(_dt, "supplycore.utils.scope.expired_scope_query")
     has_permission.setdefault(_dt, "supplycore.utils.scope.expired_scope_has_permission")
+# UX-R2-G2-04 (D4-12): sổ kho — thêm loại kho đang đếm mù (gồm cả phạm vi hết hạn)
+permission_query_conditions["SC Stock Ledger Entry"] = "supplycore.utils.stock_count.sle_query"
 # UX-RT-G3-04: phạm vi hết hạn không lập chứng từ mới (thông báo tiếng Việt, trước kiểm quyền mặc định không có lời)
 for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Reconciliation", "SC Disposal Request", "SC Inventory Count Sheet",
             "SC Batch Status Change", "SC Consumption Record", "Procurement Plan", "SC Investigation Report", "SC Patient Dispensing",

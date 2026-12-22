@@ -69,11 +69,28 @@ class SCMaterialRequest(Document):
     def before_approval_start(self):
         self._recheck_fc()  # UX-RT-G1-08
 
-    def _recheck_fc(self):
+    def before_approval_step(self, step=None):
+        # UX-R2-G1-08: đề nghị mua đã ghi sổ lúc trình — kiểm lại HĐ khung theo ngày duyệt ở mỗi lượt duyệt
+        self._recheck_fc(on_date=frappe.utils.today())
+
+    def approval_warnings(self):
+        """UX-R2-G1-08: người duyệt thấy ngay HĐ khung đã hết hiệu lực trước khi bấm Duyệt."""
+        out = []
+        for r in self.items:
+            if not r.framework_contract:
+                continue
+            try:
+                self._check_fc_effective(r, on_date=frappe.utils.today())
+            except frappe.ValidationError as e:
+                frappe.clear_last_message()
+                out.append(str(e))
+        return out
+
+    def _recheck_fc(self, on_date=None):
         """UX-RT-G1-08: HĐ khung có thể hết hiệu lực sau khi lập — kiểm lại khi trình và khi duyệt xong."""
         for r in self.items:
             if r.framework_contract:
-                self._check_fc_effective(r)
+                self._check_fc_effective(r, on_date=on_date)
 
     def before_submit(self):
         self._recheck_fc()  # UX-RT-G1-08
@@ -168,12 +185,12 @@ class SCMaterialRequest(Document):
         """, (fc_name, item_code))
         return flt(result[0][0]) if result else 0.0
 
-    def _check_fc_effective(self, r):
+    def _check_fc_effective(self, r, on_date=None):
         fc = frappe.db.get_value("Framework Contract", r.framework_contract,
                                  ["docstatus", "status", "valid_from", "valid_to"], as_dict=True)
         if not fc:
             frappe.throw(_("Dòng {0}: hợp đồng khung {1} không tồn tại").format(r.idx, r.framework_contract))
-        on = getdate(self.transaction_date or frappe.utils.today())
+        on = getdate(on_date or self.transaction_date or frappe.utils.today())
         why = None
         if fc.docstatus != 1:
             why = _("chưa ký / chưa duyệt")

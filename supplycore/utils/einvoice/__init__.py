@@ -224,7 +224,7 @@ def match(doc, learn=False):
         issues.append(_("E2: hóa đơn không có chữ ký số người bán"))
         hard = True
     elif "Chưa xác minh CA" in (doc.signature_note or ""):  # UX-RT-G4 D10-01: không tự tạo hóa đơn mua
-        issues.append(_("E2: chứng thư chưa xác minh được tổ chức chứng thực (chưa cấu hình danh sách CA tin cậy) — kế toán kiểm tra"))
+        issues.append(_("E2: chứng thư chưa xác minh được tổ chức chứng thực (chưa cấu hình danh sách CA tin cậy — quản trị hệ thống khai báo trong cấu hình máy chủ, mục einvoice_trusted_ca) — kế toán kiểm tra chứng thư rồi xử lý chênh lệch"))
         hard = True
     if (doc.invoice_series or "")[:1].upper() == "C" and not doc.tax_authority_code:  # có mã CQT
         issues.append(_("E2: ký hiệu loại có mã của cơ quan thuế nhưng thiếu mã CQT"))
@@ -242,7 +242,7 @@ def match(doc, learn=False):
     # UX-D10-03: MST người mua phải là MST bệnh viện (khi đã cấu hình)
     hosp = norm_tax(frappe.db.get_single_value("SupplyCore Settings", "hospital_tax_id"))
     if not hosp and not frappe.conf.get("einvoice_test_mode"):  # UX-RT-G4 D10-03: chưa cấu hình MST bệnh viện → không kiểm được người mua, báo rõ và không tự tạo
-        issues.append(_("Chưa cấu hình MST bệnh viện (Cấu hình SupplyCore → MST bệnh viện) — không kiểm được MST người mua {0}; "
+        issues.append(_("Chưa cấu hình MST bệnh viện (Cấu hình hệ thống → ô \"Mã số thuế\") — không kiểm được MST người mua {0}; "
                         "quản trị cần nhập MST bệnh viện").format(doc.buyer_tax_id or "—"))
         hard = True
     if hosp and norm_tax(doc.buyer_tax_id) != hosp:

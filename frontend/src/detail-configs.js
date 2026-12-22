@@ -149,7 +149,7 @@ export const DETAIL_CONFIGS = {
     subtitleMono: (d) => d.name,
     meta: [
       { icon: 'calendar', text: (d) => d.posting_date ? `${d.is_return ? 'Trả' : 'Nhập'} ${fmtDate(d.posting_date)}` : null },
-      { icon: 'warehouse', text: (d) => d.to_warehouse ? `Kho ${d.to_warehouse}` : null },
+      { icon: 'warehouse', text: (d) => d.to_warehouse ? (/^kho/i.test(d.to_warehouse) ? d.to_warehouse : `Kho ${d.to_warehouse}`) : null },  // UX-R2-G2-07: bỏ lặp "Kho Kho"
       { icon: 'file-text', text: (d) => d.purchase_order ? `PO ${d.purchase_order}` : null },
       { icon: 'undo-2', text: (d) => d.is_return ? 'Phiếu trả NCC' : null },
     ],
@@ -723,7 +723,7 @@ export const DETAIL_CONFIGS = {
     meta: [
       { icon: 'calendar', text: (d) => d.investigation_date ? `Mở ${fmtDate(d.investigation_date)}` : null },
       { icon: 'package', text: (d) => d.item ? `VT ${d.item}` : null },
-      { icon: 'warehouse', text: (d) => d.warehouse ? `Kho ${d.warehouse}` : null },
+      { icon: 'warehouse', text: (d) => d.warehouse ? (/^kho/i.test(d.warehouse) ? d.warehouse : `Kho ${d.warehouse}`) : null },  // UX-R2-G2-07
       { icon: 'package', text: (d) => d.batch ? `Lô ${d.batch}` : null },
       { icon: 'user', text: (d) => d.triggered_by ? `Mở bởi ${d.triggered_by}` : null },
     ],

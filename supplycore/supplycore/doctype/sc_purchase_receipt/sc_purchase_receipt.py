@@ -40,11 +40,30 @@ class SCPurchaseReceipt(Document):
         self._validate_return()
         self._compute_totals()
         self._validate_expiry()
+        self._validate_lines_on_save()  # UX-R2-G1 M23-06/07
         self._compute_over_receipt()
         self._check_over_receipt_ack()
         self._warn_no_po()
         if self.docstatus == 0 and not self.qc_status:
             self.qc_status = "Pending"
+
+    def _validate_lines_on_save(self):
+        """UX-R2-G1 M23-06: dòng SL 0 chặn ngay khi lưu (trước chỉ chặn khi ghi sổ).
+        M23-07: ngày sản xuất không được sau ngày nhập của phiếu (cả phiếu lùi ngày)."""
+        if self.docstatus == 2:
+            return
+        zero = [str(r.idx) for r in self.items if flt(r.qty) <= 0]
+        if zero:
+            frappe.throw(_("Dòng {0}: số lượng phải lớn hơn 0 — xóa dòng không nhận hoặc nhập số thực nhận.").format(", ".join(zero)),
+                         title=_("Số lượng bằng 0"))
+        if self.posting_date:
+            from frappe.utils import getdate
+            late = [r for r in self.items if r.get("manufacturing_date") and getdate(r.manufacturing_date) > getdate(self.posting_date)]
+            if late:
+                frappe.throw(_("Ngày sản xuất sau ngày nhập {0}: {1} — kiểm tra lại NSX trên bao bì.").format(
+                    frappe.format(self.posting_date, {"fieldtype": "Date"}),
+                    "; ".join(_("dòng {0} ({1}) NSX {2}").format(r.idx, r.item, frappe.format(r.manufacturing_date, {"fieldtype": "Date"}))
+                              for r in late)), title=_("Ngày sản xuất không hợp lệ"))
 
     def _validate_return(self):
         """UX-V35-01: phiếu trả NCC — không qua KCS; theo phiếu nhập gốc thì đúng NCC, đúng lô, đơn giá gốc,
@@ -502,9 +521,20 @@ class SCPurchaseReceipt(Document):
         if frappe.session.user != "Administrator" and not set(frappe.get_roles()) & {
                 "SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Manager", "System Manager"}:
             frappe.throw(_("Chỉ kế toán lập giấy báo có / hoàn tiền"), frappe.PermissionError)
-        if self.get("debit_note") and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") != 2:  # UX-RT-G3 D8-02: kể cả nháp
-            frappe.throw(_("Phiếu trả {0} đã có giấy báo nợ {1} — không lập thêm giấy báo có cho cùng phiếu trả.").format(
-                self.name, self.debit_note))
+        dn_ds = frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") if self.get("debit_note") else None
+        if dn_ds == 0 and self.docstatus == 1 and self.is_return:
+            # UX-R2-G3-02: giấy báo nợ NHÁP do hệ thống tự sinh khi ghi sổ phiếu trả — NCC chọn hoàn tiền thay vì ghi giảm
+            # công nợ → thay bằng giấy báo có (người khác người tạo không xóa được nháp nên hệ thống tự gỡ, có ghi vết)
+            old = self.debit_note
+            frappe.db.set_value("SC Purchase Receipt", self.name, "debit_note", None, update_modified=False)
+            self.debit_note = None
+            frappe.delete_doc("SC Purchase Invoice", old, ignore_permissions=True, force=True)
+            self.add_comment("Info", _("NCC hoàn tiền: xóa giấy báo nợ nháp {0} (tự sinh), lập giấy báo có thay thế — {1}").format(
+                old, frappe.session.user))
+        elif dn_ds == 1:  # UX-RT-G3 D8-02
+            frappe.throw(_("Phiếu trả {0} đã có giấy báo nợ {1} đã ghi sổ (ghi giảm công nợ) — không lập thêm giấy báo có. "
+                           "Hủy giấy báo nợ trước nếu NCC hoàn tiền thay vì trừ nợ.").format(self.name, self.debit_note),
+                         title=_("Đã có giấy báo nợ"))
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:
@@ -574,6 +604,11 @@ class SCPurchaseReceipt(Document):
             return
         email = frappe.db.get_value("SC Supplier", self.supplier, "email_id")
         if not email:
+            return
+        # UX-R2-G1-03: chưa cấu hình email gửi đi → không gọi sendmail (Frappe nhắc tiếng Anh), báo tiếng Việt
+        if not frappe.db.exists("Email Account", {"enable_outgoing": 1}):
+            frappe.msgprint(_("Chưa cấu hình email gửi đi — phiếu trả {0} chưa gửi NCC; in phiếu trả và báo NCC thủ công.")
+                            .format(self.name), indicator="orange", alert=True)
             return
         items_html = "".join(
             f"<tr><td>{r.item}</td><td>{r.qty}</td><td>{r.uom}</td></tr>"

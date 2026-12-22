@@ -63,16 +63,26 @@ def blockers(pi_name):
     pi = frappe.db.get_value("SC Purchase Invoice", pi_name, ["payment_hold", "sc_match_status", "docstatus"], as_dict=True)
     out = []
     if not pi or pi.docstatus != 1:
-        out.append(_("chưa submit"))
+        out.append(_("hóa đơn chưa ghi sổ"))  # UX-R2-G3-12
         return out
     if cint(pi.payment_hold):
         out.append(_("đang giữ thanh toán (đối chiếu ba chiều chưa khớp)"))
     if pi.sc_match_status == "Chênh lệch":
         out.append(_("hóa đơn điện tử còn chênh lệch"))
-    miss = [pr for pr in _receipts_of(pi_name)
-            if frappe.db.exists("SC Receipt Doc Checklist", {"parent": pr, "parenttype": "SC Purchase Receipt", "is_blocking": 1, "received": 0})]
+    # UX-R2-G3-12: nêu cụ thể thiếu chứng từ nào ở phiếu nhận nào
+    miss = []
+    for pr in _receipts_of(pi_name):
+        docs = frappe.get_all("SC Receipt Doc Checklist", filters={"parent": pr, "parenttype": "SC Purchase Receipt", "is_blocking": 1,
+                                                                   "received": 0}, fields=["doc_type", "item", "batch_no"], order_by="idx")
+        if docs:
+            names = []
+            for d in docs:
+                n = d.doc_type + (f" ({d.batch_no or d.item})" if (d.batch_no or d.item) else "")
+                if n not in names:
+                    names.append(n)
+            miss.append(_("{0} thiếu {1}").format(pr, ", ".join(names)))
     if miss:
-        out.append(_("phiếu nhận thiếu chứng từ: {0}").format(", ".join(miss)))
+        out.append(_("phiếu nhận thiếu chứng từ bắt buộc: {0}").format("; ".join(miss)))
     return out
 
 
@@ -127,7 +137,7 @@ def validate_request(doc):
     if doc.request_type != "Tạm ứng" and doc.supplier and doc.docstatus == 0:
         # UX-V52-05: không đề nghị trả vượt công nợ ròng của NCC (đã trừ giấy báo nợ chưa cấn trừ)
         net = flt(frappe.db.sql("""SELECT COALESCE(SUM(outstanding_amount), 0) FROM `tabSC Purchase Invoice`
-            WHERE docstatus = 1 AND supplier = %s""", doc.supplier)[0][0])
+            WHERE docstatus = 1 AND supplier = %s AND COALESCE(is_credit_note, 0) = 0""", doc.supplier)[0][0])  # UX-R2-G3-01
         other = sum(requested_open(r.purchase_invoice, exclude=doc.name) for r in doc.invoices)
         cred = supplier_credits([doc.supplier]).get(doc.supplier)
         if cred and flt(doc.total) > net - other + 0.5:
@@ -203,7 +213,12 @@ def _validate_invoices(doc):
                 r.idx, r.invoice_no or r.purchase_invoice, _money(other), ", ".join(open_request_names(r.purchase_invoice, doc.name)),
                 _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR02"))
         if flt(r.advance_deduct) < 0 or flt(r.advance_deduct) > flt(r.amount_to_pay):
-            frappe.throw(_("Hóa đơn {0}: khấu trừ tạm ứng không hợp lệ").format(r.purchase_invoice))
+            # UX-R2-G3-09: nêu rõ giới hạn — không âm, không vượt số đề nghị của dòng và số tạm ứng còn khấu trừ được
+            left = advance_available(doc.framework_contract, doc.name) if doc.framework_contract else 0
+            frappe.throw(_("Dòng {0} – hóa đơn {1}: khấu trừ tạm ứng {2} không hợp lệ — phải từ 0 đến số đề nghị của dòng {3}{4}.").format(
+                r.idx, r.invoice_no or r.purchase_invoice, _vnd(r.advance_deduct), _vnd(r.amount_to_pay),
+                _("; tạm ứng hợp đồng {0} còn khấu trừ được {1}").format(doc.framework_contract, _vnd(left)) if doc.framework_contract else ""),
+                title=_("Khấu trừ tạm ứng không hợp lệ"))
     if doc.framework_contract and frappe.db.get_value("Framework Contract", doc.framework_contract, "supplier") != doc.supplier:
         frappe.throw(_("Hợp đồng {0} không thuộc NCC {1}").format(doc.framework_contract, doc.supplier))  # UX-V102-02
     ded = sum(flt(r.advance_deduct) for r in doc.invoices)
@@ -220,7 +235,8 @@ def _validate_invoices(doc):
                         title=_("Khấu trừ sai hợp đồng"))
         avail = advance_available(doc.framework_contract, doc.name)
         if ded > avail + 0.5:
-            frappe.throw(_("Khấu trừ {0} vượt số tạm ứng còn lại {1}").format(_vnd(ded), _vnd(avail)))
+            frappe.throw(_("Khấu trừ {0} vượt số tạm ứng còn khấu trừ được của hợp đồng {1}: {2}").format(
+                _vnd(ded), doc.framework_contract, _vnd(avail)), title=_("Khấu trừ tạm ứng vượt"))  # UX-R2-G3-09
 
 
 def _step_role(doc):
@@ -332,7 +348,7 @@ def make_payment_entry(doc):
     if doc.request_type == "Tạm ứng":
         amt = flt(doc.advance_amount) - flt(doc.paid_amount)
         pe = frappe.get_doc(dict(base, payment_method="Bank Transfer", amount=amt,
-                                 remarks=_("Tạm ứng hợp đồng {0} theo đề nghị {1}").format(doc.framework_contract, doc.name)))
+                                 remarks=_("Tạm ứng hợp đồng {0} theo đề nghị {1}").format(_contract_no(doc.framework_contract), doc.name)))
         pe.flags.ignore_permissions = True
         pe.insert()
         return [pe.name]
@@ -496,7 +512,7 @@ def export_unc(names):
                 if field in ("total", "net_total", "advance_amount") and flt(d.paid_amount) > 0:
                     v = flt(d.paid_amount)
                 if field == "remarks":
-                    v = _("Tạm ứng hợp đồng {0} theo đề nghị {1}").format(d.framework_contract, d.name)
+                    v = _("Tạm ứng hợp đồng {0} theo đề nghị {1}").format(_contract_no(d.framework_contract), d.name)  # UX-R2-G3-10
             if field == "remarks" and not v:
                 v = _("Thanh toán HĐ {0} theo đề nghị {1}").format(", ".join(filter(None, (r.invoice_no for r in d.invoices))), d.name)
             if isinstance(v, float):  # UX-V50-05: số tiền VND không phần lẻ ("181500", không "181500.0")
@@ -539,3 +555,8 @@ def supplier_bank(supplier):
     v = frappe.db.get_value("SC Supplier", supplier, ["bank_account_holder", "bank_account_no", "bank_name", "bank_verified"], as_dict=True) or {}
     return {"bank_account_holder": v.get("bank_account_holder") or "", "bank_account_no": v.get("bank_account_no") or "",
             "bank_name": v.get("bank_name") or "", "bank_verified": frappe.utils.cint(v.get("bank_verified"))}
+
+
+def _contract_no(fc):
+    """UX-R2-G3-10: số hợp đồng NCC / ngân hàng nhận ra (contract_number), không có thì mã hệ thống."""
+    return (frappe.db.get_value("Framework Contract", fc, "contract_number") or fc) if fc else ""

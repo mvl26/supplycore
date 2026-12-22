@@ -503,6 +503,7 @@ def approve(doc, comment=None, expected_step=None):
     if not ok:
         frappe.throw(reason, frappe.PermissionError, title=_("Không duyệt được"))
     step = current_step(doc)
+    _call_hook(doc, "before_approval_step", step)  # UX-R2-G1-08: điều kiện nghiệp vụ kiểm lại ở mỗi lượt duyệt (tùy chọn)
     if behalf:
         comment = _("Thay {0} (ủy quyền)").format(_full_name(behalf)) + (f" — {comment}" if comment else "")
     _log(doc, LOG_APPROVE, comment, step=step, on_behalf_of=behalf)
@@ -624,7 +625,36 @@ def _finish(doc):
     return True
 
 
+def _vi_post_error(msg):
+    """UX-RT-G2-04a: câu lỗi lõi Frappe (tiếng Anh) khi ghi sổ hỏng sau duyệt → tiếng Việt dễ hiểu cho bình luận / thông báo."""
+    import re
+    m = (msg or "").strip()
+    rules = [
+        (r'^(?:Row|Dòng)\s*#?(\d+):\s*(.+?) cannot be "(.+?)"\.?\s*It should be one of.*$',
+         lambda g: _("Dòng {0}: {1} không nhận giá trị \"{2}\" — chọn lại trong danh sách").format(*g)),
+        (r'^(?:\w[\w ]* )?Row #?(\d+):\s*Value cannot be negative for (.+)$', lambda g: _("Dòng {0}: {1} không được âm").format(*g)),
+        (r'^\[(.+?), (.+?)\]:\s*(.+)$', lambda g: _("Thiếu trường bắt buộc: {0}").format(g[2])),
+        (r'^(?:Error: )?Value missing for (.+?):\s*(.+)$', lambda g: _("Thiếu trường bắt buộc: {0}").format(g[1])),
+        (r'^Could not find (.+?):\s*(.+)$', lambda g: _("Không tìm thấy {0}: {1} (đã bị xóa hoặc sai mã)").format(*g)),
+        (r'^Cannot (?:delete or cancel|link cancelled document).*?(?:linked with|:)\s*(.+)$',
+         lambda g: _("Chứng từ đang liên kết với {0} — xử lý chứng từ liên kết trước").format(g[0])),
+        (r'^Not allowed via controller permission check.*$', lambda g: _("Không đủ quyền / ngoài phạm vi kho để ghi sổ chứng từ này")),
+        (r'^(?:Insufficient Permission|No permission) for (.+)$', lambda g: _("Không đủ quyền với {0}").format(g[0])),
+        (r'^Document has been modified after you have opened it.*$',
+         lambda g: _("Chứng từ vừa được người khác thay đổi — tải lại rồi duyệt lại")),
+    ]
+    for pat, fn in rules:
+        r = re.match(pat, m, re.S | re.I)
+        if r:
+            try:
+                return fn(r.groups())
+            except Exception:
+                break
+    return m
+
+
 def _revert_failed_post(doc, msg):
+    msg = _vi_post_error(msg)  # UX-RT-G2-04a
     steps = _steps(doc)
     who = _full_name(frappe.session.user)
     if steps and cint(doc.get("current_step")):

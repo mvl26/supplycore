@@ -139,6 +139,7 @@ class TestUserDocWms(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError):
             rn.update_recovery(row.name, recovered_qty=row.qty_dispensed + 1)
         if row.qty_dispensed:
+            row.destruction_witnessed_by = row.destruction_reason = None  # dữ liệu tester có thể đã ghi sẵn (site local)
             with self.assertRaises(frappe.ValidationError):
                 rn.update_recovery(row.name, destroyed_qty=row.qty_dispensed)  # thiếu lý do / người chứng kiến
 

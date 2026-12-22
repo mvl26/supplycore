@@ -228,7 +228,10 @@ class TestF03Approval(FrappeTestCase):
 
     # -- MR: duyệt sau submit --
     def test_material_request_post_submit_approval(self):
-        name = frappe.get_all("SC Material Request", filters={"docstatus": 1}, pluck="name", limit=1)
+        # MR không gắn HĐ khung (dữ liệu tester trên site local có thể gắn HĐ đã hết hạn — UX-RT-G1-08 chặn khi trình)
+        name = [x[0] for x in frappe.db.sql("""SELECT mr.name FROM `tabSC Material Request` mr WHERE mr.docstatus = 1
+            AND NOT EXISTS (SELECT 1 FROM `tabSC Material Request Item` i WHERE i.parent = mr.name
+                            AND IFNULL(i.framework_contract, '') != '') LIMIT 1""")]
         if not name:
             self.skipTest("Không có MR demo")
         frappe.db.set_value("SC Material Request", name[0], {"status": "Pending", "approval_status": "Nháp",

@@ -269,6 +269,25 @@ def assert_not_blacklisted(doc):
         return
     if doc.get("executive_override_blacklist"):
         return
+    # UX-R2-G3-05: chứng từ theo đúng hợp đồng khung (cùng NCC) đã được Giám đốc cho phép → đi tiếp, có ghi chú.
+    # Chứng từ có dòng ngoài hợp đồng được phép vẫn chặn.
+    fcs = {doc.get("framework_contract")} if doc.get("framework_contract") else set()
+    rows = doc.get("items") or []
+    fcs |= {r.get("sc_framework_contract") for r in rows if r.get("sc_framework_contract")}
+    if fcs:
+        ok = True
+        for fc in fcs:
+            v = frappe.db.get_value("Framework Contract", fc, ["executive_override_blacklist", "supplier", "docstatus"], as_dict=True)
+            if not (v and v.executive_override_blacklist and v.supplier == sup and v.docstatus == 1):
+                ok = False
+        if ok and rows and doc.doctype == "SC Purchase Order":
+            ok = all(r.get("sc_framework_contract") or doc.get("framework_contract") for r in rows)
+        if ok:
+            if not doc.is_new() and not doc.flags.get("sc_bl_noted"):
+                doc.flags.sc_bl_noted = True
+                doc.add_comment("Info", _("NCC {0} trong danh sách đen — được phép theo hợp đồng khung {1} (Giám đốc cho phép).").format(
+                    sup, ", ".join(sorted(fcs))))
+            return
     from supplycore.api.frontend import _dt_vi  # UX-RT-G3-07: tên loại chứng từ tiếng Việt
     frappe.throw(_("NCC {0} đang trong danh sách đen — không trình duyệt / ghi sổ {1}. {2}").format(
         sup, _dt_vi(doc.doctype).lower() if _dt_vi(doc.doctype) != doc.doctype else _(doc.doctype),
