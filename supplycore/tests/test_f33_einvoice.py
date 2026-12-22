@@ -66,6 +66,24 @@ def sign(xml: bytes, tamper=False, days=(0, 1)):
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
 
 
+
+# UX-RT-G4 D10-01/03: site thật chặt (chứng thư tự ký / chưa có MST bệnh viện → không tự tạo hóa đơn mua);
+# bộ test dùng chứng thư tự ký nên bật chế độ thử nghiệm cho cả module
+_TEST_MODE = None
+
+
+def setUpModule():
+    global _TEST_MODE
+    from unittest.mock import patch as _p
+    import frappe as _f
+    _TEST_MODE = _p.dict(_f.conf, {"einvoice_test_mode": 1})
+    _TEST_MODE.start()
+
+
+def tearDownModule():
+    if _TEST_MODE:
+        _TEST_MODE.stop()
+
 class TestF33EInvoice(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")

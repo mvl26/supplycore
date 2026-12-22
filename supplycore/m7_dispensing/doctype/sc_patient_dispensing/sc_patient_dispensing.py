@@ -54,7 +54,13 @@ class SCPatientDispensing(Document):
     def _issued_by_stock_entry(self):
         """UX-D3-04: phiếu cấp cho người bệnh lập từ yêu cầu cấp phát đã có phiếu xuất kho ghi sổ → hàng đã trừ kho
         ở phiếu xuất; phiếu này chỉ ghi nhận cấp cho người bệnh / BHYT, không trừ kho lần hai."""
-        return bool(self.get("stock_entry")) and frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus") == 1
+        if self.get("stock_entry") and frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus") == 1:
+            return True
+        # UX-RT-G1-04: lập tay nhưng yêu cầu cấp phát đã xuất kho bằng phiếu xuất ghi sổ
+        if self.get("dispensing_request"):
+            se = frappe.db.get_value("SC Dispensing Request", self.dispensing_request, "stock_entry")
+            return bool(se) and frappe.db.get_value("SC Stock Entry", se, "docstatus") == 1
+        return False
 
     def _enforce_no_negative_stock(self):
         """BUG-001: Chặn cấp phát vượt tồn khả dụng (loại QC Pending/Rejected)."""

@@ -11,11 +11,18 @@ from frappe.utils import flt, today
 QUICK_ROLES = {"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}
 
 
-def _guard():
+def _guard(warehouse=None):
     if frappe.session.user != "Administrator" and not (QUICK_ROLES & set(frappe.get_roles())):
         frappe.throw(frappe._("Chỉ thủ kho / nhân viên kho được nhập, lấy hàng nhanh"), frappe.PermissionError)
     frappe.has_permission("SC Stock Entry", "create", throw=True)
     frappe.has_permission("SC Stock Entry", "submit", throw=True)
+    # UX-RT-G2-04c: kiểm phạm vi kho trước khi tạo phiếu (câu tiếng Việt, không lộ số phiếu)
+    if warehouse:
+        from supplycore.utils.scope import allowed_warehouses
+        whs = allowed_warehouses()
+        if whs is not None and warehouse not in whs:
+            frappe.throw(frappe._("Kho {0} nằm ngoài phạm vi kho được giao cho tài khoản của anh/chị").format(warehouse),
+                         frappe.PermissionError, title=frappe._("Ngoài phạm vi kho"))
 
 
 @frappe.whitelist()
@@ -23,7 +30,7 @@ def quick_putaway(item: str, qty, uom: str, warehouse: str,
                    bin_location: str, batch: str = None,
                    valuation_rate=0, remarks: str = None) -> dict:
     """Xếp hàng vào bin — tạo SC Stock Entry Material Receipt + submit."""
-    _guard()
+    _guard(warehouse)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Receipt"
     se.posting_date = today()
@@ -49,7 +56,7 @@ def quick_picking(item: str, qty, uom: str, warehouse: str,
                    bin_location: str, batch: str = None,
                    remarks: str = None) -> dict:
     """Lấy hàng từ bin — tạo SC Stock Entry Material Issue + submit."""
-    _guard()
+    _guard(warehouse)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Issue"
     se.posting_date = today()
@@ -175,9 +182,7 @@ def get_stock_balance(item: str = None, item_group: str = None,
                b.expiry_date, COALESCE(b.qc_status, '') AS qc_status,
                SUM(sle.qty_change) AS qty,
                AVG(CASE WHEN sle.qty_change > 0 THEN sle.valuation_rate ELSE NULL END) AS avg_rate,
-               SUM(sle.qty_change) * COALESCE(
-                   AVG(CASE WHEN sle.qty_change > 0 THEN sle.valuation_rate ELSE NULL END), 0
-               ) AS value,
+               COALESCE(SUM(sle.qty_change * sle.valuation_rate), 0) AS value,  -- UX-D5-13: cùng cách tính màn Tồn kho
                CASE WHEN SUM(sle.qty_change) < 0 THEN 1 ELSE 0 END AS is_negative
         FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Item` i ON i.name = sle.item
@@ -189,7 +194,8 @@ def get_stock_balance(item: str = None, item_group: str = None,
         ORDER BY i.item_name, sle.warehouse, bin_code, expiry_date
         LIMIT %(lim)s
     """
-    return frappe.db.sql(sql, params, as_dict=True)
+    from supplycore.utils.stock_reports import value_negative
+    return value_negative(frappe.db.sql(sql, params, as_dict=True))  # UX-D5-13
 
 
 @frappe.whitelist()
@@ -258,6 +264,12 @@ def query_stock_position(item: str = None, warehouse: str = None,
         where.append("sle.bin_location = %(bin)s"); params["bin"] = bin_location
     if batch:
         where.append("sle.batch = %(batch)s"); params["batch"] = batch
+    # UX-D4-12: phạm vi kho + không lộ tồn sổ kho đang đếm mù
+    from supplycore.utils.scope import warehouse_condition
+    from supplycore.utils.stock_count import blind_condition
+    extra = (warehouse_condition("sle.warehouse") + blind_condition("sle.warehouse"))[len(" AND "):]
+    if extra:
+        where.append(extra)
 
     sql = f"""
         SELECT sle.item, i.item_name, i.uom,

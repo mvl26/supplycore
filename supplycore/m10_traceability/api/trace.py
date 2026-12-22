@@ -1,6 +1,7 @@
 """UC-29 Truy xuất nguồn gốc batch (M10)."""
 
 import frappe
+from frappe import _
 from frappe.utils import flt
 
 
@@ -8,6 +9,8 @@ from frappe.utils import flt
 def get_batch_trace(batch_no: str) -> dict:
     """UC-29: trả full vòng đời batch — header + origin + movements +
     dispensing + current_stock + data_quality."""
+    from supplycore.utils.guards import TRACE, require
+    require(TRACE, _("truy xuất lô (nguồn NCC, đơn mua, người bệnh)"))  # UX-D4-17
     if not batch_no or not frappe.db.exists("SC Batch", batch_no):
         return {"exists": False, "batch_no": batch_no}
 
@@ -172,6 +175,8 @@ def get_batch_trace(batch_no: str) -> dict:
 @frappe.whitelist()
 def list_batches_for_item(item_code_or_name: str, limit: int = 20) -> list:
     """UC-29 luồng 2a: search batches by item code OR name LIKE."""
+    from supplycore.utils.guards import TRACE, require
+    require(TRACE, _("truy xuất lô (nguồn NCC, đơn mua, người bệnh)"))  # UX-D4-17
     if not item_code_or_name:
         return []
     items = frappe.db.sql_list("""

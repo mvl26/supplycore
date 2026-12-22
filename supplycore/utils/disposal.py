@@ -6,6 +6,7 @@ Nợ chi phí hủy / Có hàng tồn kho, lô Đã hủy. Dòng "Trả NCC đ�
 """
 
 import frappe
+from supplycore.utils.labels import wh_label  # UX-RT-G3-06
 from frappe import _
 from frappe.utils import cint, flt, getdate, now, nowdate
 
@@ -64,7 +65,7 @@ def sync_status(doc, persist=False):
 # ---------------------------------------------------------------------------
 def validate(doc):
     if bs.wh_role(doc.warehouse) != bs.TO_DESTROY:
-        frappe.throw(_("Kho {0} không phải kho Chờ hủy — chỉ hủy được hàng đang nằm trong kho Chờ hủy.").format(doc.warehouse)
+        frappe.throw(_("{0} không phải kho Chờ hủy — chỉ hủy được hàng đang nằm trong kho Chờ hủy.").format(wh_label(doc.warehouse))
                      + "<br>" + _("Cách xử lý: mở Kho → \"Hủy vật tư: đề xuất, giá trị hủy\", tab Đề xuất hủy, chọn lô rồi bấm \"Lập đề nghị hủy\" (hệ thống tự chuyển lô sang kho Chờ hủy); hoặc lập Phiếu đổi trạng thái lô để chuyển lô sang Chờ hủy trước."))
     if doc.method == VENDOR and not doc.disposal_vendor and doc.docstatus == 0 and doc.get("approval_status") == approval.APPROVED:
         frappe.throw(_("Chọn đơn vị xử lý chất thải"))
@@ -323,7 +324,7 @@ def make_request(rows, reason_type=None, store=None):
             frappe.throw(bs.shared_store_msg(shared).replace(_("rồi lưu lại"), _("rồi bấm lại")), title=_("Cần chọn kho chính"))
     target = bs.temp_warehouse(store, bs.TO_DESTROY)
     if not target:
-        frappe.throw(_("Kho {0} chưa có kho con Chờ hủy — tạo kho con trong Danh mục kho rồi thử lại").format(store))
+        frappe.throw(_("{0} chưa có kho con Chờ hủy — tạo kho con trong Danh mục kho rồi thử lại").format(wh_label(store)))
     items, recall = [], None
     for r in rows:
         qty = flt(r.get("qty")) or _stock(r["item"], r["warehouse"], r.get("batch_no"))

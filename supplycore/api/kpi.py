@@ -14,6 +14,7 @@ UC-32 extensions:
 """
 
 import frappe
+from supplycore.utils.labels import wh_label  # UX-RT-G3-06
 from frappe import _
 from frappe.utils import flt, today, add_days, add_months, getdate, now
 
@@ -472,7 +473,7 @@ def get_warehouse_dashboard(warehouse: str) -> dict:
     from supplycore.utils.scope import allowed_warehouses  # UX-D6-04: chỉ kho trong phạm vi
     _whs = allowed_warehouses()
     if _whs is not None and warehouse not in _whs:
-        frappe.throw(_("Kho {0} ngoài phạm vi của bạn").format(warehouse), frappe.PermissionError)
+        frappe.throw(_("{0} ngoài phạm vi của bạn").format(wh_label(warehouse)), frappe.PermissionError)
 
     qty_total = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(qty_change), 0)

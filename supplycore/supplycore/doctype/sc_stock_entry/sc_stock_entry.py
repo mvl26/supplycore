@@ -137,16 +137,17 @@ class SCStockEntry(Document):
         """UX-D13-02: một yêu cầu cấp phát / yêu cầu chuyển kho chỉ ghi sổ MỘT phiếu xuất — khóa yêu cầu rồi kiểm lại."""
         dr = self._dispensing_request()
         if dr:
-            frappe.db.sql("SELECT name FROM `tabSC Dispensing Request` WHERE name = %s FOR UPDATE", dr)
-            st, se = frappe.db.get_value("SC Dispensing Request", dr, ["status", "stock_entry"])
+            from supplycore.utils.locking import locked_values  # UX-RT-G4-01: đọc bằng locking read
+            v = locked_values("SC Dispensing Request", dr, ["status", "stock_entry"])
+            st, se = v.get("status"), v.get("stock_entry")
             if (se and se != self.name) or st == "Issued":
                 frappe.throw(_("Yêu cầu cấp phát {0} đã được xuất bằng phiếu {1} — không ghi sổ thêm phiếu này (xóa phiếu nháp này).")
                              .format(dr, se or "—"), title=_("Đã xuất kho"))
         tr = self.get("transfer_request")
         if tr and frappe.db.exists("SC Transfer Request", tr):
-            frappe.db.sql("SELECT name FROM `tabSC Transfer Request` WHERE name = %s FOR UPDATE", tr)
-            se = frappe.db.get_value("SC Transfer Request", tr, "stock_entry")
-            if se and se != self.name and frappe.db.get_value("SC Stock Entry", se, "docstatus") == 1:
+            from supplycore.utils.locking import locked_values, locked_first
+            se = locked_values("SC Transfer Request", tr, ["stock_entry"]).get("stock_entry")
+            if se and se != self.name and locked_first("SELECT docstatus FROM `tabSC Stock Entry` WHERE name = %s", (se,)) == 1:
                 frappe.throw(_("Yêu cầu chuyển kho {0} đã có phiếu xuất {1} ghi sổ — không ghi sổ thêm phiếu này.")
                              .format(tr, se), title=_("Đã xuất kho"))
 
@@ -294,14 +295,14 @@ class SCStockEntry(Document):
             if row.batch:
                 batch_item = frappe.db.get_value("SC Batch", row.batch, "item")
                 if batch_item and batch_item != row.item:
-                    frappe.throw(_("Row {0}: batch {1} không thuộc item {2}")
+                    frappe.throw(_("Dòng {0}: lô {1} không thuộc vật tư {2}")
                                  .format(row.idx, row.batch, row.item))
             # has_batch_no = 1 → bắt buộc nhập batch khi NHẬP MỚI hàng.
             # Chuyển/Xuất kho di chuyển tồn sẵn có → tồn cũ chưa gắn lô vẫn cho đi.
             has_batch = frappe.db.get_value("SC Item", row.item, "has_batch_no")
             if (has_batch and not row.batch
                     and self.entry_type not in ("Material Transfer", "Material Issue")):
-                frappe.throw(_("Row {0}: item {1} bắt buộc có batch").format(row.idx, row.item))
+                frappe.throw(_("Dòng {0}: {1} quản lý theo lô — chọn hoặc nhập số lô").format(row.idx, row.item), title=_("Thiếu lô"))
             # UX-D7-02 / D3-06: chuyển / xuất vật tư quản lý lô mà để trống lô chỉ được với tồn cũ CHƯA gắn lô (nhập trước khi
             # bật quản lý lô); còn lại phải chọn lô — tránh trừ "chui" vào tổng tồn làm lệch tồn từng lô
             if (has_batch and not row.batch and self.entry_type in ("Material Transfer", "Material Issue")
@@ -326,12 +327,12 @@ class SCStockEntry(Document):
                     continue
                 wh = self.get(wh_fld)
                 if wh and bin_data.warehouse != wh:
-                    frappe.throw(_("Row {0}: {1} {2} không thuộc kho {3}")
-                                 .format(row.idx, fld, bin_name, wh))
+                    frappe.throw(_("Dòng {0}: vị trí {2} ({1}) không thuộc {3}")
+                                 .format(row.idx, _("vị trí lấy") if fld == "source_bin" else _("vị trí cất"), bin_name, wh))
                 if not bin_data.enabled:
-                    frappe.throw(_("Row {0}: bin {1} đã disable").format(row.idx, bin_name))
+                    frappe.throw(_("Dòng {0}: vị trí {1} đã ngừng sử dụng").format(row.idx, bin_name))
                 if fld == "source_bin" and bin_data.is_quarantine:
-                    frappe.msgprint(_("Row {0}: source_bin {1} là quarantine — chỉ xuất sau QC")
+                    frappe.msgprint(_("Dòng {0}: vị trí lấy hàng {1} là khu biệt trữ — chỉ xuất sau khi KCS đạt")
                                      .format(row.idx, bin_name), indicator="orange", alert=True)
 
     # ------------------------------------------------------------------
@@ -363,10 +364,11 @@ class SCStockEntry(Document):
             if not batch:
                 continue
             if batch.expiry_date and getdate(batch.expiry_date) < today_d:
-                frappe.throw(_("Batch {0} đã hết hạn ({1})").format(row.batch, batch.expiry_date),
+                frappe.throw(_("Lô {0} đã hết hạn ({1}) — không xuất được.").format(row.batch, frappe.utils.formatdate(batch.expiry_date)),
                              title="SC-E003 EXPIRY_TOO_CLOSE")
             if batch.blocked and not self.recall_notice:
-                frappe.throw(_("Batch {0} bị block: {1}").format(row.batch, batch.block_reason or ""),
+                frappe.throw(_("Lô {0} đang bị khóa{1} — không xuất được. Chọn lô khác hoặc xử lý trạng thái lô trước.").format(  # UX-RT-G4-06
+                    row.batch, (" (" + batch.block_reason + ")") if batch.block_reason else _(" (chưa ghi lý do khóa)")),
                              title="SC-E008 BATCH_RECALLED")
             if not batch.expiry_date or submitting:
                 continue
@@ -516,9 +518,10 @@ class SCStockEntry(Document):
         for (item, batch), need in demand.items():
             # F23: chuyển giữa kho tạm / đổi trạng thái lô → tồn thực tế (lô ở kho tạm vốn không "khả dụng")
             from supplycore.utils.batch_status import is_usable
-            avail = (SCStockLedgerEntry.get_available_qty(item, self.from_warehouse, batch)
+            lock = self.docstatus == 1  # UX-RT-G4-01: locking read — thấy dòng sổ kho của phiếu vừa ghi sổ trước
+            avail = (SCStockLedgerEntry.get_available_qty(item, self.from_warehouse, batch, for_update=lock)
                      if is_usable(self.from_warehouse) and not self.flags.sc_status_change
-                     else SCStockLedgerEntry.get_qty(item, self.from_warehouse, batch))
+                     else SCStockLedgerEntry.get_qty(item, self.from_warehouse, batch, for_update=lock))
             if need > avail:
                 batch_label = f" lô {batch}" if batch else ""
                 frappe.throw(

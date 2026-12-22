@@ -23,11 +23,12 @@ class SCItem(Document):
         # UX-D5-11: tỷ lệ BHYT thanh toán 0–100%
         if self.get("bhyt_payment_rate") is not None and not 0 <= (self.bhyt_payment_rate or 0) <= 100:
             frappe.throw(_("Tỷ lệ BHYT thanh toán phải từ 0 đến 100%"))
-        # UX-D5-11: số lưu hành đã hết hạn không ghi "Còn hiệu lực" (chỉ chặn khi đang nhập / sửa hai trường này)
+        # UX-D5-11: số lưu hành đã hết hạn không ghi "Còn hiệu lực" — chặn cả khi lưu sửa trường khác (dữ liệu cũ),
+        # để người sửa cập nhật hạn mới hoặc đổi tình trạng; cập nhật nội bộ của hệ thống đặt flags.sc_system_update
         if (self.get("registration_expiry") and self.get("registration_status") == "Còn hiệu lực"
                 and self.get("registration_type") != "Cấp khẩn cấp"  # F06-BR03: hết hạn tự coi như thu hồi
                 and frappe.utils.getdate(self.registration_expiry) < frappe.utils.getdate(frappe.utils.today())
-                and (self.is_new() or self.has_value_changed("registration_expiry") or self.has_value_changed("registration_status"))):
+                and not self.flags.get("sc_system_update")):
             frappe.throw(_("Số lưu hành hết hạn ngày {0} — không ghi \"Còn hiệu lực\". Cập nhật hạn mới hoặc đổi tình trạng.").format(
                 frappe.utils.formatdate(self.registration_expiry, "dd/MM/yyyy")))
         self._validate_thresholds()

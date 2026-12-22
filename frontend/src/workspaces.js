@@ -158,7 +158,8 @@ export const WORKSPACES = [
       { dt: 'SC GL Entry' }, { dt: 'SC GL Account' }, { dt: 'SC Journal Export' }, { dt: 'SC Account Mapping' },
     ],
     tools: [{ to: '/einvoice', label: 'Nhận hóa đơn điện tử XML', icon: 'upload', needDt: 'SC E-Invoice Inbox' },
-      { to: '/payment-schedule', label: 'Lịch thanh toán', icon: 'calendar', needDt: 'SC Payment Request' },
+      { to: '/payment-schedule', label: 'Lịch thanh toán', icon: 'calendar', needDt: 'SC Payment Request',
+        needRoles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Executive', 'SupplyCore Manager', 'System Manager'] },  // UX-RT-G4-03: như guards.PAYMENT
       { to: '/supplier-recon', label: 'Đối chiếu công nợ NCC', icon: 'scale', needDt: 'SC Supplier Reconciliation' },
       { to: '/account-mapping', label: 'Ánh xạ tài khoản kế toán (xuất bút toán)', icon: 'layers', needDt: 'SC Account Mapping' },
       { to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' }],
@@ -209,6 +210,8 @@ export function canSee(access, it) {
   if (it.dt) return access.canDoctype(it.dt)
   if (it.feature && !access.canFeature(it.feature)) return false
   if (it.needDt && !access.canDoctype(it.needDt, it.needPerm || 'read')) return false  // UX-V101-05: màn thao tác cần quyền tạo
+  // UX-RT-G4-03: màn chỉ dành cho một số vai (máy chủ cũng chặn) — ẩn khỏi menu vai khác
+  if (it.needRoles && !(access.roles || []).some(r => it.needRoles.includes(r.role || r))) return false
   return true
 }
 export const canSeeWorkspace = (access, w) => !!w && !(w.law && !procurementLawOn(access)) && [...w.items, ...w.tools].some(it => canSee(access, it))

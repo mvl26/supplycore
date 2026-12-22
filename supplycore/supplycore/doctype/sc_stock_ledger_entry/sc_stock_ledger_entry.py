@@ -23,6 +23,13 @@ class SCStockLedgerEntry(Document):
              remarks=None):
         """Helper: tạo SLE mới + tính balance_qty từ ledger trước đó."""
         from frappe.utils import flt, today, nowtime
+        # UX-RT-G3 D7-04: dòng đối ứng khi hủy mang thời điểm của dòng gốc → phần cập nhật các dòng sau (bên dưới)
+        # trừ lại đúng phần dòng gốc đã cộng vào số dư các dòng sau thời điểm đó (hủy phiếu ghi lùi ngày)
+        if voucher_detail_no and str(voucher_detail_no).endswith("-CANCEL"):
+            orig = frappe.db.get_value("SC Stock Ledger Entry", str(voucher_detail_no)[:-len("-CANCEL")],
+                                       ["posting_date", "posting_time"], as_dict=True)
+            if orig and orig.posting_date:
+                posting_date, posting_time = orig.posting_date, orig.posting_time or "00:00:00"
         posting_date = posting_date or today()
         posting_time = posting_time or nowtime()
         # UX-D7-04: số dư lũy kế tính theo thời điểm chứng từ (ngày, giờ), không theo thứ tự nhập máy
@@ -33,7 +40,8 @@ class SCStockLedgerEntry(Document):
               AND COALESCE(batch, '') = COALESCE(%s, '')
               AND is_cancelled = 0
               AND (posting_date < %s OR (posting_date = %s AND COALESCE(posting_time, '00:00:00') <= %s))
-        """, (item, warehouse, batch, posting_date, posting_date, posting_time))[0][0]
+            FOR UPDATE
+        """, (item, warehouse, batch, posting_date, posting_date, posting_time))[0][0]  # UX-RT-G4-01: locking read
         new_balance = flt(previous) + flt(qty_change)
 
         sle = frappe.new_doc("SC Stock Ledger Entry")
@@ -74,7 +82,7 @@ class SCStockLedgerEntry(Document):
         return sle.name
 
     @staticmethod
-    def get_qty(item, warehouse, batch=None) -> float:
+    def get_qty(item, warehouse, batch=None, for_update=False) -> float:
         """Query tồn kho TỔNG của item+warehouse (+ batch optional).
 
         TỔNG ở đây = mọi SLE (kể cả batch QC Pending). Dùng cho báo cáo
@@ -91,10 +99,12 @@ class SCStockLedgerEntry(Document):
         if batch is not None:
             sql += " AND batch = %s"
             params.append(batch)
+        if for_update:  # UX-RT-G4-01
+            sql += " FOR UPDATE"
         return flt(frappe.db.sql(sql, tuple(params))[0][0])
 
     @staticmethod
-    def get_available_qty(item, warehouse, batch=None) -> float:
+    def get_available_qty(item, warehouse, batch=None, for_update=False) -> float:
         """BUG-002: tồn kho KHẢ DỤNG — loại trừ batch QC Pending/Rejected.
 
         Dùng cho mọi nghiệp vụ xuất kho (Material Issue/Transfer, Dispensing).
@@ -118,6 +128,8 @@ class SCStockLedgerEntry(Document):
         if batch is not None:
             sql += " AND sle.batch = %s"
             params.append(batch)
+        if for_update:  # UX-RT-G4-01: đọc bản mới nhất sau khi chờ khóa (REPEATABLE-READ)
+            sql += " FOR UPDATE"
         return flt(frappe.db.sql(sql, tuple(params))[0][0])
 
 

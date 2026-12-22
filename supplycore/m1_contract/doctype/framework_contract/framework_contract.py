@@ -71,12 +71,14 @@ class FrameworkContract(Document):
     def before_approval_start(self):
         from supplycore.utils.supplier_onboarding import assert_not_blacklisted
         assert_not_blacklisted(self)  # UX-D6-02: bộ máy duyệt đổi trạng thái bằng db_set nên validate không chặn kịp
+        self._validate_item_rows(force=True)  # UX-RT-G1-02
         miss = self._award_missing()
         if miss:
             frappe.throw(_("Hợp đồng theo kết quả {0} còn thiếu: {1} — nhập khi ký rồi mới trình duyệt")
                          .format(self.award_decision, ", ".join(miss)), title=_("Chưa đủ hồ sơ ký"))
 
     def before_submit(self):
+        self._validate_item_rows(force=True)  # UX-RT-G1-02
         miss = self._award_missing()
         if miss:
             frappe.throw(_("Hợp đồng chưa hiệu lực được — còn thiếu: {0}").format(", ".join(miss)), title=_("Chưa đủ hồ sơ ký"))
@@ -164,9 +166,10 @@ class FrameworkContract(Document):
     # ------------------------------------------------------------------
     # Computations
     # ------------------------------------------------------------------
-    def _validate_item_rows(self):
-        """UX-M1-1/5/6/7/8c: kiểm từng dòng khi còn nháp — vật tư có thật, SL và đơn giá > 0, không trùng, ĐVT hợp lệ."""
-        if self.docstatus != 0:
+    def _validate_item_rows(self, force=False):
+        """UX-M1-1/5/6/7/8c: kiểm từng dòng khi còn nháp — vật tư có thật, SL và đơn giá > 0, không trùng, ĐVT hợp lệ.
+        UX-RT-G1-02: kiểm lại khi trình duyệt và khi ghi sổ (HĐ lỗi trình từ trước)."""
+        if self.docstatus != 0 and not force:
             return
         from supplycore.utils.item_master import conversion_map
         seen = {}

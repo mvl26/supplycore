@@ -49,8 +49,12 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
         HAVING ABS(qty) > 0.000001 OR ABS(value) > 0.5
         ORDER BY i.item_name, sle.warehouse, b.expiry_date
     """
-    from supplycore.utils.stock_reports import net_loose
+    from supplycore.utils.stock_reports import net_loose, value_negative
     rows = net_loose(frappe.db.sql(sql, params, as_dict=True))
+    ledger_vals = [flt(r["value"]) for r in rows]
+    rows = value_negative(rows)  # UX-D5-13
+    # phần giá trị ước cho dòng âm không có giá — tách riêng để báo cáo vẫn đối chiếu được với sổ kho
+    estimated_adjustment = sum(flt(r["value"]) - v for r, v in zip(rows, ledger_vals))
     # UX-V35-02: SL đã hết nhưng sổ còn giá trị (dữ liệu cũ xuất lệch giá) — tách riêng, không trộn vào dòng tồn
     residual = [r for r in rows if abs(flt(r["qty"])) < 1e-9]
     rows = [r for r in rows if abs(flt(r["qty"])) >= 1e-9][:int(limit)]
@@ -63,6 +67,7 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
     return {
         "rows": rows,
         "total_qty": total_qty,
+        "estimated_adjustment": estimated_adjustment,
         "total_value": total_value,
         "residual_value": residual_value,
         "residual_rows": [{"item": r.get("item"), "item_name": r.get("item_name"), "warehouse": r.get("warehouse"),

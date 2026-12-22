@@ -10,6 +10,14 @@ class SCPaymentRequest(Document):
         from supplycore.utils.payment_request import validate_request
         validate_request(self)
 
+    def before_approval_start(self):
+        from supplycore.utils.payment_request import require_bank
+        require_bank(self)  # UX-RT-G3 D9-05
+
+    def before_submit(self):
+        from supplycore.utils.payment_request import require_bank
+        require_bank(self)
+
     def after_approval_set(self):
         from supplycore.utils.payment_request import sync_status
         sync_status(self, persist=True)

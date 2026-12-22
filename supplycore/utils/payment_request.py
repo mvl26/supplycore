@@ -140,6 +140,15 @@ def validate_request(doc):
         sync_status(doc)
 
 
+def require_bank(doc):
+    """UX-RT-G3 D9-05: đề nghị có phần chi chuyển khoản phải có số tài khoản và ngân hàng thụ hưởng ngay khi trình duyệt."""
+    cash = flt(doc.advance_amount) if doc.request_type == "Tạm ứng" else flt(doc.net_total)
+    if cash > 0.5 and (not (doc.bank_account_no or "").strip() or not (doc.bank_name or "").strip()):
+        frappe.throw(_("NCC {0} chưa có số tài khoản / ngân hàng thụ hưởng — cập nhật tài khoản trên hồ sơ NCC (kế toán xác nhận) "
+                       "rồi bấm \"Cập nhật chứng từ\" / lập lại đề nghị trước khi trình duyệt.").format(doc.supplier_name or doc.supplier),
+                     title=_("Thiếu tài khoản thụ hưởng"))
+
+
 def _validate_advance(doc):
     if not doc.framework_contract:
         frappe.throw(_("Đề nghị tạm ứng phải chọn hợp đồng"))
@@ -482,6 +491,12 @@ def export_unc(names):
         for _t, field in cols:
             field = field.strip()
             v = i if field == "idx" else d.get(field)
+            # UX-RT-G3 D9-05: ủy nhiệm chi tạm ứng theo số đã chi (phiếu chi), nội dung "Tạm ứng hợp đồng …"
+            if d.request_type == "Tạm ứng":
+                if field in ("total", "net_total", "advance_amount") and flt(d.paid_amount) > 0:
+                    v = flt(d.paid_amount)
+                if field == "remarks":
+                    v = _("Tạm ứng hợp đồng {0} theo đề nghị {1}").format(d.framework_contract, d.name)
             if field == "remarks" and not v:
                 v = _("Thanh toán HĐ {0} theo đề nghị {1}").format(", ".join(filter(None, (r.invoice_no for r in d.invoices))), d.name)
             if isinstance(v, float):  # UX-V50-05: số tiền VND không phần lẻ ("181500", không "181500.0")

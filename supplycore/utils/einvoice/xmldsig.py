@@ -86,7 +86,18 @@ def check_certificate(cert, invoice_date=None, seller_tax_id=None):
             return False, "Chứng thư {0} không do tổ chức chứng thực tin cậy cấp ({1})".format(
                 "tự ký" if self_signed else "", issuer[:120]).replace("  ", " ")
         return True, ""
-    return True, " (cảnh báo: chứng thư tự ký)" if self_signed else " (chưa cấu hình danh sách CA tin cậy — chưa kiểm tổ chức cấp)"
+    try:
+        import frappe
+        accept = frappe.conf.get("einvoice_test_mode")  # môi trường thử nghiệm (site_config): chấp nhận như trước
+    except Exception:  # noqa: BLE001
+        accept = False
+    if accept:
+        return True, " (cảnh báo: chứng thư tự ký)" if self_signed else " (chưa cấu hình danh sách CA tin cậy — chưa kiểm tổ chức cấp)"
+    # UX-RT-G4 D10-01: chưa cấu hình danh sách CA tin cậy → chứng thư tự ký không hợp lệ; chứng thư khác "Chưa xác minh CA"
+    # (hợp lệ về chữ ký nhưng không tự tạo hóa đơn mua — kế toán xem xét)
+    if self_signed:
+        return False, "Chứng thư tự ký — không xác minh được tổ chức chứng thực ({0})".format(issuer[:120])
+    return True, " (Chưa xác minh CA — quản trị chưa cấu hình danh sách tổ chức chứng thực tin cậy)"
 
 
 def verify(root, invoice_date=None, seller_tax_id=None):

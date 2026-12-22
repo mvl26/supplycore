@@ -269,10 +269,36 @@ def assert_not_blacklisted(doc):
         return
     if doc.get("executive_override_blacklist"):
         return
+    from supplycore.api.frontend import _dt_vi  # UX-RT-G3-07: tên loại chứng từ tiếng Việt
     frappe.throw(_("NCC {0} đang trong danh sách đen — không trình duyệt / ghi sổ {1}. {2}").format(
-        sup, _(doc.doctype),
+        sup, _dt_vi(doc.doctype).lower() if _dt_vi(doc.doctype) != doc.doctype else _(doc.doctype),
         _("Cần Giám đốc bật cờ \"Executive override blacklist\" trên hợp đồng.") if doc.meta.has_field("executive_override_blacklist")
         else _("Gỡ NCC khỏi danh sách đen hoặc chọn NCC khác.")), title=_("NCC danh sách đen"))
+
+
+@frappe.whitelist(methods=["POST"])
+def set_blacklist_override(contract, value=1, reason=None):
+    """UX-RT-G3-03 (D6-02): Giám đốc bật / tắt cờ cho phép hợp đồng khung với NCC danh sách đen. Vai Giám đốc chỉ có quyền
+    đọc hợp đồng nên không lưu form được → hàm riêng: kiểm vai, bắt lý do, ghi bằng db_set (không đổi nội dung khác) + bình luận."""
+    roles = set(frappe.get_roles())
+    if frappe.session.user != "Administrator" and not {"SupplyCore Executive", "System Manager"} & roles:
+        frappe.throw(_("Chỉ Giám đốc được bật / tắt cho phép NCC danh sách đen trên hợp đồng"), frappe.PermissionError,
+                     title=_("Không có quyền"))
+    doc = frappe.get_doc("Framework Contract", contract)
+    if not frappe.has_permission("Framework Contract", "read", doc=doc):
+        frappe.throw(_("Bạn không xem được hợp đồng {0}").format(contract), frappe.PermissionError, title=_("Không có quyền"))
+    value = 1 if frappe.utils.cint(value) else 0
+    reason = (reason or "").strip()
+    if value and len(reason) < 5:
+        frappe.throw(_("Nhập lý do cho phép giao dịch với NCC danh sách đen (ít nhất 5 ký tự)"), title=_("Thiếu lý do"))
+    if doc.docstatus == 2:
+        frappe.throw(_("Hợp đồng đã hủy"))
+    doc.db_set("executive_override_blacklist", value)
+    doc.add_comment("Info", _("{0} {1} cho phép NCC danh sách đen lúc {2}{3}").format(
+        frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user,
+        _("bật") if value else _("tắt"), frappe.utils.format_datetime(frappe.utils.now(), "dd/MM/yyyy HH:mm"),
+        (" — " + reason) if reason else ""))
+    return {"executive_override_blacklist": value}
 
 
 def check_doc(doc, method=None):

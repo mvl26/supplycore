@@ -11,6 +11,7 @@ Chỉ đường = đường Manhattan (đi dọc rồi đi ngang), trả list ô
 """
 
 import frappe
+from supplycore.utils.labels import wh_label  # UX-RT-G3-06
 from frappe import _
 
 
@@ -137,7 +138,7 @@ def get_warehouse_map(warehouse: str, target_bin: str = None) -> dict:
     Entrance kho = ô ảo phía trên lưới (row 0, cột giữa).
     """
     if not frappe.db.exists("SC Warehouse", warehouse):
-        frappe.throw(_("Kho {0} không tồn tại").format(warehouse))
+        frappe.throw(_("{0} không tồn tại").format(wh_label(warehouse)))
 
     wh = frappe.db.get_value("SC Warehouse", warehouse,
         ["map_rows", "map_cols", "warehouse_type", "site_block"], as_dict=True)

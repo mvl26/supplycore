@@ -689,6 +689,7 @@ export const DETAIL_CONFIGS = {
           link: (d) => d.return_pr ? `/doc/SC Purchase Receipt/${d.return_pr}` : null },
         { label: 'Phiếu hủy', value: (d) => d.write_off_entry,
           link: (d) => d.write_off_entry ? `/doc/SC Stock Entry/${d.write_off_entry}` : null },
+        { label: 'Các phiếu hủy', value: (d) => (d.write_off_entries || '').split('\n').filter(Boolean).join(', ') || '—' },
         { label: 'Báo BS điều trị', value: (d) => d.clinical_notified_at ? fmtDateTime(d.clinical_notified_at) : '—' },
         { label: 'Người duyệt', value: (d) => userFullName(d.approved_by) },
         { label: 'Duyệt lúc', value: (d) => d.approved_at ? fmtDateTime(d.approved_at) : '—' },

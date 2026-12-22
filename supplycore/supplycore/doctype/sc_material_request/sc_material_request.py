@@ -66,7 +66,17 @@ class SCMaterialRequest(Document):
                     r.idx, r.item_name or r.item, frappe.format(r.schedule_date, {"fieldtype": "Date"}),
                     frappe.format(self.transaction_date, {"fieldtype": "Date"})), title=_("Ngày cần không hợp lệ"))
 
+    def before_approval_start(self):
+        self._recheck_fc()  # UX-RT-G1-08
+
+    def _recheck_fc(self):
+        """UX-RT-G1-08: HĐ khung có thể hết hiệu lực sau khi lập — kiểm lại khi trình và khi duyệt xong."""
+        for r in self.items:
+            if r.framework_contract:
+                self._check_fc_effective(r)
+
     def before_submit(self):
+        self._recheck_fc()  # UX-RT-G1-08
         """QAv3-BUG-M2-06: Block submit MR có total_estimated_cost <= 0.
 
         MR loại Purchase / Urgent phải có giá trị ước tính > 0 — không
@@ -173,6 +183,8 @@ class SCMaterialRequest(Document):
             why = _("chưa tới ngày hiệu lực {0}").format(frappe.format(fc.valid_from, {"fieldtype": "Date"}))
         elif fc.valid_to and on > getdate(fc.valid_to):
             why = _("đã hết hạn {0}").format(frappe.format(fc.valid_to, {"fieldtype": "Date"}))
+        if not why and r.item and not frappe.db.exists("FC Item", {"parent": r.framework_contract, "item_code": r.item}):
+            why = _("không có vật tư này")  # UX-RT-G1-08
         if why:
             frappe.throw(_("Dòng {0} ({1}): hợp đồng khung {2} {3} — bỏ chọn hợp đồng hoặc chọn hợp đồng đang hiệu lực.").format(
                 r.idx, r.item_name or r.item, r.framework_contract, why), title=_("Hợp đồng chưa hiệu lực"))

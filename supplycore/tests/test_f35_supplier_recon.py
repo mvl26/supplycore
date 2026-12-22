@@ -30,7 +30,8 @@ class TestF35SupplierRecon(FrappeTestCase):
 
     def _pe(self, pi, amount, date):
         pe = frappe.get_doc({"doctype": "SC Payment Entry", "supplier": self.sup, "payment_date": date, "payment_method": "Bank Transfer",
-                             "amount": amount, "references": [{"purchase_invoice": pi, "allocated_amount": amount}]})
+                             "amount": amount, "partial_reason": "Test F35 — chi nhiều đợt",  # UX-D4-16
+                             "references": [{"purchase_invoice": pi, "allocated_amount": amount}]})
         pe.insert()
         pe.submit()
         return pe.name

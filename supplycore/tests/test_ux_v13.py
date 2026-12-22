@@ -31,7 +31,7 @@ class TestUxV13(FrappeTestCase):
         inv = inventory_value_report(limit=100000)
         self.assertAlmostEqual(inv["total_qty"], flt(q), places=3)
         # UX-V35-02: dòng SL 0 còn giá trị tách riêng (residual_value) — tồn + chênh lệch = sổ kho
-        self.assertAlmostEqual(inv["total_value"] + inv["residual_value"], flt(v), delta=1)
+        self.assertAlmostEqual(inv["total_value"] + inv["residual_value"] - inv.get("estimated_adjustment", 0), flt(v), delta=1)  # UX-D5-13
         bal = stock_balance()
         if len(bal) < 500:
             self.assertAlmostEqual(sum(flt(r["qty"]) for r in bal), flt(q), places=3)

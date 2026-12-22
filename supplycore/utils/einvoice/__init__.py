@@ -20,7 +20,7 @@ from supplycore.utils.einvoice.xmldsig import verify
 
 NEW, OK, DIFF, DONE, REJECTED = "Mới", "Đã khớp", "Chênh lệch", "Đã tạo hóa đơn", "Từ chối"
 INVOICE_DOC_TYPE = "Hóa đơn GTGT hoặc phiếu giao hàng"
-DECIDERS = {"SupplyCore Accountant", "SupplyCore Manager", "System Manager"}
+DECIDERS = {"SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Manager", "System Manager"}  # UX-RT-G4-02: KTT
 
 
 def norm_tax(v):
@@ -97,9 +97,11 @@ def validate_inbox(doc):
         except Exception as e:  # noqa: BLE001
             frappe.throw(_("Không đọc được XML hóa đơn: {0}").format(str(e)[:200]))
         # UX-D10-09: thiếu số hóa đơn / MST người bán → không nhận (không kiểm trùng được)
-        if not doc.invoice_no or not norm_tax(doc.seller_tax_id):
+        # UX-RT-G4 D10-09: thiếu ký hiệu hóa đơn cũng không nhận (ký hiệu là một phần khóa kiểm trùng)
+        if not doc.invoice_no or not norm_tax(doc.seller_tax_id) or not doc.invoice_series:
             frappe.throw(_("XML hóa đơn thiếu {0} — không nhận được.").format(
-                ", ".join(x for x, ok in ((_("số hóa đơn"), doc.invoice_no), (_("MST người bán"), norm_tax(doc.seller_tax_id))) if not ok)),
+                ", ".join(x for x, ok in ((_("số hóa đơn"), doc.invoice_no), (_("MST người bán"), norm_tax(doc.seller_tax_id)),
+                                          (_("ký hiệu hóa đơn"), doc.invoice_series)) if not ok)),
                 title=_("Hóa đơn thiếu thông tin"))
         doc.matched_supplier = _supplier(doc.seller_tax_id)
         dup = _duplicate(doc)
@@ -221,6 +223,9 @@ def match(doc, learn=False):
     elif not doc.signature_present:
         issues.append(_("E2: hóa đơn không có chữ ký số người bán"))
         hard = True
+    elif "Chưa xác minh CA" in (doc.signature_note or ""):  # UX-RT-G4 D10-01: không tự tạo hóa đơn mua
+        issues.append(_("E2: chứng thư chưa xác minh được tổ chức chứng thực (chưa cấu hình danh sách CA tin cậy) — kế toán kiểm tra"))
+        hard = True
     if (doc.invoice_series or "")[:1].upper() == "C" and not doc.tax_authority_code:  # có mã CQT
         issues.append(_("E2: ký hiệu loại có mã của cơ quan thuế nhưng thiếu mã CQT"))
         hard = True
@@ -236,6 +241,10 @@ def match(doc, learn=False):
         hard = True
     # UX-D10-03: MST người mua phải là MST bệnh viện (khi đã cấu hình)
     hosp = norm_tax(frappe.db.get_single_value("SupplyCore Settings", "hospital_tax_id"))
+    if not hosp and not frappe.conf.get("einvoice_test_mode"):  # UX-RT-G4 D10-03: chưa cấu hình MST bệnh viện → không kiểm được người mua, báo rõ và không tự tạo
+        issues.append(_("Chưa cấu hình MST bệnh viện (Cấu hình SupplyCore → MST bệnh viện) — không kiểm được MST người mua {0}; "
+                        "quản trị cần nhập MST bệnh viện").format(doc.buyer_tax_id or "—"))
+        hard = True
     if hosp and norm_tax(doc.buyer_tax_id) != hosp:
         issues.append(_("MST người mua {0} ≠ MST bệnh viện {1}").format(doc.buyer_tax_id or "—", hosp))
         hard = True

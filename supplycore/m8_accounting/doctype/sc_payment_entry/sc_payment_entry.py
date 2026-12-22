@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, now
+from frappe.utils import flt, getdate, now
 
 
 EXEC_THRESHOLD_DEFAULT = 50_000_000
@@ -96,6 +96,9 @@ class SCPaymentEntry(Document):
 
     def before_approval_start(self):
         # UX-V27-04: kiểm điều kiện ghi sổ ngay khi trình duyệt (trước đây chỉ bắt sau khi đã duyệt)
+        if self.get("payment_date") and getdate(self.payment_date) > getdate(frappe.utils.today()):  # UX-RT-G3-09 / D8-04
+            frappe.throw(_("Ngày chi {0} ở tương lai — sửa ngày trước khi trình duyệt.").format(
+                frappe.format(self.payment_date, {"fieldtype": "Date"})), title=_("Ngày chi không hợp lệ"))
         if not self._is_advance() and abs(flt(self.amount) - flt(self.allocated_total)) > 0.01:
             frappe.throw(_("Số tiền thanh toán {0} khác tổng phân bổ cho hóa đơn {1} — sửa cho bằng nhau trước khi trình.").format(
                 frappe.format(self.amount, {"fieldtype": "Currency"}), frappe.format(self.allocated_total, {"fieldtype": "Currency"})))
@@ -199,6 +202,14 @@ class SCPaymentEntry(Document):
                 frappe.throw(_("Dòng {0} – hóa đơn {1}: phân bổ {2} vượt số còn nợ {3}").format(
                     ref.idx, ref.purchase_invoice, _vnd(ref.allocated_amount), _vnd(pi.outstanding_amount)))
             ref.outstanding_after = flt(pi.outstanding_amount) - flt(ref.allocated_amount)
+        # UX-D4-16 (UC-25 3a): chi một phần (không theo đề nghị thanh toán đã duyệt) phải ghi lý do
+        if not self.get("is_return") and not self.get("sc_payment_request"):
+            partial = [r for r in self.references if flt(r.allocated_amount) > 0
+                       and flt(r.allocated_amount) < flt(r.outstanding_before) - 0.5]
+            if partial and not (self.get("partial_reason") or "").strip():
+                r = partial[0]
+                frappe.throw(_("Hóa đơn {0} còn nợ {1}, phiếu chi chỉ trả {2} — chi một phần phải nhập Lý do thanh toán một phần.").format(
+                    r.purchase_invoice, _vnd(r.outstanding_before), _vnd(r.allocated_amount)), title=_("Thiếu lý do"))
 
     def _lock_and_check_outstanding(self):
         """UX-V90-03: khóa hóa đơn lúc ghi sổ và so với số còn nợ mới nhất (hai phiếu chi ghi sổ cùng lúc)."""

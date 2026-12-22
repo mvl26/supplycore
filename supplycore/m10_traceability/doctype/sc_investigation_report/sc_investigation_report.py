@@ -63,9 +63,10 @@ class SCInvestigationReport(Document):
         user = frappe.session.user
         if user != "Administrator":
             if user == self.owner:
-                frappe.throw(_("Người lập báo cáo điều tra không tự kết thúc — Trưởng phòng VT hoặc Kiểm soát nội bộ duyệt."))
-            if not set(frappe.get_roles(user)) & {"SupplyCore Manager", "SupplyCore Auditor", "System Manager"}:
-                frappe.throw(_("Chỉ Trưởng phòng VT hoặc Kiểm soát nội bộ kết thúc điều tra"), frappe.PermissionError)
+                frappe.throw(_("Người lập báo cáo điều tra không tự kết thúc — một Trưởng phòng VT khác duyệt."))
+            # UX-RT-G2-05: khớp quyền submit của DocType (Kiểm soát nội bộ chỉ xem — cấp quyền kết thúc cần anh quyết định)
+            if not set(frappe.get_roles(user)) & {"SupplyCore Manager", "System Manager"}:
+                frappe.throw(_("Chỉ Trưởng phòng VT kết thúc điều tra (Kiểm soát nội bộ chỉ xem)"), frappe.PermissionError)
 
     def on_submit(self):
         self.db_set("status", "Resolved")

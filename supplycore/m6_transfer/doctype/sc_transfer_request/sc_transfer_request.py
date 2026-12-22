@@ -138,8 +138,9 @@ class SCTransferRequest(Document):
         if self.docstatus != 1:
             frappe.throw(_("TR phải submit trước khi tạo Stock Entry"))
         # UX-D13-02: khóa yêu cầu chuyển kho, đọc lại phiếu xuất đã gắn
-        frappe.db.sql("SELECT name FROM `tabSC Transfer Request` WHERE name = %s FOR UPDATE", self.name)
-        self.stock_entry, self.status = frappe.db.get_value(self.doctype, self.name, ["stock_entry", "status"])
+        from supplycore.utils.locking import locked_values  # UX-RT-G4-01: locking read
+        v = locked_values(self.doctype, self.name, ["stock_entry", "status"])
+        self.stock_entry, self.status = v.get("stock_entry"), v.get("status")
         if self.status not in ("Approved",):
             frappe.throw(_("TR phải ở status Approved (hiện: {0})").format(self.status))
         if self.stock_entry:

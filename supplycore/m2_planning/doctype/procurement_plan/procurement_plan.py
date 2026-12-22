@@ -197,6 +197,7 @@ class ProcurementPlan(Document):
 
         self.items = []
         added = 0
+        neg = []
         for it in candidates:
             th = get_reorder_thresholds(it.item_code, self.warehouse)
             reorder = th["reorder_level"]
@@ -205,13 +206,19 @@ class ProcurementPlan(Document):
             current = self._get_current_stock(it.item_code, self.warehouse)
             if current > reorder:
                 continue
+            # UX-RT-G2-03: như auto_load_items — tồn âm tính như 0 kèm cảnh báo, làm tròn lên theo đơn vị nguyên
+            if current < 0:
+                neg.append(f"{it.item_code} ({current:g})")
+            cur = max(current, 0)
 
             if th["standard_order_qty"] > 0:
                 qty = th["standard_order_qty"]
             elif th["max_stock"] > 0:
-                qty = max(0.0, th["max_stock"] - current)
+                qty = max(0.0, th["max_stock"] - cur)
             else:
-                qty = max(0.0, reorder * 2 - current)
+                qty = max(0.0, reorder * 2 - cur)
+            if frappe.db.get_value("SC UOM", it.stock_uom, "must_be_whole_number"):
+                qty = math.ceil(qty - 1e-9)
 
             self.append("items", {
                 "item_code": it.item_code,
@@ -229,7 +236,10 @@ class ProcurementPlan(Document):
 
         self._compute_amounts()
         self.save(ignore_permissions=False)
-        return {"items_loaded": added, "total_estimated_cost": self.total_estimated_cost}
+        if neg:
+            frappe.msgprint(_("Tồn kho âm (đã tính như 0): {0}. Kiểm kê / điều chỉnh tồn các mặt hàng này.").format(", ".join(neg[:20])),
+                            indicator="orange", title=_("Tồn kho âm"))
+        return {"items_loaded": added, "total_estimated_cost": self.total_estimated_cost, "negative_stock": neg}
 
     # ------------------------------------------------------------------
     # Action: tạo Material Request draft từ items đã approve

@@ -233,12 +233,13 @@ class SCDispensingRequest(Document):
         if self.docstatus != 1:
             frappe.throw(_("DR phải submit trước"))
         # UX-D13-02: khóa yêu cầu để hai người bấm "Lập phiếu xuất" cùng lúc không tạo hai phiếu
-        frappe.db.sql("SELECT name FROM `tabSC Dispensing Request` WHERE name = %s FOR UPDATE", self.name)
-        self.stock_entry = frappe.db.get_value(self.doctype, self.name, "stock_entry")
+        from supplycore.utils.locking import locked_values, locked_first  # UX-RT-G4-01: locking read
+        self.stock_entry = locked_values(self.doctype, self.name, ["stock_entry"]).get("stock_entry")
         if self.stock_entry:
             frappe.throw(_("Yêu cầu đã có phiếu xuất kho {0}").format(self.stock_entry))
         # UX-V23-02: phiếu xuất nháp đã lập → mở lại phiếu đó, không lập trùng. Yêu cầu chỉ gắn phiếu khi phiếu được ghi sổ.
-        draft = frappe.db.get_value("SC Stock Entry", {"purpose": f"Dispensing Request {self.name}", "docstatus": 0}, "name")
+        draft = locked_first("SELECT name FROM `tabSC Stock Entry` WHERE purpose = %s AND docstatus = 0 ORDER BY creation LIMIT 1",
+                             (f"Dispensing Request {self.name}",))
         if draft:
             return {"stock_entry": draft}
 

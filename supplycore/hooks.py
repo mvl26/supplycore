@@ -285,9 +285,19 @@ for _dt in _MULTI_SIDE:
 # UX-D6-01: phạm vi hết hạn không được xem chứng từ theo kho
 for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry", "SC Stock Reconciliation", "Bin Location",
             "SC Disposal Request", "SC Inventory Count Sheet", "SC Batch Status Change", "SC Consumption Record",
-            "Procurement Plan", "SC Investigation Report"):
+            "Procurement Plan", "SC Investigation Report",
+            # UX-RT-G3-05: các loại lộ thêm khi phạm vi hết hạn (User Permission đã gỡ)
+            "SC Patient Dispensing", "SC Warehouse", "SC Environment Reading", "SC Monitoring Point",
+            "SC Environment Incident", "SC Chemical Incident", "SC Cabinet Par Level", "SC Batch"):
     permission_query_conditions.setdefault(_dt, "supplycore.utils.scope.expired_scope_query")
     has_permission.setdefault(_dt, "supplycore.utils.scope.expired_scope_has_permission")
+# UX-RT-G3-04: phạm vi hết hạn không lập chứng từ mới (thông báo tiếng Việt, trước kiểm quyền mặc định không có lời)
+for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Reconciliation", "SC Disposal Request", "SC Inventory Count Sheet",
+            "SC Batch Status Change", "SC Consumption Record", "Procurement Plan", "SC Investigation Report", "SC Patient Dispensing",
+            "SC Environment Reading", "SC Environment Incident", "SC Chemical Incident") + _MULTI_SIDE:
+    _cur = doc_events.setdefault(_dt, {}).get("before_validate")
+    doc_events[_dt]["before_validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + [
+        "supplycore.utils.scope.block_expired_scope_create"]
 # UX-V46-01: cảnh báo theo vai / người nhận
 permission_query_conditions["SC Alert"] = "supplycore.utils.alert_scope.query"
 has_permission["SC Alert"] = "supplycore.utils.alert_scope.has_permission"

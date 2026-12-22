@@ -92,7 +92,11 @@ class SCAlertRule(Document):
                 )
                 results["email"] = {"status": "OK", "recipients": len(recipients)}
             except Exception as e:
-                results["email"] = {"status": "Failed", "error": str(e)[:200]}
+                msg = str(e)
+                if "Email Account" in msg or isinstance(e, frappe.OutgoingEmailError):
+                    # UX-RT-G2-04d: câu tiếng Việt thay cho lỗi cấu hình của Frappe
+                    msg = "Chưa cấu hình tài khoản gửi email (SMTP) của hệ thống — quản trị viên vào Email Account để thiết lập"
+                results["email"] = {"status": "Failed", "error": msg[:200]}
                 errors.append(f"Email: {str(e)[:100]}")
 
         if self.channel_inapp:

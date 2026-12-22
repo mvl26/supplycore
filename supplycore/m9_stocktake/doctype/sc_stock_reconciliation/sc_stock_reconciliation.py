@@ -13,6 +13,13 @@ class SCStockReconciliation(Document):
         self._compute_per_row()
         self._compute_totals()
         self._validate_reason_per_row()
+        # UX-RT-G1-05 / D3-06: điều chỉnh vật tư quản lý lô phải ghi lô (không sinh tồn âm không lô)
+        bad = [f"{r.idx} ({r.item})" for r in self.items
+               if r.item and not r.batch and abs(flt(r.difference)) > 0.01
+               and frappe.get_cached_value("SC Item", r.item, "has_batch_no")]
+        if bad:
+            frappe.throw(_("Dòng {0}: vật tư quản lý theo lô có chênh lệch nhưng chưa chọn lô — chọn lô cho dòng "
+                           "rồi lưu lại.").format(", ".join(bad[:20])), title=_("Thiếu lô"))
         self._set_investigation_flag()
         if self.docstatus == 0 and self.status not in ("Rejected",):
             self.status = "Draft"

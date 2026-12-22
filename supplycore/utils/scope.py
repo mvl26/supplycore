@@ -340,7 +340,10 @@ def scope_has_permission(doc, ptype=None, user=None, debug=False):
 # nhiều phía) thì chặn hẳn tới khi phạm vi được gia hạn.
 EXPIRED_SCOPE_DOCTYPES = ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry", "SC Stock Reconciliation",
                           "Bin Location", "SC Disposal Request", "SC Inventory Count Sheet", "SC Batch Status Change",
-                          "SC Consumption Record", "Procurement Plan", "SC Investigation Report")
+                          "SC Consumption Record", "Procurement Plan", "SC Investigation Report",
+                          # UX-RT-G3-05: hết hạn thì User Permission bị gỡ → các loại này lộ NHIỀU hơn lúc còn hạn
+                          "SC Patient Dispensing", "SC Warehouse", "SC Environment Reading", "SC Monitoring Point",
+                          "SC Environment Incident", "SC Chemical Incident", "SC Cabinet Par Level", "SC Batch")
 
 
 def _scope_expired(user):
@@ -356,6 +359,19 @@ def expired_scope_query(user=None, doctype=None):
 
 def expired_scope_has_permission(doc, ptype=None, user=None, debug=False):
     return False if _scope_expired(user or frappe.session.user) and not doc.is_new() else None
+
+
+def block_expired_scope_create(doc, method=None):
+    """UX-RT-G3-04 (D6-01): người có phạm vi đã hết hạn không lập chứng từ mới qua giao diện / API (vd Phiếu nhập)."""
+    if not doc.is_new() or doc.flags.ignore_permissions or not getattr(frappe.local, "request", None):
+        return
+    user = frappe.session.user
+    if not _scope_expired(user):
+        return
+    scope = _get_scope(user)
+    frappe.throw(_("Phạm vi kho / khoa của bạn đã hết hiệu lực{0} — không lập được {1}. Liên hệ Trưởng phòng VT gia hạn phạm vi.").format(
+        (_(" (đến {0})").format(getdate(scope.valid_to).strftime("%d/%m/%Y")) if scope and scope.get("valid_to") else ""),
+        _(doc.doctype)), frappe.PermissionError, title=_("Phạm vi hết hạn"))
 
 
 def validate_multi_side_scope(doc, method=None):

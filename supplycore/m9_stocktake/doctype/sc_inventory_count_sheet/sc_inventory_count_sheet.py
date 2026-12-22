@@ -25,6 +25,7 @@ class SCInventoryCountSheet(Document):
         self._snapshot_system_qty_if_new()
         self._mark_counted_from_table()
         self._compute_variances()
+        self._check_batch_on_variance()
         self._compute_summary()  # overwrite summary fields từ items
         for fname, user_val in user_submitted.items():
             computed = flt(self.get(fname))
@@ -205,6 +206,16 @@ class SCInventoryCountSheet(Document):
             row.needs_recount = 1 if (abs(flt(row.variance_pct)) > threshold and not row.counted_by_2
                                       and not flt(row.third_count_qty)) else 0
             row.variance_value = flt(row.difference) * flt(row.valuation_rate or 0)
+
+    def _check_batch_on_variance(self):
+        """UX-RT-G1-05 / D3-06: dòng vật tư quản lý lô có chênh lệch mà không ghi lô → không lưu / ghi sổ
+        (trước đây ghi sổ thành tồn âm không lô)."""
+        bad = [f"{r.idx} ({r.item})" for r in self.items
+               if r.item and not r.batch and abs(flt(r.difference)) > 1e-9
+               and frappe.get_cached_value("SC Item", r.item, "has_batch_no")]
+        if bad:
+            frappe.throw(_("Dòng {0}: vật tư quản lý theo lô có chênh lệch nhưng chưa chọn lô — chọn lô cho dòng "
+                           "(tách dòng theo từng lô nếu cần) rồi lưu lại.").format(", ".join(bad[:20])), title=_("Thiếu lô"))
 
     def _compute_summary(self):
         self.total_items = len(self.items)

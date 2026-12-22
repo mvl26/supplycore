@@ -15,7 +15,7 @@ from supplycore.utils import settings
 
 VERIFIED, PENDING, REJECTED = "Đã xác minh", "Chờ xác minh", "Từ chối"
 APPROVER_ROLES = {"SupplyCore Manager", "System Manager"}
-ACCOUNTANT_ROLES = {"SupplyCore Accountant", "System Manager"}
+ACCOUNTANT_ROLES = {"SupplyCore Accountant", "SupplyCore Chief Accountant", "System Manager"}  # UX-RT-G4-02: KTT xác nhận được TK ngân hàng
 ALERT = "supplier_doc_expiry"
 
 
@@ -131,14 +131,27 @@ def _notify_new_rows(doc, rows):
     approvers = [u for u in frappe.get_all("Has Role", filters={"role": ["in", list(APPROVER_ROLES - {"System Manager"})],
                                                                  "parenttype": "User"}, pluck="parent", distinct=True)
                  if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
-    for u in approvers[:10]:
-        if u == frappe.session.user:
-            continue
-        frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": "SC Supplier", "reference_name": doc.name,
-                        "description": _("Xác minh giấy tờ NCC {0}: {1}").format(
-                            doc.supplier_name, ", ".join(f"{r.doc_type} {r.doc_no}" for r in rows)),
-                        "priority": "Medium", "assigned_by": frappe.session.user}).insert(ignore_permissions=True,
-                                                                                            ignore_links=doc.is_new())  # UX-M1-3
+    desc = _("Xác minh giấy tờ NCC {0}: {1}").format(doc.supplier_name, ", ".join(f"{r.doc_type} {r.doc_no}" for r in rows))
+    targets = [u for u in approvers[:10] if u != frappe.session.user]
+    if doc.is_new() or not frappe.db.exists("SC Supplier", doc.name):
+        # UX-RT-G1-M1-3: NCC mới tạo kèm giấy tờ — ToDo.on_update gọi get_doc NCC chưa lưu → tạo ToDo sau khi lưu xong
+        name, user = doc.name, frappe.session.user
+        def _later():
+            try:
+                _make_todos(name, desc, targets, user)
+            except Exception:
+                frappe.log_error(title="SupplyCore: ToDo giấy tờ NCC")
+        frappe.db.after_commit.add(_later)
+        return
+    _make_todos(doc.name, desc, targets, frappe.session.user, commit=False)
+
+
+def _make_todos(name, desc, targets, assigned_by, commit=True):
+    for u in targets:
+        frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": "SC Supplier", "reference_name": name,
+                        "description": desc, "priority": "Medium", "assigned_by": assigned_by}).insert(ignore_permissions=True)
+    if commit and targets:
+        frappe.db.commit()
 
 
 @frappe.whitelist(methods=["POST"])

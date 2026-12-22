@@ -2160,6 +2160,9 @@ export const FORM_SCHEMAS = {
         { name: 'bank_account', label: 'Tài khoản thụ hưởng', type: 'Data', readonlyWhenSet: 'sc_payment_request',
           hint: 'Theo đề nghị thanh toán đã duyệt' },
         { name: 'sc_payment_request', label: 'Đề nghị thanh toán', type: 'Link', linkTo: 'SC Payment Request', readonly: true },
+        // UX-D4-16: bắt buộc khi chi ít hơn số còn nợ của hóa đơn
+        { name: 'partial_reason', label: 'Lý do thanh toán một phần', type: 'Small Text',
+          hint: 'Bắt buộc khi số chi nhỏ hơn số còn nợ của hóa đơn' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},
     ],

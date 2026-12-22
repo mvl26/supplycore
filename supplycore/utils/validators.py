@@ -13,6 +13,7 @@ Workaround: gọi explicit validators dưới đây trong `validate()` của cá
 """
 
 import frappe
+from supplycore.utils.labels import wh_label  # UX-RT-G3-06
 from frappe import _
 
 
@@ -57,7 +58,7 @@ def validate_warehouse(name: str, *, allow_blank: bool = False, label: str = Non
     validate_link("SC Warehouse", name, label=label or _("Kho"),
                    error_title="SC-E-WAREHOUSE", allow_blank=allow_blank)
     if name and frappe.db.get_value("SC Warehouse", name, "disabled"):
-        frappe.throw(_("Kho {0} đang bị vô hiệu hóa").format(name),
+        frappe.throw(_("{0} đang bị vô hiệu hóa").format(wh_label(name)),
                       title="SC-E-WAREHOUSE")
 
 

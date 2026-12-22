@@ -33,6 +33,21 @@ def blind_warehouses_for(user=None):
         WHERE c.blind_count = 1 AND c.docstatus < 2 AND c.status IN ('Đang đếm', 'Đếm lại')""", pluck=True)
 
 
+def blind_condition(col="sle.warehouse", user=None):
+    """UX-D4-12: điều kiện SQL ` AND col NOT IN (...)` loại kho đang đếm mù (rỗng nếu không có / là quản lý)."""
+    blind = blind_warehouses_for(user)
+    if not blind:
+        return ""
+    return " AND {0} NOT IN ({1})".format(col, ", ".join(frappe.db.escape(w) for w in blind))
+
+
+def assert_not_blind(warehouse, user=None):
+    """UX-D4-12: chặn xem tồn sổ một kho đang đếm mù (người không phải quản lý)."""
+    if warehouse and warehouse in blind_warehouses_for(user):
+        frappe.throw(_("Kho {0} đang kiểm kê đếm mù — chưa xem được tồn sổ cho đến khi đợt đếm xong").format(warehouse),
+                     frappe.PermissionError)
+
+
 def _whs(c):
     return [r.warehouse for r in c.warehouses]
 
@@ -275,26 +290,52 @@ def close_counting(c):
     return c.status
 
 
+# Giá trị tiếng Anh cũ của trường Select → nhãn tiếng Việt (giá trị trùng nghĩa với nhãn Việt sẵn có thì bỏ khỏi danh sách)
+_REASON_VI = {"Theft": "Thất thoát", "Damage": "Hư hỏng", "System Error": "Lỗi hệ thống", "Counting Error": "Đếm sai",
+              "Expired/Discarded": "Hết hạn / loại bỏ", "Receiving Error": "Sai khi nhận hàng", "Other": "Khác"}
+
+
+def reason_labels(valid):
+    """{nhãn tiếng Việt: giá trị lưu}, theo thứ tự, không trùng nhãn (UX-RT-G2-06)."""
+    out = {}
+    for v in valid:
+        lab = _REASON_VI.get(v, v)
+        if lab not in out:
+            out[lab] = v
+    return out
+
+
 def sign_minutes(c, reason=None):
     """(6) Hội đồng ký biên bản (PF-08): dòng chênh phải có nguyên nhân (UX-V36-02: ghi được ngay khi ký)."""
     if c.status != TO_SIGN:
         frappe.throw(_("Chưa đến bước ký biên bản"))
     # UX-D4-08: nguyên nhân phải thuộc danh sách hợp lệ (trường Select) — gõ tay làm đợt kẹt khi ghi sổ
     valid = [o for o in (frappe.get_meta("SC ICS Item").get_field("reason").options or "").split("\n") if o]
+    # UX-RT-G2-06: danh sách chỉ nhãn tiếng Việt, không trùng nghĩa; nhập nhãn Việt của giá trị cũ thì ghi giá trị cũ
+    labels = reason_labels(valid)
     if reason and reason not in valid:
-        frappe.throw(_("Nguyên nhân \"{0}\" không hợp lệ — chọn một trong: {1}").format(reason, ", ".join(valid)))
+        reason = labels.get((reason or "").strip(), reason)
+    if reason and reason not in valid:
+        frappe.throw(_("Nguyên nhân \"{0}\" không hợp lệ — chọn một trong: {1}").format(reason, ", ".join(labels)))
     members = {m.user: m for m in frappe.get_doc("SC Council", c.council).members} if c.council else {}
     m = members.get(frappe.session.user)
     if not _is_manager() and not (m and "chủ tịch" in (m.council_role or "").lower()):
         frappe.throw(_("Chủ tịch hội đồng ký biên bản"), frappe.PermissionError)
     miss = []
+    nobatch = []
     for s in c.sheets:
-        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet}, fields=["name", "idx", "item", "difference", "reason"]):
+        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet}, fields=["name", "idx", "item", "difference", "reason", "batch"]):
+            # UX-RT-G1-05 / D3-06: dòng chênh của vật tư quản lý lô phải có lô (không sinh tồn âm không lô)
+            if abs(flt(r.difference)) > 1e-9 and not r.batch and frappe.get_cached_value("SC Item", r.item, "has_batch_no"):
+                nobatch.append(_("phiếu {0} dòng {1} ({2})").format(s.sheet, r.idx, r.item))
             if abs(flt(r.difference)) > 1e-9 and not r.reason:
                 if reason:
                     frappe.db.set_value("SC ICS Item", r.name, "reason", reason, update_modified=False)
                     continue
                 miss.append(_("phiếu {0} dòng {1} ({2})").format(s.sheet, r.idx, r.item))
+    if nobatch:
+        frappe.throw(_("Dòng chênh lệch của vật tư quản lý theo lô chưa có lô: {0} — mở phiếu đếm, chọn lô cho dòng rồi ký lại.").format(
+            "; ".join(nobatch[:10])), title=_("Thiếu lô"))
     if miss:
         frappe.throw(_("Chưa ghi nguyên nhân chênh lệch cho {0} — chọn nguyên nhân trong hộp ký.").format("; ".join(miss[:10])),
                      title=_("Thiếu nguyên nhân"))
@@ -336,6 +377,7 @@ def on_submit_campaign(c):
                                     "reason": r.reason, "remarks": r.responsible_party or r.remarks})
             sr.flags.ignore_permissions = True
             sr.flags.from_campaign = True
+            sr.flags.sc_skip_backdate = True  # UX-RT-G3-01: chứng từ hệ thống sinh, ngày ghi sổ = thời điểm chốt (có thể > 3 ngày)
             sr.insert()
             sr.submit()
             s.db_set("stock_reconciliation", sr.name, update_modified=False)

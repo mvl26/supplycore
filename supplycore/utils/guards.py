@@ -7,6 +7,8 @@ FINANCE = {"SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore E
            "SupplyCore Auditor", "System Manager"}
 PROCUREMENT = FINANCE | {"SupplyCore Purchaser", "SupplyCore Tender Officer"}
 STOCK_REVIEW = PROCUREMENT | {"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Item Master"}
+# UX-D4-17: truy xuất lô (NCC, PR, PO, hợp đồng, bệnh nhân) — không cho khoa phòng / BHYT
+TRACE = STOCK_REVIEW | {"QC Officer", "Pharmacy Officer", "Purchase Officer"}
 PAYMENT = {"SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Executive", "SupplyCore Manager", "System Manager"}
 
 

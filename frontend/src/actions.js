@@ -67,6 +67,11 @@ export const ACTIONS = {
     { method: 'apply_decision', label: 'Xử lý chênh lệch', icon: 'edit', variant: 'secondary', when: (d) => d.status === 'Chênh lệch',
       args: [{ key: 'decision', label: 'Cách xử lý', type: 'select', options: ['Yêu cầu NCC điều chỉnh', 'Ghi nhận có duyệt KTT'], required: true },
              { key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
+    // UX-RT-G4 D10-09: từ chối hóa đơn điện tử (sai / giả / không thuộc bệnh viện) — API reject có sẵn
+    { apiMethod: 'supplycore.utils.einvoice.reject', apiNameArg: 'name', label: 'Từ chối hóa đơn', icon: 'x-circle', variant: 'danger',
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],
+      when: (d) => ['Mới', 'Chênh lệch', 'Đã khớp'].includes(d.status) && !d.__islocal,
+      args: [{ key: 'reason', label: 'Lý do từ chối', type: 'textarea', required: true }] },
   ],
   // === F29: bù tủ trực ===
   'SC Cabinet Replenishment': [
@@ -202,9 +207,11 @@ export const ACTIONS = {
   // === F27: kế toán trưởng mở lại / khóa lại kỳ ===
   'SC Period Closing': [
     { method: 'reopen', label: 'Mở lại kỳ', icon: 'rotate-cw', variant: 'secondary',
+      roles: ['SupplyCore Chief Accountant', 'System Manager'],  // UX-RT-G4-04
       when: (d) => d.docstatus === 1 && d.status === 'Đã khóa',
       args: [{ key: 'reason', label: 'Lý do mở lại', type: 'textarea', required: true }] },
-    { method: 'relock', label: 'Khóa lại kỳ', icon: 'shield', variant: 'primary', when: (d) => d.docstatus === 1 && d.status === 'Mở lại' },
+    { method: 'relock', label: 'Khóa lại kỳ', icon: 'shield', variant: 'primary', roles: ['SupplyCore Chief Accountant', 'System Manager'],
+      when: (d) => d.docstatus === 1 && d.status === 'Mở lại' },
   ],
   // === F24: cán bộ an toàn hóa chất xác nhận trước khi hủy hóa chất ===
   'SC Disposal Request': [
@@ -291,6 +298,19 @@ export const ACTIONS = {
   ],
   // === M1 Framework Contract — UC-01..04 ===
   'Framework Contract': [
+    // UX-RT-G3-03 (D6-02): Giám đốc cho phép / bỏ cho phép hợp đồng với NCC danh sách đen (vai Giám đốc chỉ đọc hợp đồng)
+    { apiMethod: 'supplycore.utils.supplier_onboarding.set_blacklist_override', apiNameArg: 'contract',
+      label: 'Cho phép NCC danh sách đen', icon: 'shield', variant: 'secondary',
+      roles: ['SupplyCore Executive', 'System Manager'],
+      when: (d) => d.docstatus === 0 && !d.executive_override_blacklist,
+      args: [{ key: 'value', label: 'Giá trị', type: 'select', options: [{ value: '1', label: 'Cho phép' }], default: '1' },
+             { key: 'reason', label: 'Lý do cho phép', type: 'textarea', required: true }] },
+    { apiMethod: 'supplycore.utils.supplier_onboarding.set_blacklist_override', apiNameArg: 'contract',
+      label: 'Bỏ cho phép NCC danh sách đen', icon: 'x', variant: 'secondary',
+      roles: ['SupplyCore Executive', 'System Manager'],
+      when: (d) => d.docstatus === 0 && !!d.executive_override_blacklist,
+      args: [{ key: 'value', label: 'Giá trị', type: 'select', options: [{ value: '0', label: 'Bỏ cho phép' }], default: '0' },
+             { key: 'reason', label: 'Lý do', type: 'textarea' }] },
     { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',
       roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'SupplyCore Ward Staff', 'System Manager'],  // UX-V44-03
       when: (d) => d.docstatus === 1 && d.status === 'Active',
@@ -499,7 +519,15 @@ export const ACTIONS = {
     { method: 'create_return_to_supplier', label: 'Lập phiếu trả NCC', icon: 'package', variant: 'primary',
       when: (d) => d.docstatus === 1 && !d.return_pr },
     { method: 'create_write_off',    label: 'Tạo Phiếu hủy',       icon: 'trash', variant: 'danger',
-      when: (d) => d.docstatus === 1 && !d.write_off_entry },
+      // UX-D4-02: còn số hủy (dòng kho) chưa lập phiếu → lập tiếp (mỗi kho một phiếu)
+      when: (d) => {
+        if (d.docstatus !== 1) return false
+        let done = {}
+        try { done = JSON.parse(d.write_off_rows || '{}') } catch (e) { done = {} }
+        if (d.write_off_entry && !d.write_off_rows) return false
+        return (d.affected_items || []).some((r) => r.location_type === 'Warehouse'
+          && (Number(r.destroyed_qty) || 0) - (Number(done[r.name]) || 0) > 1e-9)
+      } },
     { method: 'audit_dispensings_in_period', label: 'Rà soát cấp phát trong kỳ', icon: 'clipboard-list', variant: 'secondary',
       when: () => true,
       args: [

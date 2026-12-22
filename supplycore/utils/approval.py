@@ -657,7 +657,11 @@ def _direct_api_save():
         return False
     path = getattr(req, "path", "") or ""
     cmd = (frappe.local.form_dict or {}).get("cmd") or ""
-    return path.startswith("/api/resource") or cmd.startswith("frappe.client.") or path.startswith("/api/method/frappe.client.")
+    # UX-RT-G1-01: mọi đường lưu chung của Frappe (/api/resource, /api/v2/document, frappe.client.*, savedocs,
+    # run_doc_method) — chỉ hàm nghiệp vụ của SupplyCore tự đặt cờ sc_allow_pending_edit khi cần sửa chứng từ chờ duyệt
+    generic = ("frappe.client.", "frappe.desk.form.save.", "run_doc_method")
+    return (path.startswith("/api/resource") or path.startswith("/api/v2/document") or path.startswith("/api/v2/doc")
+            or any(cmd.startswith(g) or g in path for g in generic) or path.startswith("/api/method/frappe.client."))
 
 
 def on_validate(doc, method=None):
@@ -685,7 +689,7 @@ def on_validate(doc, method=None):
     before = doc.get_doc_before_save()
     # UX-V15-02: đã trình duyệt thì khóa nội dung khi sửa qua form — kể cả người lập. Muốn sửa: "Rút lại để sửa"
     # (về Nháp, trình lại từ bậc 1). Bậc đã duyệt không còn giá trị cho nội dung mới.
-    if (doc.flags.get("sc_ui_edit") or _direct_api_save()) and before and _content_changed(before, doc):
+    if (doc.flags.get("sc_ui_edit") or _direct_api_save()) and not doc.flags.get("sc_allow_pending_edit") and before and _content_changed(before, doc):
         state = _("đã được duyệt") if doc.approval_status == APPROVED else _("đang chờ duyệt")  # UX-V35-10
         frappe.throw(_("{0} {1} {2} — nội dung đã khóa. Bấm \"Rút lại để sửa\" rồi trình duyệt lại từ bậc 1.")
                      .format(doc_label(doc.doctype), doc.name, state),

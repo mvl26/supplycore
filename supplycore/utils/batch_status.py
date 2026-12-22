@@ -7,6 +7,7 @@ tạm không dùng được vì kho không khả dụng; SC Batch hiển thị t
 """
 
 import frappe
+from supplycore.utils.labels import wh_label  # UX-RT-G3-06
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, now, nowdate
 
@@ -362,7 +363,7 @@ def validate_change(doc):
             frappe.throw(shared_store_msg(doc.warehouse), title=_("Cần chọn kho chính đích"))
         doc.target_warehouse = store if target_role == NORMAL else temp_warehouse(store, target_role)
         if not doc.target_warehouse:
-            frappe.throw(_("Kho {0} chưa có kho con {1} — tạo kho con trong Danh mục kho rồi thử lại").format(store, target_role))
+            frappe.throw(_("{0} chưa có kho con {1} — tạo kho con trong Danh mục kho rồi thử lại").format(wh_label(store), target_role))
 
 
 def check_change_approver(doc):
@@ -413,6 +414,12 @@ def on_recall_submit(doc, method=None):
 def on_recall_cancel(doc, method=None):
     from supplycore.m10_traceability.doctype.sc_recall_notice.sc_recall_notice import other_active_recall
     if doc.batch_no and other_active_recall(doc.batch_no, doc.name):  # UX-D4-01: lô vẫn đang bị thu hồi theo lệnh khác
+        return
+    prev = doc.get("prev_batch_status")
+    if doc.batch_no and prev in LOCK_STATUSES and prev != RECALLED \
+            and frappe.db.get_value("SC Batch", doc.batch_no, "sc_batch_status") == RECALLED:
+        # UX-D4-01: lô đã khóa trước khi thu hồi (vd. Tạm khóa "QC không đạt") → khôi phục trạng thái và lý do cũ
+        set_status(doc.batch_no, prev, doc.get("prev_block_reason") or prev)
         return
     if doc.batch_no and frappe.db.get_value("SC Batch", doc.batch_no, "sc_batch_status") == RECALLED:
         set_status(doc.batch_no, QUARANTINE, _("Hủy lệnh thu hồi {0}").format(doc.name))

@@ -18,6 +18,25 @@ class SCRecallNotice(Document):
         if self.docstatus == 0:
             self.status = "Draft"
 
+    def before_submit(self):
+        # UX-D4-01: lưu trạng thái khóa trước khi thu hồi để hủy lệnh thì khôi phục (vd. Tạm khóa "QC không đạt")
+        st, reason = frappe.db.get_value("SC Batch", self.batch_no, ["sc_batch_status", "block_reason"]) or (None, None)
+        self.prev_batch_status, self.prev_block_reason = st, reason
+
+    def before_cancel(self):
+        # UX-RT-G2-04b: câu báo tiếng Việt thay cho lỗi liên kết của Frappe
+        done = [n for n in self._write_off_list() if frappe.db.get_value("SC Stock Entry", n, "docstatus") == 1]
+        if done:
+            frappe.throw(_("Lệnh thu hồi đã có phiếu hủy hàng ({0}) — hủy phiếu hủy trước rồi mới hủy lệnh thu hồi").format(
+                ", ".join(done)), title=_("Không hủy được"))
+        self.ignore_linked_doctypes = ("SC Stock Entry",)
+
+    def _write_off_list(self):
+        names = [x.strip() for x in (self.write_off_entries or "").replace(",", "\n").split("\n") if x.strip()]
+        if self.write_off_entry and self.write_off_entry not in names:
+            names.insert(0, self.write_off_entry)
+        return names
+
     def on_submit(self):
         # Block batch — đẩy thông tin sang SC Batch
         frappe.db.set_value("SC Batch", self.batch_no, {
@@ -248,6 +267,9 @@ class SCRecallNotice(Document):
                 frappe.throw(_("Ghi số tiêu hủy phải kèm lý do tiêu hủy và người chứng kiến"))
             if witness == frappe.session.user:
                 frappe.throw(_("Người chứng kiến tiêu hủy phải khác người cập nhật"))
+            # UX-RT-G2-02: người chứng kiến phải là tài khoản có thật, đang hoạt động
+            if not frappe.db.get_value("User", witness, "enabled"):
+                frappe.throw(_("Người chứng kiến {0} không phải tài khoản đang hoạt động").format(witness))
             row.destruction_witnessed_by, row.destruction_reason = witness, reason_d
             row.destruction_date = destruction_date or row.destruction_date or frappe.utils.today()
         row.recovered_qty = flt(recovered_qty)
@@ -326,41 +348,85 @@ class SCRecallNotice(Document):
                 self.batch_no, f"{flt(need) - left:g}", f"{flt(need):g}"), title=_("Không đủ tồn"))
         return out
 
+    def _holding_at(self, row_wh, need, taken):
+        """UX-D4-02: [(kho, SL)] trong chính kho của dòng (kho đó hoặc kho tạm Biệt trữ / Chờ hủy của nó)."""
+        from supplycore.utils.batch_status import stock_by_wh, wh_role, main_store, NORMAL
+        store = main_store(row_wh)
+        stocks = [s for s in stock_by_wh(self.batch_no)
+                  if s.warehouse == row_wh or (store and main_store(s.warehouse) == store)]
+        stocks.sort(key=lambda s: (wh_role(s.warehouse) == NORMAL, -flt(s.qty)))
+        out, left = [], flt(need)
+        for st in stocks:
+            if left <= 1e-9:
+                break
+            q = min(flt(st.qty) - taken.get(st.warehouse, 0), left)
+            if q <= 1e-9:
+                continue
+            out.append((st.warehouse, q))
+            taken[st.warehouse] = taken.get(st.warehouse, 0) + q
+            left -= q
+        if left > 1e-9:
+            frappe.throw(_("Lô {0} tại {1} chỉ còn {2}, không đủ {3} cần hủy.").format(
+                self.batch_no, row_wh, f"{flt(need) - left:g}", f"{flt(need):g}"), title=_("Không đủ tồn"))
+        return out
+
     @frappe.whitelist()
     def create_write_off(self):
-        """UC-30 7a: tạo SC Stock Entry Material Issue purpose 'Write Off — Recall'."""
+        """UC-30 7a: tạo SC Stock Entry Material Issue purpose 'Write Off — Recall'.
+
+        UX-D4-02: trừ hàng ở kho của từng dòng (kho đó / kho Biệt trữ của nó), mỗi kho một phiếu; ghi thêm số hủy
+        sau thì lập phiếu cho phần chưa hủy (không giới hạn 1 phiếu / lệnh)."""
+        import json
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ tạo Write Off khi Issued"))
-        if self.write_off_entry:
-            frappe.throw(_("Đã có Write Off {0}").format(self.write_off_entry))
-        rows = [r for r in self.affected_items
-                if r.location_type == "Warehouse" and flt(r.destroyed_qty) > 0]
-        if not rows:
+        frappe.db.sql("SELECT name FROM `tabSC Recall Notice` WHERE name = %s FOR UPDATE", self.name)
+        self.reload()
+        done = json.loads(self.write_off_rows or "{}")
+        if self.write_off_entry and not done:
+            # dữ liệu cũ (1 phiếu / lệnh): coi như đã hủy hết số ghi lúc đó
+            done = {r.name: flt(r.destroyed_qty) for r in self.affected_items
+                    if r.location_type == "Warehouse" and flt(r.destroyed_qty) > 0}
+        todo = [(r, flt(r.destroyed_qty) - flt(done.get(r.name))) for r in self.affected_items
+                if r.location_type == "Warehouse" and flt(r.destroyed_qty) - flt(done.get(r.name)) > 1e-9]
+        if not todo:
+            if self.write_off_entry:
+                frappe.throw(_("Đã lập phiếu hủy cho toàn bộ số hủy đã ghi ({0})").format(", ".join(self._write_off_list())))
             frappe.throw(_("SC-E-RCL-NO-AFFECTED: Không có qty destroyed từ kho để hủy"))
-        # UX-D4-02: lô thu hồi đã bị khóa và chuyển sang kho Biệt trữ khi ban hành — hủy từ kho đang thực giữ hàng
-        alloc = self._holding(sum(flt(r.destroyed_qty) for r in rows))
-        if len(alloc) > 1:
-            frappe.throw(_(
-                "SC-E-RCL-MULTI-WH: Hàng cần hủy đang ở nhiều kho ({0}) — lập Đề nghị hủy (F24) cho từng kho"
-            ).format(", ".join(w for w, _q in alloc)))
-        wh, qty = alloc[0]
+        by_wh, taken = {}, {}
+        for r, q in todo:
+            if r.warehouse:
+                alloc = self._holding_at(r.warehouse, q, taken)
+            else:
+                alloc = self._holding(q)
+            for wh, qq in alloc:
+                by_wh[wh] = by_wh.get(wh, 0) + qq
         uom = frappe.db.get_value("SC Item", self.item, "uom")
-        se = frappe.new_doc("SC Stock Entry")
-        se.entry_type = "Material Issue"
-        se.posting_date = frappe.utils.today()
-        se.from_warehouse = wh
-        se.purpose = f"Write Off — Recall {self.name}: {(self.recall_reason or '')[:120]}"
-        se.recall_notice = self.name
-        se.append("items", {"item": self.item, "uom": uom, "batch": self.batch_no, "qty": qty})
-        se.flags.ignore_permissions = True
-        se.flags.sc_status_change = True  # UX-D4-02: xuất hủy lô đang khóa do chính lệnh thu hồi — tồn thực, không FEFO
-        se.insert()
-        se.submit()
-        self.db_set("write_off_entry", se.name)
+        names = []
+        for wh, qty in by_wh.items():
+            se = frappe.new_doc("SC Stock Entry")
+            se.entry_type = "Material Issue"
+            se.posting_date = frappe.utils.today()
+            se.from_warehouse = wh
+            se.purpose = f"Write Off — Recall {self.name}: {(self.recall_reason or '')[:120]}"
+            se.recall_notice = self.name
+            se.append("items", {"item": self.item, "uom": uom, "batch": self.batch_no, "qty": qty})
+            se.flags.ignore_permissions = True
+            se.flags.sc_status_change = True  # UX-D4-02: xuất hủy lô đang khóa do chính lệnh thu hồi — tồn thực, không FEFO
+            se.insert()
+            se.submit()
+            names.append(se.name)
+        for r, q in todo:
+            done[r.name] = flt(done.get(r.name)) + q
+        all_names = self._write_off_list() + names
+        if not self.write_off_entry:
+            self.db_set("write_off_entry", names[0])
+        self.db_set("write_off_entries", "\n".join(all_names))
+        self.db_set("write_off_rows", json.dumps(done))
         self.db_set("resolution", "Destroy")
         self.db_set("resolution_date", frappe.utils.today())
-        return {"write_off_entry": se.name, "url": f"/app/sc-stock-entry/{se.name}"}
+        return {"write_off_entry": names[0], "write_off_entries": names,
+                "url": f"/app/sc-stock-entry/{names[0]}"}
 
     @frappe.whitelist()
     def audit_dispensings_in_period(self, start_date=None, end_date=None):

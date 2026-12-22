@@ -12,9 +12,11 @@ class BinLocation(Document):
         self._ensure_barcode()
         # UX-D5-14: kho "Đang chuyển" là kho ảo (hàng trên đường) — không có vị trí kệ
         if self.warehouse:
-            role, wtype = frappe.db.get_value("SC Warehouse", self.warehouse, ["sc_warehouse_role", "warehouse_type"]) or (None, None)
-            if role == "Đang chuyển" or wtype == "Transit":
-                frappe.throw(_("Kho {0} là kho hàng đang chuyển — không tạo vị trí (bin) trong kho này").format(self.warehouse))
+            # UX-RT-G2-01: chỉ kho ảo vai "Đang chuyển"; "Kho Trung chuyển" (loại Transit nhưng là kho chính có tồn) vẫn có bin
+            role = frappe.db.get_value("SC Warehouse", self.warehouse, "sc_warehouse_role")
+            if role == "Đang chuyển":
+                # UX-RT-G2-07: tên kho đã có chữ "Kho" — không lặp
+                frappe.throw(_("{0} là kho hàng đang chuyển — không tạo vị trí (bin) trong kho này").format(self.warehouse))
         if self.temperature_controlled:
             if self.min_temperature is not None and self.max_temperature is not None:
                 if self.max_temperature <= self.min_temperature:

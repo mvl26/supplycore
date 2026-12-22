@@ -394,7 +394,8 @@ class SCPurchaseReceipt(Document):
                 r.po_item_ref = ref
             got = flt(frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) FROM `tabSC Purchase Receipt Item` pri
                 JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
-                WHERE pri.po_item_ref = %s AND pr.docstatus = 1 AND pr.is_return = 0 AND pr.name != %s""",
+                WHERE pri.po_item_ref = %s AND pr.docstatus = 1 AND pr.is_return = 0 AND pr.name != %s"""
+                                    + (" FOR UPDATE" if self.docstatus == 1 else ""),  # UX-RT-G4-01: locking read
                                     (ref, self.name or ""))[0][0])
             r.po_qty = max(flt(by_name[ref].qty) - got, 0)
 
@@ -431,8 +432,12 @@ class SCPurchaseReceipt(Document):
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:
             frappe.throw(_("Chỉ Return PR (is_return=1) tạo được Debit Note"))
-        if self.debit_note:
-            frappe.throw(_("SC-E-RETURN-DN-EXISTS: Đã có Debit Note: {0}").format(self.debit_note))
+        if self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") != 2:
+            frappe.throw(_("Phiếu trả đã có giấy báo nợ {0}").format(self.debit_note))
+        # UX-RT-G3 D8-02: một phiếu trả chỉ một chứng từ ghi giảm — giấy báo nợ HOẶC giấy báo có (kể cả nháp, trừ đã hủy)
+        if self.get("credit_note") and frappe.db.get_value("SC Purchase Invoice", self.credit_note, "docstatus") != 2:
+            frappe.throw(_("Phiếu trả {0} đã có giấy báo có (NCC hoàn tiền) {1} — không lập thêm giấy báo nợ. Hủy / xóa giấy báo có "
+                           "trước nếu lập nhầm.").format(self.name, self.credit_note), title=_("Đã có giấy báo có"))
         pi = frappe.new_doc("SC Purchase Invoice")
         pi.supplier = self.supplier
         pi.supplier_invoice_no = f"DN-{self.name}"
@@ -497,15 +502,15 @@ class SCPurchaseReceipt(Document):
         if frappe.session.user != "Administrator" and not set(frappe.get_roles()) & {
                 "SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Manager", "System Manager"}:
             frappe.throw(_("Chỉ kế toán lập giấy báo có / hoàn tiền"), frappe.PermissionError)
-        if self.get("debit_note") and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") == 1:
+        if self.get("debit_note") and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") != 2:  # UX-RT-G3 D8-02: kể cả nháp
             frappe.throw(_("Phiếu trả {0} đã có giấy báo nợ {1} — không lập thêm giấy báo có cho cùng phiếu trả.").format(
                 self.name, self.debit_note))
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:
             frappe.throw(_("Chỉ Return PR (is_return=1) tạo được Credit Note"))
-        if self.credit_note:
-            frappe.throw(_("SC-E-RETURN-CN-EXISTS: Đã có Credit Note: {0}").format(self.credit_note))
+        if self.credit_note and frappe.db.get_value("SC Purchase Invoice", self.credit_note, "docstatus") != 2:
+            frappe.throw(_("Phiếu trả đã có giấy báo có {0}").format(self.credit_note))
         # UX-V96-05: hàng trả chưa từng được tính tiền (phiếu nhập gốc chưa có hóa đơn) → không có gì để NCC hoàn
         if self.return_against and not frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": self.return_against, "docstatus": 1,
                                                                                 "is_debit_note": 0, "is_credit_note": 0}):
@@ -519,16 +524,27 @@ class SCPurchaseReceipt(Document):
         pi.purchase_receipt = self.name
         pi.is_credit_note = 1
         pi.return_against_pr = self.name
+        # UX-RT-G3 D8-02: đơn giá / thuế suất theo hóa đơn gốc (như giấy báo nợ), không theo phiếu nhập
+        orig = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": self.get("return_against"), "docstatus": 1,
+                                   "is_debit_note": 0, "is_credit_note": 0}, ["name", "vat_rate"], as_dict=True) \
+            if self.get("return_against") else None
+        orig_rate = {}
+        if orig:
+            pi.vat_rate = orig.vat_rate
+            for x in frappe.get_all("SC PI Item", filters={"parent": orig.name}, fields=["item", "rate"]):
+                orig_rate.setdefault(x.item, flt(x.rate))
         for r in self.items:
+            rate = orig_rate.get(r.item, flt(r.rate))
             pi.append("items", {
-                "item": r.item, "qty": flt(r.qty), "uom": r.uom,
-                "rate": flt(r.rate), "amount": flt(r.qty) * flt(r.rate),
+                "item": r.item, "qty": flt(r.qty), "uom": r.uom, "batch_no": r.get("batch_no"),
+                "rate": rate, "amount": flt(r.qty) * rate,
             })
-        pi.remarks = f"Credit Note (refund) for Return {self.name}"
+        pi.remarks = _("Giấy báo có (NCC hoàn tiền) cho phiếu trả {0}").format(self.name) + \
+            (" " + _("Hóa đơn gốc: {0}.").format(orig.name) if orig else "")
         pi.flags.ignore_permissions = True
         pi.insert()
         self.db_set("credit_note", pi.name)
-        self.db_set("return_status", "Refunded")
+        # UX-RT-G3 D8-02: "Đã hoàn tiền" chỉ khi giấy báo có được ghi sổ (SC Purchase Invoice.on_submit)
         return pi.name
 
     @frappe.whitelist()

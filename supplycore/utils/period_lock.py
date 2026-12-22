@@ -84,6 +84,8 @@ def _check_posting_window(doc, date):
         return
     if not getattr(frappe.local, "request", None) or frappe.session.user == "Administrator":
         return
+    if (getattr(doc, "flags", None) or {}).get("sc_skip_backdate"):  # UX-RT-G3-01/02: chứng từ hệ thống sinh (vd phiếu điều chỉnh kiểm kê) mang ngày gốc
+        return
     from frappe.utils import date_diff, today
     d = getdate(date)
     if d > getdate(today()):
@@ -163,6 +165,9 @@ def _log_line(doc, action, ts):
 
 def lock(doc):
     _ensure_role()
+    # UX-RT-G4-04: chỉ khóa kỳ đã ghi sổ — lần đầu (đang ghi sổ) hoặc khóa lại kỳ đang "Mở lại"
+    if doc.docstatus != 1 or doc.get_db_value("status") not in ("Mở", "Mở lại", None, ""):
+        frappe.throw(_("Chỉ khóa lại kỳ đã ghi sổ và đang ở trạng thái Mở lại"), title=_("Không khóa được"))
     ts = now()
     doc.db_set({"status": LOCKED, "closed_by": frappe.session.user, "closed_on": ts,
                 "lock_log": _log_line(doc, _("Khóa"), ts)})
@@ -188,10 +193,15 @@ def reopen(doc, reason=None):
 
 
 def before_cancel_closing(doc):
-    """UX-D15-01: hủy kỳ khóa = mở kỳ → cùng quyền và phải có nhật ký như Mở lại."""
+    """UX-D15-01: hủy kỳ khóa = mở kỳ → cùng quyền và phải có lý do + nhật ký như Mở lại."""
     _ensure_role()
+    reason = (doc.flags.get("cancel_reason") or "").strip()
+    if not reason and getattr(frappe.local, "request", None) and frappe.session.user != "Administrator":
+        frappe.throw(_("Hủy kỳ khóa phải nhập lý do — dùng nút \"Hủy\" trên trang kỳ khóa sổ và ghi lý do."),
+                     title=_("Thiếu lý do hủy"))
     ts = now()
-    doc.db_set("lock_log", _log_line(doc, _("Hủy kỳ khóa"), ts), update_modified=False)
+    label = _("Hủy kỳ khóa — {0}").format(reason) if reason else _("Hủy kỳ khóa")
+    doc.db_set("lock_log", _log_line(doc, label, ts), update_modified=False)
 
 
 def after_cancel_closing(doc):

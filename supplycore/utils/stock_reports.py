@@ -47,6 +47,25 @@ def _check():
 # ---------------------------------------------------------------------------
 # R-01 Thẻ kho
 # ---------------------------------------------------------------------------
+def value_negative(rows, qty="qty", value="value"):
+    """UX-D5-13: dòng tồn âm mà sổ ghi giá trị 0 (xuất lúc âm kho không có giá) → ước theo đơn giá nhập gần nhất
+    của lô (hoặc vật tư), để mọi dòng âm đều có giá trị như nhau trên các báo cáo. Đánh dấu value_estimated."""
+    for r in rows:
+        if flt(r.get(qty)) < -1e-9 and abs(flt(r.get(value))) < 0.5:
+            rate = 0
+            for col in ("batch", "item"):
+                if rate or not r.get(col):
+                    continue
+                x = frappe.db.sql(f"""SELECT valuation_rate FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0
+                    AND {col} = %s AND qty_change > 0 AND valuation_rate > 0 ORDER BY posting_date DESC, creation DESC LIMIT 1""",
+                    r[col])
+                rate = flt(x[0][0]) if x else 0
+            if rate:
+                r[value] = flt(r.get(qty)) * rate
+                r["value_estimated"] = 1
+    return rows
+
+
 def net_loose(rows, qty="qty", value="value", expiry="expiry_date"):
     """UX-V13-01: dòng sổ kho xuất KHÔNG ghi lô (xuất âm, dữ liệu trước khi bật quản lý lô) làm tồn theo lô lệch tồn sổ.
     Trừ phần âm không lô vào các lô cùng vật tư-kho theo FEFO (giá trị theo tỷ lệ); còn dư thì giữ một dòng "không rõ lô".
@@ -115,7 +134,9 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
     if batch:
         bcond = " AND sle.batch = %(b)s"
         params["b"] = batch
-    base = f"sle.is_cancelled = 0 AND sle.item = %(item)s{wcond}{bcond}{warehouse_condition('sle.warehouse')}"
+    from supplycore.utils.stock_count import blind_condition
+    base = (f"sle.is_cancelled = 0 AND sle.item = %(item)s{wcond}{bcond}{warehouse_condition('sle.warehouse')}"
+            + blind_condition("sle.warehouse"))  # UX-D4-12: không lộ tồn sổ kho đang đếm mù
     o = frappe.db.sql(f"""SELECT COALESCE(SUM(qty_change), 0), COALESCE(SUM(stock_value_difference), 0)
         FROM `tabSC Stock Ledger Entry` sle WHERE {base} AND sle.posting_date < %(f)s""", params)[0]
     rows = frappe.db.sql(f"""SELECT sle.posting_date, sle.posting_time, sle.voucher_type, sle.voucher_no, sle.warehouse, sle.batch,
@@ -162,7 +183,9 @@ def stock_movement(from_date, to_date, warehouse=None, item_group=None, by_batch
     _check()
     wcond, params = _wh_filter(warehouse, merge_temp)
     params.update({"f": getdate(from_date), "t": getdate(to_date)})
-    cond = f"sle.is_cancelled = 0 AND sle.posting_date <= %(t)s{wcond}{warehouse_condition('sle.warehouse')}"
+    from supplycore.utils.stock_count import blind_condition
+    cond = (f"sle.is_cancelled = 0 AND sle.posting_date <= %(t)s{wcond}{warehouse_condition('sle.warehouse')}"
+            + blind_condition("sle.warehouse"))  # UX-D4-12
     if item_group:
         cond += " AND i.item_group = %(g)s"
         params["g"] = item_group
@@ -246,12 +269,13 @@ def usage_rows(from_date, to_date, department=None, item_group=None, scoped=True
 @frappe.whitelist()
 def stock_by_expiry(days=180, warehouse=None):
     _check()
+    from supplycore.utils.stock_count import blind_condition
     wcond, params = _wh_filter(warehouse, 1)
     params["d"] = cint(days)
     rows = frappe.db.sql(f"""SELECT sle.item, i.item_name, i.uom, sle.batch, b.expiry_date, b.sc_batch_status, sle.warehouse,
             DATEDIFF(b.expiry_date, CURDATE()) days_left, SUM(sle.qty_change) qty, SUM(sle.stock_value_difference) value
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Batch` b ON b.name = sle.batch JOIN `tabSC Item` i ON i.name = sle.item
-        WHERE sle.is_cancelled = 0 AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL %(d)s DAY){wcond}{warehouse_condition('sle.warehouse')}
+        WHERE sle.is_cancelled = 0 AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL %(d)s DAY){wcond}{warehouse_condition('sle.warehouse')}{blind_condition('sle.warehouse')}
         GROUP BY sle.item, sle.batch, sle.warehouse HAVING qty > 0 ORDER BY b.expiry_date""", params, as_dict=True)
     # UX-V54-02: trạng thái theo vị trí — phần ở kho tạm (Chờ hủy, Biệt trữ…) ghi trạng thái của kho tạm
     from supplycore.utils.batch_status import status_at

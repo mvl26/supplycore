@@ -272,6 +272,7 @@ def cancel_doc(doctype, name, reason=None):
     if len(reason) < 5:
         frappe.throw(_("Nhập lý do hủy (ít nhất 5 ký tự)"))
     doc = frappe.get_doc(doctype, name)
+    doc.flags.cancel_reason = reason  # UX-D15-01: kỳ khóa sổ ghi lý do hủy vào nhật ký
     doc.cancel()
     doc.add_comment("Comment", _("Lý do hủy: {0}").format(reason))
     return doc.as_dict()
@@ -376,6 +377,11 @@ def cancel_block(doctype, name):
 
 
 def _cancel_block(doctype, doc):
+    # UX-RT-G4-04: kỳ khóa sổ chỉ Kế toán trưởng / quản trị hủy — vai khác không thấy nút Hủy
+    if doctype == "SC Period Closing":
+        from supplycore.utils.period_lock import LOCK_ROLES
+        if frappe.session.user != "Administrator" and not LOCK_ROLES & set(frappe.get_roles()):
+            return _("Chỉ Kế toán trưởng hủy / mở lại kỳ khóa sổ.")
     # UX-V70-09: phiếu kiểm kê còn phiếu đối soát nháp — báo ngay trong hộp thoại, không đợi bấm Hủy
     if doctype == "SC Inventory Count Sheet" and doc.get("stock_reconciliation"):
         _sr = frappe.db.get_value("SC Stock Reconciliation", doc.stock_reconciliation, ["docstatus", "status"], as_dict=True)
@@ -639,7 +645,8 @@ def related_docs(doctype, name):
 @frappe.whitelist()
 def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     """UC-16: tồn kho per item/warehouse/batch. Aggregate SLE. F02: chỉ kho trong phạm vi."""
-    conds = ["sle.is_cancelled = 0" + warehouse_condition("sle.warehouse")]
+    from supplycore.utils.stock_count import blind_condition
+    conds = ["sle.is_cancelled = 0" + warehouse_condition("sle.warehouse") + blind_condition("sle.warehouse")]  # UX-D4-12
     params = {}
     if item:
         conds.append("sle.item = %(item)s"); params["item"] = item
@@ -673,6 +680,8 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
     # UX-V57-06: số theo lô đúng sổ kho (không dồn phần xuất không ghi lô vào lô theo FEFO). Phần âm không lô hiện riêng,
     # đánh dấu loose_negative để giao diện ghi rõ "xuất không ghi lô — chờ gán lô"; tổng theo kho vẫn khớp sổ.
     rows = [r for r in rows if abs(flt(r.get("qty"))) > 1e-6 or abs(flt(r.get("value"))) > 0.5][:500]
+    from supplycore.utils.stock_reports import value_negative
+    value_negative(rows)  # UX-D5-13
     for r in rows:
         if not r.get("batch") and flt(r.get("qty")) < 0:
             r["loose_negative"] = 1
