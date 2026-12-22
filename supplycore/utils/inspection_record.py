@@ -140,7 +140,7 @@ def validate(doc):
         i.note = (tag + (" " + note if note else "")) if bad else note  # UX-V97-01: dấu lệch nằm cố định trên dòng
         if bad:
             clash.append(str(i.idx))
-    if clash:
+    if clash and doc.status in (None, "", "Nháp") and frappe.session.user in (doc.owner, "Administrator"):  # UX-V101-03
         frappe.msgprint(_("Dòng {0}: biên bản ghi Đạt nhưng phiếu KCS kết luận Không đạt — kiểm lại trước khi gửi hội đồng.").format(", ".join(clash)),
                         indicator="orange", alert=True)
     seen = set()

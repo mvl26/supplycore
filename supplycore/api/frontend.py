@@ -50,7 +50,10 @@ def list_docs(doctype, fields=None, filters=None, order_by=None, limit=20, start
         tf = LINK_TITLE_FIELDS.get(doctype)
         f = json.loads(fields) if isinstance(fields, str) else (fields or [])
         flt_ = json.loads(filters) if isinstance(filters, str) else (filters or {})
-        if tf and set(f) <= {"name", tf} and isinstance(flt_, dict) and set(flt_) == {"name"}:
+        # UX-V101-01: ô liên kết gửi filters dạng [["name", "=", mã]] — nhận cả dạng dict lẫn list một điều kiện theo name
+        by_name = (isinstance(flt_, dict) and set(flt_) == {"name"}) or (
+            isinstance(flt_, list) and len(flt_) == 1 and len(flt_[0]) == 3 and flt_[0][0] == "name" and flt_[0][1] in ("=", "in"))
+        if tf and set(f) <= {"name", tf} and by_name:
             return frappe.get_all(doctype, fields=list(set(f) | {"name"}), filters=flt_, limit=20)
         frappe.throw(_("Không có quyền đọc {0}").format(doctype), frappe.PermissionError)
 

@@ -71,7 +71,7 @@ export const WORKSPACES = [
     tools: [{ to: '/forecast-matrix', label: 'Bảng tổng hợp dự trù', icon: 'bar-chart', needDt: 'SC Forecast Consolidation' },
       { to: '/norm-report', label: 'R-10 Tiêu hao thực so với định mức', icon: 'bar-chart', needDt: 'SC Consumption Norm' },
       { to: '/abc-analysis', label: 'R-13/14/15 Phân tích ABC-VEN', icon: 'bar-chart', needDt: 'SC ABC Analysis' },
-      { to: '/po-consolidation', label: 'Gộp đề nghị mua', icon: 'layers', needDt: 'SC Purchase Order' },
+      { to: '/po-consolidation', label: 'Gộp đề nghị mua', icon: 'layers', needDt: 'SC Purchase Order', needPerm: 'create' },
       { to: '/po-consolidation?tab=late', label: 'Đơn hàng chưa giao đúng hẹn', icon: 'clock', needDt: 'SC Purchase Order' }],
     flow: [
       'Khoa lập dự trù; Trưởng khoa rồi Trưởng khoa Dược duyệt',
@@ -108,7 +108,7 @@ export const WORKSPACES = [
       { dt: 'SC Chemical Regulation List', ref: true }, { dt: 'SC GHS Class', ref: true },
     ],
     tools: [{ to: '/env-monitoring', label: 'Nhiệt độ, độ ẩm kho', icon: 'thermometer', needDt: 'SC Monitoring Point' },
-      { to: '/chemical-register', label: 'Sổ theo dõi hóa chất (R-11, R-12)', icon: 'flask-conical', needDt: 'SC Chemical Incident' },
+      { to: '/chemical-register', label: 'Sổ theo dõi hóa chất (R-11, R-12)', icon: 'flask-conical', needDt: 'SC Chemical Incident', needPerm: 'create' },
       { to: '/stock-balance', label: 'Tồn kho', icon: 'package', feature: 'stock_balance' },
       { to: '/batch-trace', label: 'Truy xuất lô', icon: 'file-search', feature: 'batch_trace' },
       { to: '/warehouse-map', label: 'Bản đồ kho', icon: 'map', feature: 'warehouse_map' },
@@ -208,7 +208,7 @@ export function canSee(access, it) {
   if (it.bhyt && !bhytOn(access)) return false   // F01-BR05
   if (it.dt) return access.canDoctype(it.dt)
   if (it.feature && !access.canFeature(it.feature)) return false
-  if (it.needDt && !access.canDoctype(it.needDt)) return false
+  if (it.needDt && !access.canDoctype(it.needDt, it.needPerm || 'read')) return false  // UX-V101-05: màn thao tác cần quyền tạo
   return true
 }
 export const canSeeWorkspace = (access, w) => !!w && !(w.law && !procurementLawOn(access)) && [...w.items, ...w.tools].some(it => canSee(access, it))

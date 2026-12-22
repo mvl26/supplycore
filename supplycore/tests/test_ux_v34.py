@@ -1481,3 +1481,17 @@ class TestUxV100(FrappeTestCase):
         import inspect
         from supplycore.api import frontend
         self.assertIn('"Chờ kiểm nhập", "Biệt trữ"', inspect.getsource(frontend.get_doc))
+
+
+class TestUxV101(FrappeTestCase):
+    def test_v101_link_title_list_filter(self):
+        from supplycore.api.frontend import list_docs
+        sup = frappe.db.get_value("SC Supplier", {}, "name")
+        if not sup or not frappe.db.exists("User", "test.pharmacy@sc.local"):
+            self.skipTest("không có dữ liệu")
+        frappe.set_user("test.pharmacy@sc.local")
+        try:
+            rows = list_docs("SC Supplier", fields='["name","supplier_name"]', filters=f'[["name","=","{sup}"]]', limit=1)
+            self.assertEqual(rows[0]["name"], sup)
+        finally:
+            frappe.set_user("Administrator")
