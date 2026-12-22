@@ -15,6 +15,8 @@ def three_way_match(purchase_invoice: str = None,
         {po_total, pr_total, pi_total, po_var_pct, pr_var_pct,
          status: Match/Mismatch/Not Applicable, variance_amount}
     """
+    from supplycore.utils.guards import require as _guard, PROCUREMENT as _G
+    _guard(_G, _("đối chiếu ba chiều"))  # UX-D11-03
     if purchase_invoice:
         pi = frappe.db.get_value("SC Purchase Invoice", purchase_invoice,
                                    ["purchase_order", "subtotal"], as_dict=True)
@@ -58,6 +60,8 @@ def three_way_match(purchase_invoice: str = None,
 @frappe.whitelist()
 def supplier_balance(supplier: str) -> dict:
     """Số dư phải trả NCC + công nợ quá hạn."""
+    from supplycore.utils.guards import require as _guard, PROCUREMENT as _G
+    _guard(_G, _("công nợ NCC"))  # UX-D11-03
     from frappe.utils import today, getdate
     payable = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(grand_total - paid_amount), 0)

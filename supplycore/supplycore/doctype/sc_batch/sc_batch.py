@@ -8,6 +8,10 @@ class SCBatch(Document):
 
     def validate(self):
         self._guard_qc_status()
+        self._guard_posted_fields()
+        if self.manufacturing_date and getdate(self.manufacturing_date) > getdate(today()):  # UX-M23-07
+            frappe.throw(_("Ngày sản xuất {0} sau ngày hôm nay — kiểm tra lại NSX trên bao bì.").format(
+                frappe.utils.formatdate(self.manufacturing_date, "dd/MM/yyyy")), title=_("Ngày sản xuất không hợp lệ"))
         self._validate_batch_id_chars()
         self._ensure_barcode()
         if self.expiry_date and self.manufacturing_date:
@@ -26,6 +30,15 @@ class SCBatch(Document):
         self._compute_short_expiry()
         self._warn_duplicate_supplier_batch_no()
         self._enforce_short_expiry_ack()
+
+    def _guard_posted_fields(self):
+        """UX-D3-02: lô đã có sổ kho → không đổi mã lô, vật tư, hạn dùng, NSX (đổi sẽ làm sai FEFO / truy xuất các phiếu đã ghi)."""
+        if self.is_new() or self.flags.get("sc_allow_posted_edit"):
+            return
+        changed = [f for f in ("batch_id", "item", "expiry_date", "manufacturing_date") if self.has_value_changed(f)]
+        if changed and frappe.db.exists("SC Stock Ledger Entry", {"batch": self.name}):
+            frappe.throw(_("Lô {0} đã có phát sinh kho — không sửa {1}. Sai thông tin lô thì lập phiếu điều chỉnh / đổi lô.").format(
+                self.name, ", ".join(_(self.meta.get_label(f)) for f in changed)), title=_("Lô đã ghi sổ"))
 
     def _guard_qc_status(self):
         """UX-V34-02: kết quả KCS chỉ đổi qua biên bản kiểm nhập / phiếu đổi trạng thái lô — không sửa tay trên form Lô."""

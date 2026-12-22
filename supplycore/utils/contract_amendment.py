@@ -96,6 +96,15 @@ def validate(doc):
     rows = {r.name: r for r in fc.items}
     t = doc.amendment_type
     if t == "Gia hạn":
+        if doc.docstatus == 0:  # UX-D6-07: mỗi hợp đồng chỉ một phụ lục gia hạn đang mở
+            other = frappe.db.get_value("SC Contract Amendment", {"framework_contract": doc.framework_contract, "docstatus": 0,
+                                                                  "amendment_type": "Gia hạn", "name": ["!=", doc.name or ""]}, "name")
+            if other:
+                frappe.throw(_("Hợp đồng {0} đã có phụ lục gia hạn {1} đang mở — xử lý (trình / xóa) phụ lục đó trước.").format(
+                    doc.framework_contract, other), title=_("Trùng phụ lục gia hạn"))
+            if any(r.approval_status == "Pending" for r in (fc.get("renewal_history") or [])):
+                frappe.throw(_("Hợp đồng {0} còn yêu cầu gia hạn cũ chờ duyệt — xử lý yêu cầu đó trước.").format(doc.framework_contract),
+                             title=_("Trùng yêu cầu gia hạn"))
         if not doc.new_end_date or getdate(doc.new_end_date) <= getdate(fc.valid_to):
             frappe.throw(_("Ngày hết hạn mới phải sau {0}").format(fc.valid_to))
         if getdate(fc.valid_to) < getdate(today()):  # E4

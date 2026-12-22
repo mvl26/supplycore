@@ -70,6 +70,8 @@ def _suggest(item, qty, fc=None):
 @frappe.whitelist()
 def pending_lines(warehouse=None, item_group=None, supplier=None):
     """(1) Dòng đề nghị đã duyệt chưa đặt đủ (BR02: còn lại = SL − SL đã đưa vào PO chưa hủy)."""
+    from supplycore.utils.guards import require as _guard, STOCK_REVIEW as _G
+    _guard(_G, _("dòng đơn mua chờ giao"))  # UX-D11-03
     from supplycore.utils.scope import warehouse_condition
     cond, params = "", {}
     if warehouse:

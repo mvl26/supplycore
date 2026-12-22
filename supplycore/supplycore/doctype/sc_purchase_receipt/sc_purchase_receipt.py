@@ -375,13 +375,43 @@ class SCPurchaseReceipt(Document):
         self.total_qty = total_qty
         self.total_value = total_value
 
+    def _server_po_qty(self):
+        """UX-D12-02: "SL đơn còn phải nhận" tính ở máy chủ = SL đặt − SL đã nhận ở các phiếu nhập khác đã ghi sổ
+        (không tin số gửi từ trình duyệt). Lúc ghi sổ khóa đơn mua để hai phiếu nhận đồng thời không cùng vượt."""
+        if self.is_return or not self.purchase_order or self.docstatus == 2:
+            return
+        if self.docstatus == 1:
+            frappe.db.sql("SELECT name FROM `tabSC Purchase Order` WHERE name = %s FOR UPDATE", self.purchase_order)
+        pois = frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
+                              fields=["name", "item", "qty"], order_by="idx")
+        by_name = {p.name: p for p in pois}
+        for r in self.items:
+            ref = r.get("po_item_ref")
+            if not ref or ref not in by_name:
+                ref = next((p.name for p in pois if p.item == r.item), None)
+                if not ref:
+                    continue
+                r.po_item_ref = ref
+            got = flt(frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) FROM `tabSC Purchase Receipt Item` pri
+                JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
+                WHERE pri.po_item_ref = %s AND pr.docstatus = 1 AND pr.is_return = 0 AND pr.name != %s""",
+                                    (ref, self.name or ""))[0][0])
+            r.po_qty = max(flt(by_name[ref].qty) - got, 0)
+
     def _compute_over_receipt(self):
         """UC-09 3a: flag per-row qty > po_qty, set parent has_over_receipt."""
+        self._server_po_qty()
         has_any = False
+        used = {}
         for r in self.items:
             po_qty = flt(r.po_qty)
             qty = flt(r.qty)
-            over = max(0.0, qty - po_qty) if po_qty > 0 else 0.0
+            ref = r.get("po_item_ref")
+            if ref and not self.is_return:  # UX-D12-02: nhiều dòng cùng một dòng đơn → cộng dồn
+                used[ref] = used.get(ref, 0) + qty
+                over = max(0.0, used[ref] - po_qty)
+            else:
+                over = max(0.0, qty - po_qty) if po_qty > 0 else 0.0
             r.over_received_qty = over
             if over > 0:
                 has_any = True
@@ -463,6 +493,13 @@ class SCPurchaseReceipt(Document):
 
     @frappe.whitelist()
     def make_credit_note(self):
+        # UX-D8-02: chỉ kế toán / Trưởng phòng VT lập giấy báo có (giao diện đã ẩn nút với vai khác)
+        if frappe.session.user != "Administrator" and not set(frappe.get_roles()) & {
+                "SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Manager", "System Manager"}:
+            frappe.throw(_("Chỉ kế toán lập giấy báo có / hoàn tiền"), frappe.PermissionError)
+        if self.get("debit_note") and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") == 1:
+            frappe.throw(_("Phiếu trả {0} đã có giấy báo nợ {1} — không lập thêm giấy báo có cho cùng phiếu trả.").format(
+                self.name, self.debit_note))
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:

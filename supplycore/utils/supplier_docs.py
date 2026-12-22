@@ -105,8 +105,11 @@ def validate_supplier(doc, method=None):
         doc.bank_verified, doc.bank_verified_by, doc.bank_verified_on = 0, None, None
         doc.add_comment("Info", _("Đổi tài khoản ngân hàng: {0} / {1} → {2} / {3}. Chờ kế toán xác nhận.").format(
             before.get("bank_name") or "", before.get("bank_account_no") or "", doc.bank_name or "", doc.bank_account_no or ""))
-    elif not before and doc.bank_account_no:
-        doc.bank_verified = 0
+    elif not before:
+        doc.bank_verified, doc.bank_verified_by, doc.bank_verified_on = 0, None, None
+    else:  # UX-D10-08: xác nhận tài khoản chỉ qua nút Xác nhận của kế toán (confirm_bank), không sửa tay khi lưu
+        doc.bank_verified, doc.bank_verified_by, doc.bank_verified_on = (before.get("bank_verified"), before.get("bank_verified_by"),
+                                                                        before.get("bank_verified_on"))
     _refresh(doc)
 
 
@@ -134,7 +137,8 @@ def _notify_new_rows(doc, rows):
         frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": "SC Supplier", "reference_name": doc.name,
                         "description": _("Xác minh giấy tờ NCC {0}: {1}").format(
                             doc.supplier_name, ", ".join(f"{r.doc_type} {r.doc_no}" for r in rows)),
-                        "priority": "Medium", "assigned_by": frappe.session.user}).insert(ignore_permissions=True)
+                        "priority": "Medium", "assigned_by": frappe.session.user}).insert(ignore_permissions=True,
+                                                                                            ignore_links=doc.is_new())  # UX-M1-3
 
 
 @frappe.whitelist(methods=["POST"])

@@ -150,6 +150,8 @@ def set_stock_qty(doc, method=None):
         item = row.get("item") or row.get("item_code")
         if not item or not row.meta.has_field("stock_qty"):
             continue
+        if not frappe.db.exists("SC Item", item):  # UX-M23-L1: báo đúng lỗi trước khi kiểm quy đổi ĐVT
+            frappe.throw(_("Dòng {0}: vật tư {1} không tồn tại trong danh mục").format(row.idx, item))
         uom = row.get("uom") or frappe.db.get_value("SC Item", item, "uom")
         row.uom = uom
         row.conversion_factor = factor(item, uom)

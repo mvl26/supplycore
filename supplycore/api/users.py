@@ -488,6 +488,12 @@ def save_scope(name: str, scope) -> dict:
     scope = frappe.parse_json(scope) or {}
     if not frappe.db.exists("User", name):
         frappe.throw(_("User không tồn tại"))
+    # UX-D5-06: chỉ Quản trị hệ thống sửa phạm vi của quản trị / Trưởng phòng VT / Giám đốc
+    me = frappe.session.user
+    if me != "Administrator" and "System Manager" not in frappe.get_roles(me):
+        if name == "Administrator" or {"System Manager", "SupplyCore Manager", "SupplyCore Executive"} & set(frappe.get_roles(name)):
+            frappe.throw(_("Chỉ Quản trị hệ thống sửa phạm vi dữ liệu của tài khoản quản trị / Trưởng phòng VT / Giám đốc"),
+                         frappe.PermissionError)
     doc = frappe.get_doc(SCOPE_DT, name) if frappe.db.exists(SCOPE_DT, name) else frappe.new_doc(SCOPE_DT)
     doc.user = name
     doc.all_warehouses = cint(scope.get("all_warehouses"))

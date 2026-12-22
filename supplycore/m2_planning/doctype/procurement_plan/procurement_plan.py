@@ -9,6 +9,8 @@ Tự suggest số lượng cần mua dựa trên:
 Sau khi approve → tạo Material Request draft (1 MR gom tất cả items).
 """
 
+import math
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -104,6 +106,7 @@ class ProcurementPlan(Document):
         # Clear existing rows
         self.items = []
         added = 0
+        neg = []
         for it in items:
             current_stock = self._get_current_stock(it.item_code, self.warehouse)
             avg_monthly = self._get_avg_monthly_consumption(it.item_code, self.warehouse, lookback)
@@ -113,7 +116,12 @@ class ProcurementPlan(Document):
             lead_months = flt(it.lead_time_days) / 30.0
             base_demand = avg_monthly * lead_months
             target_stock = base_demand * safety_factor + flt(it.item_safety_stock)
-            suggested = max(0, target_stock - current_stock - pending_po)
+            # UX-D5-12: tồn âm (sổ kho lỗi) không làm phồng số đề xuất — tính như 0 và cảnh báo
+            if current_stock < 0:
+                neg.append(f"{it.item_code} ({current_stock:g})")
+            suggested = max(0, target_stock - max(current_stock, 0) - pending_po)
+            if frappe.db.get_value("SC UOM", it.stock_uom, "must_be_whole_number"):
+                suggested = math.ceil(suggested - 1e-9)  # UX-D5-12: số lượng kế hoạch theo đơn vị nguyên
 
             if suggested <= 0 and not avg_monthly:
                 continue  # đủ hàng VÀ không có lịch sử tiêu thụ → bỏ qua
@@ -135,6 +143,9 @@ class ProcurementPlan(Document):
 
         self._compute_amounts()
         self.save(ignore_permissions=False)
+        if neg:
+            frappe.msgprint(_("Tồn kho âm (đã tính như 0): {0}. Kiểm kê / điều chỉnh tồn các mặt hàng này.").format(", ".join(neg[:20])),
+                            indicator="orange", title=_("Tồn kho âm"))
 
         if added == 0:
             frappe.msgprint(
@@ -244,7 +255,9 @@ class ProcurementPlan(Document):
         for row in valid_items:
             mr.append("items", {
                 "item": row.item_code,
-                "qty": row.planned_qty,
+                # UX-D5-12: đơn vị tính nguyên (hộp, cái…) → làm tròn lên
+                "qty": math.ceil(flt(row.planned_qty) - 1e-9) if frappe.db.get_value("SC UOM", row.uom, "must_be_whole_number")
+                else row.planned_qty,
                 "uom": row.uom,
                 "warehouse": self.warehouse,
                 "schedule_date": required_date,

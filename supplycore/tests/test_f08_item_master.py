@@ -19,7 +19,8 @@ class TestF08ItemMaster(FrappeTestCase):
         frappe.set_user("Administrator")
         for u in ("_T Cái", "_T Hộp", "_T Thùng"):
             _uom(u)
-        self.wh = frappe.get_all("SC Warehouse", filters={"is_group": 0, "disabled": 0, "sc_is_ward_cabinet": 0}, pluck="name", limit=1)[0]
+        self.wh = frappe.get_all("SC Warehouse", filters={"is_group": 0, "disabled": 0, "sc_is_ward_cabinet": 0,
+                                                    "sc_warehouse_role": ["!=", "Đang chuyển"]}, pluck="name", limit=1)[0]
 
     def tearDown(self):
         frappe.set_user("Administrator")

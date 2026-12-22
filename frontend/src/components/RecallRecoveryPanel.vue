@@ -7,6 +7,7 @@ import { useToastStore } from '../stores/toast'
 import { useAccessStore } from '../stores/access'
 import Modal from './Modal.vue'
 import FieldInput from './FieldInput.vue'
+import LinkAutocomplete from './LinkAutocomplete.vue'
 import Icon from './Icon.vue'
 
 const props = defineProps({
@@ -52,6 +53,9 @@ function openRecovery(row) {
     destroyed_qty: Number(row.destroyed_qty || 0),
     status: row.status || 'In Progress',
     remarks: row.remarks || '',
+    destruction_reason: row.destruction_reason || '',
+    destruction_witnessed_by: row.destruction_witnessed_by || '',
+    destruction_date: row.destruction_date || '',
   }
 }
 
@@ -64,13 +68,12 @@ async function quickFullRecover(row) {
   }, 'Đã thu hồi toàn bộ')
 }
 
-async function quickFullDestroy(row) {
-  await doQuickUpdate(row, {
-    recovered_qty: 0,
-    destroyed_qty: Number(row.qty_dispensed || 0),
-    status: 'Destroyed',
-    remarks: 'Hủy toàn bộ (quick action)',
-  }, 'Đã hủy toàn bộ')
+// UX-D4-10: tiêu hủy phải ghi lý do và người chứng kiến → mở hộp cập nhật đã điền sẵn số hủy
+function quickFullDestroy(row) {
+  openRecovery(row)
+  form.value.recovered_qty = 0
+  form.value.destroyed_qty = Number(row.qty_dispensed || 0)
+  form.value.status = 'Destroyed'
 }
 
 async function doQuickUpdate(row, payload, successMsg) {
@@ -97,6 +100,12 @@ async function saveRecovery() {
     toast.error(`Tổng thu hồi + hủy (${totalAct}) > SL phát (${qtyDis})`)
     return
   }
+  if (Number(form.value.recovered_qty || 0) < 0 || Number(form.value.destroyed_qty || 0) < 0) {
+    toast.error('Số thu hồi / hủy không được âm'); return
+  }
+  if (Number(form.value.destroyed_qty || 0) > 0 && (!form.value.destruction_reason?.trim() || !form.value.destruction_witnessed_by)) {
+    toast.error('Ghi số hủy phải kèm lý do tiêu hủy và người chứng kiến'); return
+  }
   saving.value = true
   try {
     await runDocMethod(props.doctype, props.doc.name, 'update_recovery', {
@@ -105,6 +114,9 @@ async function saveRecovery() {
       destroyed_qty: form.value.destroyed_qty,
       status: form.value.status,
       remarks: form.value.remarks,
+      destruction_reason: form.value.destruction_reason || null,
+      destruction_witnessed_by: form.value.destruction_witnessed_by || null,
+      destruction_date: form.value.destruction_date || null,
     })
     toast.success(`Đã cập nhật ${row.voucher_no || row.warehouse || row.name}`)
     editing.value = null
@@ -244,6 +256,14 @@ function pct(part, whole) {
         <FieldInput v-model="form.destroyed_qty" label="Đã hủy" type="number" required />
         <FieldInput v-model="form.status" label="Trạng thái" type="select"
           :options="['Pending', 'In Progress', 'Recovered', 'Destroyed', 'Closed']" />
+        <template v-if="Number(form.destroyed_qty || 0) > 0">
+          <FieldInput v-model="form.destruction_reason" label="Lý do tiêu hủy" type="textarea" required />
+          <div>
+            <label class="sc-label">Người chứng kiến tiêu hủy <span class="text-sc-danger">*</span></label>
+            <LinkAutocomplete v-model="form.destruction_witnessed_by" link-to="User" placeholder="Chọn người chứng kiến" />
+          </div>
+          <FieldInput v-model="form.destruction_date" label="Ngày tiêu hủy" type="date" />
+        </template>
         <FieldInput v-model="form.remarks" label="Ghi chú" type="textarea" />
       </div>
       <template #footer>

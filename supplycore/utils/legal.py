@@ -103,8 +103,14 @@ def effective_status(item) -> tuple:
 _ITEM_FIELD = {"Release Order": "item_code"}
 
 
+def _submitting(doc):
+    return doc.docstatus == 1 and getattr(doc, "_action", None) == "submit"
+
+
 def block_lines(doc, method=None):
-    if doc.docstatus != 0:
+    # UX-D14-02: kiểm cả lúc ghi sổ (validate khi submit có docstatus = 1) — vật tư bị thu hồi / hết hiệu lực
+    # trong lúc chứng từ chờ duyệt không được lọt qua
+    if doc.docstatus != 0 and not _submitting(doc):
         return
     if doc.doctype == "SC Material Request" and doc.get("request_type") not in ("Purchase", "Urgent"):
         return

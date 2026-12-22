@@ -7,12 +7,23 @@ Mục tiêu: biết hàng nào / lô nào / số lượng / bin nào — qua for
 import frappe
 from frappe.utils import flt, today
 
+# UX-D5-01: nhập / lấy nhanh chỉ cho vai kho (thủ kho, nhân viên kho, trưởng phòng VT, quản trị)
+QUICK_ROLES = {"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}
+
+
+def _guard():
+    if frappe.session.user != "Administrator" and not (QUICK_ROLES & set(frappe.get_roles())):
+        frappe.throw(frappe._("Chỉ thủ kho / nhân viên kho được nhập, lấy hàng nhanh"), frappe.PermissionError)
+    frappe.has_permission("SC Stock Entry", "create", throw=True)
+    frappe.has_permission("SC Stock Entry", "submit", throw=True)
+
 
 @frappe.whitelist()
 def quick_putaway(item: str, qty, uom: str, warehouse: str,
                    bin_location: str, batch: str = None,
                    valuation_rate=0, remarks: str = None) -> dict:
     """Xếp hàng vào bin — tạo SC Stock Entry Material Receipt + submit."""
+    _guard()
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Receipt"
     se.posting_date = today()
@@ -27,7 +38,6 @@ def quick_putaway(item: str, qty, uom: str, warehouse: str,
         "batch": batch,
         "target_bin": bin_location,
     })
-    se.flags.ignore_permissions = True
     se.insert()
     se.submit()
     return {"stock_entry": se.name, "status": "OK", "qty": flt(qty),
@@ -39,6 +49,7 @@ def quick_picking(item: str, qty, uom: str, warehouse: str,
                    bin_location: str, batch: str = None,
                    remarks: str = None) -> dict:
     """Lấy hàng từ bin — tạo SC Stock Entry Material Issue + submit."""
+    _guard()
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Issue"
     se.posting_date = today()
@@ -52,7 +63,6 @@ def quick_picking(item: str, qty, uom: str, warehouse: str,
         "batch": batch,
         "source_bin": bin_location,
     })
-    se.flags.ignore_permissions = True
     se.insert()
     se.submit()
     return {"stock_entry": se.name, "status": "OK", "qty": flt(qty),
@@ -146,6 +156,15 @@ def get_stock_balance(item: str = None, item_group: str = None,
         where.append("b.expiry_date <= %(eto)s"); params["eto"] = expiry_to
     if as_of_date:
         where.append("sle.posting_date <= %(asof)s"); params["asof"] = as_of_date
+    # UX-D6-04: chỉ kho trong phạm vi dữ liệu của người xem
+    from supplycore.utils.scope import warehouse_condition
+    cond = warehouse_condition("sle.warehouse")
+    if cond:
+        where.append(cond[len(" AND "):])
+    from supplycore.utils.stock_count import blind_warehouses_for
+    blind = blind_warehouses_for()
+    if blind:  # UX-D4-12: không lộ tồn sổ của kho đang đếm mù
+        where.append("sle.warehouse NOT IN ({0})".format(", ".join(frappe.db.escape(w) for w in blind)))
 
     sql = f"""
         SELECT sle.item, i.item_name, i.item_group, i.uom,

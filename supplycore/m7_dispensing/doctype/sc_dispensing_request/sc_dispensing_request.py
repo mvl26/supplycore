@@ -22,6 +22,10 @@ class SCDispensingRequest(Document):
             self.encounter_id = self.encounter_id.strip()
         if self.purpose == "Patient-Specific" and not (self.encounter_id or self.patient):
             frappe.throw(_("Cấp theo người bệnh phải nhập Mã lượt khám (HIS)"))
+        for r in self.items:  # UX-D3-07
+            if flt(r.requested_qty) <= 0:
+                frappe.throw(_("Dòng {0} ({1}): SL yêu cầu phải lớn hơn 0").format(r.idx, r.item_name or r.item),
+                             title=_("Số lượng không hợp lệ"))
         self._sync_approved_qty()
         self.total_qty = sum(flt(r.requested_qty) for r in self.items)
         self._compute_estimated_value()
@@ -65,6 +69,10 @@ class SCDispensingRequest(Document):
         # UC-20 ngoại lệ: quota check
         self._validate_quota()
         # BUG-009: chặn approved_qty vượt tồn khả dụng tại thời điểm duyệt
+        self._validate_approved_qty_vs_stock()
+
+    def before_approval_start(self):
+        # UX-D3-08: bộ máy duyệt đổi trạng thái không qua validate → kiểm tồn khả dụng ngay khi trình duyệt
         self._validate_approved_qty_vs_stock()
 
     def _validate_approved_qty_vs_stock(self):
@@ -224,6 +232,9 @@ class SCDispensingRequest(Document):
         """Tạo SC Stock Entry Material Issue từ DR Approved (UC-21)."""
         if self.docstatus != 1:
             frappe.throw(_("DR phải submit trước"))
+        # UX-D13-02: khóa yêu cầu để hai người bấm "Lập phiếu xuất" cùng lúc không tạo hai phiếu
+        frappe.db.sql("SELECT name FROM `tabSC Dispensing Request` WHERE name = %s FOR UPDATE", self.name)
+        self.stock_entry = frappe.db.get_value(self.doctype, self.name, "stock_entry")
         if self.stock_entry:
             frappe.throw(_("Yêu cầu đã có phiếu xuất kho {0}").format(self.stock_entry))
         # UX-V23-02: phiếu xuất nháp đã lập → mở lại phiếu đó, không lập trùng. Yêu cầu chỉ gắn phiếu khi phiếu được ghi sổ.

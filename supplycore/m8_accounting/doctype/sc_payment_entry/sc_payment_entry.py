@@ -33,6 +33,9 @@ class SCPaymentEntry(Document):
         # F34: phiếu chi lập từ đề nghị thanh toán đã duyệt (KTT, GĐ) → không duyệt lại
         if self.get("sc_payment_request") and frappe.db.get_value("SC Payment Request", self.sc_payment_request, "docstatus") == 1:
             self.flags.ignore_approval = True
+            # UX-D9-01: khóa đề nghị rồi kiểm lại số còn được chi (hai phiếu ghi sổ đồng thời)
+            frappe.db.sql("SELECT name FROM `tabSC Payment Request` WHERE name = %s FOR UPDATE", self.sc_payment_request)
+            self._validate_against_request()
             # UX-V102-01: chuyển khoản theo đề nghị phải có tài khoản thụ hưởng
             if self.payment_method == "Bank Transfer" and not (self.bank_account or "").strip():
                 frappe.throw(_("Đề nghị {0} chưa có số tài khoản thụ hưởng của NCC — không chi chuyển khoản được. "
@@ -120,9 +123,33 @@ class SCPaymentEntry(Document):
         """UX-V50-01: phiếu chi theo đề nghị đã duyệt chỉ được chi đúng các hóa đơn và số tiền của đề nghị
         (thêm hóa đơn / vượt số thì không còn được miễn duyệt — phải lập đề nghị mới)."""
         req = self.get("sc_payment_request")
-        if not req or self._is_advance():
-            return
         from supplycore.utils.payment_request import _settled, DEDUCT
+        if self.docstatus == 0 and self.get("payment_date"):  # UX-D4-16: không chi trước ngày hóa đơn
+            from frappe.utils import getdate
+            for ref in self.references:
+                d = frappe.db.get_value("SC Purchase Invoice", ref.purchase_invoice, "invoice_date")
+                if d and getdate(self.payment_date) < getdate(d):
+                    frappe.throw(_("Ngày chi {0} trước ngày hóa đơn {1} ({2})").format(
+                        frappe.format(self.payment_date, {"fieldtype": "Date"}), ref.purchase_invoice,
+                        frappe.format(d, {"fieldtype": "Date"})))
+        if flt(self.amount) <= 0:  # UX-D4-09 / D8-06: phiếu chi phải có số tiền dương
+            frappe.throw(_("Số tiền chi phải lớn hơn 0"))
+        if not req:
+            if self.get("payment_method") == DEDUCT:  # UX-D9-02: khấu trừ tạm ứng chỉ lập từ đề nghị thanh toán
+                frappe.throw(_("Hình thức \"Khấu trừ tạm ứng\" chỉ dùng cho phiếu lập từ đề nghị thanh toán có số khấu trừ đã duyệt."),
+                             title=_("Không lập tay được"))
+            return
+        if self._is_advance():
+            # UX-D9-01: phiếu chi tạm ứng không vượt số đề nghị còn được chi (phiếu này được miễn duyệt)
+            adv, rtype = frappe.db.get_value("SC Payment Request", req, ["advance_amount", "request_type"])
+            paid = flt(frappe.db.sql("""SELECT COALESCE(SUM(amount), 0) FROM `tabSC Payment Entry`
+                WHERE sc_payment_request = %s AND docstatus = 1 AND name != %s""", (req, self.name or ""))[0][0])
+            if flt(self.amount) > flt(adv) - paid + 0.5:
+                frappe.throw(_("Chi tạm ứng {0} vượt số đề nghị {1} còn được chi {2}.").format(
+                    _vnd(self.amount), req, _vnd(max(flt(adv) - paid, 0))), title=_("Vượt số đã duyệt"))
+            if self.get("payment_method") == DEDUCT:
+                frappe.throw(_("Phiếu chi tạm ứng không dùng hình thức Khấu trừ tạm ứng"))
+            return
         rows = {r.purchase_invoice: r for r in frappe.get_all("SC Payment Request Invoice", filters={"parent": req},
                 fields=["purchase_invoice", "amount_to_pay", "advance_deduct"])}
         deduct = self.get("payment_method") == DEDUCT
@@ -307,6 +334,8 @@ def _resolve_account(code: str) -> str:
 def auto_load_outstanding_invoices(supplier: str, limit: int = 50) -> list:
     """UC-25 step 2: list PI outstanding của supplier (sorted by due_date ASC).
     Loại bỏ PI có payment_hold=1."""
+    from supplycore.utils.guards import require as _guard, PAYMENT as _G
+    _guard(_G, _("hóa đơn còn nợ"))  # UX-D11-03
     rows = frappe.db.sql("""
         SELECT name, supplier_invoice_no, invoice_date, due_date,
                grand_total, paid_amount, outstanding_amount,

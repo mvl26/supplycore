@@ -15,6 +15,8 @@ from frappe.utils import flt, getdate, get_datetime, time_diff_in_seconds
 def get_audit_trail(item=None, warehouse=None, start_date=None, end_date=None,
                      user=None, limit=500) -> list:
     """Trả audit trail SLE filtered + IP best-effort từ Activity Log."""
+    from supplycore.utils.guards import require as _guard, STOCK_REVIEW as _G
+    _guard(_G, _("nhật ký truy xuất"))  # UX-D11-03
     conds = ["1=1"]
     params = {}
     if item:
@@ -104,6 +106,8 @@ def compare_theoretical_vs_actual(item, warehouse=None, batch=None) -> dict:
 def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                       user=None, large_qty_threshold=1000) -> list:
     """Apply heuristics → trả list findings (chưa append vào doc)."""
+    from supplycore.utils.guards import require as _guard, STOCK_REVIEW as _G
+    _guard(_G, _("phát hiện bất thường"))  # UX-D11-03
     rows = get_audit_trail(item=item, warehouse=warehouse,
                             start_date=start_date, end_date=end_date,
                             user=user, limit=5000)

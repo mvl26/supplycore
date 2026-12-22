@@ -31,17 +31,19 @@ def build_xml(tax_id, lines, no="0000123", series="C26TYY", kind=None, orig=None
 </DLHDon><MCCQT>00ABCDEF0123456789</MCCQT><DSCKS><NBan/></DSCKS></HDon>""".encode()
 
 
-def sign(xml: bytes, tamper=False):
+def sign(xml: bytes, tamper=False, days=(0, 1)):
     """Ký enveloped tham chiếu #data, RSA-SHA256, C14N 1.0 — độc lập với bộ kiểm tra."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import padding, rsa
     from cryptography.x509.oid import NameOID
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "NCC thu nghiem MST:0316123456")])
+    mst = etree.fromstring(xml).findtext("DLHDon/NDHDon/NBan/MST") or "0316123456"  # UX-D10-01: MST chứng thư = MST người bán
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"NCC thu nghiem MST:{mst}")])
     now = datetime.datetime.now(datetime.timezone.utc)
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
-            .serial_number(1).not_valid_before(now).not_valid_after(now + datetime.timedelta(days=1)).sign(key, hashes.SHA256()))
+            .serial_number(1).not_valid_before(now + datetime.timedelta(days=days[0]) - datetime.timedelta(minutes=5))
+            .not_valid_after(now + datetime.timedelta(days=days[1])).sign(key, hashes.SHA256()))
     root = etree.fromstring(xml)
     data = root.find("DLHDon")
     digest = base64.b64encode(hashlib.sha256(etree.tostring(data, method="c14n")).digest()).decode()

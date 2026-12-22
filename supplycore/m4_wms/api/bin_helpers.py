@@ -107,3 +107,22 @@ def get_alternative_bin(bin_name: str, qty: float = 0, item: str = None) -> dict
     if item:  # F37-AC02
         candidates = [c for c in candidates if _chem_ok(item, c.name)]
     return {"alternatives": candidates[:5]}
+
+
+def check_bin_capacity(doc, method=None):
+    """UX-D5-05: nhập vào bin có sức chứa → tổng sau nhập không vượt sức chứa (0 = không giới hạn)."""
+    if doc.get("entry_type") not in ("Material Receipt", "Material Transfer"):
+        return
+    add = {}
+    for r in doc.get("items") or []:
+        if r.get("target_bin"):
+            add[r.target_bin] = add.get(r.target_bin, 0) + flt(r.get("stock_qty") or r.get("qty"))
+    uoms = {r.target_bin: frappe.db.get_value("SC Item", r.item, "uom") for r in doc.get("items") or [] if r.get("target_bin")}
+    for b, q in add.items():
+        cap, cur, cuom = frappe.db.get_value("Bin Location", b, ["capacity_qty", "current_qty", "capacity_uom"]) or (0, 0, None)
+        if cuom and cuom != uoms.get(b):  # sức chứa tính theo đơn vị khác đơn vị tồn → không so được
+            continue
+        if flt(cap) > 0 and flt(cur) + q > flt(cap) + 1e-9:
+            frappe.throw(frappe._("SC-E-BIN-CAPACITY: Vị trí {0} sức chứa {1}, đang có {2} — nhập thêm {3} sẽ vượt. "
+                                  "Chọn vị trí khác hoặc chia sang nhiều vị trí.").format(b, flt(cap), flt(cur), q),
+                         title=frappe._("Vượt sức chứa vị trí"))

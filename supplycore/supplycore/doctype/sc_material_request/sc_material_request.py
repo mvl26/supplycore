@@ -6,6 +6,12 @@ from frappe.utils import flt, getdate
 
 class SCMaterialRequest(Document):
 
+    def before_validate(self):
+        # UX-M23-L1: mã vật tư không tồn tại → báo rõ trước khi kiểm quy đổi ĐVT (hook item_master.set_stock_qty chạy sau)
+        for r in self.items or []:
+            if r.item and not frappe.db.exists("SC Item", r.item):
+                frappe.throw(_("Dòng {0}: vật tư {1} không tồn tại trong danh mục").format(r.idx, r.item), title=_("Sai mã vật tư"))
+
     def validate(self):
         # L10: luôn ghi nhận người yêu cầu (mặc định = người tạo) để panel duyệt
         # không bị trống "Bối cảnh".
@@ -16,6 +22,11 @@ class SCMaterialRequest(Document):
         for r in self.items:
             if flt(r.qty) <= 0:
                 frappe.throw(_("SC-E-QTY: Số lượng phải > 0 (item {0})").format(r.item))
+            if flt(r.estimated_unit_cost) < 0:  # UX-M23-L2
+                frappe.throw(_("Dòng {0} ({1}): đơn giá ước tính không được âm").format(r.idx, r.item_name or r.item),
+                             title=_("Đơn giá không hợp lệ"))
+            if r.framework_contract and self.docstatus == 0:  # UX-M23-08: chỉ lấy giá từ HĐ khung đang hiệu lực
+                self._check_fc_effective(r)
             if r.framework_contract:
                 fc_price = self._get_fc_price(r.framework_contract, r.item)
                 if fc_price > 0:
@@ -146,6 +157,25 @@ class SCMaterialRequest(Document):
             LIMIT 1
         """, (fc_name, item_code))
         return flt(result[0][0]) if result else 0.0
+
+    def _check_fc_effective(self, r):
+        fc = frappe.db.get_value("Framework Contract", r.framework_contract,
+                                 ["docstatus", "status", "valid_from", "valid_to"], as_dict=True)
+        if not fc:
+            frappe.throw(_("Dòng {0}: hợp đồng khung {1} không tồn tại").format(r.idx, r.framework_contract))
+        on = getdate(self.transaction_date or frappe.utils.today())
+        why = None
+        if fc.docstatus != 1:
+            why = _("chưa ký / chưa duyệt")
+        elif fc.status not in ("Active",):
+            why = _("đang ở trạng thái {0}").format(_(fc.status))
+        elif fc.valid_from and on < getdate(fc.valid_from):
+            why = _("chưa tới ngày hiệu lực {0}").format(frappe.format(fc.valid_from, {"fieldtype": "Date"}))
+        elif fc.valid_to and on > getdate(fc.valid_to):
+            why = _("đã hết hạn {0}").format(frappe.format(fc.valid_to, {"fieldtype": "Date"}))
+        if why:
+            frappe.throw(_("Dòng {0} ({1}): hợp đồng khung {2} {3} — bỏ chọn hợp đồng hoặc chọn hợp đồng đang hiệu lực.").format(
+                r.idx, r.item_name or r.item, r.framework_contract, why), title=_("Hợp đồng chưa hiệu lực"))
 
     def _validate_suppliers(self):
         for r in self.items:

@@ -26,6 +26,11 @@ INT_RANGES = {
     "import_license_warning_days": (0, 365),
     "backdate_limit_days": (0, 31),
     "transfer_receive_overdue_days": (0, 30),
+    # UX-D5-07: các ngưỡng còn thiếu kiểm khoảng
+    "min_inspection_members": (3, 15),
+    "audit_log_retention_days": (365, 36500),
+    "expiry_alert_days_critical": (1, 365),
+    "expiry_alert_days_warning": (1, 730),
 }
 
 
@@ -33,6 +38,7 @@ class SupplyCoreSettings(Document):
     def validate(self):
         self._validate_option_purchase_pct()
         self._validate_ranges()
+        self._validate_cross()
         self._validate_change_reason()
         self._validate_chart_of_accounts()
 
@@ -58,6 +64,20 @@ class SupplyCoreSettings(Document):
             if v < lo or v > hi:
                 label = self.meta.get_label(field)
                 frappe.throw(_("{0} phải từ {1} đến {2}.").format(label, lo, hi))
+
+    def _validate_cross(self):
+        """UX-D5-07: kiểm chéo giữa các ngưỡng."""
+        lab = self.meta.get_label
+        for f in ("po_approval_threshold", "fc_executive_threshold", "quotation_compare_threshold", "large_variance_threshold"):
+            if self.meta.has_field(f) and flt(self.get(f)) < 0:
+                frappe.throw(_("{0} không được âm.").format(lab(f)))
+        if self.meta.has_field("default_safety_stock_pct") and not 0 <= flt(self.default_safety_stock_pct) <= 100:
+            frappe.throw(_("{0} phải từ 0 đến 100.").format(lab("default_safety_stock_pct")))
+        if cint(self.get("expiry_alert_days_critical")) >= cint(self.get("expiry_alert_days_warning")):
+            frappe.throw(_("{0} phải nhỏ hơn {1}.").format(lab("expiry_alert_days_critical"), lab("expiry_alert_days_warning")))
+        a, b = flt(self.get("abc_threshold_a")), flt(self.get("abc_threshold_b"))
+        if self.meta.has_field("abc_threshold_a") and not (0 < a < b <= 100):
+            frappe.throw(_("Ngưỡng ABC phải thỏa 0 < {0} < {1} ≤ 100.").format(lab("abc_threshold_a"), lab("abc_threshold_b")))
 
     # F01-BR02
     def _validate_change_reason(self):

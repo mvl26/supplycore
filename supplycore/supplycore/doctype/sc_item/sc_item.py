@@ -20,6 +20,16 @@ class SCItem(Document):
         if not self.buy_uom:
             self.buy_uom = self.uom
 
+        # UX-D5-11: tỷ lệ BHYT thanh toán 0–100%
+        if self.get("bhyt_payment_rate") is not None and not 0 <= (self.bhyt_payment_rate or 0) <= 100:
+            frappe.throw(_("Tỷ lệ BHYT thanh toán phải từ 0 đến 100%"))
+        # UX-D5-11: số lưu hành đã hết hạn không ghi "Còn hiệu lực" (chỉ chặn khi đang nhập / sửa hai trường này)
+        if (self.get("registration_expiry") and self.get("registration_status") == "Còn hiệu lực"
+                and self.get("registration_type") != "Cấp khẩn cấp"  # F06-BR03: hết hạn tự coi như thu hồi
+                and frappe.utils.getdate(self.registration_expiry) < frappe.utils.getdate(frappe.utils.today())
+                and (self.is_new() or self.has_value_changed("registration_expiry") or self.has_value_changed("registration_status"))):
+            frappe.throw(_("Số lưu hành hết hạn ngày {0} — không ghi \"Còn hiệu lực\". Cập nhật hạn mới hoặc đổi tình trạng.").format(
+                frappe.utils.formatdate(self.registration_expiry, "dd/MM/yyyy")))
         self._validate_thresholds()
         self._validate_lead_time()
         self._validate_reorder_rows()
@@ -40,6 +50,8 @@ class SCItem(Document):
             frappe.throw(_(
                 "SC-E-MIN-MAX: Phải thỏa Tồn kho an toàn ({0}) ≤ Mức tái đặt hàng ({1}) ≤ Tồn kho tối đa ({2})"
             ).format(safety, reorder, max_s))
+        if max_s <= 0 and reorder > 0 and safety > reorder:  # UX-D5-10: không có tồn tối đa vẫn kiểm an toàn ≤ tái đặt hàng
+            frappe.throw(_("SC-E-MIN-MAX: Tồn kho an toàn ({0}) phải ≤ Mức tái đặt hàng ({1})").format(safety, reorder))
 
     def _validate_lead_time(self):
         """UC-05: lead_time=0 → msgprint warning màu cam, không throw."""

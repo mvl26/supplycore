@@ -121,7 +121,7 @@ def validate_supplier(doc, method=None):
         doc.sc_supplier_status = doc.get_doc_before_save().sc_supplier_status
 
 
-@frappe.whitelist()
+# UX-D11-01: chỉ gọi nội bộ khi ghi nhận kết quả trúng thầu (award.py) — không mở API
 def quick_approve_from_award(supplier_name, tax_id=None, groups=None, reference_doctype=None, reference_name=None):
     """E1: NCC trúng thầu chưa có → tạo nhanh, Đã duyệt cho đúng nhóm hàng trúng; vẫn phải bổ sung hồ sơ F11."""
     import json
@@ -265,13 +265,16 @@ def on_approval_rejected(doc, comment=None):
 def check_doc(doc, method=None):
     """BR01: PO, báo giá, hợp đồng chỉ cho NCC Đã duyệt. Tạm ngừng chặn chứng từ mới; PO đã gửi giữ nguyên (E3)."""
     sup = doc.get("supplier")
-    if not sup or doc.docstatus != 0:
+    # UX-D14-03: kiểm cả lúc ghi sổ — NCC bị tạm ngừng / đưa vào danh sách đen khi chứng từ đang chờ duyệt thì không ghi sổ được
+    submitting = doc.docstatus == 1 and getattr(doc, "_action", None) == "submit"
+    if not sup or (doc.docstatus != 0 and not submitting):
         return
     st = status_of(sup)
     if st == APPROVED:
-        _check_groups(doc)
+        if not submitting:
+            _check_groups(doc)
         return
-    if st == SUSPENDED and not doc.is_new() and doc.doctype != "SC Purchase Order":
+    if st == SUSPENDED and not doc.is_new() and doc.doctype != "SC Purchase Order" and not submitting:
         return
     frappe.throw(_("NCC {0} đang ở trạng thái {1} — chỉ giao dịch với NCC Đã duyệt").format(sup, st),
                  title=_("NCC chưa được duyệt (F12)"))

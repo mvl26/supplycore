@@ -23,6 +23,16 @@ def _is_manager():
     return frappe.session.user == "Administrator" or bool(MANAGER_ROLES & set(frappe.get_roles()))
 
 
+def blind_warehouses_for(user=None):
+    """UX-D4-12: kho đang đếm mù (đợt Đang đếm / Đếm lại) — người không phải quản lý không xem tồn sổ của các kho này."""
+    user = user or frappe.session.user
+    if user == "Administrator" or MANAGER_ROLES & set(frappe.get_roles(user)):
+        return []
+    return frappe.db.sql("""SELECT DISTINCT w.warehouse FROM `tabSC User Scope Warehouse` w
+        JOIN `tabSC Stock Count Campaign` c ON c.name = w.parent AND w.parenttype = 'SC Stock Count Campaign'
+        WHERE c.blind_count = 1 AND c.docstatus < 2 AND c.status IN ('Đang đếm', 'Đếm lại')""", pluck=True)
+
+
 def _whs(c):
     return [r.warehouse for r in c.warehouses]
 
@@ -269,6 +279,10 @@ def sign_minutes(c, reason=None):
     """(6) Hội đồng ký biên bản (PF-08): dòng chênh phải có nguyên nhân (UX-V36-02: ghi được ngay khi ký)."""
     if c.status != TO_SIGN:
         frappe.throw(_("Chưa đến bước ký biên bản"))
+    # UX-D4-08: nguyên nhân phải thuộc danh sách hợp lệ (trường Select) — gõ tay làm đợt kẹt khi ghi sổ
+    valid = [o for o in (frappe.get_meta("SC ICS Item").get_field("reason").options or "").split("\n") if o]
+    if reason and reason not in valid:
+        frappe.throw(_("Nguyên nhân \"{0}\" không hợp lệ — chọn một trong: {1}").format(reason, ", ".join(valid)))
     members = {m.user: m for m in frappe.get_doc("SC Council", c.council).members} if c.council else {}
     m = members.get(frappe.session.user)
     if not _is_manager() and not (m and "chủ tịch" in (m.council_role or "").lower()):

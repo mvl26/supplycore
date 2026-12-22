@@ -283,7 +283,7 @@ def get_template(doctype: str, file_type: str = "csv",
 
     rows: list[list[Any]] = []
     if cint(with_data):
-        records = frappe.get_all(
+        records = frappe.get_list(
             doctype,
             fields=["name"] + flat_fields,
             limit=cint(limit) or 100,
@@ -347,7 +347,8 @@ def export_data(doctype: str, fields=None, filters=None,
     if "name" not in fields:
         fields = ["name"] + list(fields)
 
-    records = frappe.get_all(doctype, fields=fields, filters=filters or {},
+    records = frappe.get_list(doctype,  # UX-D11 export: tôn trọng User Permission / phạm vi kho
+                              fields=fields, filters=filters or {},
                               order_by=order_by, limit=cint(limit) or 10000)
     cur_set = _currency_fields(doctype)
     rows = [_row_to_strings(r, fields, cur_set) for r in records]
@@ -399,7 +400,8 @@ def export_list(doctype: str, columns=None, filters=None,
                    "SC Purchase Receipt": ("total_qty", "total_value")}.get(doctype, ())
     fetch = list(columns) + ([sign_flag] if sign_flag and sign_flag not in columns and meta.has_field(sign_flag) else [])
 
-    records = frappe.get_all(doctype, fields=fetch, filters=filters or {},
+    records = frappe.get_list(doctype,  # UX-D11 export: tôn trọng User Permission / phạm vi kho
+                              fields=fetch, filters=filters or {},
                               order_by=order_by or "modified desc",
                               limit=cint(limit) or 10000)
     if sign_flag:
@@ -468,7 +470,8 @@ def get_list_template(doctype: str, columns=None, file_type: str = "csv",
 
     rows: list[list[Any]] = []
     if cint(with_data):
-        records = frappe.get_all(doctype, fields=columns, filters={},
+        records = frappe.get_list(doctype,  # UX-D11 export: tôn trọng User Permission / phạm vi kho
+                              fields=columns, filters={},
                                   order_by="modified desc",
                                   limit=cint(limit) or 50)
         rows = [_row_to_strings(r, columns) for r in records]

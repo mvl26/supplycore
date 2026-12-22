@@ -33,11 +33,18 @@ class SCRecallNotice(Document):
         self.db_set("approved_at", now())
 
     def on_cancel(self):
-        # Unblock batch
-        frappe.db.set_value("SC Batch", self.batch_no, {
-            "blocked": 0,
-            "block_reason": None,
-        })
+        # UX-D4-01: còn lệnh thu hồi khác hiệu lực trên lô → giữ khóa, ghi lý do theo lệnh đó
+        other = other_active_recall(self.batch_no, self.name)
+        if other:
+            frappe.db.set_value("SC Batch", self.batch_no, {
+                "blocked": 1,
+                "block_reason": "Recall {0}: {1}".format(other, frappe.db.get_value("SC Recall Notice", other, "recall_reason") or ""),
+            })
+        else:
+            frappe.db.set_value("SC Batch", self.batch_no, {
+                "blocked": 0,
+                "block_reason": None,
+            })
         self.db_set("status", "Cancelled")
 
     # ------------------------------------------------------------------
@@ -151,9 +158,11 @@ class SCRecallNotice(Document):
             frappe.throw(_("SC-E-RCL-NOT-ISSUED: Chỉ gửi phiếu khi Recall Notice đã Issued"))
         by_dept = {}
         for r in self.affected_items:
-            if r.location_type != "Department" or not r.department:
+            # UX-D4-11: gom cả hàng đang ở kho / tủ của khoa và hàng đã cấp cho người bệnh theo khoa
+            dept = r.department or (frappe.db.get_value("SC Warehouse", r.warehouse, "department")
+                                    if r.location_type == "Warehouse" and r.warehouse else None)
+            if not dept:
                 continue
-            dept = r.department
             by_dept.setdefault(dept, []).append({
                 "row_name": r.name,
                 "voucher_type": r.voucher_type,
@@ -217,7 +226,8 @@ class SCRecallNotice(Document):
 
     @frappe.whitelist()
     def update_recovery(self, row_name, recovered_qty=0, destroyed_qty=0,
-                         status="In Progress", remarks=None):
+                         status="In Progress", remarks=None, destruction_reason=None,
+                         destruction_witnessed_by=None, destruction_date=None):
         """UC-30 step 6: cập nhật recovery của 1 affected_item row (allow_on_submit)."""
         self.check_permission("write")  # UX-V34-07: nút hành động cần quyền sửa
         if self.docstatus != 1:
@@ -225,6 +235,21 @@ class SCRecallNotice(Document):
         row = next((r for r in self.affected_items if r.name == row_name), None)
         if not row:
             frappe.throw(_("SC-E-RCL-ROW-NOT-FOUND: Row {0} không tồn tại").format(row_name))
+        # UX-D4-10: số không âm, tổng thu hồi + hủy không vượt SL ảnh hưởng; hủy phải có lý do, người chứng kiến, ngày
+        if flt(recovered_qty) < 0 or flt(destroyed_qty) < 0:
+            frappe.throw(_("Số thu hồi / tiêu hủy không được âm"))
+        if flt(recovered_qty) + flt(destroyed_qty) > flt(row.qty_dispensed) + 1e-9:
+            frappe.throw(_("Thu hồi {0} + tiêu hủy {1} vượt số lượng ảnh hưởng {2}").format(
+                flt(recovered_qty), flt(destroyed_qty), flt(row.qty_dispensed)))
+        if flt(destroyed_qty) > 0:
+            witness = destruction_witnessed_by or row.destruction_witnessed_by
+            reason_d = destruction_reason or row.destruction_reason
+            if not witness or not (reason_d or "").strip():
+                frappe.throw(_("Ghi số tiêu hủy phải kèm lý do tiêu hủy và người chứng kiến"))
+            if witness == frappe.session.user:
+                frappe.throw(_("Người chứng kiến tiêu hủy phải khác người cập nhật"))
+            row.destruction_witnessed_by, row.destruction_reason = witness, reason_d
+            row.destruction_date = destruction_date or row.destruction_date or frappe.utils.today()
         row.recovered_qty = flt(recovered_qty)
         row.destroyed_qty = flt(destroyed_qty)
         row.status = status
@@ -349,3 +374,11 @@ class SCRecallNotice(Document):
             "period": f"{start_date} → {end_date}",
             "item": self.item,
         }
+
+
+def other_active_recall(batch_no, exclude=None):
+    """UX-D4-01: lệnh thu hồi khác còn hiệu lực (đã ban hành, chưa hủy) trên cùng lô."""
+    if not batch_no:
+        return None
+    return frappe.db.get_value("SC Recall Notice", {"batch_no": batch_no, "docstatus": 1, "name": ["!=", exclude or ""],
+                                                    "status": ["!=", "Cancelled"]}, "name")

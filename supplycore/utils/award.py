@@ -291,6 +291,8 @@ def retender(doc):
 @frappe.whitelist()
 def price_history(item=None, limit=500):
     """So sánh giá trúng thầu qua các kỳ: chênh lệch % so với kỳ trước cùng vật tư."""
+    from supplycore.utils.guards import require as _guard, PROCUREMENT as _G
+    _guard(_G, _("lịch sử giá"))  # UX-D11-03
     cond, args = "", {}
     if item:
         cond, args = " AND i.item = %(item)s", {"item": item}

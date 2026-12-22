@@ -14,6 +14,13 @@ class SCPatientDispensing(Document):
             self.encounter_id = self.encounter_id.strip()
         if not (self.encounter_id or self.patient):
             frappe.throw(_("Nhập Mã lượt khám (HIS)"))
+        for r in self.items:
+            if flt(r.qty) <= 0:  # UX-D3-07
+                frappe.throw(_("Dòng {0} ({1}): số lượng phải lớn hơn 0").format(r.idx, r.item), title=_("Số lượng không hợp lệ"))
+            # UX-D3-06: vật tư quản lý lô phải ghi lô (trừ khi đã xuất qua phiếu xuất kho của yêu cầu cấp phát)
+            if (r.item and not r.batch and not self._issued_by_stock_entry()
+                    and frappe.get_cached_value("SC Item", r.item, "has_batch_no")):
+                frappe.throw(_("Dòng {0}: {1} quản lý theo lô — chọn lô cấp cho người bệnh.").format(r.idx, r.item), title=_("Thiếu lô"))
         self._enforce_no_blocked_batch()
         self._enforce_no_negative_stock()
         self._set_unit_cost()
@@ -44,10 +51,20 @@ class SCPatientDispensing(Document):
                     "Không thể cấp phát cho BN."
                 ).format(row.batch, b.block_reason or ""))
 
+    def _issued_by_stock_entry(self):
+        """UX-D3-04: phiếu cấp cho người bệnh lập từ yêu cầu cấp phát đã có phiếu xuất kho ghi sổ → hàng đã trừ kho
+        ở phiếu xuất; phiếu này chỉ ghi nhận cấp cho người bệnh / BHYT, không trừ kho lần hai."""
+        return bool(self.get("stock_entry")) and frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus") == 1
+
     def _enforce_no_negative_stock(self):
         """BUG-001: Chặn cấp phát vượt tồn khả dụng (loại QC Pending/Rejected)."""
-        if self.docstatus != 0:
+        # UX-D13-01: kiểm cả lúc ghi sổ, có khóa theo mặt hàng
+        if self.docstatus == 2 or self._issued_by_stock_entry():
             return
+        if self.docstatus == 1:
+            items = sorted({r.item for r in self.items if r.item})
+            if items:
+                frappe.db.sql("SELECT name FROM `tabSC Item` WHERE name IN %s ORDER BY name FOR UPDATE", (tuple(items),))
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
         demand = {}
         for r in self.items:
@@ -77,6 +94,8 @@ class SCPatientDispensing(Document):
     def _post_stock_ledger(self):
         """UC-22: PD submit → SLE âm để giảm tồn kho per item+batch+warehouse."""
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+        if self._issued_by_stock_entry():  # UX-D3-04: đã trừ kho ở phiếu xuất của yêu cầu cấp phát
+            return
         for r in self.items:
             if not (r.item and r.qty and r.warehouse):
                 continue
@@ -168,8 +187,10 @@ class SCPatientDispensing(Document):
                 cap_unit = ceiling
                 ceiling_overage = flt(row.qty) * (flt(row.unit_cost) - ceiling)
 
-            bhyt_eligible = flt(row.qty) * cap_unit
+            effective_rate = min(max(effective_rate, 0), 100)  # UX-D3-05
+            bhyt_eligible = flt(row.qty) * max(cap_unit, 0)
             bhyt_amount = bhyt_eligible * effective_rate / 100.0
+            bhyt_amount = min(max(bhyt_amount, 0), max(flt(row.total_cost), 0))  # UX-D3-05: BHYT trả trong [0, thành tiền]
             row.bhyt_amount = round(bhyt_amount, 2)
             row.ceiling_overage = round(ceiling_overage, 2)
             row.patient_pays = round(flt(row.total_cost) - bhyt_amount, 2)

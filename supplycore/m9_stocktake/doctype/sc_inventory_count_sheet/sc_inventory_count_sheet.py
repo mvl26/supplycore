@@ -108,6 +108,13 @@ class SCInventoryCountSheet(Document):
                 "SC-E-ICS-WITNESS-REQUIRED: Đếm lần 3 yêu cầu Manager chứng kiến — "
                 "chọn 'Manager witness'"
             ))
+        if has_third:  # UX-D4-13: người chứng kiến đúng vai (Trưởng phòng VT / Thủ kho trưởng) và khác người đếm
+            w = self.manager_witness
+            if w != "Administrator" and not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles(w))):
+                frappe.throw(_("Người chứng kiến đếm lần 3 ({0}) phải là Trưởng phòng Vật tư").format(w))
+            counters = {self.counted_by} | {r.counted_by_1 for r in self.items} | {r.counted_by_2 for r in self.items}
+            if w in counters - {None, ""}:
+                frappe.throw(_("Người chứng kiến đếm lần 3 ({0}) phải khác người đã đếm lần 1 / lần 2").format(w))
 
     def on_submit(self):
         # Submit = đã đếm xong, đợi reconcile
@@ -309,12 +316,15 @@ class SCInventoryCountSheet(Document):
         sr.posting_date = today()
         sr.count_sheet = self.name
         sr.warehouse = self.warehouse
+        from supplycore.utils.stock_count import _sle_qty
         for r in diff_rows:
+            # UX-D4-05: có phát sinh giữa lúc đếm và lúc lập phiếu → giữ nguyên chênh lệch lúc đếm (như đợt kiểm kê)
+            now_qty = _sle_qty(r.item, self.warehouse, r.batch)
             sr.append("items", {
                 "item": r.item, "uom": r.uom, "batch": r.batch,
                 "bin_location": r.bin_location,
                 "system_qty": flt(r.system_qty),
-                "actual_qty": final_count_qty(r),  # UX-V70-02: lần 3 > lần 2 > lần 1
+                "actual_qty": now_qty + flt(r.difference) if abs(now_qty - flt(r.system_qty)) > 0.0001 else final_count_qty(r),
                 "difference": flt(r.difference),
                 "valuation_rate": flt(r.valuation_rate),
                 "amount_change": flt(r.variance_value),

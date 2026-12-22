@@ -10,6 +10,11 @@ class BinLocation(Document):
 
     def validate(self):
         self._ensure_barcode()
+        # UX-D5-14: kho "Đang chuyển" là kho ảo (hàng trên đường) — không có vị trí kệ
+        if self.warehouse:
+            role, wtype = frappe.db.get_value("SC Warehouse", self.warehouse, ["sc_warehouse_role", "warehouse_type"]) or (None, None)
+            if role == "Đang chuyển" or wtype == "Transit":
+                frappe.throw(_("Kho {0} là kho hàng đang chuyển — không tạo vị trí (bin) trong kho này").format(self.warehouse))
         if self.temperature_controlled:
             if self.min_temperature is not None and self.max_temperature is not None:
                 if self.max_temperature <= self.min_temperature:

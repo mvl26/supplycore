@@ -249,6 +249,8 @@ const btnClass = {
         <!-- UX-V43-04: tham số tệp (bản scan) dùng ô đính kèm riêng tư -->
         <FormField v-if="f.type === 'attach'" :field="{ name: f.key, label: f.label, type: 'Attach', required: f.required }"
           :model-value="args[f.key]" @update:model-value="v => args[f.key] = v" />
+        <FormField v-else-if="f.type === 'link'" :field="{ name: f.key, label: f.label, type: 'Link', linkTo: f.linkTo, required: f.required }"
+          :model-value="args[f.key]" @update:model-value="v => args[f.key] = v" />
         <FieldInput v-else v-model="args[f.key]"
           :label="f.label" :type="f.type || 'text'"
           :options="typeof f.options === 'function' ? f.options(doc || {}) : f.options" :required="f.required" :hint="f.hint" />

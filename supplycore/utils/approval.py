@@ -583,6 +583,16 @@ def _finish(doc):
 # ---------------------------------------------------------------------------
 # Hook dùng chung (doc_events)
 # ---------------------------------------------------------------------------
+def _direct_api_save():
+    """UX-M1-2 / D4-07: lưu thẳng qua REST (/api/resource, frappe.client.*) cũng bị khóa như form."""
+    req = getattr(frappe.local, "request", None)
+    if not req:
+        return False
+    path = getattr(req, "path", "") or ""
+    cmd = (frappe.local.form_dict or {}).get("cmd") or ""
+    return path.startswith("/api/resource") or cmd.startswith("frappe.client.") or path.startswith("/api/method/frappe.client.")
+
+
 def on_validate(doc, method=None):
     """Chứng từ mới/được nhân bản: về Nháp. E4: sửa số tiền/dòng hàng sau khi có bậc duyệt → về bậc 1."""
     if not is_registered(doc.doctype) or doc.flags.in_approval:
@@ -608,7 +618,7 @@ def on_validate(doc, method=None):
     before = doc.get_doc_before_save()
     # UX-V15-02: đã trình duyệt thì khóa nội dung khi sửa qua form — kể cả người lập. Muốn sửa: "Rút lại để sửa"
     # (về Nháp, trình lại từ bậc 1). Bậc đã duyệt không còn giá trị cho nội dung mới.
-    if doc.flags.get("sc_ui_edit") and before and _content_changed(before, doc):
+    if (doc.flags.get("sc_ui_edit") or _direct_api_save()) and before and _content_changed(before, doc):
         state = _("đã được duyệt") if doc.approval_status == APPROVED else _("đang chờ duyệt")  # UX-V35-10
         frappe.throw(_("{0} {1} {2} — nội dung đã khóa. Bấm \"Rút lại để sửa\" rồi trình duyệt lại từ bậc 1.")
                      .format(doc_label(doc.doctype), doc.name, state),

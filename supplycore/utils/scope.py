@@ -334,3 +334,25 @@ def scope_has_permission(doc, ptype=None, user=None, debug=False):
     if ptype in (None, "read", "print", "email", "report", "export") and doc.get("user") == user:
         return None
     return False
+
+
+# UX-D6-01: phạm vi hết hạn → User Permission bị gỡ, Frappe sẽ cho xem mọi thứ. Chứng từ có kho (không thuộc nhóm
+# nhiều phía) thì chặn hẳn tới khi phạm vi được gia hạn.
+EXPIRED_SCOPE_DOCTYPES = ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry", "SC Stock Reconciliation",
+                          "Bin Location", "SC Disposal Request", "SC Inventory Count Sheet", "SC Batch Status Change",
+                          "SC Consumption Record", "Procurement Plan", "SC Investigation Report")
+
+
+def _scope_expired(user):
+    if is_unrestricted(user):
+        return False
+    scope = _get_scope(user)
+    return bool(scope) and not scope_is_active(scope)
+
+
+def expired_scope_query(user=None, doctype=None):
+    return "1=0" if _scope_expired(user or frappe.session.user) else ""
+
+
+def expired_scope_has_permission(doc, ptype=None, user=None, debug=False):
+    return False if _scope_expired(user or frappe.session.user) and not doc.is_new() else None

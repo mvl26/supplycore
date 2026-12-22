@@ -9,7 +9,7 @@ from frappe import _
 from frappe.utils import getdate, now
 
 LOCKED = "Đã khóa"
-LOCK_ROLES = {"SupplyCore Accountant", "System Manager"}
+LOCK_ROLES = {"SupplyCore Chief Accountant", "System Manager"}  # UX-D15-02: chỉ KTT khóa / mở kỳ
 
 # doctype → (trường ngày, các trường kho)
 DOC_DATES = {
@@ -158,3 +158,15 @@ def reopen(doc, reason=None):
     clear_cache()
     doc.add_comment("Info", _("Mở lại kỳ: {0}").format(reason.strip()))
     return "Mở lại"
+
+
+def before_cancel_closing(doc):
+    """UX-D15-01: hủy kỳ khóa = mở kỳ → cùng quyền và phải có nhật ký như Mở lại."""
+    _ensure_role()
+    ts = now()
+    doc.db_set("lock_log", _log_line(doc, _("Hủy kỳ khóa"), ts), update_modified=False)
+
+
+def after_cancel_closing(doc):
+    clear_cache()
+    doc.add_comment("Info", _("Hủy kỳ khóa {0} – {1}").format(doc.from_date, doc.to_date))

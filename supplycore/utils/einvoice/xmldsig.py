@@ -1,5 +1,6 @@
 """Kiểm tra chữ ký số XMLDSig của người bán trên hóa đơn điện tử (F33-E2): giá trị băm từng Reference và
-SignatureValue theo khóa công khai trong chứng thư X509 kèm theo. Không xác minh chuỗi chứng thư tới CA."""
+SignatureValue theo khóa công khai trong chứng thư X509 kèm theo; hạn chứng thư, MST, tổ chức cấp (UX-D10-01).
+Chưa xác minh chữ ký của CA trên chứng thư (chuỗi) — chỉ so tên tổ chức cấp với danh sách tin cậy cấu hình."""
 
 import base64
 import hashlib
@@ -43,7 +44,52 @@ def seller_signatures(root):
     return sigs
 
 
-def verify(root):
+def _digits(v):
+    import re
+    return re.sub(r"[^0-9]", "", v or "")
+
+
+def _trusted_cas():
+    """UX-D10-01: danh sách CA tin cậy (tùy chọn) — site_config `einvoice_trusted_ca`: list chuỗi con của tên tổ chức cấp."""
+    try:
+        import frappe
+        v = frappe.conf.get("einvoice_trusted_ca") or []
+    except Exception:  # noqa: BLE001
+        v = []
+    return [x for x in ([v] if isinstance(v, str) else v) if x]
+
+
+def check_certificate(cert, invoice_date=None, seller_tax_id=None):
+    """UX-D10-01: hạn chứng thư tại ngày lập, MST trong chứng thư = MST người bán, CA cấp.
+    Trả (ok, note_lỗi_hoặc_cảnh_báo)."""
+    import datetime
+    import re
+    if invoice_date:
+        d = invoice_date if isinstance(invoice_date, datetime.date) else datetime.date.fromisoformat(str(invoice_date)[:10])
+        nb = getattr(cert, "not_valid_before_utc", None) or cert.not_valid_before
+        na = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after
+        if d < nb.date() or d > na.date():
+            return False, "Chứng thư số không còn hiệu lực tại ngày lập {0} (hiệu lực {1} – {2})".format(
+                d.strftime("%d/%m/%Y"), nb.strftime("%d/%m/%Y"), na.strftime("%d/%m/%Y"))
+    subject = cert.subject.rfc4514_string()
+    if seller_tax_id:
+        want = _digits(seller_tax_id)
+        found = {_digits(m) for m in re.findall(r"\d[\d\-]{8,}\d", subject)}
+        if want not in found:
+            return False, "MST trên chứng thư ({0}) không khớp MST người bán {1}".format(
+                ", ".join(sorted(found)) or "không ghi MST", seller_tax_id)
+    issuer = cert.issuer.rfc4514_string()
+    self_signed = cert.issuer == cert.subject
+    cas = _trusted_cas()
+    if cas:
+        if self_signed or not any(c.lower() in issuer.lower() for c in cas):
+            return False, "Chứng thư {0} không do tổ chức chứng thực tin cậy cấp ({1})".format(
+                "tự ký" if self_signed else "", issuer[:120]).replace("  ", " ")
+        return True, ""
+    return True, " (cảnh báo: chứng thư tự ký)" if self_signed else " (chưa cấu hình danh sách CA tin cậy — chưa kiểm tổ chức cấp)"
+
+
+def verify(root, invoice_date=None, seller_tax_id=None):
     """Trả (present, valid, note)."""
     sigs = seller_signatures(root)
     if not sigs:
@@ -89,6 +135,9 @@ def verify(root):
         else:
             return True, False, "Thuật toán khóa chưa hỗ trợ"
         subject = cert.subject.rfc4514_string()
-        return True, True, f"Hợp lệ — {subject[:200]}"
+        ok, extra = check_certificate(cert, invoice_date, seller_tax_id)  # UX-D10-01
+        if not ok:
+            return True, False, extra
+        return True, True, f"Hợp lệ — {subject[:200]}{extra}"
     except Exception as e:  # noqa: BLE001 — mọi lỗi xác minh đều là chữ ký không hợp lệ
         return True, False, f"Chữ ký không hợp lệ: {type(e).__name__} {str(e)[:150]}"

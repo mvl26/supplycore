@@ -104,6 +104,8 @@ def get_audit_trail(item: str, warehouse: str = None,
 
     Returns full transaction history with user, voucher, qty change.
     """
+    from supplycore.utils.guards import require as _guard, STOCK_REVIEW as _G
+    _guard(_G, _("nhật ký truy xuất"))  # UX-D11-03
     if not frappe.db.exists("SC Item", item):
         frappe.throw(_("Item {0} không tồn tại").format(item))
 

@@ -69,7 +69,8 @@ doc_events = {
         # Logic FEFO + SLE đã nằm trong sc_stock_entry.py controller
         "before_validate": "supplycore.utils.item_master.set_stock_qty",  # F08-BR03
         "validate": ["supplycore.utils.item_master.check_doc_storage",  # F08-BR04
-                     "supplycore.utils.batch_status.check_source_warehouse"],  # F23-BR01
+                     "supplycore.utils.batch_status.check_source_warehouse",  # F23-BR01
+                     "supplycore.m4_wms.api.bin_helpers.check_bin_capacity"],  # UX-D5-05
         "before_submit": "supplycore.utils.chemical.stock_entry_check",  # F37: KSĐB mục đích/người nhận, ngưỡng, Bin
     },
 
@@ -272,6 +273,12 @@ permission_query_conditions = {dt: "supplycore.utils.scope.multi_side_query" for
 permission_query_conditions["SC User Scope"] = "supplycore.utils.scope.scope_query"
 has_permission = {dt: "supplycore.utils.scope.multi_side_has_permission" for dt in _MULTI_SIDE}
 has_permission["SC User Scope"] = "supplycore.utils.scope.scope_has_permission"
+# UX-D6-01: phạm vi hết hạn không được xem chứng từ theo kho
+for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry", "SC Stock Reconciliation", "Bin Location",
+            "SC Disposal Request", "SC Inventory Count Sheet", "SC Batch Status Change", "SC Consumption Record",
+            "Procurement Plan", "SC Investigation Report"):
+    permission_query_conditions.setdefault(_dt, "supplycore.utils.scope.expired_scope_query")
+    has_permission.setdefault(_dt, "supplycore.utils.scope.expired_scope_has_permission")
 # UX-V46-01: cảnh báo theo vai / người nhận
 permission_query_conditions["SC Alert"] = "supplycore.utils.alert_scope.query"
 has_permission["SC Alert"] = "supplycore.utils.alert_scope.has_permission"

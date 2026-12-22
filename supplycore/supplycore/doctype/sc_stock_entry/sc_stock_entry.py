@@ -94,6 +94,25 @@ class SCStockEntry(Document):
         self._enforce_fefo_rules()
         self._enforce_no_negative_stock()
         self._block_unusable_batches_for_dispensing()
+        self._validate_dr_qty()
+
+    def _validate_dr_qty(self):
+        """UX-D3-03: phiếu xuất theo yêu cầu cấp phát không xuất vượt số đã duyệt (theo từng vật tư)."""
+        dr = self._dispensing_request()
+        if not dr or self.docstatus == 2:
+            return
+        approved = {}
+        for r in frappe.get_all("SC DR Item", filters={"parent": dr}, fields=["item", "approved_qty"]):
+            approved[r.item] = approved.get(r.item, 0) + flt(r.approved_qty)
+        got = {}
+        for r in self.items:
+            got[r.item] = got.get(r.item, 0) + flt(r.qty)
+        for item, q in got.items():
+            if item not in approved:
+                frappe.throw(_("{0} không có trong yêu cầu cấp phát {1}").format(item, dr), title=_("Ngoài yêu cầu"))
+            if q > approved[item] + 1e-9:
+                frappe.throw(_("{0}: xuất {1:g} vượt số đã duyệt {2:g} của yêu cầu {3}").format(item, q, approved[item], dr),
+                             title=_("Vượt số duyệt"))
 
     def _block_unusable_batches_for_dispensing(self):
         """UX-V69-03: phiếu xuất theo yêu cầu cấp phát không được xuất lô biệt trữ / tạm khóa / chưa đạt KCS."""
@@ -114,7 +133,25 @@ class SCStockEntry(Document):
             frappe.throw(_("Không xuất cấp phát lô chưa dùng được (biệt trữ / tạm khóa / chưa đạt KCS): {0}. Chọn lô khác "
                            "hoặc xử lý trạng thái lô trước.").format(", ".join(bad)), title=_("Lô chưa dùng được"))
 
+    def _guard_single_issue(self):
+        """UX-D13-02: một yêu cầu cấp phát / yêu cầu chuyển kho chỉ ghi sổ MỘT phiếu xuất — khóa yêu cầu rồi kiểm lại."""
+        dr = self._dispensing_request()
+        if dr:
+            frappe.db.sql("SELECT name FROM `tabSC Dispensing Request` WHERE name = %s FOR UPDATE", dr)
+            st, se = frappe.db.get_value("SC Dispensing Request", dr, ["status", "stock_entry"])
+            if (se and se != self.name) or st == "Issued":
+                frappe.throw(_("Yêu cầu cấp phát {0} đã được xuất bằng phiếu {1} — không ghi sổ thêm phiếu này (xóa phiếu nháp này).")
+                             .format(dr, se or "—"), title=_("Đã xuất kho"))
+        tr = self.get("transfer_request")
+        if tr and frappe.db.exists("SC Transfer Request", tr):
+            frappe.db.sql("SELECT name FROM `tabSC Transfer Request` WHERE name = %s FOR UPDATE", tr)
+            se = frappe.db.get_value("SC Transfer Request", tr, "stock_entry")
+            if se and se != self.name and frappe.db.get_value("SC Stock Entry", se, "docstatus") == 1:
+                frappe.throw(_("Yêu cầu chuyển kho {0} đã có phiếu xuất {1} ghi sổ — không ghi sổ thêm phiếu này.")
+                             .format(tr, se), title=_("Đã xuất kho"))
+
     def before_submit(self):
+        self._guard_single_issue()
         # UX-V72-01 (UC-16 4a): phiếu có dòng "Bỏ qua FEFO" chỉ Trưởng phòng VT / Trưởng khoa Dược ghi sổ
         if any(r.get("fefo_override") and r.get("batch") for r in self.items or []):
             if not ({"SupplyCore Manager", "System Manager"} & set(frappe.get_roles())) and frappe.session.user != "Administrator":
@@ -239,6 +276,8 @@ class SCStockEntry(Document):
         total_qty = 0
         total_value = 0
         for row in self.items:
+            if flt(row.qty) <= 0:  # UX-D3-07
+                frappe.throw(_("Dòng {0} ({1}): số lượng phải lớn hơn 0").format(row.idx, row.item), title=_("Số lượng không hợp lệ"))
             # Đơn giá theo tồn kho nguồn của lô — Chuyển/Xuất kho không nhập tay
             # UX-V34-03: chuyển / xuất luôn theo giá vốn kho nguồn (không nhận giá gõ tay)
             if self.entry_type in ("Material Transfer", "Material Issue") and self.docstatus == 0 \
@@ -263,6 +302,15 @@ class SCStockEntry(Document):
             if (has_batch and not row.batch
                     and self.entry_type not in ("Material Transfer", "Material Issue")):
                 frappe.throw(_("Row {0}: item {1} bắt buộc có batch").format(row.idx, row.item))
+            # UX-D7-02 / D3-06: chuyển / xuất vật tư quản lý lô mà để trống lô chỉ được với tồn cũ CHƯA gắn lô (nhập trước khi
+            # bật quản lý lô); còn lại phải chọn lô — tránh trừ "chui" vào tổng tồn làm lệch tồn từng lô
+            if (has_batch and not row.batch and self.entry_type in ("Material Transfer", "Material Issue")
+                    and self.from_warehouse and not self.flags.sc_status_change):
+                from supplycore.m6_transfer.doctype.sc_transfer_request.sc_transfer_request import _batchless_stock
+                need = sum(_sq(r) for r in self.items if r.item == row.item and not r.batch)
+                if need > _batchless_stock(row.item, self.from_warehouse) + 1e-9:
+                    frappe.throw(_("Dòng {0}: {1} quản lý theo lô — chọn lô cần xuất (tồn chưa gắn lô tại {2} không đủ {3:g}).")
+                                 .format(row.idx, row.item, self.from_warehouse, need), title=_("Thiếu lô"))
         self.total_qty = total_qty
         self.total_value = total_value
 
@@ -290,8 +338,11 @@ class SCStockEntry(Document):
     # M5 FEFO enforcement
     # ------------------------------------------------------------------
     def _enforce_fefo_rules(self):
-        if self.docstatus != 0:
+        # UX-D14-01: lúc ghi sổ vẫn kiểm lô hết hạn / bị khóa (phiếu nháp cũ có thể chứa lô đã hết hạn hoặc vừa bị khóa);
+        # thứ tự FEFO chỉ kiểm lúc lập / lưu nháp
+        if self.docstatus == 2:
             return
+        submitting = self.docstatus == 1
         if self.flags.sc_status_change:  # F23/F24: chuyển lô hết hạn / bị khóa sang kho tạm, xuất hủy — không áp FEFO
             return
         if self.entry_type not in ISSUE_TYPES:
@@ -317,7 +368,7 @@ class SCStockEntry(Document):
             if batch.blocked and not self.recall_notice:
                 frappe.throw(_("Batch {0} bị block: {1}").format(row.batch, batch.block_reason or ""),
                              title="SC-E008 BATCH_RECALLED")
-            if not batch.expiry_date:
+            if not batch.expiry_date or submitting:
                 continue
 
             # Material Transfer giữa kho nội bộ: stock chưa rời hệ thống,
@@ -441,12 +492,18 @@ class SCStockEntry(Document):
         Cộng dồn qty theo item+batch trong cùng SE để tránh double-debit khi
         có nhiều dòng cùng item.
         """
-        if self.docstatus != 0:  # chỉ check khi đang draft → trước submit
+        # UX-D13-01: kiểm cả lúc ghi sổ (validate khi submit chạy với docstatus = 1) — trước đây chỉ kiểm lúc nháp,
+        # hai phiếu nháp cùng lấy một lượng tồn vẫn ghi sổ được và làm âm kho
+        if self.docstatus == 2:
             return
         if self.entry_type not in ISSUE_TYPES:
             return
         if not self.from_warehouse:
             return
+        if self.docstatus == 1:  # khóa theo mặt hàng để hai phiếu ghi sổ đồng thời xếp hàng, phiếu sau thấy tồn đã trừ
+            items = sorted({r.item for r in self.items if r.item})
+            if items:
+                frappe.db.sql("SELECT name FROM `tabSC Item` WHERE name IN %s ORDER BY name FOR UPDATE", (tuple(items),))
 
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
 

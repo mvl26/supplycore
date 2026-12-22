@@ -18,8 +18,21 @@ class SCSupplier(Document):
         self._validate_tax_id_format()
         self._validate_tax_id_unique()
         self._validate_email_format()
+        self._validate_phone()
         self._normalize_bank_holder()
         self._validate_supplied_item_groups()
+
+    def _validate_phone(self):
+        """UX-M1-8a: SĐT NCC (khi nhập / sửa) phải có 9–11 chữ số, cho phép +84, khoảng trắng, dấu chấm, gạch."""
+        v = (self.mobile_no or "").strip()
+        if not v or not (self.is_new() or self.has_value_changed("mobile_no")):
+            return
+        digits = re.sub(r"[\s.\-()]", "", v)
+        if digits.startswith("+84"):
+            digits = "0" + digits[3:]
+        if not re.fullmatch(r"\d{9,11}", digits):
+            frappe.throw(_("Số điện thoại \"{0}\" không hợp lệ — cần 9–11 chữ số (vd 0901234567 hoặc 028 3999 9000).").format(v),
+                         title=_("Sai số điện thoại"))
 
     @frappe.whitelist()
     def confirm_bank_account(self):
@@ -105,6 +118,8 @@ def get_scorecard(supplier: str) -> dict:
         open_alerts              # SC Alert count với supplier reference
       }
     """
+    from supplycore.utils.guards import require as _guard, PROCUREMENT as _G
+    _guard(_G, _("điểm đánh giá NCC"))  # UX-D11-03
     if not frappe.db.exists("SC Supplier", supplier):
         frappe.throw(_("NCC {0} không tồn tại").format(supplier))
 

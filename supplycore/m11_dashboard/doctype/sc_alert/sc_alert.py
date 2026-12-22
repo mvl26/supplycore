@@ -26,7 +26,14 @@ def _recipients(text):
     return [u.strip() for u in (text or "").replace("\n", ",").split(",") if u.strip()]
 
 
+SNOOZE_MAX_HOURS = 720
+
+
 class SCAlert(Document):
+    def _ensure_open(self):
+        if self.resolved:
+            frappe.throw(_("Cảnh báo đã đóng — không thực hiện thêm thao tác"))
+
 
     # UX-B05: một cảnh báo đang mở cho một đối tượng. Nơi tạo cảnh báo thường insert một bản cho mỗi
     # người nhận → gộp vào cảnh báo cũ (thêm người nhận, nâng mức độ, cập nhật nội dung) thay vì thêm thẻ.
@@ -75,6 +82,8 @@ class SCAlert(Document):
             frappe.throw(_("Cảnh báo đã được xử lý"))
         if action not in ("Acknowledged", "Acted Upon", "Dismissed", "Escalated"):
             action = "Acknowledged"
+        if action == "Dismissed" and not (remarks or "").strip():  # UX-D5-09
+            frappe.throw(_("Bỏ qua cảnh báo phải ghi lý do trong ô Ghi chú"))
         new_remarks = self.remarks or ""
         if remarks:
             new_remarks = (new_remarks + f"\n[{now()}] {remarks}").strip()
@@ -102,6 +111,10 @@ class SCAlert(Document):
             hrs = 0
         if hrs <= 0:
             frappe.throw(_("SC-E-ALERT-SNOOZE-HOURS: hours phải > 0"))
+        if hrs > SNOOZE_MAX_HOURS:  # UX-D5-09: tạm ẩn tối đa 30 ngày
+            frappe.throw(_("Tạm ẩn tối đa {0} giờ (30 ngày)").format(SNOOZE_MAX_HOURS))
+        if not (reason or "").strip():
+            frappe.throw(_("Nhập lý do tạm ẩn"))
         snooze_until = frappe.utils.add_to_date(now(), hours=hrs)
         self.db_set({
             "snooze_until": snooze_until,
@@ -118,6 +131,10 @@ class SCAlert(Document):
             frappe.throw(_(
                 "SC-E-ALERT-NO-USER: User {0} không tồn tại"
             ).format(user))
+        if not frappe.db.get_value("User", user, "enabled"):  # UX-D5-09
+            frappe.throw(_("Tài khoản {0} đã bị vô hiệu hóa — chọn người khác").format(user))
+        if not frappe.has_permission("SC Alert", "read", user=user):
+            frappe.throw(_("{0} không có quyền xem cảnh báo — chọn người khác").format(user))
         if self.resolved:
             frappe.throw(_("Cảnh báo đã được xử lý"))
         self.db_set("assigned_to", user)
@@ -139,6 +156,7 @@ class SCAlert(Document):
     # ==================================================================
     @frappe.whitelist()
     def action_create_purchase_order(self):
+        self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         """Tạo SC Purchase Order draft khi alert là low_stock có MR linked."""
         if self.alert_type != "low_stock":
             frappe.throw(_("Action chỉ áp dụng cho low_stock"))
@@ -190,6 +208,7 @@ class SCAlert(Document):
 
     @frappe.whitelist()
     def action_priority_dispense(self, note: str = None):
+        self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         """expiring_batch → đánh dấu batch cần ưu tiên cấp phát.
         Hiện tại: ghi vào remarks + resolution_action=Acted Upon.
         Future: set batch.priority_pickup=1 khi field tồn tại."""
@@ -213,6 +232,7 @@ class SCAlert(Document):
 
     @frappe.whitelist()
     def action_contact_supplier(self, message: str = None):
+        self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         """Gửi email contact tới supplier liên quan."""
         # Resolve supplier theo reference type
         supplier = None
@@ -257,6 +277,7 @@ class SCAlert(Document):
     # ------------------------------------------------------------------
     @frappe.whitelist()
     def action_quarantine_batch(self):
+        self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         """expiring_batch alert → tạo SE Material Transfer di chuyển batch
         từ warehouse hiện tại → Kho Cách ly QC.
 
@@ -319,6 +340,7 @@ class SCAlert(Document):
 
     @frappe.whitelist()
     def action_create_material_request(self):
+        self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         """low_stock alert → tạo SC Material Request draft với item này, qty = safety_stock × 2."""
         if self.alert_type != "low_stock":
             frappe.throw(_("Action chỉ áp dụng cho alert low_stock"),
@@ -364,6 +386,7 @@ class SCAlert(Document):
 
     @frappe.whitelist()
     def action_create_payment(self):
+        self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         """overdue_payment alert → tạo SC Payment Entry draft trỏ tới PI."""
         if self.alert_type != "overdue_payment":
             frappe.throw(_("Action chỉ áp dụng cho alert overdue_payment"),

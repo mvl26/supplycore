@@ -389,6 +389,8 @@ def _recalc_advance(fc):
 @frappe.whitelist()
 def schedule(supplier=None, until=None):
     """(1) Hóa đơn còn nợ theo NCC, hạn, đã đề nghị, có chọn được không (E1)."""
+    from supplycore.utils.guards import require as _guard, PAYMENT as _G
+    _guard(_G, _("lịch thanh toán"))  # UX-D11-03
     if not frappe.has_permission("SC Purchase Invoice", "read"):
         frappe.throw(_("Không có quyền xem hóa đơn"), frappe.PermissionError)
     cond, args = "", {"u": getdate(until) if until else None}
@@ -516,6 +518,8 @@ def daily_due_alert(on=None):
 @frappe.whitelist()
 def supplier_bank(supplier):
     """UX-V66-12: chọn NCC trên đề nghị thanh toán → điền tài khoản thụ hưởng ngay (như fetch_from khi lưu)."""
+    from supplycore.utils.guards import require as _guard, PAYMENT as _G
+    _guard(_G, _("tài khoản ngân hàng NCC"))  # UX-D11-03
     frappe.has_permission("SC Supplier", "read", doc=supplier, throw=True)
     v = frappe.db.get_value("SC Supplier", supplier, ["bank_account_holder", "bank_account_no", "bank_name", "bank_verified"], as_dict=True) or {}
     return {"bank_account_holder": v.get("bank_account_holder") or "", "bank_account_no": v.get("bank_account_no") or "",

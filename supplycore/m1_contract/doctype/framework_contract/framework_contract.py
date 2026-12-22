@@ -17,6 +17,7 @@ class FrameworkContract(Document):
         self._default_dates()
         self._validate_dates()
         self._validate_supplier_active()
+        self._validate_item_rows()
         self._compute_items()
         self._compute_totals()
         self._derive_status()
@@ -146,6 +147,38 @@ class FrameworkContract(Document):
     # ------------------------------------------------------------------
     # Computations
     # ------------------------------------------------------------------
+    def _validate_item_rows(self):
+        """UX-M1-1/5/6/7/8c: kiểm từng dòng khi còn nháp — vật tư có thật, SL và đơn giá > 0, không trùng, ĐVT hợp lệ."""
+        if self.docstatus != 0:
+            return
+        from supplycore.utils.item_master import conversion_map
+        seen = {}
+        for r in self.items or []:
+            label = _("Dòng {0}").format(r.idx)
+            if not r.item_code:
+                frappe.throw(_("{0}: chưa chọn vật tư").format(label), title=_("Dòng hợp đồng không hợp lệ"))
+            if not frappe.db.exists("SC Item", r.item_code):  # UX-M1-1
+                frappe.throw(_("{0}: vật tư {1} không tồn tại trong danh mục").format(label, r.item_code),
+                             title=_("Dòng hợp đồng không hợp lệ"))
+            if flt(r.contract_qty) <= 0:  # UX-M1-5 / M1-8c
+                frappe.throw(_("{0} ({1}): số lượng hợp đồng phải lớn hơn 0").format(label, r.item_code),
+                             title=_("Dòng hợp đồng không hợp lệ"))
+            if flt(r.unit_price) <= 0:
+                frappe.throw(_("{0} ({1}): đơn giá phải lớn hơn 0").format(label, r.item_code),
+                             title=_("Dòng hợp đồng không hợp lệ"))
+            if r.item_code in seen:  # UX-M1-6
+                frappe.throw(_("{0} trùng vật tư {1} với dòng {2} — gộp thành một dòng (một đơn giá cho mỗi vật tư).").format(
+                    label, r.item_code, seen[r.item_code]), title=_("Dòng hợp đồng trùng"))
+            seen[r.item_code] = r.idx
+            if r.uom:  # UX-M1-7
+                allowed = conversion_map(r.item_code) or {}
+                base = frappe.db.get_value("SC Item", r.item_code, "uom")
+                if r.uom != base and r.uom not in allowed:
+                    frappe.throw(_("{0} ({1}): ĐVT {2} không thuộc vật tư (ĐVT gốc {3}{4}).").format(
+                        label, r.item_code, r.uom, base or "—",
+                        (", quy đổi: " + ", ".join(sorted(u for u in allowed if u != base))) if len(allowed) > 1 else ""),
+                        title=_("Sai đơn vị tính"))
+
     def _compute_items(self):
         for row in self.items:
             row.total_amount = flt(row.contract_qty) * flt(row.unit_price)
@@ -252,6 +285,13 @@ class FrameworkContract(Document):
                   "Vui lòng tạo FC mới.").format(days_expired),
                 title="SC-E-FC-EXPIRED-90D")
 
+        if any(r.approval_status == "Pending" for r in (self.renewal_history or [])):  # UX-D6-07
+            frappe.throw(_("Hợp đồng đang có yêu cầu gia hạn chờ duyệt — duyệt / từ chối yêu cầu đó trước."),
+                         title="SC-E-FC-RENEWAL")
+        if frappe.db.exists("SC Contract Amendment", {"framework_contract": self.name, "docstatus": 0,
+                                                      "amendment_type": "Gia hạn"}):
+            frappe.throw(_("Hợp đồng đang có phụ lục gia hạn chưa duyệt — xử lý phụ lục đó trước."), title="SC-E-FC-RENEWAL")
+
         if getdate(new_valid_to) <= getdate(self.valid_to):
             frappe.throw(
                 _("Ngày hết hạn mới ({0}) phải SAU ngày hết hạn hiện tại ({1})").format(
@@ -288,6 +328,9 @@ class FrameworkContract(Document):
         if target.approval_status != "Pending":
             frappe.throw(_("Renewal đã ở trạng thái {0}").format(target.approval_status),
                           title="SC-E-FC-RENEWAL")
+        if target.renewed_by == frappe.session.user and frappe.session.user != "Administrator":  # UX-D6-03
+            frappe.throw(_("Người yêu cầu gia hạn không tự duyệt yêu cầu của mình"), frappe.PermissionError,
+                         title="SC-E-FC-SELF-APPROVE")
         # Role gating — Executive nếu FC ≥ threshold, ngược lại Manager đủ
         threshold = _get_executive_threshold()
         if flt(self.total_value) >= threshold:
@@ -328,6 +371,8 @@ class FrameworkContract(Document):
         if target.approval_status != "Pending":
             frappe.throw(_("Renewal đã ở trạng thái {0}").format(target.approval_status),
                           title="SC-E-FC-RENEWAL")
+        if not (comment or "").strip():  # UX-D6-07
+            frappe.throw(_("Bắt buộc nhập lý do từ chối gia hạn"), title="SC-E-FC-RENEWAL")
         # Manager hoặc Executive đều reject được
         roles = frappe.get_roles(frappe.session.user)
         if not any(r in roles for r in ("SupplyCore Manager", "SupplyCore Executive", "System Manager")):

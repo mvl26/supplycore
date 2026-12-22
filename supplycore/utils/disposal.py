@@ -303,6 +303,11 @@ def make_request(rows, reason_type=None, store=None):
     rows = json.loads(rows) if isinstance(rows, str) else rows
     if not rows:
         frappe.throw(_("Chọn ít nhất một lô"))
+    # UX-W05: kiểm quyền TRƯỚC khi chuyển lô sang kho Chờ hủy (trước đây chuyển xong mới kiểm khi tạo đề nghị)
+    frappe.has_permission("SC Disposal Request", "create", throw=True)
+    from supplycore.utils.scope import assert_warehouse_scope
+    for wh in {r["warehouse"] for r in rows}:
+        assert_warehouse_scope(wh, _("lập đề nghị hủy"))
     stores = {bs.main_store(r["warehouse"]) for r in rows} - {None}
     if len(stores) > 1:
         frappe.throw(_("Mỗi đề nghị hủy chỉ cho một kho chính"))

@@ -241,5 +241,7 @@ def monthly_job(on=None):
 
 @frappe.whitelist()
 def supplier_grades():
+    from supplycore.utils.guards import require as _guard, PROCUREMENT as _G
+    _guard(_G, _("xếp hạng NCC"))  # UX-D11-03
     return {r.name: r for r in frappe.get_all("SC Supplier", filters={"sc_scorecard_grade": ["is", "set"]},
                                              fields=["name", "sc_scorecard_grade", "rating", "sc_last_scorecard"])}

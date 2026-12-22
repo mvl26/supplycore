@@ -411,6 +411,9 @@ def on_recall_submit(doc, method=None):
 
 
 def on_recall_cancel(doc, method=None):
+    from supplycore.m10_traceability.doctype.sc_recall_notice.sc_recall_notice import other_active_recall
+    if doc.batch_no and other_active_recall(doc.batch_no, doc.name):  # UX-D4-01: lô vẫn đang bị thu hồi theo lệnh khác
+        return
     if doc.batch_no and frappe.db.get_value("SC Batch", doc.batch_no, "sc_batch_status") == RECALLED:
         set_status(doc.batch_no, QUARANTINE, _("Hủy lệnh thu hồi {0}").format(doc.name))
         frappe.db.set_value("SC Batch", doc.batch_no, "sc_batch_status", AVAILABLE)

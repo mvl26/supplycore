@@ -28,6 +28,9 @@ class SCTransferRequest(Document):
             self.flags.ignore_approval = True
         self._validate_warehouses()
         self._validate_dates()
+        for r in self.items:  # UX-D3-07
+            if flt(r.requested_qty) <= 0:
+                frappe.throw(_("Dòng {0} ({1}): SL yêu cầu phải lớn hơn 0").format(r.idx, r.item), title=_("Số lượng không hợp lệ"))
         self._fill_available_qty()
         self._compute_total()
         self._detect_cross_tier()
@@ -134,6 +137,9 @@ class SCTransferRequest(Document):
         assert_warehouse_scope(self.from_warehouse, _("xuất kho cho phiếu chuyển này"))  # F02-BR04
         if self.docstatus != 1:
             frappe.throw(_("TR phải submit trước khi tạo Stock Entry"))
+        # UX-D13-02: khóa yêu cầu chuyển kho, đọc lại phiếu xuất đã gắn
+        frappe.db.sql("SELECT name FROM `tabSC Transfer Request` WHERE name = %s FOR UPDATE", self.name)
+        self.stock_entry, self.status = frappe.db.get_value(self.doctype, self.name, ["stock_entry", "status"])
         if self.status not in ("Approved",):
             frappe.throw(_("TR phải ở status Approved (hiện: {0})").format(self.status))
         if self.stock_entry:

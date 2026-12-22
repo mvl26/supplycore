@@ -516,6 +516,8 @@ export const ACTIONS = {
         { key: 'status',        label: 'Trạng thái', type: 'select',
           options: ['In Progress', 'Recovered', 'Destroyed', 'Closed'], default: 'In Progress' },
         { key: 'remarks',       label: 'Ghi chú', type: 'textarea' },
+        { key: 'destruction_reason', label: 'Lý do tiêu hủy (khi có SL hủy)', type: 'textarea' },  // UX-D4-10
+        { key: 'destruction_witnessed_by', label: 'Người chứng kiến tiêu hủy', type: 'link', linkTo: 'User' },
       ]},
   ],
 
@@ -552,13 +554,13 @@ export const ACTIONS = {
           options: [{ value: 'Acknowledged', label: 'Đã ghi nhận' }, { value: 'Acted Upon', label: 'Đã xử lý' },
                     { value: 'Dismissed', label: 'Bỏ qua' }, { value: 'Escalated', label: 'Chuyển cấp trên' }],  // UX-V47-06
           default: 'Acted Upon', required: true },
-        { key: 'remarks', label: 'Ghi chú', type: 'textarea' },
+        { key: 'remarks', label: 'Ghi chú (bắt buộc khi Bỏ qua)', type: 'textarea' },
       ]},
     { method: 'snooze_alert', label: 'Tạm ẩn', icon: 'alarm-clock', variant: 'secondary',
       when: (d) => !d.resolved,
       args: [
         { key: 'hours',  label: 'Số giờ', type: 'number', required: true, default: 4 },
-        { key: 'reason', label: 'Lý do',  type: 'textarea' },
+        { key: 'reason', label: 'Lý do',  type: 'textarea', required: true },  // UX-D5-09
       ]},
     { method: 'assign_alert', label: 'Phân công', icon: 'user', variant: 'secondary',
       when: (d) => !d.resolved,

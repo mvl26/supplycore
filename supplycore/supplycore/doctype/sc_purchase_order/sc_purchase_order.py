@@ -7,6 +7,27 @@ from frappe.utils import flt, today, now, getdate
 
 
 class SCPurchaseOrder(Document):
+    def before_update_after_submit(self):
+        """UX-D12-04: PO đã duyệt — xác nhận NCC / SL xác nhận / SL đóng chỉ đổi qua cổng NCC và nút Đóng dòng,
+        không sửa thẳng qua API; SL xác nhận, SL đóng không vượt SL đặt."""
+        from supplycore.utils.approval import _direct_api_save
+        before = self.get_doc_before_save()
+        if before and _direct_api_save():
+            for f in ("sc_supplier_ack", "sc_ack_on", "sc_ack_source", "sc_promised_date", "sc_ack_note", "sc_ack_token",
+                      "sc_ack_token_expires"):
+                self.set(f, before.get(f))
+            old = {r.name: r for r in before.items}
+            for r in self.items:
+                o = old.get(r.name)
+                if o:
+                    for f in ("sc_confirmed_qty", "sc_promised_date", "sc_closed_qty"):
+                        r.set(f, o.get(f))
+        for r in self.items:
+            for f, label in (("sc_confirmed_qty", _("SL xác nhận")), ("sc_closed_qty", _("SL đóng"))):
+                v = r.get(f) or 0
+                if v < 0 or v > (r.qty or 0) + 1e-6:
+                    frappe.throw(_("Dòng {0}: {1} {2} phải trong 0 – {3}").format(r.idx, label, v, r.qty))
+
 
     def validate(self):
         self._compute_totals()
@@ -24,6 +45,7 @@ class SCPurchaseOrder(Document):
     def before_approval_start(self):
         from supplycore.utils.supplier_docs import check_po_before_approval
         from supplycore.utils.po_source import before_submit_po
+        self._validate_rates_before_submit()  # UX-M23-09: dòng đơn giá 0 chặn ngay khi trình duyệt
         before_submit_po(self)  # UX-V38-03: dòng thiếu nguồn chặn ngay khi trình, không đợi duyệt xong mới báo
         self._lock_and_check_fc()  # UX-V91-02: HĐ khung hết trần → chặn ngay khi trình, không đợi duyệt xong
         check_po_before_approval(self)

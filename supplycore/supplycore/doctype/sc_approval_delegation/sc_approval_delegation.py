@@ -5,7 +5,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate
 
-ADMIN_ROLES = {"System Manager", "SupplyCore Manager"}
+ADMIN_ROLES = {"System Manager"}  # UX-D16-01: Trưởng phòng VT không ủy quyền thay người khác
 
 
 class SCApprovalDelegation(Document):
@@ -17,5 +17,19 @@ class SCApprovalDelegation(Document):
             frappe.throw(_("Không ủy quyền cho chính mình"))
         if getdate(self.to_date) < getdate(self.from_date):
             frappe.throw(_("'Đến ngày' phải sau 'Từ ngày'"))
+        if (getdate(self.to_date) - getdate(self.from_date)).days > 90:  # UX-D16-01
+            frappe.throw(_("Ủy quyền tối đa 90 ngày — lập ủy quyền mới khi cần gia hạn"))
         if self.role and self.role not in frappe.get_roles(self.delegator):
             frappe.throw(_("{0} không có vai trò {1}").format(self.delegator, self.role))
+
+
+    def after_insert(self):
+        # UX-D16-01: quản trị lập thay → báo người ủy quyền biết
+        if self.delegator != frappe.session.user:
+            try:
+                frappe.get_doc({"doctype": "Notification Log", "for_user": self.delegator, "type": "Alert",
+                                "document_type": self.doctype, "document_name": self.name,
+                                "subject": _("{0} đã lập ủy quyền duyệt thay bạn cho {1} ({2} – {3})").format(
+                                    frappe.session.user, self.delegate, self.from_date, self.to_date)}).insert(ignore_permissions=True)
+            except Exception:
+                frappe.log_error(title="delegation notify")

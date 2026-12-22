@@ -469,6 +469,10 @@ def get_warehouse_dashboard(warehouse: str) -> dict:
     """KPI cho SK theo warehouse cụ thể."""
     if not frappe.db.exists("SC Warehouse", warehouse):
         frappe.throw(_("Warehouse {0} không tồn tại").format(warehouse))
+    from supplycore.utils.scope import allowed_warehouses  # UX-D6-04: chỉ kho trong phạm vi
+    _whs = allowed_warehouses()
+    if _whs is not None and warehouse not in _whs:
+        frappe.throw(_("Kho {0} ngoài phạm vi của bạn").format(warehouse), frappe.PermissionError)
 
     qty_total = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(qty_change), 0)

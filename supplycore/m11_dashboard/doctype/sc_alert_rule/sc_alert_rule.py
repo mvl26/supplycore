@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import now
+from frappe.utils import flt, now
 
 
 class SCAlertRule(Document):
@@ -23,6 +23,24 @@ class SCAlertRule(Document):
     def validate(self):
         self._validate_channels()
         self._validate_recipients()
+        self._validate_values()
+
+    def _validate_values(self):
+        """UX-D5-08: email, ngưỡng, vai trò, số điện thoại hợp lệ."""
+        import re
+        from frappe.utils import validate_email_address
+        for e in re.split(r"[,;\s]+", self.extra_emails or ""):
+            if e and not validate_email_address(e):
+                frappe.throw(_("Email người nhận không hợp lệ: {0}").format(e))
+        if self.threshold_value is not None and flt(self.threshold_value) < 0:
+            frappe.throw(_("Ngưỡng cảnh báo không được âm"))
+        for r in re.split(r"[,;\n]+", self.recipient_roles or ""):
+            r = r.strip()
+            if r and not frappe.db.exists("Role", r):
+                frappe.throw(_("Vai trò nhận cảnh báo không tồn tại: {0}").format(r))
+        for ph in re.split(r"[,;\s]+", self.sms_phones or ""):
+            if ph and not re.fullmatch(r"(\+84|0)\d{9,10}", ph):
+                frappe.throw(_("Số điện thoại không hợp lệ: {0} (dạng 0xxxxxxxxx hoặc +84xxxxxxxxx)").format(ph))
 
     def _validate_channels(self):
         if not (self.channel_email or self.channel_inapp or self.channel_sms):
@@ -89,6 +107,10 @@ class SCAlertRule(Document):
                     f"Test in-app notification từ rule {self.name}. "
                     f"Đây là cảnh báo test."
                 )
+                # UX-D5-15: cảnh báo test không nằm trong danh sách cần xử lý
+                a.resolved, a.resolution_action = 1, "Acknowledged"
+                a.resolved_by, a.resolved_at = frappe.session.user, now()
+                a.remarks = _("Cảnh báo test — tự đóng")
                 a.flags.ignore_permissions = True
                 a.insert()
                 results["inapp"] = {"status": "OK", "alert": a.name}
