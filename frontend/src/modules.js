@@ -19,6 +19,7 @@ export const MODULES = [
 // Status → badge class mapping
 export const STATUS_BADGE = {
   Draft: 'sc-badge-neutral', Pending: 'sc-badge-warning',
+  'Review Requested': 'sc-badge-warning',  // UX-R7-G2-04: phiếu điều chỉnh tồn đã gửi duyệt
   Submitted: 'sc-badge-info', Approved: 'sc-badge-success',
   Rejected: 'sc-badge-critical', Cancelled: 'sc-badge-neutral',
   Active: 'sc-badge-success', Expired: 'sc-badge-warning', Exhausted: 'sc-badge-critical',
@@ -53,6 +54,7 @@ export const STATUS_LABEL = {
   'Thiếu chặn': 'Thiếu chứng từ bắt buộc', 'Thiếu được phép bổ sung': 'Thiếu — được bổ sung sau', 'Đủ': 'Đủ chứng từ',
   // Docstatus / workflow
   Draft: 'Nháp', Pending: 'Chờ duyệt', Submitted: 'Đã ghi sổ',
+  'Review Requested': 'Đã gửi duyệt',  // UX-R7-G2-04
   Approved: 'Đã duyệt', Rejected: 'Từ chối', Cancelled: 'Đã hủy',
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý', 'In Transit': 'Đang chuyển', 'Partly Paid': 'Thanh toán một phần',
@@ -177,6 +179,10 @@ Object.assign(STATUS_LABEL, { Routine: 'Thường quy', 'Patient-Specific': 'The
   'Return to Main': 'Trả về kho chính' })
 // UX-R6-G1-08: trạng thái cấp phát nhiều lần + mục đích khẩn còn hiện tiếng Anh
 Object.assign(STATUS_LABEL, { 'Partially Issued': 'Cấp một phần', Urgent: 'Khẩn cấp' })
+// UX-R7-G1-02: trạng thái Yêu cầu cấp phát (Dispensed… còn tiếng Anh ở đầu trang / danh sách)
+Object.assign(STATUS_LABEL, { Dispensed: 'Đã cấp cho người bệnh' })
+export const DR_STATUS_LABEL = { Draft: 'Nháp', Pending: 'Chờ duyệt', Approved: 'Đã duyệt', 'Partially Issued': 'Cấp một phần',
+  Issued: 'Đã cấp đủ', Dispensed: 'Đã cấp cho người bệnh', Cancelled: 'Đã hủy' }
 FIELD_STATUS_LABEL.purpose = { ...(FIELD_STATUS_LABEL.purpose || {}), Urgent: 'Khẩn / cấp cứu', Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân' }
 
 const DOCTYPE_KEYS = new Set(['document_type', 'reference_doctype', 'ref_doctype', 'voucher_type', 'action_doctype'])
@@ -513,7 +519,7 @@ export const DT = {
       { key: 'from_warehouse', label: 'Kho' },
       { key: 'purpose', label: 'Mục đích', translate: true },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
-        labels: { Issued: 'Đã cấp đủ', 'Partially Issued': 'Cấp một phần', /* UX-V31-Q4 */ Approved: 'Đã duyệt', Draft: 'Nháp', 'Chờ duyệt': 'Chờ duyệt', 'Từ chối': 'Bị từ chối' },
+        labels: { ...DR_STATUS_LABEL, /* UX-R7-G1-02 */ 'Chờ duyệt': 'Chờ duyệt', 'Từ chối': 'Bị từ chối' },
         // UX-V32-05: nháp đang trong quy trình duyệt hiện theo bước duyệt
         value: (r) => (r.docstatus === 0 && ['Chờ duyệt', 'Từ chối'].includes(r.approval_status)) ? r.approval_status : r.status },  // UX-V30-07
     ],
@@ -597,7 +603,7 @@ export const DT = {
     listFields: ['name', 'count_date', 'warehouse', 'count_scope', 'status', 'docstatus'],
   },
   'SC Stock Reconciliation': {
-    module: 'm9', label: 'Đối soát kho', icon: 'git-compare',
+    module: 'm9', label: 'Phiếu điều chỉnh tồn', icon: 'git-compare',
     listColumns: [
       { key: 'name', label: 'Số phiếu', mono: true },
       { key: 'posting_date', label: 'Ngày', type: 'date' },

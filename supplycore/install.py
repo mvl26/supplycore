@@ -41,6 +41,8 @@ def set_vn_formats():
     # U-05: số "." ngăn nghìn, ngày dd-mm-yyyy cho mọi chuỗi server định dạng (cảnh báo, bản in)
     from supplycore.patches.v0_7.ux07_vn_formats import apply
     apply()
+    from supplycore.patches.v0_7.ux_r7_g3_vnd_currency import apply as apply_vnd  # UX-R7-G3-06: tiền tệ VND (₫)
+    apply_vnd()
 
 
 def create_default_roles():

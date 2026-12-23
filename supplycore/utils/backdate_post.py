@@ -115,9 +115,93 @@ def backdate_queue():
                     "limit": info.limit if info else None,
                     "owner_name": frappe.utils.get_fullname(doc.owner),
                     "requested_by": frappe.utils.get_fullname(t.assigned_by) if t.assigned_by else None,
-                    "amount": doc.get("amount") or doc.get("grand_total") or doc.get("total_amount"),
+                    "amount": _amount(doc),  # UX-R7-G3-02: phiếu kho dùng total_value
                     "approval_status": doc.get("approval_status"), "requested_at": t.creation})
     return {"rows": out}
+
+
+def _amount(doc):
+    """UX-R7-G3-02: số tiền hiển thị trên hàng chờ — phiếu kho / phiếu nhập dùng total_value (nháp chưa tính thì cộng dòng)."""
+    for f in ("amount", "grand_total", "total_amount", "paid_amount", "total_value", "total_cost", "total_difference_value"):
+        if doc.meta.has_field(f) and doc.get(f):
+            return doc.get(f)
+    tot = 0.0
+    for r in doc.get("items") or []:
+        v = r.get("amount") if r.meta.has_field("amount") else r.get("total_cost")
+        if v is None and r.get("qty") is not None:
+            v = frappe.utils.flt(r.get("qty")) * frappe.utils.flt(r.get("valuation_rate") or r.get("rate") or r.get("unit_cost"))
+        tot += frappe.utils.flt(v)
+    return tot if doc.get("items") else None
+
+
+def _in_queue(doctype, name):
+    """Chứng từ đang có việc "Ghi sổ lùi ngày" mở (giao cho người xem; Administrator / System Manager xem mọi việc)."""
+    filters = {"reference_type": doctype, "reference_name": name, "status": "Open", "description": ["like", f"%{MARK}%"]}
+    if frappe.session.user != "Administrator" and "System Manager" not in frappe.get_roles():
+        filters["allocated_to"] = frappe.session.user
+    return bool(frappe.db.exists("ToDo", filters))
+
+
+PREVIEW_HEADER = ("entry_type", "purpose", "from_warehouse", "to_warehouse", "warehouse", "supplier", "supplier_name",
+                  "purchase_order", "patient_name", "ward", "reason_type", "method", "payment_method", "party",
+                  "total_qty", "total_value", "total_amount", "grand_total", "paid_amount", "total_cost",
+                  "total_difference_value", "remarks", "sc_chem_purpose")
+PREVIEW_ROW = ("item", "item_name", "purchase_invoice", "batch", "batch_no", "uom", "qty", "system_qty", "actual_qty",
+               "difference", "rate", "valuation_rate", "unit_cost", "amount", "total_cost", "amount_change",
+               "allocated_amount", "warehouse", "source_warehouse", "source_bin", "target_bin", "expiry_date")
+PREVIEW_SKIP_TABLES = {"approval_log", "receipt_docs", "docs_checklist"}
+
+
+@frappe.whitelist()
+def backdate_preview(doctype, name):
+    """UX-R7-G3-02: bản xem chỉ đọc nội dung chứng từ trong hàng chờ ghi sổ lùi ngày — KTT không có DocPerm đọc Phiếu kho
+    (không đổi DocPerm). Chỉ người có quyền ghi sổ lùi, chỉ chứng từ nháp đang có việc chờ trong hàng."""
+    if not _is_ktt():
+        frappe.throw(_("Chỉ Kế toán trưởng xem chứng từ chờ ghi sổ lùi ngày"), frappe.PermissionError)
+    _check_doctype(doctype)
+    if not frappe.db.exists(doctype, name) or not _in_queue(doctype, name):
+        frappe.throw(_("{0} {1} không nằm trong danh sách chờ ghi sổ lùi ngày").format(_label(doctype), name),
+                     frappe.PermissionError)
+    doc = frappe.get_doc(doctype, name)
+    if doc.docstatus != 0:
+        frappe.throw(_("{0} {1} đã ghi sổ hoặc đã hủy").format(_label(doctype), name))
+
+    def _val(d, df):
+        v = d.get(df.fieldname)
+        if v in (None, ""):
+            return None
+        if df.fieldtype == "Link" and df.options:
+            title = frappe.get_meta(df.options).get_title_field()
+            if title and title != "name":
+                t = frappe.db.get_value(df.options, v, title)
+                if t and t != v:
+                    return f"{v} — {t}"
+        return v
+
+    header = []
+    for f in PREVIEW_HEADER:
+        df = doc.meta.get_field(f)
+        if df and not df.hidden:
+            v = _val(doc, df)
+            if v not in (None, "", 0):
+                header.append({"label": _(df.label), "value": v, "fieldtype": df.fieldtype})
+    tables = []
+    for tdf in doc.meta.get_table_fields():
+        if tdf.fieldname in PREVIEW_SKIP_TABLES or tdf.hidden:
+            continue
+        rows = doc.get(tdf.fieldname) or []
+        if not rows:
+            continue
+        cmeta = frappe.get_meta(tdf.options)
+        cols = [cmeta.get_field(f) for f in PREVIEW_ROW if cmeta.get_field(f) and not cmeta.get_field(f).hidden]
+        tables.append({"label": _(tdf.label), "columns": [{"fieldname": c.fieldname, "label": _(c.label), "fieldtype": c.fieldtype}
+                                                          for c in cols],
+                       "rows": [{c.fieldname: r.get(c.fieldname) for c in cols} for r in rows[:300]],
+                       "more": max(0, len(rows) - 300)})
+    info = backdate_exceeded(doc)
+    return {"doctype": doctype, "name": name, "label": _label(doctype), "header": header, "tables": tables,
+            "amount": _amount(doc), "posting_date": info.date if info else doc.get(DOC_DATES[doctype][0]),
+            "owner_name": frappe.utils.get_fullname(doc.owner)}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -280,7 +280,7 @@ def _detect_balance_mismatch(item, warehouse, start_date, end_date):
                owner, creation
         FROM `tabSC Stock Ledger Entry`
         WHERE {where}
-        ORDER BY warehouse, COALESCE(batch, ''), posting_date, posting_time, creation
+        ORDER BY warehouse, COALESCE(batch, ''), posting_date, posting_time, creation, name
     """, params, as_dict=True)
 
     mismatches = []

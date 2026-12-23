@@ -2232,7 +2232,7 @@ export const FORM_SCHEMAS = {
         { name: 'manager_witness', label: 'Trưởng phòng chứng kiến (lần 3)', type: 'Link', linkTo: 'User',
           hint: 'Bắt buộc khi có mặt hàng cần đếm lần 3' },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
-        { name: 'stock_reconciliation', label: 'Phiếu đối soát kho', type: 'Link', linkTo: 'SC Stock Reconciliation', readonly: true,
+        { name: 'stock_reconciliation', label: 'Phiếu điều chỉnh tồn', type: 'Link', linkTo: 'SC Stock Reconciliation', readonly: true,
           dependsOn: 'eval:doc.stock_reconciliation' },  // UX-V70-05: chỉ hiện khi đã có phiếu
       ]},
     ],

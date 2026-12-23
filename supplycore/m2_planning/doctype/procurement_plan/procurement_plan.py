@@ -21,6 +21,7 @@ class ProcurementPlan(Document):
 
     def validate(self):
         self._validate_dates()
+        self._validate_warehouse()
         self._compute_amounts()
         self._validate_budget()
         if self.docstatus == 0:
@@ -51,6 +52,18 @@ class ProcurementPlan(Document):
         self.db_set("status", "Cancelled")
 
     # ------------------------------------------------------------------
+    def _validate_warehouse(self):
+        """UX-R7-G1-04: kho biệt trữ / chờ… / kho khoa / kho nhóm không dùng để lập kế hoạch mua — chặn ngay khi lưu nháp
+        (trước chỉ chặn lúc nạp theo ngưỡng). Kế hoạch đã ghi sổ / đã hủy không kiểm lại."""
+        if self.docstatus != 0 or not self.warehouse:
+            return
+        if not (self.is_new() or self.has_value_changed("warehouse") or self.has_value_changed("approval_status")):
+            return
+        from supplycore.m2_planning.reorder import purchase_warehouse_issue
+        issue = purchase_warehouse_issue(self.warehouse)
+        if issue:
+            frappe.throw(issue, title=_("Kho không lập kế hoạch mua"))
+
     def _validate_dates(self):
         if getdate(self.from_date) > getdate(self.to_date):
             frappe.throw(_("Từ ngày phải trước Đến ngày"))

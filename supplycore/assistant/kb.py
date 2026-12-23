@@ -60,7 +60,13 @@ def _read(path):
     ext = os.path.splitext(path)[1].lower()
     if ext == ".docx":
         return _docx_text(path)
-    if ext in (".md", ".txt", ".dsl", ".csv"):
+    if ext == ".dsl":  # UX-R7-G4-03: DSL hướng dẫn sử dụng → Markdown (tiêu đề thật làm mục, bỏ từ khóa và ghi chú # của người soạn)
+        try:
+            from supplycore.assistant.dsl import to_markdown
+            return to_markdown(open(path, encoding="utf-8", errors="ignore").read())
+        except Exception:
+            return ""
+    if ext in (".md", ".txt", ".csv"):
         try:
             return open(path, encoding="utf-8", errors="ignore").read()
         except Exception:

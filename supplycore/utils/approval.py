@@ -968,7 +968,7 @@ def _full_name(user):
 
 
 def _fmt_money(v):
-    return f"{flt(v):,.0f} đ".replace(",", ".")
+    return f"{flt(v):,.0f} ₫".replace(",", ".")  # UX-R7-G2-06: tiền "1.600.000 ₫"
 
 
 def notify_step(doc):
@@ -980,8 +980,10 @@ def notify_step(doc):
         users = sorted(set(users) | set(eligible_users(doc, {"role": FALLBACK_ROLE})))
     if not users:
         return
-    subject = _("[SupplyCore] {0} {1} chờ anh/chị duyệt – {2} – {3}").format(
-        doc_label(doc.doctype), doc.name, _full_name(doc.owner), _fmt_money(doc_amount(doc)))
+    # UX-R7-G2-06: chứng từ không có giá trị (vd yêu cầu chuyển kho) → không ghi "– 0 đ" (dễ hiểu nhầm)
+    amt = flt(doc_amount(doc))
+    subject = _("[SupplyCore] {0} {1} chờ anh/chị duyệt – {2}").format(
+        doc_label(doc.doctype), doc.name, _full_name(doc.owner)) + (f" – {_fmt_money(amt)}" if abs(amt) >= 0.5 else "")
     _send(doc, users, subject, _("Bậc {0} ({1}). Mở SupplyCore → Chờ tôi duyệt.").format(step.step_no, role_label(step.role)))
 
 

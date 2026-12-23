@@ -199,6 +199,8 @@ class SCDispensingRequest(Document):
 
     def on_cancel(self):
         self.db_set("status", "Cancelled")
+        from supplycore.utils.urgent_request import sync_flags
+        sync_flags(self.doctype, self.name)  # UX-R7-G1-05
 
     @frappe.whitelist()
     def set_approved_qty(self, reason=None, **kwargs):
@@ -514,6 +516,8 @@ def sync_dr_issue(dr):
         return
     status = "Approved" if not lines else ("Issued" if full else "Partially Issued")
     frappe.db.set_value("SC Dispensing Request", dr, {"status": status, "stock_entry": last})
+    from supplycore.utils.urgent_request import sync_flags
+    sync_flags("SC Dispensing Request", dr)  # UX-R7-G1-05: khẩn đã cấp đủ → hết ưu tiên đầu danh sách
     if status == "Issued":  # UX-R6-G1: phiếu khẩn đã cấp đủ → đóng cảnh báo quá hạn
         from supplycore.utils.urgent_request import resolve_done_alerts
         resolve_done_alerts("SC Dispensing Request", dr)

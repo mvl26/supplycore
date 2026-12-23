@@ -10,6 +10,13 @@ PO_ACK_SYSTEM_FIELDS = ("sc_ack_token", "sc_ack_token_expires", "sc_supplier_ack
 
 
 class SCPurchaseOrder(Document):
+
+    def _validate_links(self):
+        # UX-R7-G1-03: v16 kiểm link trước before_validate → báo câu riêng về mã vật tư sai trước câu lõi
+        from supplycore.utils.item_master import check_item_links
+        check_item_links(self)
+        super()._validate_links()
+
     def before_update_after_submit(self):
         """UX-D12-04: PO đã duyệt — xác nhận NCC / SL xác nhận / SL đóng chỉ đổi qua cổng NCC và nút Đóng dòng,
         không sửa thẳng qua API; SL xác nhận, SL đóng không vượt SL đặt."""

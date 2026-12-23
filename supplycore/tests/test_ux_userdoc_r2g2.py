@@ -40,7 +40,8 @@ class TestUserDocR2G2(FrappeTestCase):
         if not r:
             self.skipTest("không có dòng sổ kho + vị trí kệ")
         r = r[0]
-        cur = flt(frappe.db.get_value("Bin Location", r.bin, "current_qty"))
+        from supplycore.m4_wms.doctype.bin_location.bin_location import bin_qty
+        cur = bin_qty(r.bin)  # UX-R7-G2-01: SL thực đang ở ô (đã trừ phần xuất), không dùng current_qty lưu cũ
         frappe.db.set_value("Bin Location", r.bin, {"capacity_qty": cur + flt(r.qty_change) / 2, "capacity_uom": None})
         with self.assertRaises(frappe.ValidationError) as cm:
             assign_bin([{"sle_name": r.name, "bin_location": r.bin}])

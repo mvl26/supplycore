@@ -101,7 +101,9 @@ class TestUserDocApproval(FrappeTestCase):
                       frappe.get_hooks("doc_events").get("Procurement Plan", {}).get("before_submit", []))
 
     def test_d5_04_budget_reason_required(self):
-        wh = frappe.db.get_value("SC Warehouse", {}, "name")
+        from supplycore.m2_planning.reorder import is_purchase_warehouse  # UX-R7-G1-04: kế hoạch chỉ lập cho kho mua hàng
+        wh = next((w for w in frappe.get_all("SC Warehouse", filters={"is_group": 0}, pluck="name", order_by="name")
+                   if is_purchase_warehouse(w)), None)
         item = frappe.db.get_value("SC Item", {"disabled": 0}, ["name", "uom"], as_dict=True)
         pp = frappe.get_doc({"doctype": "Procurement Plan", "plan_date": today(), "from_date": today(),
                              "to_date": add_days(today(), 30), "warehouse": wh, "budget": 1000, "budget_acknowledged": 1,

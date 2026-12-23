@@ -176,10 +176,22 @@ def validate_request(doc):
             frappe.throw(_("Đề nghị trả {0} vượt công nợ ròng của NCC {1} (đã trừ giấy báo nợ {2}: {3}). Giảm số đề nghị.").format(
                 _vnd(doc.total), _vnd(max(net - other, 0)), ", ".join(cred["names"]), _vnd(cred["left"])),
                 title=_("Còn giấy báo nợ chưa cấn trừ"))
+    if doc.docstatus == 0 and doc.supplier:
+        # UX-R7-G3-01: cảnh báo sớm khi lưu nháp (không chặn) — chặn thật ở bước trình (require_bank)
+        cash = flt(doc.advance_amount) if doc.request_type == "Tạm ứng" else flt(doc.net_total)
+        if cash > 0.5 and (not (doc.bank_account_no or "").strip() or not (doc.bank_name or "").strip()):
+            frappe.msgprint(NO_BANK_MSG() + _(" (sau khi xác nhận, bấm \"Lưu\" để nạp lại tài khoản)."),
+                            title=_("Thiếu tài khoản thụ hưởng"), indicator="orange", alert=True)
     if doc.docstatus == 0 and not doc.docs_checklist:
         fill_docs(doc)
     if doc.docstatus == 0:
         sync_status(doc)
+
+
+def NO_BANK_MSG():
+    """UX-R7-G3-01: câu báo chung khi NCC chưa có tài khoản thụ hưởng (lịch thanh toán / lập đề nghị)."""
+    return _("NCC chưa có số tài khoản / ngân hàng thụ hưởng — nhập tài khoản trên hồ sơ NCC và nhờ kế toán khác / "
+             "Kế toán trưởng xác nhận rồi mới lập đề nghị")
 
 
 def require_bank(doc):
@@ -187,7 +199,7 @@ def require_bank(doc):
     cash = flt(doc.advance_amount) if doc.request_type == "Tạm ứng" else flt(doc.net_total)
     if cash > 0.5 and (not (doc.bank_account_no or "").strip() or not (doc.bank_name or "").strip()):
         frappe.throw(_("NCC {0} chưa có số tài khoản / ngân hàng thụ hưởng — cập nhật tài khoản trên hồ sơ NCC (kế toán xác nhận) "
-                       "rồi bấm \"Cập nhật chứng từ\" / lập lại đề nghị trước khi trình duyệt.").format(doc.supplier_name or doc.supplier),
+                       "rồi bấm \"Lưu\" trên đề nghị để nạp lại tài khoản trước khi trình duyệt.").format(doc.supplier_name or doc.supplier),  # UX-R7-G3-01
                      title=_("Thiếu tài khoản thụ hưởng"))
 
 
@@ -463,7 +475,7 @@ def schedule(supplier=None, until=None):
         cond += " AND pi.due_date <= %(u)s"
     rows = frappe.db.sql(f"""SELECT pi.name, pi.supplier, s.supplier_name, pi.supplier_invoice_no, pi.invoice_date, pi.due_date,
             pi.grand_total, pi.outstanding_amount, DATEDIFF(pi.due_date, CURDATE()) AS days_left, s.bank_verified,
-            IFNULL(s.bank_account_no, '') != '' AS has_bank
+            IFNULL(s.bank_account_no, '') != '' AS has_bank, IFNULL(s.bank_name, '') != '' AS has_bank_name
         FROM `tabSC Purchase Invoice` pi JOIN `tabSC Supplier` s ON s.name = pi.supplier
         WHERE pi.docstatus = 1 AND pi.outstanding_amount > 0.5{cond}
           AND COALESCE(pi.is_credit_note, 0) = 0 AND COALESCE(pi.is_debit_note, 0) = 0
@@ -482,7 +494,9 @@ def schedule(supplier=None, until=None):
             r.credit_notes = c["names"]
         r.open_requests = open_request_names(r.name) if r.requested else []
         r.blockers = blockers(r.name)
-        if r.has_bank and not cint(r.bank_verified):
+        if not (cint(r.has_bank) and cint(r.has_bank_name)):
+            r.blockers.append(NO_BANK_MSG())  # UX-R7-G3-01: NCC chưa có tài khoản thụ hưởng — khóa ngay trên lịch
+        elif not cint(r.bank_verified):
             r.blockers.append(_("TK ngân hàng NCC chưa được KT xác nhận"))
     return rows
 
@@ -534,6 +548,11 @@ def create_request(supplier, invoices, funding_source=None):
             frappe.throw(_("Hóa đơn {0}: {1}").format(i, "; ".join(b)) if b else
                          _("Hóa đơn {0} không còn số tiền nào để đề nghị thanh toán (đã thanh toán / cấn trừ hết).").format(i),
                          title=_("Không lập được đề nghị"))
+    # UX-R7-G3-01: NCC chưa có số tài khoản / ngân hàng thụ hưởng → chặn ngay khi lập (trước đây chỉ chặn lúc trình)
+    _bank = frappe.db.get_value("SC Supplier", supplier, ["bank_account_no", "bank_name"], as_dict=True) or {}
+    if sum(flt(_avail.get(i, 0)) for i in invs) > 0.5 and not ((_bank.get("bank_account_no") or "").strip()
+                                                              and (_bank.get("bank_name") or "").strip()):
+        frappe.throw(NO_BANK_MSG(), title=_("Thiếu tài khoản thụ hưởng"))
     doc = frappe.get_doc({"doctype": "SC Payment Request", "supplier": supplier, "request_type": "Thanh toán",
                           "funding_source": funding_source or "Nguồn thu sự nghiệp",
                           "invoices": [{"purchase_invoice": i, "amount_to_pay": _avail.get(i, 0)} for i in invs]})

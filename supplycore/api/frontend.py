@@ -157,6 +157,11 @@ def get_doc(doctype, name):
     if doctype == "SC Inventory Count Sheet":  # UX-R4-G2-05: SPA không qua getdoc của Desk — che cờ "Đếm lại" như onload
         _d.onload()
     out = _d.as_dict()
+    if doctype == "SC Supplier" and out.get("bank_account_no") and not out.get("bank_verified"):
+        # UX-R7-G3-03: người vừa nhập / đổi tài khoản không tự xác nhận (confirm_bank chặn) — giao diện ẩn nút với người đó
+        from supplycore.utils.supplier_docs import bank_last_editor
+        out["sc_bank_self_edited"] = 1 if (frappe.session.user != "Administrator"
+                                           and bank_last_editor(name) == frappe.session.user) else 0
     if doctype == "SC Alert":  # UX-R6-R6-G4-06: SPA ẩn nút xử lý / tạm ẩn / phân công khi máy chủ không cho vai này thao tác
         try:
             _d._need_act()
@@ -262,8 +267,10 @@ def count_docs(doctype, filters=None):
         filters = json.loads(filters)
     if _e1_empty(doctype):
         return 0
-    rows = frappe.get_list(doctype, filters=filters or {}, fields=["count(*) as n"], limit_page_length=0, order_by=None)
-    return int(rows[0].n) if rows else 0
+    # UX-R7-G4-01: Frappe 16 không nhận chuỗi "count(*) as n" trong fields — dùng get_count (theo quyền, chạy cả v15/v16)
+    # UX-R7-G4-01 (rà thêm): không dùng frappe.client.get_count (đọc cả form_dict → lỗi "unexpected keyword argument")
+    from supplycore.utils.v16_compat import count_list
+    return count_list(doctype, filters or {})
 
 
 @frappe.whitelist()
@@ -429,7 +436,7 @@ def _cancel_block(doctype, doc):
     if doctype == "SC Inventory Count Sheet" and doc.get("stock_reconciliation"):
         _sr = frappe.db.get_value("SC Stock Reconciliation", doc.stock_reconciliation, ["docstatus", "status"], as_dict=True)
         if _sr and _sr.docstatus == 0 and _sr.status != "Rejected":
-            return _("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này — Trưởng phòng VT từ chối hoặc xóa phiếu đó trước.").format(
+            return _("Còn phiếu điều chỉnh tồn {0} (nháp) lập từ phiếu kiểm kê này — Trưởng phòng VT từ chối hoặc xóa phiếu đó trước.").format(
                 doc.stock_reconciliation)
     # UX-V85-01: biên bản kiểm nhập còn hóa đơn mua ghi sổ — báo ngay trong hộp thoại
     if doctype == "SC Receiving Inspection Record":
@@ -1041,6 +1048,8 @@ def assign_bin(assignments):
             adding[a["bin_location"]] = adding.get(a["bin_location"], 0) + flt(sle.qty_change)
             cap, cur, cuom = frappe.db.get_value("Bin Location", a["bin_location"],
                                                  ["capacity_qty", "current_qty", "capacity_uom"]) or (0, 0, None)
+            from supplycore.m4_wms.doctype.bin_location.bin_location import bin_qty  # UX-R7-G2-01: SL thực đang ở ô
+            cur = bin_qty(a["bin_location"])
             if flt(cap) > 0 and not (cuom and cuom != frappe.db.get_value("SC Item", sle.item, "uom")) \
                     and flt(cur) + adding[a["bin_location"]] > flt(cap) + 1e-9:
                 frappe.throw(_("Vị trí {0} sức chứa {1}, đang có {2} — xếp thêm {3} sẽ vượt. "  # UX-R5-G2-06: bỏ mã kỹ thuật

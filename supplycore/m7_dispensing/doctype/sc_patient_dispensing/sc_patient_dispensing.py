@@ -172,6 +172,8 @@ class SCPatientDispensing(Document):
         if self.dispensing_request and frappe.db.exists("SC Dispensing Request", self.dispensing_request):
             frappe.db.set_value("SC Dispensing Request", self.dispensing_request,
                                  {"status": "Dispensed", "patient_dispensing": self.name})  # UX-R2-G1-01
+            from supplycore.utils.urgent_request import sync_flags
+            sync_flags("SC Dispensing Request", self.dispensing_request)  # UX-R7-G1-05
 
     def on_cancel(self):
         self._reverse_stock_ledger()
@@ -179,6 +181,8 @@ class SCPatientDispensing(Document):
                                                            "patient_dispensing") in (self.name, None):
             frappe.db.set_value("SC Dispensing Request", self.dispensing_request,
                                 {"status": "Issued", "patient_dispensing": None})  # UX-R2-G1-01
+            from supplycore.utils.urgent_request import sync_flags
+            sync_flags("SC Dispensing Request", self.dispensing_request)  # UX-R7-G1-05
 
     def _post_stock_ledger(self):
         """UC-22: PD submit → SLE âm để giảm tồn kho per item+batch+warehouse."""

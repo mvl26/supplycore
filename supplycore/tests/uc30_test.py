@@ -306,7 +306,7 @@ def test_create_write_off():
         se_doc = frappe.get_doc("SC Stock Entry", res["write_off_entry"])
         frappe.db.rollback()
         if (se_doc.entry_type == "Material Issue"
-            and "Write Off" in (se_doc.purpose or "")
+            and ("Write Off" in (se_doc.purpose or "") or "thu hồi" in (se_doc.purpose or ""))  # UX-R7-G2-06
             and se_doc.recall_notice == rn.name
             and se_doc.docstatus == 1):
             return {"pass": True, "msg": f"OK Write Off SE={res['write_off_entry']}"}

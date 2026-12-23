@@ -549,7 +549,7 @@ export const DETAIL_CONFIGS = {
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-info', icon: 'check' },
         'Partially Issued': { label: 'Cấp một phần', cls: 'sc-badge-warning', icon: 'package' },  // UX-V31-Q4
         'Issued': { label: 'Đã cấp đủ', cls: 'sc-badge-info', icon: 'package' },
-        'Dispensed': { label: 'Đã cấp phát', cls: 'sc-badge-success', icon: 'check-circle-2' },
+        'Dispensed': { label: 'Đã cấp cho người bệnh', cls: 'sc-badge-success', icon: 'check-circle-2' },
         'Cancelled': { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' },
       })
     },
@@ -752,7 +752,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'package', text: (d) => d.item ? `VT ${d.item}` : null },
       { icon: 'warehouse', text: (d) => d.warehouse ? (/^kho/i.test(d.warehouse) ? d.warehouse : `Kho ${d.warehouse}`) : null },  // UX-R2-G2-07
       { icon: 'package', text: (d) => d.batch ? `Lô ${d.batch}` : null },
-      { icon: 'user', text: (d) => d.triggered_by ? `Mở bởi ${d.triggered_by}` : null },
+      { icon: 'user', text: (d) => d.triggered_by ? `Mở bởi ${userFullName(d.triggered_by)}` : null },  // UX-R7-G2-06: họ tên, không email
     ],
     status: (d) => {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
@@ -767,7 +767,7 @@ export const DETAIL_CONFIGS = {
       { icon: 'trending-down', label: 'Δ SL', value: (d) => d.variance_qty, fmt: 'number',
         accent: (d) => Number(d.variance_qty) < 0 ? 'critical' :
                        Number(d.variance_qty) > 0 ? 'amber' : 'default' },
-      { icon: 'wallet', label: 'Δ giá trị', value: (d) => d.variance_value, fmt: 'moneyShort' },
+      { icon: 'wallet', label: 'Δ giá trị', value: (d) => d.variance_value == null ? null : Math.round(Number(d.variance_value) || 0), fmt: 'moneyShort' },  // UX-R7-G2-06: tròn đồng
       { icon: 'alert-triangle', label: 'Bất thường', value: (d) => d.anomalies_detected, fmt: 'number',
         accent: (d) => Number(d.anomalies_detected) > 0 ? 'critical' : 'default' },
       { icon: 'list', label: 'Phát hiện', value: (d) => (d.findings || []).length, fmt: 'number' },

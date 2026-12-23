@@ -128,6 +128,8 @@ def on_submit(doc):
     doc.db_set({"stock_entries": json.dumps([e for e in entries if e]), "received_by": frappe.session.user, "received_on": now()})
     frappe.db.set_value("SC Transfer Request", doc.transfer, {"sc_receive_status": doc.result, "sc_transfer_receipt": doc.name,
                                                               "status": "Received"})
+    from supplycore.utils.urgent_request import sync_flags
+    sync_flags("SC Transfer Request", doc.transfer)  # UX-R7-G1-05
     frappe.db.set_value("SC Alert", {"alert_type": "transfer_unconfirmed", "reference_name": doc.transfer, "resolved": 0},
                         "resolved", 1)
     from supplycore.utils.ward_cabinet import on_transfer_progress

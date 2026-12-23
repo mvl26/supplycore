@@ -31,6 +31,13 @@ def _n(v):
 
 class SCPurchaseReceipt(Document):
 
+    def _validate_links(self):
+        # UX-R7-G1-03: v16 kiểm link trước before_validate → báo câu riêng về mã vật tư sai trước câu lõi
+        from supplycore.utils.item_master import check_item_links
+        check_item_links(self)
+        super()._validate_links()
+
+
     def validate(self):
         from supplycore.utils.validators import validate_supplier, validate_warehouse
         validate_supplier(self.supplier)

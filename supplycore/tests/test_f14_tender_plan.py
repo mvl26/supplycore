@@ -42,7 +42,7 @@ class TestF14TenderPlan(FrappeTestCase):
     def test_ac02_from_procurement_plan(self):
         pp = frappe.get_doc({"doctype": "Procurement Plan", "plan_date": today(), "period_type": "Yearly", "from_date": today(),
                              "to_date": add_days(today(), 365), "required_by": add_days(today(), 30),
-                             "warehouse": frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"}),
+                             "warehouse": _purchase_wh(),  # UX-R7-G1-04: kế hoạch chỉ lập cho kho mua hàng
                              "budget_acknowledged": 1,
                              "items": [{"item_code": i.name, "uom": i.uom, "planned_qty": 100 * (k + 1), "estimated_unit_cost": 10000}
                                        for k, i in enumerate(self.items)]})
@@ -107,3 +107,9 @@ class TestF14TenderPlan(FrappeTestCase):
         frappe.cache.delete_value("supplycore:settings")
         with self.assertRaises(frappe.ValidationError):
             self._plan()
+
+
+def _purchase_wh():
+    from supplycore.m2_planning.reorder import is_purchase_warehouse
+    return next((w for w in frappe.get_all("SC Warehouse", filters={"is_group": 0, "sc_warehouse_role": "Bình thường"},
+                                            pluck="name", order_by="name") if is_purchase_warehouse(w)), None)

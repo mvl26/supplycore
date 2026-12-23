@@ -77,7 +77,8 @@ def _system():
 
 
 def _load(conv):
-    return (json.loads(conv.messages_json or "[]"), json.loads(conv.display_json or "[]"),
+    # UX-R7-G4-02: lịch sử cũ có khối fallback lưu sai khóa ("from_") → làm sạch để hội thoại dùng tiếp được
+    return (sanitize_history(json.loads(conv.messages_json or "[]")), json.loads(conv.display_json or "[]"),
             json.loads(conv.pending_json or "[]"), json.loads(conv.usage_json or "{}"))
 
 
@@ -90,7 +91,94 @@ def _save(conv, messages, display, pending, usage, status="Sẵn sàng", error=N
 
 
 def _block_dump(b):
-    return b.model_dump(exclude_none=True) if hasattr(b, "model_dump") else b
+    # UX-R7-G4-02: by_alias=True để khóa đúng tên API ("from" chứ không phải "from_" của khối fallback)
+    if not hasattr(b, "model_dump"):
+        return b
+    try:
+        return b.model_dump(by_alias=True, exclude_none=True)
+    except TypeError:  # đối tượng giả lập / kiểu cũ không nhận by_alias
+        return b.model_dump(exclude_none=True)
+
+
+# UX-R7-G4-02: gửi lại lượt có fallback giữa chừng (server-side fallbacks) theo hướng dẫn API:
+# giữ khối fallback đúng vị trí; trước khối fallback CUỐI bỏ thinking / redacted_thinking / tool_use, server_tool_use
+# không có kết quả đi kèm và mọi loại khối nội bộ không nhận ra; text, cặp server tool và mọi thứ sau ranh giới giữ nguyên.
+_PRE_FALLBACK_KEEP = {"text", "fallback"}
+
+
+def clean_assistant_content(content):
+    if not isinstance(content, list):
+        return content
+    out = []
+    for c in content:
+        if isinstance(c, dict) and c.get("type") == "fallback" and "from_" in c:
+            c = {("from" if k == "from_" else k): v for k, v in c.items()}
+        out.append(c)
+    last_fb = max((i for i, c in enumerate(out) if isinstance(c, dict) and c.get("type") == "fallback"), default=-1)
+    if last_fb < 0:
+        return out
+    result_ids = {c.get("tool_use_id") for c in out if isinstance(c, dict) and str(c.get("type") or "").endswith("_tool_result")}
+    kept = []
+    for i, c in enumerate(out):
+        if i < last_fb and isinstance(c, dict):
+            t = c.get("type") or ""
+            if not (t in _PRE_FALLBACK_KEEP or t.endswith("_tool_result")
+                    or (t == "server_tool_use" and c.get("id") in result_ids)):
+                continue
+        kept.append(c)
+    return kept
+
+
+def sanitize_history(messages):
+    """UX-R7-G4-02: làm sạch lịch sử: khóa fallback, khối trước ranh giới fallback, tool_result mồ côi (tool_use đã bị bỏ)."""
+    out = []
+    tool_ids = set()
+    for m in messages or []:
+        if not isinstance(m, dict):
+            continue
+        if m.get("role") == "assistant":
+            content = clean_assistant_content(m.get("content"))
+            tool_ids = {c.get("id") for c in content if isinstance(c, dict) and c.get("type") == "tool_use"} \
+                if isinstance(content, list) else set()
+            if isinstance(content, list) and not content:
+                continue
+            out.append({**m, "content": content})
+            continue
+        content = m.get("content")
+        if m.get("role") == "user" and isinstance(content, list):
+            content = [c for c in content if not (isinstance(c, dict) and c.get("type") == "tool_result"
+                                                  and c.get("tool_use_id") not in tool_ids)]
+            if not content:
+                tool_ids = set()
+                continue
+            m = {**m, "content": content}
+        tool_ids = set()
+        out.append(m)
+    return out
+
+
+def friendly_error(e):
+    """UX-R7-G4-02: câu lỗi tiếng Việt cho người dùng; không lộ chi tiết API / request_id (chi tiết ghi ở Error Log)."""
+    try:
+        import anthropic
+    except ImportError:
+        anthropic = None
+    if anthropic is not None:
+        if isinstance(e, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+            return _("Khóa API của trợ lý không hợp lệ hoặc hết quyền — anh/chị báo quản trị hệ thống kiểm tra.")
+        if isinstance(e, anthropic.RateLimitError):
+            return _("Trợ lý đang quá tải — anh/chị thử lại sau ít phút.")
+        if isinstance(e, anthropic.APIConnectionError):
+            return _("Không kết nối được tới dịch vụ trợ lý — anh/chị thử lại sau ít phút.")
+        if isinstance(e, anthropic.BadRequestError):
+            return _("Trợ lý không xử lý được yêu cầu này. Anh/chị thử hỏi lại theo cách khác hoặc mở hội thoại mới.")
+        if isinstance(e, anthropic.APIStatusError):
+            return _("Dịch vụ trợ lý đang gặp sự cố — anh/chị thử lại sau.")
+        if isinstance(e, anthropic.APIError):
+            return _("Dịch vụ trợ lý đang gặp sự cố — anh/chị thử lại sau.")
+    if isinstance(e, frappe.ValidationError | frappe.PermissionError):
+        return frappe.utils.strip_html(str(e))[:500]
+    return _("Trợ lý gặp lỗi khi trả lời — anh/chị thử lại; nếu vẫn lỗi, báo quản trị hệ thống.")
 
 
 def _tool_note(name, inp):
@@ -107,8 +195,9 @@ def _tool_note(name, inp):
     return f"{labels.get(name, name)}{': ' + str(detail) if detail else ''}"
 
 
-def run_turn(conversation, user):
+def run_turn(conversation, user, base_url=None):
     frappe.set_user(user)
+    frappe.flags.sc_base_url = base_url  # UX-R7-G4-06: link tuyệt đối trong tài liệu soạn ra đúng host:cổng
     conv = frappe.get_doc("SC Assistant Conversation", conversation)
     messages, display, pending, usage = _load(conv)
     try:
@@ -128,7 +217,9 @@ def run_turn(conversation, user):
             u = response.usage
             for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
                 usage[k] = usage.get(k, 0) + (getattr(u, k, 0) or 0)
-            messages.append({"role": "assistant", "content": [_block_dump(b) for b in response.content]})
+            content = clean_assistant_content([_block_dump(b) for b in response.content])  # UX-R7-G4-02
+            messages.append({"role": "assistant", "content": content})
+            keep_tool_ids = {c.get("id") for c in content if isinstance(c, dict) and c.get("type") == "tool_use"}
             text = "\n".join(b.text for b in response.content if b.type == "text").strip()
             # UX-V65-04: chỉ hiện câu trả lời cuối; lời dẫn giữa các lần tra cứu (có thể bằng tiếng Anh) không hiện
             if text and response.stop_reason != "tool_use":
@@ -144,7 +235,7 @@ def run_turn(conversation, user):
                 break
             results = []
             for b in response.content:
-                if b.type != "tool_use":
+                if b.type != "tool_use" or b.id not in keep_tool_ids:  # UX-R7-G4-02: tool_use trước ranh giới fallback đã bỏ
                     continue
                 inp = b.input or {}
                 if b.name == "create_change_request":  # UX-V65-08: phiếu đề nghị thay đổi cũng chờ người dùng đồng ý
@@ -192,6 +283,8 @@ def run_turn(conversation, user):
                         frappe.db.rollback()
                         out, err = f"Lỗi: {frappe.utils.strip_html(str(e))[:1500]}", True
                 results.append({"type": "tool_result", "tool_use_id": b.id, "content": out, **({"is_error": True} if err else {})})
+            if not results:  # UX-R7-G4-02: không gửi lượt user rỗng
+                break
             messages.append({"role": "user", "content": results})
             _save(conv, messages, display, pending, usage, status="Đang trả lời")
         _save(conv, messages, display, pending, usage)
@@ -202,6 +295,7 @@ def run_turn(conversation, user):
         if messages and messages[-1]["role"] == "assistant" and any(
                 (c.get("type") == "tool_use") for c in messages[-1]["content"] if isinstance(c, dict)):
             messages.pop()
-        display.append({"role": "error", "text": f"Trợ lý gặp lỗi: {frappe.utils.strip_html(str(e))[:500]}"})
+        msg = friendly_error(e)  # UX-R7-G4-02: tiếng Việt, không lộ request_id
+        display.append({"role": "error", "text": msg})
         _save(frappe.get_doc("SC Assistant Conversation", conversation), messages, display, pending, usage,
-              status="Lỗi", error=str(e)[:1000])
+              status="Lỗi", error=msg)

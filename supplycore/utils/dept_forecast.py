@@ -386,9 +386,13 @@ def make_procurement_plan(cons, warehouse=None):
         frappe.throw(_("Tổng hợp chưa được duyệt"))
     if cons.procurement_plan and frappe.db.get_value("Procurement Plan", cons.procurement_plan, "docstatus") != 2:
         return cons.procurement_plan
-    wh = warehouse or settings.get("default_warehouse") or frappe.db.get_value(
-        "SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường", "warehouse_type": "Main"}) or frappe.db.get_value(
-        "SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
+    wh = warehouse or settings.get("default_warehouse")
+    if not wh:  # UX-R7-G1-04: kế hoạch chỉ lập cho kho mua hàng (không lấy nhầm tủ trực / kho khoa)
+        from supplycore.m2_planning.reorder import is_purchase_warehouse
+        cands = frappe.get_all("SC Warehouse", filters={"is_group": 0, "disabled": 0, "sc_warehouse_role": "Bình thường"},
+                               fields=["name", "warehouse_type"], order_by="name")
+        cands.sort(key=lambda w: {"Main": 0, "Sub": 1, "Transit": 2}.get(w.warehouse_type, 9))
+        wh = next((w.name for w in cands if is_purchase_warehouse(w.name)), None)
     y = cint(cons.fiscal_year)
     q = {"Quý 1": (1, 3), "Quý 2": (4, 6), "Quý 3": (7, 9), "Quý 4": (10, 12)}.get(cons.period)
     f, t = (f"{y}-{q[0]:02d}-01", str(add_days(add_months(f"{y}-{q[0]:02d}-01", 3), -1))) if q else (f"{y}-01-01", f"{y}-12-31")

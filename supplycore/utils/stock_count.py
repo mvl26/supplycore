@@ -269,7 +269,18 @@ def _parse_count_qty(qty):
     import math
     if math.isnan(v) or math.isinf(v):
         frappe.throw(_("Số đếm không hợp lệ"))
+    _check_count_max(v)
     return v
+
+
+MAX_COUNT_QTY = 1e9  # UX-R7-G2-02: giới hạn trên của số đếm (mã vạch 13 số quét nhầm vào ô SL → 500 cột tràn)
+
+
+def _check_count_max(v, label=None):
+    """UX-R7-G2-02: số đếm quá lớn → câu báo tiếng Việt thay vì lỗi tràn cột (500)."""
+    if abs(flt(v)) > MAX_COUNT_QTY:
+        frappe.throw(_("{0} quá lớn ({1}) — tối đa 1.000.000.000. Kiểm tra lại, có thể đã quét nhầm mã vạch vào ô số lượng.").format(
+            label or _("Số đếm"), frappe.utils.escape_html(f"{v:.15g}")[:40]), title=_("Số đếm không hợp lệ"))
 
 
 @frappe.whitelist(methods=["POST"])

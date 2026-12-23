@@ -12,6 +12,13 @@ DEFAULT_FC_EXECUTIVE_THRESHOLD = 100_000_000
 
 class FrameworkContract(Document):
 
+    def _validate_links(self):
+        # UX-R7-G1-03: v16 kiểm link trước before_validate → báo câu riêng về mã vật tư sai trước câu lõi
+        from supplycore.utils.item_master import check_item_links
+        check_item_links(self, title=_("Dòng hợp đồng không hợp lệ"))
+        super()._validate_links()
+
+
     def validate(self):
         self._check_contract_number_unique()  # UX-R2-G3-08
         self._guard_locked_after_approval()

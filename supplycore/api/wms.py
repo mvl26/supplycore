@@ -192,21 +192,36 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
         frappe.throw(_("Tồn {0}{1} ở {2} chỉ còn {3} — không xếp kệ {4} được.").format(
             item_code, _(" lô {0}").format(batch_no) if batch_no else "", warehouse, f"{stock:g}", f"{flt(qty):g}"),
             title=_("Vượt tồn"))
+    # UX-R7-G2-01: không gán quá tồn còn lại — phần lô này đang ở ô đích cộng SL xếp thêm ≤ tồn của lô ở kho
+    from supplycore.m4_wms.doctype.bin_location.bin_location import bin_group_qty
+    here = flt(bin_group_qty(bin_location).get((item_code, batch_no or ""), 0))
+    bcode = frappe.db.get_value("Bin Location", bin_location, "bin_code") or bin_location
+    if here + flt(qty) > stock + 1e-9:
+        if stock - here <= 1e-9:
+            frappe.throw(_("Hàng này đã nằm ở vị trí {0} — không cần xếp lại.").format(bcode), title=_("Đã xếp kệ"))
+        frappe.throw(_("Vị trí {0} đã có {1} của {2}{3}; tồn ở {4} chỉ còn {5} — chỉ xếp thêm tối đa {6}.").format(
+            bcode, f"{here:g}", item_code, _(" lô {0}").format(batch_no) if batch_no else "", warehouse,
+            f"{stock:g}", f"{stock - here:g}"), title=_("Vượt tồn"))
     # Dòng nhập (qty_change > 0) chưa ở vị trí đích — ưu tiên dòng chưa có vị trí, mới nhất trước
     rows = frappe.db.sql("""SELECT name, qty_change, bin_location FROM `tabSC Stock Ledger Entry`
         WHERE item = %s AND warehouse = %s AND IFNULL(batch, '') = %s AND is_cancelled = 0 AND qty_change > 0
           AND IFNULL(bin_location, '') != %s
         ORDER BY (IFNULL(bin_location, '') = '') DESC, posting_date DESC, creation DESC""",
         (item_code, warehouse, batch_no or "", bin_location), as_dict=True)
+    # UX-R7-G2-01: xếp đúng SL quét — dòng cuối lớn hơn phần còn thiếu thì tách dòng sổ kho (tổng SL / giá trị không đổi)
     picked, total = [], 0.0
     for r in rows:
-        if total >= flt(qty) - 1e-9:
+        need = flt(qty) - total
+        if need <= 1e-9:
             break
-        picked.append(r.name)
-        total += flt(r.qty_change)
+        if flt(r.qty_change) > need + 1e-9:
+            picked.append(_split_sle(r.name, need))
+            total += need
+        else:
+            picked.append(r.name)
+            total += flt(r.qty_change)
     if not picked:
-        frappe.throw(_("Hàng này đã nằm ở vị trí {0} — không cần xếp lại.").format(
-            frappe.db.get_value("Bin Location", bin_location, "bin_code") or bin_location), title=_("Đã xếp kệ"))
+        frappe.throw(_("Hàng này đã nằm ở vị trí {0} — không cần xếp lại.").format(bcode), title=_("Đã xếp kệ"))
     from supplycore.api.frontend import assign_bin
     assign_bin([{"sle_name": n, "bin_location": bin_location} for n in picked])
     res = {"bin_location": bin_location, "stock_ledger_entries": picked, "qty": total, "status": "Placed",
@@ -215,6 +230,32 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
     if key:
         frappe.cache().set_value(key, res, expires_in_sec=86400)
     return res
+
+
+def _split_sle(sle_name: str, qty: float) -> str:
+    """UX-R7-G2-01: tách `qty` khỏi một dòng nhập thành dòng sổ kho mới (cùng chứng từ, cùng thời điểm, cùng ô cũ).
+
+    Tổng SL / giá trị theo (vật tư, kho, lô) và theo chứng từ không đổi; hủy chứng từ vẫn đảo từng dòng.
+    Trả về tên dòng mới (mang đúng `qty`) để gán ô kệ.
+    """
+    src = frappe.get_doc("SC Stock Ledger Entry", sle_name)
+    qty, total = flt(qty), flt(src.qty_change)
+    part_val = flt(flt(src.stock_value_difference) * qty / total, 2) if total else 0.0
+    new = frappe.copy_doc(src)
+    new.qty_change = qty
+    new.stock_value_difference = part_val
+    new.balance_qty = flt(src.balance_qty)  # dòng mới tạo sau → đứng sau dòng gốc trong sổ, mang số dư sau cùng
+    new.stock_value = flt(src.stock_value)
+    new.remarks = ((src.remarks or "") + " " + _("(tách {0} từ dòng {1} khi xếp kệ)").format(f"{qty:g}", sle_name)).strip()
+    new.flags.allow_sle_edit = True
+    new.insert(ignore_permissions=True)
+    frappe.db.set_value("SC Stock Ledger Entry", sle_name, {
+        "qty_change": total - qty,
+        "stock_value_difference": flt(src.stock_value_difference) - part_val,
+        "balance_qty": flt(src.balance_qty) - qty,
+        "stock_value": (flt(src.balance_qty) - qty) * flt(src.valuation_rate),
+    }, update_modified=False)
+    return new.name
 
 
 def _putaway_rate(item_code, batch_no=None):

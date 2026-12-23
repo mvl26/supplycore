@@ -31,7 +31,7 @@ class SCStockLedgerEntry(Document):
             if orig and orig.posting_date:
                 posting_date, posting_time = orig.posting_date, orig.posting_time or "00:00:00"
         posting_date = posting_date or today()
-        posting_time = posting_time or nowtime()
+        posting_time = _norm_time(posting_time or nowtime())  # UX-R7-G3-05
         _guard_loose_issue(item, qty_change, batch, voucher_type, voucher_detail_no)
         # UX-D7-04: số dư lũy kế tính theo thời điểm chứng từ (ngày, giờ), không theo thứ tự nhập máy
         previous = frappe.db.sql("""
@@ -40,9 +40,13 @@ class SCStockLedgerEntry(Document):
             WHERE item = %s AND warehouse = %s
               AND COALESCE(batch, '') = COALESCE(%s, '')
               AND is_cancelled = 0
-              AND (posting_date < %s OR (posting_date = %s AND COALESCE(posting_time, '00:00:00') <= %s))
+              AND posting_date <= %s AND TIMESTAMP(posting_date, COALESCE(posting_time, '00:00:00')) <= %s
             FOR UPDATE
-        """, (item, warehouse, batch, posting_date, posting_date, posting_time))[0][0]  # UX-RT-G4-01: locking read
+        """, (item, warehouse, batch, posting_date, _ts(posting_date, posting_time)))[0][0]  # UX-RT-G4-01: locking read
+        # UX-R7-G3-05: so sánh theo kiểu thời điểm (TIMESTAMP), không so chuỗi — trước đây COALESCE(posting_time, '00:00:00')
+        # thành chuỗi "hh:mm:ss.ffffff" so với tham số "hh:mm:ss" → các dòng CÙNG giây bị loại khỏi "số trước" nhưng lại bị cộng
+        # ở bước cập nhật dòng sau → số dư lũy kế sai thứ tự. Thứ tự sổ: (ngày, giờ, lúc tạo, tên) — dòng mới tạo sau cùng nên
+        # mọi dòng cùng thời điểm đã có đứng trước nó.
         new_balance = flt(previous) + flt(qty_change)
 
         sle = frappe.new_doc("SC Stock Ledger Entry")
@@ -75,11 +79,17 @@ class SCStockLedgerEntry(Document):
             SET balance_qty = balance_qty + %s, stock_value = (balance_qty) * valuation_rate
             WHERE item = %s AND warehouse = %s AND COALESCE(batch, '') = COALESCE(%s, '') AND is_cancelled = 0
               AND name != %s
-              AND (posting_date > %s OR (posting_date = %s AND COALESCE(posting_time, '00:00:00') > %s))""",
-                      (flt(qty_change), item, warehouse, batch, sle.name, sle.posting_date, sle.posting_date, sle.posting_time))
+              AND posting_date >= %s AND TIMESTAMP(posting_date, COALESCE(posting_time, '00:00:00')) > %s""",
+                      (flt(qty_change), item, warehouse, batch, sle.name, posting_date, _ts(posting_date, posting_time)))  # UX-R7-G3-05
         # QAv3-BUG-BIN-05: update Bin Location.current_qty + status sau mỗi SLE
         if bin_location:
             _refresh_bin_status(bin_location)
+        else:  # UX-R7-G2-01: xuất / chuyển không ghi ô → ô đang chứa lô này giảm theo tồn còn lại
+            try:
+                from supplycore.m4_wms.doctype.bin_location.bin_location import refresh_bins_for
+                refresh_bins_for(item, warehouse, batch)
+            except Exception:
+                frappe.log_error(title="refresh_bins_for")
         return sle.name
 
     @staticmethod
@@ -154,6 +164,27 @@ def _guard_loose_issue(item, qty_change, batch, voucher_type, voucher_detail_no)
                  title=_("Thiếu lô"))
 
 
+def _norm_time(t):
+    """UX-R7-G3-05: giờ chứng từ (chuỗi "h:m:s[.f]", timedelta, time) → chuỗi chuẩn "HH:MM:SS.ffffff"."""
+    import datetime
+    from frappe.utils import to_timedelta
+    if isinstance(t, datetime.datetime):
+        t = t.time()
+    if isinstance(t, datetime.time):
+        return t.strftime("%H:%M:%S.%f")
+    td = to_timedelta(t) if not isinstance(t, datetime.timedelta) else t
+    if not isinstance(td, datetime.timedelta):  # chuỗi không đọc được — giữ nguyên
+        return str(t)
+    secs = int(td.total_seconds()) % 86400
+    return "%02d:%02d:%02d.%06d" % (secs // 3600, secs // 60 % 60, secs % 60, td.microseconds)
+
+
+def _ts(d, t):
+    """UX-R7-G3-05: thời điểm (ngày + giờ) dạng datetime để so sánh kiểu TIMESTAMP trong SQL."""
+    from frappe.utils import get_datetime, getdate
+    return get_datetime(f"{getdate(d)} {_norm_time(t)}")
+
+
 @frappe.whitelist(methods=["POST"])
 def repost_balances(item=None, warehouse=None):
     """UX-D7-04: tính lại số dư lũy kế (balance_qty, stock_value) theo thứ tự (ngày, giờ, lúc tạo) — chỉ quản trị."""
@@ -168,7 +199,7 @@ def repost_balances(item=None, warehouse=None):
         params.append(warehouse)
     rows = frappe.db.sql(f"""SELECT name, item, warehouse, COALESCE(batch, '') b, qty_change, valuation_rate, balance_qty
         FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0 {cond}
-        ORDER BY item, warehouse, b, posting_date, COALESCE(posting_time, '00:00:00'), creation""", tuple(params), as_dict=True)
+        ORDER BY item, warehouse, b, posting_date, posting_time, creation, name""", tuple(params), as_dict=True)  # UX-R7-G3-05
     run, key, changed = 0.0, None, 0
     for r in rows:
         k = (r.item, r.warehouse, r.b)
@@ -194,11 +225,8 @@ def _refresh_bin_status(bin_location: str):
     from frappe.utils import flt
     if not bin_location or not frappe.db.exists("Bin Location", bin_location):
         return
-    current = flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(qty_change), 0)
-        FROM `tabSC Stock Ledger Entry`
-        WHERE bin_location = %s AND is_cancelled = 0
-    """, bin_location)[0][0])
+    from supplycore.m4_wms.doctype.bin_location.bin_location import bin_qty
+    current = bin_qty(bin_location)  # UX-R7-G2-01: trừ phần đã xuất / chuyển khỏi kho
     capacity = flt(frappe.db.get_value("Bin Location", bin_location, "capacity_qty"))
     if current <= 0:
         status = "Empty"

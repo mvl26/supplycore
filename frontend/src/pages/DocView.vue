@@ -33,7 +33,7 @@ import { useToastStore } from '../stores/toast'
 import { useAuthStore } from '../stores/auth'
 import { askConfirm } from '../stores/confirm'
 import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today, LINK_NAME_FIELD, userFullName } from '../utils'
-import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel } from '../modules'
+import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel, DR_STATUS_LABEL } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
 import { fieldLabel } from '../i18n'
@@ -384,6 +384,9 @@ const statusBadge = computed(() => {
     return doc.value.sent_to_supplier_at ? { text: 'Đã gửi NCC', cls: 'sc-badge-success' } : { text: 'Đã duyệt — chưa gửi NCC', cls: 'sc-badge-info' }
   // UX-V14-09: chứng từ có trạng thái nghiệp vụ riêng (Đã ghi nhận, Đang hiệu lực, Hiệu lực…) — dùng luôn, không "Đã ghi sổ"
   if (ds === 1 && doctype.value === 'Framework Contract' && doc.value.status === 'Active') return { text: 'Đang hiệu lực', cls: 'sc-badge-success' }
+  // UX-R7-G1-02: Yêu cầu cấp phát — nhãn trạng thái riêng (Issued = Đã cấp đủ, Dispensed = Đã cấp cho người bệnh)
+  if (ds === 1 && doctype.value === 'SC Dispensing Request' && DR_STATUS_LABEL[doc.value.status])
+    return { text: DR_STATUS_LABEL[doc.value.status], cls: doc.value.status === 'Partially Issued' ? 'sc-badge-warning' : 'sc-badge-success' }
   if (ds === 1 && BUSINESS_STATUS_DT.has(doctype.value) && doc.value.status) return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
   // UX-V23-04: Yêu cầu mua duyệt sau khi gửi — hiện trạng thái duyệt, không "Đã ghi sổ"
   if (ds === 1 && doctype.value === 'SC Material Request') {
@@ -461,6 +464,12 @@ function lockedForReviewer(d) {
   if (doctype.value === 'SC Alert') {
     const rs = (auth.user?.roles || []).map(x => x.role || x)
     if (d.resolved || !(auth.user?.name === 'Administrator' || rs.includes('System Manager'))) return true
+  }
+  // UX-R7-G2-04: phiếu điều chỉnh tồn đã gửi duyệt — người lập / người khác chỉ xem (server khóa dòng); người duyệt
+  // vẫn mở form để ghi chú điều tra rồi ghi sổ
+  if (doctype.value === 'SC Stock Reconciliation' && d.status === 'Review Requested' && (d.docstatus ?? 0) === 0) {
+    const rs = (auth.user?.roles || []).map(x => x.role || x)
+    if (!['SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'].some(r => rs.includes(r))) return true
   }
   // UX-V48-06: đợt / phiếu kiểm kê đã hủy — chỉ xem
   if (['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype.value) && ['Đã hủy', 'Cancelled'].includes(d.status)) return true
@@ -836,7 +845,8 @@ function displayField(value, key, type = null) {
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
   if (typeof value === 'string' && value.startsWith('Dispensing Request ')) return `Theo yêu cầu cấp phát ${value.slice(19)}`  // UX-V23-05
   if (/(^|_)year$/.test(key)) return String(value)  // UX-V21-05: năm 2027, không "2.027"
-  if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(value) : fmtQty(value)
+  // UX-R7-G2-06: số tiền (giá trị / thành tiền) làm tròn đồng; đơn giá giữ phần lẻ
+  if (type && NUM_TYPES.has(type)) return type === 'Currency' ? fmtNumber(/rate|price|unit/.test(key) ? value : Math.round(Number(value) || 0)) : fmtQty(value)
   if (type === 'Check') return value ? 'Có' : 'Không'
   // UX-V17-05: giờ không in phần triệu giây (9:32:42.682996 → 09:32:42)
   if (typeof value === 'string' && (type === 'Time' || /_time$/.test(key)) && /^\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$/.test(value)) {
@@ -854,7 +864,7 @@ function displayField(value, key, type = null) {
       && ['Draft', 'Nháp', 'Bản nháp'].includes(value)) return doc.value.approval_status === 'Chờ duyệt' ? 'Chờ duyệt' : 'Đã duyệt, chờ ghi sổ'
   if (STATUS_KEYS.has(key) && typeof value === 'string') return statusLabel(value, key)
   if (/value|amount|total|cost|rate/.test(key) && typeof value === 'number') {
-    return fmtNumber(value)
+    return fmtNumber(/rate|price|unit|qty|pct|percent/.test(key) ? value : Math.round(value))  // UX-R7-G2-06: tiền làm tròn đồng
   }
   if (key === 'fiscal_year') return String(value)
   if (key === 'supplier' && doc.value?.supplier_name && doc.value.supplier_name !== value) return `${doc.value.supplier_name} (${value})`  // UX-S03
@@ -862,7 +872,7 @@ function displayField(value, key, type = null) {
   if (value === 1) return 'Có'
   if (value === 0) return ''
   if (typeof value === 'number') return fmtQty(value)  // U-05: 96 chứ không 96.0
-  if (typeof value === 'string' && /^[A-Z][A-Za-z -]+$/.test(value)) return statusLabel(value, key)  // U-04
+  if (typeof value === 'string' && /^[A-Z][A-Za-z /()-]+$/.test(value)) return statusLabel(value, key)  // U-04; UX-R7-G2-06: cả "Expired/Discarded"
   return value
 }
 // Bảng con ở chế độ xem: theo cột của schema nếu có (đúng nhãn, đúng kiểu, đủ cột), không thì 8 khóa đầu
@@ -898,6 +908,9 @@ function displayCell(child, row, k) {
   const v = row[k]
   const nm = col?.type === 'Link' && v ? linkNames.value[col.linkTo]?.[v] : null
   if (nm && nm !== v) return `${nm} (${v})`
+  // UX-R4-G2-07 / R6-G2-08: ô lựa chọn hiện nhãn tiếng Việt của schema (giá trị lưu giữ nguyên, vd "Expired/Discarded")
+  const opt = v != null && v !== '' && Array.isArray(col?.options) ? col.options.find(o => (o?.value ?? o) === v) : null
+  if (opt && opt.label) return opt.label
   return displayField(v, k, col?.type)
 }
 // UX-V37-07: cột "row" của bảng Tồn sổ (đợt kiểm kê) là mã dòng nội bộ — không hiện
@@ -975,10 +988,10 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <button v-if="doc.docstatus === 2 && isSubmittable(doctype) && can('create') && doctype !== 'SC Inventory Count Sheet'" @click="doAmend" :disabled="saving" class="sc-btn-secondary text-sm">
             <Icon name="copy" :size="14" /> Tạo bản sửa đổi
           </button>
-          <button v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" type="button" class="text-xs text-sc-text-muted max-w-xs underline decoration-dotted" :title="cancelBlockedMsg" @click="toast.warning(cancelBlockedMsg)"><Icon name="lock" :size="12" /> Không hủy được</button><!-- UX-V71-07: bấm để xem lý do (điện thoại không có tooltip) -->
+          <span v-if="doc.docstatus === 1 && can('cancel') && cancelBlockedMsg" class="self-center text-xs text-sc-text-muted/80 italic max-w-xs cursor-help select-none inline-flex items-center gap-1" :title="cancelBlockedMsg" @click="toast.warning(cancelBlockedMsg)"><Icon name="lock" :size="12" /> Không hủy được</span><!-- UX-R7-G2-06: chú thích mờ, không phải nút --><!-- UX-V71-07: bấm để xem lý do (điện thoại không có tooltip) -->
           <!-- UX-V73-10: không có quyền hủy → nói rõ ai hủy được thay vì im lặng -->
-          <button v-if="doc.docstatus === 1 && !can('cancel') && can('write') && isSubmittable(doctype)" type="button" class="text-xs text-sc-text-muted max-w-xs underline decoration-dotted"
-            :title="NO_CANCEL_MSG" @click="toast.warning(NO_CANCEL_MSG)"><Icon name="lock" :size="12" /> Không có quyền hủy</button>
+          <span v-if="doc.docstatus === 1 && !can('cancel') && can('write') && isSubmittable(doctype)" class="self-center text-xs text-sc-text-muted/80 italic max-w-xs cursor-help select-none inline-flex items-center gap-1"
+            :title="NO_CANCEL_MSG" @click="toast.warning(NO_CANCEL_MSG)"><Icon name="lock" :size="12" /> Không có quyền hủy</span><!-- UX-R7-G2-06 -->
           <button v-if="doc.docstatus === 1 && can('cancel') && isSubmittable(doctype) && !NO_CANCEL.includes(doctype) && !cancelBlockedMsg" @click="doCancel"
             :disabled="saving" class="bg-sc-danger hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             Hủy

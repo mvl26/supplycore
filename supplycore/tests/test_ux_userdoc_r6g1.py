@@ -119,8 +119,8 @@ class TestUserDocR6G1(FrappeTestCase):
         w = frappe.get_all("SC Warehouse", filters={"sc_warehouse_role": "Biệt trữ"}, pluck="name", limit=1)
         if not w:
             self.skipTest("không có kho biệt trữ")
-        pp = self._plan(w[0])
-        with self.assertRaises(frappe.ValidationError) as cm:
+        with self.assertRaises(frappe.ValidationError) as cm:  # UX-R7-G1-04: nay chặn ngay khi lưu kế hoạch
+            pp = self._plan(w[0])
             pp.auto_load_reorder_items()
         self.assertIn("không dùng để lập kế hoạch", str(cm.exception))
 

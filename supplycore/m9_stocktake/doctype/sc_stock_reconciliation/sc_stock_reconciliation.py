@@ -22,8 +22,30 @@ class SCStockReconciliation(Document):
                            "rồi lưu lại. (Tồn cũ chưa gắn lô chỉ được ghi giảm khi đếm thiếu; đếm thừa phải ghi theo lô.)")
                          .format(", ".join(bad[:20])), title=_("Thiếu lô"))
         self._set_investigation_flag()
-        if self.docstatus == 0 and self.status not in ("Rejected",):
+        self._lock_while_in_review()  # UX-R7-G2-04
+        if self.docstatus == 0 and self.status not in ("Rejected", REVIEW_STATUS):
             self.status = "Draft"
+
+    def _lock_while_in_review(self):
+        """UX-R7-G2-04: phiếu đã "Trình duyệt" → khóa nội dung (dòng, kho, ngày, phiếu kiểm nguồn), như các chứng từ chờ duyệt khác.
+        Muốn sửa: người lập "Rút lại để sửa" hoặc người duyệt "Trưởng phòng VT từ chối". Người duyệt vẫn ghi được
+        ghi chú điều tra (bắt buộc khi chênh lệch lớn) trước khi ghi sổ."""
+        if self.is_new() or self.docstatus != 0 or self.flags.allow_review_edit:
+            return
+        if frappe.db.get_value(self.doctype, self.name, "status") != REVIEW_STATUS:
+            return
+        before = self.get_doc_before_save()
+        if not before:
+            return
+
+        def sig(d):
+            return ([(d.get(f) or None) for f in ("warehouse", "count_sheet")] + [str(d.get("posting_date") or "")]
+                    + [(r.item, r.batch or None, flt(r.actual_qty), r.reason or None, r.bin_location or None,
+                        flt(r.valuation_rate), (r.remarks or "").strip()) for r in d.items])
+        if sig(self) != sig(before):
+            frappe.throw(_("Phiếu điều chỉnh tồn {0} đã gửi duyệt — nội dung đã khóa. Người lập bấm \"Rút lại để sửa\" "
+                           "(hoặc người duyệt \"Trưởng phòng VT từ chối\") rồi mới sửa.").format(self.name),
+                         title=_("Đã gửi duyệt"))
 
     def _set_investigation_flag(self):
         """UC-28 ngoại lệ: |Δ value| > threshold → flag investigation."""
@@ -47,7 +69,7 @@ class SCStockReconciliation(Document):
     def before_submit(self):
         # UX-V69-02: phiếu đã bị Trưởng phòng từ chối không ghi sổ được (tránh điều chỉnh tồn hai lần khi đã lập phiếu mới)
         if self.status == "Rejected":
-            frappe.throw(_("Phiếu đối soát này đã bị từ chối{0} — không ghi sổ được. Lập phiếu mới từ phiếu kiểm kê nếu cần.").format(
+            frappe.throw(_("Phiếu điều chỉnh tồn này đã bị từ chối{0} — không ghi sổ được. Lập phiếu mới từ phiếu kiểm kê nếu cần.").format(
                 f" ({self.rejection_reason})" if self.rejection_reason else ""), title=_("Phiếu đã bị từ chối"))
         # UX-V31-Q5 (BUG-D3-09, BA 22/12): Thủ kho lập phiếu, Quản lý duyệt — người ghi sổ khác người lập
         if (not self.flags.from_campaign and frappe.session.user != "Administrator"
@@ -197,8 +219,22 @@ class SCStockReconciliation(Document):
                             "subject": _("Phiếu điều chỉnh tồn {0} chờ anh/chị duyệt").format(self.name)}).insert(ignore_permissions=True)
             new += 1
         self.add_comment("Info", _("Gửi duyệt cho: {0}").format(", ".join(frappe.utils.get_fullname(u) for u in users)))
+        self.db_set("status", REVIEW_STATUS)  # UX-R7-G2-04: hiện "Đã gửi duyệt" trên form / danh sách; nội dung khóa
         return {"message": _("Đã gửi duyệt cho {0}").format(", ".join(frappe.utils.get_fullname(u) for u in users)),
                 "assigned": new}
+
+    @frappe.whitelist(methods=["POST"])
+    def withdraw_review(self):
+        """UX-R7-G2-04: người lập rút phiếu đã gửi duyệt về nháp để sửa — đóng các việc duyệt cũ (số cũ); sửa xong "Trình duyệt"
+        lại thì người duyệt nhận việc mới với chênh lệch mới."""
+        if self.docstatus != 0 or self.status != REVIEW_STATUS:
+            frappe.throw(_("Phiếu chưa gửi duyệt (hoặc đã ghi sổ / bị từ chối) — không cần rút lại"))
+        if frappe.session.user not in (self.owner, "Administrator") and "System Manager" not in frappe.get_roles():
+            frappe.throw(_("Chỉ người lập phiếu được rút lại"), frappe.PermissionError)
+        close_review_todos(self.name)
+        self.db_set("status", "Draft")
+        self.add_comment("Info", _("Rút lại để sửa — các việc duyệt đã gửi được đóng; sửa xong bấm \"Trình duyệt\" lại."))
+        return {"status": "Draft", "message": _("Đã rút lại phiếu về nháp — sửa xong bấm \"Trình duyệt\" lại")}
 
     @frappe.whitelist()
     def reject(self, reason: str = None):
@@ -258,8 +294,10 @@ class SCStockReconciliation(Document):
             frappe.throw(_("Phải set count_sheet trước"))
         if self.docstatus != 0:
             frappe.throw(_("Chỉ tải lại khi phiếu còn nháp"))
+        if self.status == REVIEW_STATUS:  # UX-R7-G2-04
+            frappe.throw(_("Phiếu đã gửi duyệt — bấm \"Rút lại để sửa\" rồi mới tải lại dòng"), title=_("Đã gửi duyệt"))
         if self.status == "Rejected":  # UX-V70-02
-            frappe.throw(_("Phiếu đối soát đã bị từ chối — lập phiếu mới từ phiếu kiểm kê"), title=_("Phiếu đã bị từ chối"))
+            frappe.throw(_("Phiếu điều chỉnh tồn đã bị từ chối — lập phiếu mới từ phiếu kiểm kê"), title=_("Phiếu đã bị từ chối"))
         from supplycore.m9_stocktake.doctype.sc_inventory_count_sheet.sc_inventory_count_sheet import final_count_qty
         cs = frappe.get_doc("SC Inventory Count Sheet", self.count_sheet)
         self.items = []
@@ -443,6 +481,7 @@ def _resolve_account(code: str) -> str:
 # UX-R6-G2-06: gửi duyệt phiếu điều chỉnh tồn (Q5)
 # ---------------------------------------------------------------------------
 REVIEW_MARK = "[Duyệt điều chỉnh tồn]"
+REVIEW_STATUS = "Review Requested"  # UX-R7-G2-04: giá trị lưu; giao diện hiện "Đã gửi duyệt"
 _MANAGER, _ACCOUNTANT = "SupplyCore Manager", "SupplyCore Accountant"
 
 

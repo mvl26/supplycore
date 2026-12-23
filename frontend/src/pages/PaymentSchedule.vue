@@ -62,7 +62,7 @@ onMounted(load)
 <template>
   <div class="space-y-4">
     <PageHeader title="Lịch thanh toán" icon="calendar"
-      subtitle="Hóa đơn còn nợ theo nhà cung cấp và hạn thanh toán. Hóa đơn còn chênh lệch, thiếu chứng từ hoặc NCC chưa xác nhận tài khoản không chọn được.">
+      subtitle="Hóa đơn còn nợ theo nhà cung cấp và hạn thanh toán. Hóa đơn còn chênh lệch, thiếu chứng từ hoặc NCC chưa có hoặc chưa xác nhận tài khoản ngân hàng không chọn được.">
       <template #actions>
         <button class="sc-btn-secondary" @click="router.push('/list/SC Payment Request')"><Icon name="list" :size="14" /> Đề nghị thanh toán</button>
       </template>

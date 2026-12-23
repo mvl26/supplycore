@@ -46,8 +46,21 @@ def download_pdf(doctype, name, print_format=None):
     print_format = print_format or formats(doctype, name)["default"]
     try:
         pdf = frappe.get_print(doctype, name, print_format, as_pdf=True, no_letterhead=1)
-    except OSError as e:
-        frappe.throw(_("Máy chủ chưa cài wkhtmltopdf nên chưa xuất PDF được. Dùng nút In (trình duyệt → Lưu PDF). Chi tiết: {0}").format(e))
+    except OSError:
+        # UX-R7-G4-04: thiếu wkhtmltopdf → thử PlutoPrint (Frappe 16, gói Python, không cần chương trình ngoài);
+        # vẫn không được thì báo tiếng Việt, không kèm chi tiết kỹ thuật tiếng Anh (ghi ở Error Log)
+        pdf = None
+        import importlib.util
+        if importlib.util.find_spec("plutoprint") is not None:
+            try:
+                pdf = frappe.get_print(doctype, name, print_format, as_pdf=True, no_letterhead=1, pdf_generator="PlutoPrint")
+            except Exception:
+                pdf = None
+        if not pdf:
+            frappe.log_error(title="SC download_pdf", message=frappe.get_traceback())
+            frappe.throw(_("Máy chủ chưa cài bộ tạo PDF nên chưa tải PDF được. Anh/chị bấm In (bản HTML) rồi chọn "
+                           "Lưu thành PDF trong hộp thoại in của trình duyệt; hoặc báo quản trị cài wkhtmltopdf."),
+                         title=_("Chưa tải được PDF"))
     log_print(doctype, name, print_format, pdf=1)
     frappe.local.response.filename = f"{name}.pdf"
     frappe.local.response.filecontent = pdf

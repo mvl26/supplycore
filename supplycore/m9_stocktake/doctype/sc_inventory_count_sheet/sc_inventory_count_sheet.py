@@ -45,18 +45,66 @@ class SCInventoryCountSheet(Document):
                     r["needs_recount"] = 0
                     r["counted_by_2"] = None
                     r["recount_actual_qty"] = None
+        # UX-R7-G2-03 (tạm, chờ BA xác nhận): đếm mù — người đếm lần 2 (người khác người đếm lần 1) không thấy số đếm lần 1,
+        # để lần đếm lại độc lập (như che tồn sổ). Quản lý vẫn thấy; số trong DB giữ nguyên (validate khôi phục).
+        hide1 = self._hide_first_count_rows()
+        if hide1:
+            for r in d.get("items") or []:
+                if r.get("name") in hide1:
+                    r["actual_qty"] = None
+                    r["difference"] = None
+                    r["variance_pct"] = None
+                    r["variance_value"] = None
+                    r["actual_qty_hidden"] = 1
         return d
+
+    def _hide_first_count_rows(self):
+        """UX-R7-G2-03: dòng đã có số đếm lần 1 của NGƯỜI KHÁC trong lúc đếm mù → che số lần 1 với người dùng hiện tại."""
+        if not self.get("blind_active"):
+            return set()
+        from supplycore.utils.stock_count import _is_manager
+        if _is_manager():
+            return set()
+        me = frappe.session.user
+        return {r.name for r in self.items if r.get("counted_by_1") and r.get("counted_by_1") != me}
+
+    def _check_count_bounds(self):
+        """UX-R7-G2-02: số đếm quá lớn (quét nhầm mã vạch vào ô SL) → câu báo tiếng Việt, không lỗi tràn cột 500."""
+        from supplycore.utils.stock_count import _check_count_max
+        labels = {"actual_qty": _("SL thực tế"), "recount_actual_qty": _("SL đếm lại"),
+                  "third_count_qty": _("SL đếm lần 3"), "damaged_qty": _("SL hỏng / hết hạn")}
+        for r in self.items or []:
+            for f, lb in labels.items():
+                v = r.get(f)
+                if v in (None, ""):
+                    continue
+                try:
+                    fv = float(str(v).strip().replace(",", ".")) if isinstance(v, str) else float(v)
+                except (TypeError, ValueError):
+                    frappe.throw(_("Dòng {0}: {1} không hợp lệ: {2}").format(
+                        r.idx, lb, frappe.utils.escape_html(str(v))[:40]), title=_("Số đếm không hợp lệ"))
+                import math
+                if math.isnan(fv) or math.isinf(fv):
+                    frappe.throw(_("Dòng {0}: {1} không hợp lệ").format(r.idx, lb), title=_("Số đếm không hợp lệ"))
+                _check_count_max(fv, _("Dòng {0}: {1}").format(r.idx, lb))
+                if isinstance(v, str):
+                    r.set(f, fv)
 
     def validate(self):
         if self.get("blind_active") and not self.is_new():  # UX-R3-G2-04: cờ Đếm lại bị che lúc tải — giữ giá trị trong DB
             old = {r.name: r for r in frappe.get_all("SC ICS Item", filters={"parent": self.name},
                                                      fields=["name", "needs_recount", "counted_by_1", "counted_by_2",
-                                                             "recount_actual_qty"])}
+                                                             "recount_actual_qty", "actual_qty"])}
             me = frappe.session.user
+            from supplycore.utils.stock_count import _is_manager
+            mgr = _is_manager()
             for r in self.items:
                 o = old.get(r.name)
                 if not o:
                     continue
+                # UX-R7-G2-03: số đếm lần 1 của người khác bị che lúc tải — giữ số trong DB, không coi là sửa lần 1
+                if not mgr and o.counted_by_1 and o.counted_by_1 != me and r.get("actual_qty") in (None, ""):
+                    r.actual_qty = o.actual_qty
                 # UX-R5-G2-03: người đếm lần 1 nhận bản đã che kết quả đếm lại của người khác — giữ số trong DB
                 if o.counted_by_2 and o.counted_by_2 != me and o.counted_by_1 == me and not r.get("counted_by_2"):
                     r.counted_by_2 = o.counted_by_2
@@ -74,6 +122,7 @@ class SCInventoryCountSheet(Document):
             "total_variance_qty": flt(self.total_variance_qty),
             "total_variance_value": flt(self.total_variance_value),
         }
+        self._check_count_bounds()  # UX-R7-G2-02
         self._snapshot_system_qty_if_new()
         self._mark_counted_from_table()
         self._compute_variances()
@@ -209,7 +258,7 @@ class SCInventoryCountSheet(Document):
         sr = self.get("stock_reconciliation")
         if sr and frappe.db.get_value("SC Stock Reconciliation", sr, "docstatus") == 0 \
                 and frappe.db.get_value("SC Stock Reconciliation", sr, "status") != "Rejected":
-            frappe.throw(_("Còn phiếu đối soát kho {0} (nháp) lập từ phiếu kiểm kê này. Trưởng phòng VT mở phiếu đối soát đó, bấm "
+            frappe.throw(_("Còn phiếu điều chỉnh tồn {0} (nháp) lập từ phiếu kiểm kê này. Trưởng phòng VT mở phiếu đối soát đó, bấm "
                            "\"Trưởng phòng VT từ chối\" (hoặc Xóa nháp), rồi mới hủy phiếu kiểm kê.").format(sr), title=_("Còn phiếu đối soát nháp"))
         # UX-V58-05: phiếu đếm thuộc đợt còn hiệu lực chỉ hủy qua "Hủy đợt"
         if self.get("campaign") and not self.flags.get("sc_campaign_cancel") \

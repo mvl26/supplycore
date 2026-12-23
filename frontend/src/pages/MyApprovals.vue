@@ -9,6 +9,7 @@ import { useToastStore } from '../stores/toast'
 import { useApprovalStore } from '../stores/approval'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
+import Modal from '../components/Modal.vue'
 import { fmtVND, fmtDateTime, fmtDate } from '../utils'
 import { askConfirm } from '../stores/confirm'
 
@@ -60,6 +61,20 @@ async function loadBackdate() {
   try { bdRows.value = (await api.backdateQueue()).rows || [] } catch (e) { toast.error(e.message) }
 }
 onMounted(() => { if (isKTT.value) loadBackdate() })
+// UX-R7-G3-02: KTT xem nội dung chứng từ (chỉ đọc) trước khi ghi sổ — qua endpoint của hàng chờ, không cần DocPerm đọc
+const bdView = ref(null)
+const bdViewLoading = ref('')
+async function viewBackdate(r) {
+  bdViewLoading.value = r.doctype + r.name
+  try { bdView.value = await api.backdatePreview(r.doctype, r.name) } catch (e) { toast.error(e.message) } finally { bdViewLoading.value = '' }
+}
+function fmtCell(v, ft) {
+  if (v === null || v === undefined || v === '') return '—'
+  if (ft === 'Currency') return fmtVND(v)
+  if (ft === 'Date') return fmtDate(v)
+  if (ft === 'Float' || ft === 'Int') return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 3 })
+  return v
+}
 async function postBackdate(r) {
   const res = await askConfirm({ title: `Ghi sổ lùi ngày ${r.name}?`,
     message: `${r.label}: ngày chứng từ ${fmtDate(r.posting_date)} lùi ${r.days ?? '?'} ngày so với ngày lập ${fmtDate(r.created_on)} (giới hạn ${r.limit ?? 3} ngày). Lý do được lưu thành bình luận trên chứng từ.`,
@@ -170,6 +185,7 @@ async function postBackdate(r) {
             <td class="px-4 py-2 text-right whitespace-nowrap">{{ r.amount != null ? fmtVND(r.amount) : '—' }}</td>
             <td class="px-4 py-2">{{ r.owner_name }}<div v-if="r.requested_by && r.requested_by !== r.owner_name" class="text-xs text-sc-text-muted">chuyển: {{ r.requested_by }}</div></td>
             <td class="px-4 py-2 whitespace-nowrap text-right">
+              <button class="sc-btn-secondary text-xs mr-1" :disabled="bdViewLoading === r.doctype + r.name" @click="viewBackdate(r)"><Icon name="eye" :size="12" /> Xem</button>
               <button v-if="_acc.canDoctype(r.doctype, 'read')" class="sc-btn-secondary text-xs mr-1" @click="open(r)">Mở</button>
               <button class="bg-sc-success hover:bg-green-700 text-white px-3 py-1 rounded-md text-xs disabled:opacity-50"
                 :disabled="bdBusy === r.doctype + r.name" @click="postBackdate(r)"><Icon name="check" :size="12" /> Ghi sổ lùi ngày</button>
@@ -209,5 +225,31 @@ async function postBackdate(r) {
         </tbody>
       </table>
     </div>
+      <Modal :open="!!bdView" :title="bdView ? `${bdView.label} ${bdView.name} — xem trước khi ghi sổ` : ''" size="xl" @close="bdView = null">
+      <template v-if="bdView">
+        <div class="text-xs text-sc-text-muted mb-3">Bản xem chỉ đọc. Ngày chứng từ {{ fmtDate(bdView.posting_date) }} · Người lập {{ bdView.owner_name }}<span v-if="bdView.amount != null"> · Giá trị {{ fmtVND(bdView.amount) }}</span></div>
+        <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 text-sm mb-4">
+          <template v-for="h in bdView.header" :key="h.label">
+            <div class="flex gap-2"><dt class="text-sc-text-muted min-w-[9rem]">{{ h.label }}</dt><dd class="font-medium break-words">{{ fmtCell(h.value, h.fieldtype) }}</dd></div>
+          </template>
+        </dl>
+        <div v-for="t in bdView.tables" :key="t.label" class="mb-4 overflow-x-auto">
+          <div class="font-semibold text-sm mb-1">{{ t.label }} ({{ t.rows.length + t.more }} dòng)</div>
+          <table class="w-full text-xs border border-sc-border">
+            <thead class="bg-sc-bg"><tr><th class="px-2 py-1 text-left">#</th><th v-for="c in t.columns" :key="c.fieldname" class="px-2 py-1 text-left">{{ c.label }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(row, i) in t.rows" :key="i" class="border-t border-sc-border">
+                <td class="px-2 py-1">{{ i + 1 }}</td>
+                <td v-for="c in t.columns" :key="c.fieldname" class="px-2 py-1" :class="['Currency','Float','Int'].includes(c.fieldtype) ? 'text-right whitespace-nowrap' : ''">{{ fmtCell(row[c.fieldname], c.fieldtype) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="t.more" class="text-xs text-sc-text-muted mt-1">… còn {{ t.more }} dòng</div>
+        </div>
+      </template>
+      <template #footer>
+        <button class="sc-btn-secondary text-sm" @click="bdView = null">Đóng</button>
+      </template>
+    </Modal>
   </div>
 </template>

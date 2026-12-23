@@ -66,4 +66,15 @@ watch(() => [route.query.path, route.query.h], load, { immediate: true })
 .sc-hd-body :deep(td), .sc-hd-body :deep(th) { border: 1px solid var(--sc-border); padding: 4px 8px; }
 .sc-hd-body :deep(code) { background: rgba(0,0,0,.06); padding: 0 4px; border-radius: 4px; }
 .sc-hd-body :deep(.sc-hd-hit) { background: #fff6d5; border-radius: 4px; }
+/* UX-R7-G4-03: tài liệu HDSD dựng từ .dsl — bảng, khung gợi ý / lưu ý, ảnh minh họa */
+.sc-hd-body :deep(h2) { border-bottom: 1px solid var(--sc-border); padding-bottom: 4px; }
+.sc-hd-body :deep(h4) { font-size: 15px; }
+.sc-hd-body :deep(li) { margin: 2px 0; }
+.sc-hd-body :deep(table) { width: 100%; }
+.sc-hd-body :deep(th) { background: rgba(0,0,0,.04); text-align: left; font-weight: 600; }
+.sc-hd-body :deep(blockquote) { margin: 8px 0; padding: 8px 12px; border-left: 4px solid #1e8449; background: #eaf7ef; border-radius: 6px; }
+.sc-hd-body :deep(blockquote.sc-hd-warn) { border-left-color: #c0392b; background: #fdedec; }
+.sc-hd-body :deep(figure) { margin: 10px 0; text-align: center; }
+.sc-hd-body :deep(figure img) { max-width: 100%; height: auto; border: 1px solid var(--sc-border); border-radius: 8px; }
+.sc-hd-body :deep(figcaption) { font-size: 12px; color: rgb(var(--c-text-muted)); margin-top: 4px; font-style: italic; }
 </style>

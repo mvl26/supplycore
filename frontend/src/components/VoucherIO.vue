@@ -22,6 +22,7 @@ const exportScope = ref('filtered')
 const exportLimit = ref(10000)
 
 async function doExport() {
+  if (exportBusy.value) return  // UX-R7-G2-06: bấm hai lần (hoặc nhấp đúp) không xuất / báo hai lần
   exportBusy.value = true
   try {
     const file = await voucherIo.export(props.doctype, {

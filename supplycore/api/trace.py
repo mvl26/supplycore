@@ -6,7 +6,7 @@ Endpoint canonical theo Phase 2 API §4.3:
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate
+from frappe.utils import cint, flt, getdate
 
 
 @frappe.whitelist()
@@ -121,7 +121,7 @@ def get_audit_trail(item: str, warehouse: str = None,
     sql = """
         SELECT sle.posting_date, sle.posting_time, sle.voucher_type, sle.voucher_no,
                sle.warehouse, sle.batch, sle.qty_change, sle.balance_qty,
-               sle.valuation_rate, sle.remarks,
+               sle.valuation_rate, sle.remarks, sle.is_cancelled,
                sle.creation, sle.owner, sle.modified_by
         FROM `tabSC Stock Ledger Entry` sle
         WHERE sle.item = %(item)s
@@ -136,9 +136,10 @@ def get_audit_trail(item: str, warehouse: str = None,
     if to_date:
         sql += " AND sle.posting_date <= %(to_date)s"
         params["to_date"] = to_date
-    sql += " ORDER BY sle.posting_date ASC, sle.posting_time ASC"
+    sql += " ORDER BY sle.posting_date ASC, sle.posting_time ASC, sle.creation ASC, sle.name ASC"  # UX-R7-G3-05
 
     rows = frappe.db.sql(sql, params, as_dict=True)
+    _running_balance(item, rows, from_date)
     from supplycore.utils.stock_count import blind_warehouses_for
     _bl = set(blind_warehouses_for())
     if _bl:  # UX-R3-G2-05: nhật ký giao dịch của kho đang đếm mù cũng lộ tồn sổ (balance_qty) — loại khỏi kết quả
@@ -161,6 +162,24 @@ def get_audit_trail(item: str, warehouse: str = None,
         "cancelled_count": cancelled,
         "rows": [_serialize_row(r) for r in rows],
     }
+
+
+def _running_balance(item, rows, from_date=None):
+    """UX-R7-G3-05: số dư lũy kế hiển thị tính lại theo (ngày, giờ, lúc tạo, tên) cho từng (kho, lô) — không dựa vào
+    balance_qty đã lưu (dòng cũ cùng giây có thể lưu sai thứ tự; không chạy tính lại sổ trên dữ liệu thật)."""
+    if not rows:
+        return
+    run = {}
+    if from_date:
+        for w, b, q in frappe.db.sql("""SELECT warehouse, COALESCE(batch, ''), SUM(qty_change) FROM `tabSC Stock Ledger Entry`
+                WHERE item = %s AND is_cancelled = 0 AND posting_date < %s GROUP BY warehouse, COALESCE(batch, '')""",
+                                     (item, from_date)):
+            run[(w, b)] = flt(q)
+    for r in rows:
+        k = (r.warehouse, r.batch or "")
+        if not cint(r.get("is_cancelled")):
+            run[k] = run.get(k, 0.0) + flt(r.qty_change)
+        r.balance_qty = run.get(k, 0.0)
 
 
 def _serialize_row(row):

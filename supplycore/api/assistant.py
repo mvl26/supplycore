@@ -15,9 +15,34 @@ def _own(name):
     return conv
 
 
+_OLD_ERR = "Trợ lý gặp lỗi khi trả lời — anh/chị thử lại; nếu vẫn lỗi, báo quản trị hệ thống."
+
+
+def _base_url():
+    """UX-R7-G4-06: URL gốc đúng host:cổng người dùng đang mở (link tuyệt đối trong tệp .docx trợ lý soạn)."""
+    try:
+        if getattr(frappe.local, "request", None) and frappe.request.host_url:
+            return frappe.request.host_url.rstrip("/")
+    except Exception:
+        pass
+    return frappe.utils.get_url()
+
+
+def _clean_err(text):
+    """UX-R7-G4-02: lỗi cũ lưu nguyên văn tiếng Anh của API (kèm request_id) → hiện câu tiếng Việt."""
+    t = text or ""
+    if t and ("request_id" in t or "Error code" in t or t.startswith("Trợ lý gặp lỗi: ")):
+        return _(_OLD_ERR)
+    return text
+
+
 def _view(conv):
-    return {"name": conv.name, "title": conv.title, "status": conv.status, "error": conv.last_error,
-            "display": json.loads(conv.display_json or "[]"), "pending": json.loads(conv.pending_json or "[]"),
+    display = json.loads(conv.display_json or "[]")
+    for d in display:
+        if isinstance(d, dict) and d.get("role") == "error":
+            d["text"] = _clean_err(d.get("text"))
+    return {"name": conv.name, "title": conv.title, "status": conv.status, "error": _clean_err(conv.last_error),
+            "display": display, "pending": json.loads(conv.pending_json or "[]"),
             "usage": json.loads(conv.usage_json or "{}")}
 
 
@@ -67,6 +92,7 @@ def send(message, name=None):
                  "status": "Đang trả lời", "last_error": None})
     frappe.db.commit()
     frappe.enqueue("supplycore.assistant.agent.run_turn", queue="long", timeout=900, conversation=conv.name,
+                   base_url=_base_url(),  # UX-R7-G4-06
                    user=frappe.session.user, enqueue_after_commit=False)
     return _view(conv)
 
@@ -111,6 +137,7 @@ def decide(name, proposal_id, approve):
                  "display_json": json.dumps(display, ensure_ascii=False), "status": "Đang trả lời"})
     frappe.db.commit()
     frappe.enqueue("supplycore.assistant.agent.run_turn", queue="long", timeout=900, conversation=conv.name,
+                   base_url=_base_url(),  # UX-R7-G4-06
                    user=frappe.session.user, enqueue_after_commit=False)
     return _view(conv)
 
@@ -204,9 +231,33 @@ def kb_doc(path, download=0):
             frappe.local.response.filecontent = f.read()
             frappe.local.response.type = "download"
         return
+    title = os.path.splitext(name)[0].replace("_", " ")
     if ext == ".md":
         body = frappe.utils.md_to_html(kb._read(real)) or ""
-    else:  # .docx / .txt / .html / .dsl: văn bản thuần, mỗi dòng một đoạn
+    elif ext == ".dsl":  # UX-R7-G4-03: dựng HTML từ DSL (tiêu đề, đoạn, danh sách, bảng, đậm; bỏ ghi chú # và chỗ chờ ảnh)
+        from supplycore.assistant import dsl
+        with open(real, encoding="utf-8", errors="ignore") as f:
+            src = f.read()
+        body = dsl.to_html(src)
+        title = dsl.title(src) or title
+    else:  # .docx / .txt / .html: văn bản thuần, mỗi dòng một đoạn
         body = "".join(f"<p>{_html.escape(p.strip())}</p>" for p in kb._read(real).split("\n") if p.strip())
-    return {"title": os.path.splitext(name)[0].replace("_", " "), "path": path, "html": sanitize_html(body),
+    return {"title": title, "path": path, "html": sanitize_html(body),
             "download_url": f"/api/method/supplycore.api.assistant.kb_doc?path={quote(path, safe='')}&download=1"}
+
+
+@frappe.whitelist()
+def kb_img(name):
+    """UX-R7-G4-03: ảnh minh họa của Hướng dẫn sử dụng (docs/_manual_build/img), chỉ tên tệp ảnh có thật, cần đăng nhập."""
+    import os
+    from supplycore.assistant.dsl import image_file
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Cần đăng nhập"), frappe.PermissionError)
+    real = image_file(name)
+    if not real:
+        frappe.throw(_("Không mở được ảnh này"), frappe.PermissionError)
+    with open(real, "rb") as f:
+        frappe.local.response.filename = os.path.basename(real)
+        frappe.local.response.filecontent = f.read()
+    frappe.local.response.type = "download"
+    frappe.local.response.display_content_as = "inline"

@@ -100,3 +100,7 @@ Backdated Entry,Ghi lùi ngày
 Negative Balance,Tồn âm
 Zero Qty,Số lượng 0
 Missing Batch,Thiếu lô
+Dispensed,Đã cấp cho người bệnh
+Partially Issued,Cấp một phần
+"{0} assigned {1}: {2}","{0} giao cho {1}: {2}"
+"{0} self assigned this task: {1}","{0} tự nhận việc: {1}"

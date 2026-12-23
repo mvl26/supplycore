@@ -32,11 +32,7 @@ class BinLocation(Document):
 
     def on_trash(self):
         """UC-12 ngoại lệ: không cho xóa bin đang có hàng."""
-        qty = flt(frappe.db.sql("""
-            SELECT COALESCE(SUM(qty_change), 0)
-            FROM `tabSC Stock Ledger Entry`
-            WHERE bin_location = %s AND is_cancelled = 0
-        """, self.name)[0][0])
+        qty = bin_qty(self.name)  # UX-R7-G2-01
         if qty > 0.001:
             frappe.throw(_(
                 "SC-E-BIN-NOT-EMPTY: Bin {0} đang có {1} đơn vị — chuyển hàng trước khi xóa"
@@ -45,11 +41,7 @@ class BinLocation(Document):
     @frappe.whitelist()
     def recompute_occupancy(self):
         """UC-12 bước 5: tính current_qty + occupancy_pct + status."""
-        qty = flt(frappe.db.sql("""
-            SELECT COALESCE(SUM(qty_change), 0)
-            FROM `tabSC Stock Ledger Entry`
-            WHERE bin_location = %s AND is_cancelled = 0
-        """, self.name)[0][0])
+        qty = bin_qty(self.name)  # UX-R7-G2-01: trừ phần đã xuất / chuyển khỏi kho
         cap = flt(self.capacity_qty)
         pct = (qty / cap * 100) if cap > 0 else 0
         if qty <= 0.001:
@@ -93,3 +85,52 @@ class BinLocation(Document):
             HAVING net_qty > 0
             ORDER BY sle.item
         """, self.name, as_dict=True)
+
+
+# ---------------------------------------------------------------------------
+# UX-R7-G2-01: SL đang nằm ở ô kệ
+# ---------------------------------------------------------------------------
+def bin_group_qty(bin_location: str) -> dict:
+    """SL của từng (vật tư, lô) đang ở ô kệ — {(item, batch): qty}.
+
+    Dòng sổ kho xuất / chuyển thường không ghi ô kệ (xuất theo lô, FEFO) nên Σ qty_change tại ô
+    không giảm khi xuất. Quy tắc: tổng SL đã xếp ở các ô của một (vật tư, lô) trong kho không
+    vượt tồn còn lại của (vật tư, lô) đó ở kho — vượt thì chia lại tồn còn lại theo tỷ lệ SL đã xếp
+    (hàng chưa xếp kệ coi như được lấy trước, rồi tới hàng trên kệ).
+    """
+    wh = frappe.db.get_value("Bin Location", bin_location, "warehouse")
+    if not wh:
+        return {}
+    here = frappe.db.sql("""SELECT item, IFNULL(batch, '') AS batch, SUM(qty_change) AS q
+        FROM `tabSC Stock Ledger Entry` WHERE bin_location = %s AND is_cancelled = 0
+        GROUP BY item, IFNULL(batch, '')""", bin_location, as_dict=True)
+    out = {}
+    for g in here:
+        placed = flt(g.q)
+        if placed <= 1e-9:
+            continue
+        stock, placed_all = frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0),
+                COALESCE(SUM(CASE WHEN IFNULL(bin_location, '') != '' THEN qty_change ELSE 0 END), 0)
+            FROM `tabSC Stock Ledger Entry`
+            WHERE item = %s AND warehouse = %s AND IFNULL(batch, '') = %s AND is_cancelled = 0""",
+            (g.item, wh, g.batch))[0]
+        stock, placed_all = max(flt(stock), 0.0), flt(placed_all)
+        q = placed if placed_all <= stock + 1e-9 else (placed * stock / placed_all if placed_all > 1e-9 else 0.0)
+        if q > 1e-9:
+            out[(g.item, g.batch)] = flt(q, 3)
+    return out
+
+
+def bin_qty(bin_location: str) -> float:
+    """UX-R7-G2-01: tổng SL đang ở ô kệ (đã trừ phần xuất / chuyển khỏi kho)."""
+    return flt(sum(bin_group_qty(bin_location).values()), 3)
+
+
+def refresh_bins_for(item: str, warehouse: str, batch=None):
+    """UX-R7-G2-01: sau khi xuất / chuyển (dòng sổ kho không ghi ô) → tính lại các ô đang chứa (vật tư, lô)."""
+    bins = frappe.db.sql("""SELECT DISTINCT bin_location FROM `tabSC Stock Ledger Entry`
+        WHERE item = %s AND warehouse = %s AND IFNULL(batch, '') = %s AND is_cancelled = 0
+          AND IFNULL(bin_location, '') != ''""", (item, warehouse, batch or ""), pluck=True)
+    from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import _refresh_bin_status
+    for b in bins:
+        _refresh_bin_status(b)

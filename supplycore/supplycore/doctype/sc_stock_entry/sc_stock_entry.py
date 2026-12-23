@@ -102,7 +102,7 @@ def _min_balance_from(item, warehouse, batch, posting_date, posting_time=None, e
     rows = frappe.db.sql(f"""SELECT posting_date, COALESCE(posting_time, '00:00:00') AS t, qty_change
         FROM `tabSC Stock Ledger Entry` WHERE item = %s AND warehouse = %s AND is_cancelled = 0
           AND voucher_no != %s{cond}
-        ORDER BY posting_date, COALESCE(posting_time, '00:00:00'), creation""", params, as_dict=True)
+        ORDER BY posting_date, posting_time, creation, name""", params, as_dict=True)  # UX-R7-G3-05
     pdate = getdate(posting_date)
     bal, low, at, later = 0.0, None, pdate, False
     for r in rows:
@@ -119,6 +119,13 @@ def _min_balance_from(item, warehouse, batch, posting_date, posting_time=None, e
 
 
 class SCStockEntry(Document):
+
+    def _validate_links(self):
+        # UX-R7-G1-03: v16 kiểm link trước before_validate → báo câu riêng về mã vật tư sai trước câu lõi
+        from supplycore.utils.item_master import check_item_links
+        check_item_links(self)
+        super()._validate_links()
+
 
     def validate(self):
         self._validate_warehouses()

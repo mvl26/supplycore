@@ -63,12 +63,14 @@ class TestUxR6G4(FrappeTestCase):
         self.assertTrue(po.sc_mr_links)
         mr = po.sc_mr_links[0].material_request
         self.assertEqual(po.material_request, mr)
-        self.assertEqual(frappe.db.get_value("SC Material Request", mr, "status"), "Ordered")
-        # lưu lại MR nháp vẫn giữ Đã đặt hàng, trình duyệt bị chặn
+        # UX-R7-G4-05: MR nháp giữ Nháp (không gán thẳng Đã đặt hàng), có ghi nhận đơn mua khẩn
+        self.assertEqual(frappe.db.get_value("SC Material Request", mr, "status"), "Draft")
+        self.assertIn(po.name, frappe.db.get_value("SC Material Request", mr, "remarks") or "")
+        # lưu lại MR nháp vẫn Nháp, trình duyệt bị chặn (đã đặt hàng khẩn)
         d = frappe.get_doc("SC Material Request", mr)
         d.flags.ignore_permissions = True
         d.save()
-        self.assertEqual(d.status, "Ordered")
+        self.assertEqual(d.status, "Draft")
         self.assertRaises(frappe.ValidationError, d.submit)
         # xóa đơn mua nháp → MR về Nháp
         frappe.delete_doc("SC Purchase Order", po.name, ignore_permissions=True, force=True)

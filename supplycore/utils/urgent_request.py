@@ -5,7 +5,7 @@ yêu cầu khẩn từ khoa (Phiếu lĩnh purpose = Urgent, Yêu cầu chuyển
 - Báo ngay cho thủ kho kho nguồn (Notification Log) khi phiếu khẩn được lập hoặc chuyển sang khẩn.
 - check_urgent_sla(): phiếu khẩn quá SLA (mặc định 30 phút) chưa xử lý → SC Alert cho Quản lý.
   Gọi tay được (Quản lý / quản trị); có trong scheduler_events nhưng chỉ chạy khi site bật scheduler.
-- Hàng chờ: list_docs sắp phiếu khẩn lên đầu (sc_is_urgent desc).
+- Hàng chờ: list_docs sắp phiếu khẩn lên đầu (sc_is_urgent desc) — UX-R7-G1-05: cờ chỉ bật khi phiếu khẩn còn chờ.
 """
 
 import frappe
@@ -31,10 +31,25 @@ def is_urgent(doc) -> bool:
 def validate(doc, method=None):
     """Gọi từ validate của DR / TR: cờ khẩn + bắt buộc lý do."""
     urgent = is_urgent(doc)
-    doc.sc_is_urgent = 1 if urgent else 0
+    # UX-R7-G1-05: cờ sắp xếp (ẩn) chỉ bật khi phiếu khẩn CÒN CHỜ xử lý — đã cấp / nhận / hủy thì sắp theo thường
+    doc.sc_is_urgent = 1 if urgent and doc.docstatus < 2 and doc.get("status") not in SPEC[doc.doctype][4] else 0
     if urgent and not (doc.get("urgent_reason") or "").strip() and not doc.flags.get("sc_his_import") \
             and not doc.flags.get("from_cabinet") and doc.get("import_source") != "HIS Import":
         frappe.throw(_("Yêu cầu khẩn: nhập \"Lý do khẩn\""), title=_("Thiếu lý do khẩn"))
+
+
+def sync_flags(doctype=None, name=None):
+    """UX-R7-G1-05: tính lại cờ sc_is_urgent (chỉ dùng để list_docs xếp phiếu khẩn còn chờ lên đầu) sau khi trạng thái
+    đổi bằng db_set (xuất kho, cấp cho người bệnh, nhận chuyển kho, hủy…). Gọi không tham số = quét cả bảng
+    (chạy kèm check_urgent_sla 5 phút / lần)."""
+    for dt, (f, v, _whf, _label, done) in SPEC.items():
+        if doctype and dt != doctype:
+            continue
+        cond = "AND name = %(n)s" if name else ""
+        frappe.db.sql(f"""UPDATE `tab{dt}` SET sc_is_urgent = IF(`{f}` = %(v)s AND docstatus < 2
+                              AND COALESCE(status, '') NOT IN %(done)s, 1, 0)
+            WHERE COALESCE(sc_is_urgent, 0) != IF(`{f}` = %(v)s AND docstatus < 2 AND COALESCE(status, '') NOT IN %(done)s, 1, 0)
+            {cond}""", {"v": v, "done": tuple(done), "n": name})
 
 
 def on_update(doc, method=None):
@@ -131,6 +146,7 @@ def check_urgent_sla(minutes: int = SLA_MINUTES):
     cutoff = add_to_date(now_datetime(), minutes=-minutes)
     created = []
     resolve_done_alerts()  # UX-R6-G1: đóng cảnh báo của phiếu đã xử lý
+    sync_flags()  # UX-R7-G1-05
     for dt, (f, v, whf, label, done) in SPEC.items():
         rows = frappe.get_all(dt, filters={f: v, "docstatus": ["<", 2], "status": ["not in", list(done)],
                                             "creation": ["<=", cutoff]},

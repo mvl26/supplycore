@@ -334,9 +334,11 @@ def create_document(inp, conversation=None):
     fmt = "md" if inp.get("format") == "md" else "docx"
     if fmt == "docx":
         from supplycore.assistant.docgen import markdown_to_docx
-        data = markdown_to_docx(title, content, base_url=frappe.utils.get_url())
+        # UX-R7-G4-06: chạy trong hàng đợi nền không có request → dùng host:cổng của request người dùng (agent.run_turn ghi lại)
+        data = markdown_to_docx(title, content, base_url=frappe.flags.get("sc_base_url") or frappe.utils.get_url())
     else:
-        data = (f"# {title}\n\n" + content).encode("utf-8")
+        from supplycore.assistant.docgen import strip_leading_title
+        data = (f"# {title}\n\n" + strip_leading_title(title, content)).encode("utf-8")
     f = frappe.get_doc({"doctype": "File", "file_name": _safe_filename(title, fmt), "is_private": 1, "content": data,
                         **({"attached_to_doctype": "SC Assistant Conversation", "attached_to_name": conversation}
                            if conversation and frappe.db.exists("SC Assistant Conversation", conversation) else {})})

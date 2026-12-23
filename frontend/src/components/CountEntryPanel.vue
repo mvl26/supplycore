@@ -283,7 +283,10 @@ function reloadDoc() {
             <td class="text-right">
               <input :id="`count-input-${r.name}`"
                 type="number" step="any" inputmode="decimal"
-                :value="Number(r.is_counted) === 1 ? r.actual_qty : ''" placeholder="chưa đếm"
+                :value="Number(r.is_counted) === 1 && !r.actual_qty_hidden ? r.actual_qty : ''"
+                :placeholder="r.actual_qty_hidden ? 'đã đếm (ẩn)' : 'chưa đếm'"
+                :disabled="!!r.actual_qty_hidden"
+                :title="r.actual_qty_hidden ? 'Đếm mù: số đếm lần 1 của người khác được ẩn để lần đếm lại độc lập' : ''"
                 @input="e => onCountInput(r, e.target.value)"
                 @keydown="e => onKey(e, idx)"
                 class="w-20 sm:w-24 text-right font-mono px-2 py-1 border rounded focus:border-sc-royal focus:outline-none focus:ring-2 focus:ring-sc-royal/30" />

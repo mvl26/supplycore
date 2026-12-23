@@ -9,7 +9,40 @@ _THRESHOLD_FIELDS = ("safety_stock", "reorder_level", "max_stock",
 
 class SCItem(Document):
 
+    def _coerce_numbers(self):
+        """UX-R7-G2-05: ô số nhận chữ (API / nhập file: "abc", "5") → ép kiểu số hoặc báo lỗi nhập liệu tiếng Việt,
+        không để so sánh chuỗi với số gây lỗi 500."""
+        num = {"Float", "Int", "Currency", "Percent"}
+
+        def fix(d, meta, where=""):
+            for df in meta.fields:
+                if df.fieldtype not in num:
+                    continue
+                v = d.get(df.fieldname)
+                if v is None or isinstance(v, (int, float)) and not isinstance(v, bool):
+                    continue
+                txt = str(v).strip()
+                if txt == "":
+                    d.set(df.fieldname, None if df.fieldtype != "Int" else 0)
+                    continue
+                try:
+                    f = float(txt.replace(",", ".")) if txt.count(",") <= 1 and "." not in txt else float(txt)
+                except (TypeError, ValueError):
+                    f = None
+                import math
+                if f is None or math.isnan(f) or math.isinf(f):
+                    frappe.throw(_("{0}Ô \"{1}\" phải là số (đang nhập \"{2}\").").format(
+                        where, _(df.label or df.fieldname), frappe.utils.escape_html(txt)[:40]), title=_("Dữ liệu không hợp lệ"))
+                d.set(df.fieldname, int(f) if df.fieldtype == "Int" and f == int(f) else f)
+
+        fix(self, self.meta)
+        for tf in self.meta.get_table_fields():
+            cmeta = frappe.get_meta(tf.options)
+            for row in self.get(tf.fieldname) or []:
+                fix(row, cmeta, _("Dòng {0} ({1}): ").format(row.idx, _(tf.label or tf.fieldname)))
+
     def validate(self):
+        self._coerce_numbers()  # UX-R7-G2-05
         if self.has_bhyt and not self.bhyt_code:
             frappe.throw(_("Vật tư có BHYT phải nhập mã BHYT"))
         if self.uom_conversion_factor and self.uom_conversion_factor <= 0:

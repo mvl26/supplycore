@@ -118,7 +118,7 @@ export const WORKSPACES = [
     ],
     flow: [
       'Xuất theo FEFO, lô bị khoá không được xuất',
-      'Kiểm kê có hội đồng, sinh phiếu đối soát kho',
+      'Kiểm kê có hội đồng, sinh phiếu điều chỉnh tồn',
       'Hủy: đề xuất, hội đồng, Giám đốc, biên bản hủy',
       'Thu hồi: khoá lô ngay, truy xuất mọi kho và khoa',
     ],
@@ -177,7 +177,7 @@ export const WORKSPACES = [
     items: [
       { dt: 'SC Purchase Invoice', label: 'Đối chiếu 3 chiều' },
       { dt: 'Framework Contract', label: 'Đối soát hợp đồng khung' },
-      { dt: 'SC Stock Reconciliation', label: 'Đối soát kiểm kê' },
+      { dt: 'SC Stock Reconciliation', label: 'Phiếu điều chỉnh tồn' },
     ],
     tools: [{ to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' }],
     flow: [

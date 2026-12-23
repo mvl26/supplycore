@@ -145,6 +145,22 @@ def validate_batch_doc(doc, method=None):
 # ---------------------------------------------------------------------------
 # BR03: stock_qty trên dòng chứng từ
 # ---------------------------------------------------------------------------
+def check_item_links(doc, title=None):
+    """UX-R7-G1-03: trên v16 Document._validate_links chạy TRƯỚC before_validate → câu lõi "Không thể tìm thấy Hàng #1: Mã VT: …".
+    Controller gọi hàm này trong _validate_links (trước super) để báo câu riêng "Dòng {n}: vật tư … không tồn tại trong danh mục".
+    Chạy được cả v15 (ở đó thứ tự khác nhưng câu báo vẫn là câu riêng)."""
+    if doc.flags.ignore_links:
+        return
+    for tf in doc.meta.get_table_fields():
+        for row in doc.get(tf.fieldname) or []:
+            for f in ("item", "item_code"):
+                df = row.meta.get_field(f)
+                v = row.get(f)
+                if v and df and df.fieldtype == "Link" and df.options == "SC Item" and not frappe.db.exists("SC Item", v):
+                    frappe.throw(_("Dòng {0}: vật tư {1} không tồn tại trong danh mục").format(row.idx, v),
+                                 title=title or _("Sai mã vật tư"))
+
+
 def set_stock_qty(doc, method=None):
     for row in doc.get("items") or []:
         item = row.get("item") or row.get("item_code")

@@ -73,6 +73,8 @@ class SCTransferRequest(Document):
 
     def on_cancel(self):
         self.db_set("status", "Cancelled")
+        from supplycore.utils.urgent_request import sync_flags
+        sync_flags(self.doctype, self.name)  # UX-R7-G1-05
         # Nếu có Stock Entry liên kết và chưa cancel — block
         if self.stock_entry and frappe.db.exists("SC Stock Entry", self.stock_entry):
             se_doc = frappe.db.get_value("SC Stock Entry", self.stock_entry, "docstatus")
@@ -281,6 +283,8 @@ def update_tr_on_se_submit(se_doc):
     if not on_se_submitted(tr.name):  # F28: hai bước → Chờ nhận
         tr.db_set("status", "Received")
     on_transfer_progress(tr.name)  # F29
+    from supplycore.utils.urgent_request import sync_flags
+    sync_flags("SC Transfer Request", tr.name)  # UX-R7-G1-05
 
 
 def update_tr_on_se_cancel(se_doc):
@@ -297,3 +301,5 @@ def update_tr_on_se_cancel(se_doc):
     if tr.docstatus == 1:
         tr.db_set("status", "Approved")
     frappe.db.set_value("SC Transfer Request", tr.name, "stock_entry", None)
+    from supplycore.utils.urgent_request import sync_flags
+    sync_flags("SC Transfer Request", tr.name)  # UX-R7-G1-05

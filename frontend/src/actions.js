@@ -15,6 +15,7 @@ function recordClashNote(d) {
 const _reconInApproval = (d) => ["Chờ duyệt", "Đã duyệt"].includes(d.approval_status)
 
 import { useAuthStore } from './stores/auth'
+import { todayISO } from './utils'  // UX-R7-G3-04
 // UX-R6-R6-G3-09: lựa chọn chỉ dành cho Kế toán trưởng (Administrator / System Manager vẫn thấy)
 function _isKTT() {
   const u = useAuthStore().user || {}
@@ -317,7 +318,7 @@ export const ACTIONS = {
     { method: 'confirm_bank_account', label: 'Xác nhận tài khoản ngân hàng', icon: 'check', variant: 'primary',
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V66-06
       note: (d) => `Xác nhận đã đối chiếu tài khoản nhận tiền của NCC với chứng từ gốc (giấy đề nghị, hợp đồng):\n\nNgân hàng: ${d.bank_name || '—'}\nSố tài khoản: ${d.bank_account_no}\nChủ tài khoản: ${d.bank_account_holder || '—'}\n\nSau khi xác nhận, phiếu chi sẽ chuyển tiền vào tài khoản này.`,
-      when: (d) => !!d.bank_account_no && !d.bank_verified },
+      when: (d) => !!d.bank_account_no && !d.bank_verified && !d.sc_bank_self_edited },  // UX-R7-G3-03: người vừa sửa STK không thấy nút
     // F12: hồ sơ thẩm định, tạm ngừng / mở lại / ngừng NCC (có lý do — BR03)
     { apiMethod: 'supplycore.utils.supplier_onboarding.start_onboarding', apiNameArg: 'supplier', label: 'Lập hồ sơ thẩm định',
       icon: 'shield', variant: 'primary', when: (d) => ['Đề nghị', 'Ngừng'].includes(d.sc_supplier_status) },
@@ -520,7 +521,7 @@ export const ACTIONS = {
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
       when: (d) => d.docstatus === 1 && !!d.is_credit_note && Number(d.outstanding_amount) < -0.5,
       args: [{ key: 'amount', label: 'Số tiền NCC đã trả (đồng)', type: 'number', required: true, default: (d) => Math.abs(Number(d.outstanding_amount) || 0) },
-             { key: 'posting_date', label: 'Ngày nhận tiền', type: 'date', required: true },
+             { key: 'posting_date', label: 'Ngày nhận tiền', type: 'date', required: true, default: () => todayISO() },  // UX-R7-G3-04
              { key: 'account_code', label: 'Nhận vào', type: 'select', options: [{ value: '1121', label: 'Tiền gửi ngân hàng (1121)' }, { value: '1111', label: 'Tiền mặt (1111)' }], default: '1121', required: true },
              { key: 'bank_account', label: 'Số tài khoản / số chứng từ ngân hàng', type: 'text' },
              { key: 'note', label: 'Ghi chú', type: 'textarea' }] },
@@ -562,7 +563,7 @@ export const ACTIONS = {
       icon: 'printer', variant: 'secondary',
       when: (d) => d.docstatus === 0,
       args: [{ key: 'hide_system_qty', label: 'Ẩn SL hệ thống', type: 'select', options: [{ value: '1', label: 'Có — in phiếu đếm mù' }, { value: '0', label: 'Không — in kèm SL hệ thống' }], default: '1' }] },  // UX-V67-11
-    { method: 'make_stock_reconciliation', label: 'Tạo phiếu đối soát kho (điều chỉnh tồn)',  // UX-V68-10: khớp tên màn hình
+    { method: 'make_stock_reconciliation', label: 'Tạo phiếu điều chỉnh tồn',  // UX-V68-10 + UX-R7-G2-06: một tên thống nhất "Phiếu điều chỉnh tồn"
       icon: 'settings', variant: 'success',
       // UX-V32-11: chỉ khi có chênh lệch
       when: (d) => d.docstatus === 1 && d.status === 'Counted' && !d.stock_reconciliation && Number(d.mismatched_items || 0) > 0 && !d.campaign,  // UX-V36-03
@@ -573,14 +574,19 @@ export const ACTIONS = {
   'SC Stock Reconciliation': [
     // UX-R6-G2-06 (Q5): người lập gửi phiếu cho Trưởng phòng VT (TP lập → Kế toán) — hiện ở "Chờ tôi duyệt" của người duyệt
     { method: 'request_review', label: 'Trình duyệt', icon: 'send', variant: 'primary',
-      when: (d, me) => d.docstatus === 0 && d.status !== 'Rejected' && d.name && !d.__islocal
+      when: (d, me) => d.docstatus === 0 && !['Rejected', 'Review Requested'].includes(d.status) && d.name && !d.__islocal
         && (me === d.owner || me === 'Administrator'),
       args: [{ key: 'note', label: 'Ghi chú cho người duyệt (không bắt buộc)', type: 'textarea' }],
+      note: 'Gửi xong phiếu khóa sửa; muốn sửa thì bấm "Rút lại để sửa".',  // UX-R7-G2-04
       successMsg: (r) => r?.message || 'Đã gửi duyệt' },
+    // UX-R7-G2-04: đã gửi duyệt thì khóa; người lập rút lại để sửa (việc duyệt cũ đóng, trình lại thì gửi số mới)
+    { method: 'withdraw_review', label: 'Rút lại để sửa', icon: 'rotate-cw', variant: 'secondary',
+      when: (d, me) => d.docstatus === 0 && d.status === 'Review Requested' && (me === d.owner || me === 'Administrator'),
+      successMsg: (r) => r?.message || 'Đã rút lại về nháp' },
     // UX-V68-01: chỉ người có quyền sửa tải lại; chỉ Trưởng phòng / quản trị từ chối
     { method: 'load_from_count_sheet', label: 'Tải từ phiếu kiểm', icon: 'download', variant: 'secondary',
       roles: ['SupplyCore Manager', 'System Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant'],
-      when: (d) => d.docstatus === 0 && d.count_sheet && d.status !== 'Rejected' },  // UX-V69-02
+      when: (d) => d.docstatus === 0 && d.count_sheet && !['Rejected', 'Review Requested'].includes(d.status) },  // UX-V69-02, UX-R7-G2-04
     { method: 'reject', label: 'Trưởng phòng VT từ chối', icon: 'x', variant: 'danger',
       roles: ['SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 0 && d.status !== 'Rejected',
@@ -683,13 +689,17 @@ export const ACTIONS = {
       // UX-R5-G4-02: chỉ vai lập được đơn mua; chưa có yêu cầu mua thì máy chủ tự lập rồi lập đơn mua
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'System Manager'],
       when: (d) => !d.resolved && d.alert_type === 'low_stock' && !(d.action_taken && d.action_doctype !== 'SC Material Request'),
-      navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Order', from: 'po' } },
+      navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Order', from: 'po' },
+      // UX-R7-G4-05: chọn kho nhận (để trống = máy chủ tự chọn kho tổng theo lịch sử nhập vật tư / nhóm vật tư)
+      args: [{ key: 'warehouse', label: 'Kho nhận (để trống: hệ thống tự chọn theo lịch sử nhập)', type: 'link', linkTo: 'SC Warehouse' }] },
     // Low stock → tạo MR (chậm hơn)
     { method: 'action_create_material_request',
       label: 'Tạo Yêu cầu mua (MR)', icon: 'file-text', variant: 'secondary',
       roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'System Manager'],  // UX-R5-G4-02: vai lập được yêu cầu mua
       when: (d) => !d.resolved && d.alert_type === 'low_stock' && !d.action_taken,
-      navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'mr' } },
+      navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'mr' },
+      // UX-R7-G4-05: chọn kho nhận (để trống = máy chủ tự chọn kho tổng theo lịch sử nhập vật tư / nhóm vật tư)
+      args: [{ key: 'warehouse', label: 'Kho nhận (để trống: hệ thống tự chọn theo lịch sử nhập)', type: 'link', linkTo: 'SC Warehouse' }] },
     // Expiring → ưu tiên cấp phát lô gần hết hạn
     { method: 'action_priority_dispense',
       label: 'Ưu tiên cấp phát', icon: 'zap', variant: 'warning',

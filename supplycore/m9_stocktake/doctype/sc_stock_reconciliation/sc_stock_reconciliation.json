@@ -124,7 +124,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Draft\nApproved\nRejected\nCancelled",
+   "options": "Draft\nReview Requested\nApproved\nRejected\nCancelled",
    "label": "Status",
    "default": "Draft",
    "read_only": 1,
@@ -288,7 +288,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 10:00:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "module": "M9 Stocktake",
  "name": "SC Stock Reconciliation",
  "search_fields": "warehouse,count_sheet,status",

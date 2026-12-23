@@ -525,6 +525,7 @@ export const approval = {
   // UX-R6-R6-G3-01: ghi sổ lùi ngày quá giới hạn qua Kế toán trưởng
   backdateQueue: () => call('supplycore.utils.backdate_post.backdate_queue'),
   backdatePost: (doctype, name, reason) => call('supplycore.utils.backdate_post.backdate_post', { doctype, name, reason }),
+  backdatePreview: (doctype, name) => call('supplycore.utils.backdate_post.backdate_preview', { doctype, name }), // UX-R7-G3-02
   requestBackdatePost: (doctype, name, note) => call('supplycore.utils.backdate_post.request_backdate_post', { doctype, name, note }),
 }
 

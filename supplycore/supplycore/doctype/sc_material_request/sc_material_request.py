@@ -6,6 +6,13 @@ from frappe.utils import flt, getdate
 
 class SCMaterialRequest(Document):
 
+    def _validate_links(self):
+        # UX-R7-G1-03: v16 kiểm link trước before_validate → báo câu riêng về mã vật tư sai trước câu lõi
+        from supplycore.utils.item_master import check_item_links
+        check_item_links(self)
+        super()._validate_links()
+
+
     def before_validate(self):
         # UX-M23-L1: mã vật tư không tồn tại → báo rõ trước khi kiểm quy đổi ĐVT (hook item_master.set_stock_qty chạy sau)
         for r in self.items or []:
@@ -52,8 +59,8 @@ class SCMaterialRequest(Document):
             self._validate_suppliers()
 
         if self.docstatus == 0:
-            # UX-R6-R6-G4-02: yêu cầu mua nháp đã được đặt bằng đơn mua khẩn (từ cảnh báo) giữ trạng thái Đã đặt hàng
-            self.status = "Ordered" if self._linked_pos() else "Draft"
+            # UX-R7-G4-05: nháp luôn là Nháp (kể cả đã đặt bằng đơn mua khẩn — ghi nhận ở Ghi chú; before_submit chặn trình trùng)
+            self.status = "Draft"
 
     def _sync_line_dates(self):
         """UX-V20-07: Ngày cần từng dòng theo đầu phiếu (dòng trống, hoặc dòng đang bằng ngày cũ của đầu phiếu);

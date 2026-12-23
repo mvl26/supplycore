@@ -435,7 +435,8 @@ class SCRecallNotice(Document):
             se.entry_type = "Material Issue"
             se.posting_date = frappe.utils.today()
             se.from_warehouse = wh
-            se.purpose = f"Write Off — Recall {self.name}: {(self.recall_reason or '')[:120]}"
+            # UX-R7-G2-06: mục đích tiếng Việt (trước: "Write Off — Recall …"); bắt đầu bằng "Hủy" → báo cáo nhập-xuất xếp vào xuất hủy
+            se.purpose = _("Hủy hàng theo lệnh thu hồi {0}: {1}").format(self.name, (self.recall_reason or "")[:120])
             se.recall_notice = self.name
             se.append("items", {"item": self.item, "uom": uom, "batch": self.batch_no, "qty": qty})
             se.flags.ignore_permissions = True

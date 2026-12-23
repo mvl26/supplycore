@@ -144,7 +144,7 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
         FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Stock Entry` se
             ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
         WHERE {base} AND sle.posting_date BETWEEN %(f)s AND %(t)s
-        ORDER BY sle.posting_date, sle.posting_time, sle.creation""", params, as_dict=True)
+        ORDER BY sle.posting_date, sle.posting_time, sle.creation, sle.name""", params, as_dict=True)  # UX-R7-G3-05: thứ tự ổn định
     if cint(merge_temp):
         # UX-V53-06: gộp kho tạm vào kho chính — bút toán chuyển nội bộ kho chính ↔ kho con triệt tiêu, kho hiện là kho chính
         parent = {w.name: (w.sc_parent_store or w.name) for w in frappe.get_all(

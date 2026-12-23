@@ -51,8 +51,23 @@ def _table(rows, base_url=""):
             + "".join(f"<w:tr>{cells(r)}</w:tr>" for r in rows) + "</w:tbl>")
 
 
+def strip_leading_title(title, text):
+    """UX-R7-G4-06: nội dung đã mở đầu bằng dòng tiêu đề trùng tiêu đề tệp → bỏ dòng đó (không lặp tiêu đề)."""
+    lines = (text or "").splitlines()
+    i = 0
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i < len(lines):
+        first = re.sub(r"^#{1,6}\s+", "", lines[i].strip()).strip("*_ ").strip()
+        norm = lambda x: re.sub(r"\s+", " ", (x or "").strip().lower())
+        if norm(first) == norm(title):
+            return "\n".join(lines[i + 1:]).lstrip("\n")
+    return text
+
+
 def markdown_to_docx(title, text, base_url=""):
     body, table = [], []
+    text = strip_leading_title(title, text)  # UX-R7-G4-06
 
     def flush():
         if table:
