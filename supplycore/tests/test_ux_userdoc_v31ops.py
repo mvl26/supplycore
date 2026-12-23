@@ -80,10 +80,35 @@ class TestQ3OutOfGroup(_Base):
 
 
 class TestQ4PartialIssue(_Base):
+    @staticmethod
+    def _fefo_first_row(min_qty=4):
+        """R9-G5: (item, kho, lô) mà lô là lô FEFO đầu tiên dùng được tại kho (không còn lô hạn sớm hơn — kể cả lô
+        KCS 'Conditional', UX-R9-G2-01) và đủ tồn — phiếu xuất không bị chặn FEFO, không phụ thuộc lô tester nhập."""
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+        from supplycore.utils.batch_status import usable_qc_sql
+        rows = frappe.db.sql(f"""
+            SELECT sle.item, sle.warehouse, sle.batch, b.expiry_date, SUM(sle.qty_change) AS q
+            FROM `tabSC Stock Ledger Entry` sle
+            JOIN `tabSC Batch` b ON b.name = sle.batch
+            JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+            WHERE sle.is_cancelled = 0 AND COALESCE(b.blocked, 0) = 0 AND b.disabled = 0 AND {usable_qc_sql("b")}
+              AND b.expiry_date >= CURDATE() AND COALESCE(w.sc_is_usable, 1) = 1 AND w.is_group = 0
+            GROUP BY sle.item, sle.warehouse, sle.batch, b.expiry_date
+            HAVING q > 0
+            ORDER BY sle.item, sle.warehouse, b.expiry_date ASC""", as_dict=True)
+        seen = set()
+        for r in rows:
+            key = (r.item, r.warehouse)
+            if key in seen or not batch_usable(r.batch, r.warehouse):
+                continue
+            seen.add(key)  # lô dùng được có hạn sớm nhất của (mã, kho)
+            if frappe.utils.getdate(r.expiry_date) > frappe.utils.getdate(frappe.utils.add_days(today(), 30)) and SLE.get_available_qty(r.item, r.warehouse, r.batch) >= min_qty:
+                return r
+        return None
+
     def _setup(self):
-        from supplycore.tests.test_ux_userdoc_stock import _stock_row
-        r = _stock_row()
-        if not r or SLE.get_available_qty(r.item, r.warehouse, r.batch) < 4:
+        r = self._fefo_first_row(4)
+        if not r:
             self.skipTest("không có lô đủ tồn")
         dept = frappe.get_all("SC Department", pluck="name", limit=1)[0]
         dr = frappe.get_doc({"doctype": "SC Dispensing Request", "department": dept, "from_warehouse": r.warehouse,

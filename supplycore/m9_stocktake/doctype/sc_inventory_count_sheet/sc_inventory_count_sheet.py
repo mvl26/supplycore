@@ -38,6 +38,15 @@ class SCInventoryCountSheet(Document):
     def as_dict(self, *args, **kwargs):
         # UX-R5-G2-03: che cả khi đọc qua REST / frappe.client.get (đều đi qua as_dict), không chỉ onload của giao diện
         d = super().as_dict(*args, **kwargs)
+        # UX-R9-G2-08: cột "Vị trí" của bảng nhập đếm — mã ô đang giữ lô (chỉ mã, không số lượng)
+        if self.docstatus == 0 and self.warehouse and d.get("items") and not kwargs.get("no_child_table_fields"):
+            try:
+                from supplycore.utils.stock_count import lot_bin_codes
+                codes = lot_bin_codes(self.warehouse, list({r.get("item") for r in d["items"] if r.get("item")}))
+                for r in d["items"]:
+                    r["bin_codes"] = codes.get((r.get("item"), r.get("batch") or "")) or ""
+            except Exception:
+                pass
         rows = self._mask_rows_for()
         if rows:
             for r in d.get("items") or []:
@@ -57,6 +66,24 @@ class SCInventoryCountSheet(Document):
                     r["variance_value"] = None
                     r["actual_qty_hidden"] = 1
         return d
+
+    def before_print(self, settings=None):
+        """UX-R9-G2-02 (R7-G2-03): bản in / printview đi thẳng từ đối tượng phiếu (không qua as_dict) → che như as_dict:
+        đang đếm mù, người không phải quản lý không thấy số đếm lần 1 của người khác, cờ / kết quả đếm lại của dòng mình."""
+        if not self.get("blind_active"):
+            return
+        from supplycore.utils.stock_count import _is_manager
+        if _is_manager():
+            return
+        rows, hide1 = self._mask_rows_for(), self._hide_first_count_rows()
+        for r in self.items:
+            if r.name in rows:
+                r.needs_recount, r.counted_by_2, r.recount_actual_qty = 0, None, None
+            if r.name in hide1:
+                r.actual_qty = r.final_qty = None
+                r.difference = r.variance_pct = r.variance_value = None
+            r.system_qty = None  # tồn sổ chưa mở
+        self.total_variance_qty = self.total_variance_value = None
 
     def _hide_first_count_rows(self):
         """UX-R7-G2-03: dòng đã có số đếm lần 1 của NGƯỜI KHÁC trong lúc đếm mù → che số lần 1 với người dùng hiện tại."""
@@ -232,18 +259,25 @@ class SCInventoryCountSheet(Document):
     def get_count_sheet_print_data(self, hide_system_qty: int = None):
         """UC-27 step 2: data in phiếu kiểm kê. Default ẩn system_qty."""
         hide = self.hide_system_qty if hide_system_qty is None else int(hide_system_qty)
+        if self.get("blind_active"):
+            hide = 1  # UX-R9-G2-02: đang đếm mù không mở tồn sổ qua bản in
+        # UX-R9-G2-08: cột Vị trí có dữ liệu (mã ô đang giữ lô), ngày dd/mm/yyyy
+        from supplycore.utils.stock_count import lot_bin_codes
+        codes = lot_bin_codes(self.warehouse, list({r.item for r in self.items if r.item})) if self.items else {}
         items = []
         for r in self.items:
             row_data = {
                 "item": r.item, "item_name": r.item_name, "uom": r.uom,
-                "batch": r.batch, "bin_location": r.bin_location,
+                "batch": r.batch,
+                "bin_location": codes.get((r.item, r.batch or "")) or (
+                    frappe.get_cached_value("Bin Location", r.bin_location, "bin_code") if r.bin_location else "") or "",
             }
             if not hide:
                 row_data["system_qty"] = flt(r.system_qty)
             items.append(row_data)
         return {
             "name": self.name,
-            "count_date": str(self.count_date) if self.count_date else "",
+            "count_date": frappe.utils.formatdate(self.count_date, "dd/MM/yyyy") if self.count_date else "",
             "warehouse": self.warehouse,
             "planned_by": self.planned_by,
             "counted_by": self.counted_by,
@@ -404,7 +438,13 @@ class SCInventoryCountSheet(Document):
             zone_bins = frappe.get_all("Bin Location",
                 {"warehouse": self.warehouse, "zone": self.bin_zone}, ["name"])
             if not zone_bins:
-                frappe.throw(_("Không có bin nào ở zone {0}").format(self.bin_zone))
+                frappe.throw(_("Không có vị trí kệ nào ở khu {0}").format(self.bin_zone))
+            # UX-R9-G2-08: trước tính zone_bins mà không lọc — chỉ giữ (vật tư, lô) đang nằm ở ô thuộc khu này
+            from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
+            zb = {b.name for b in zone_bins}
+            splits = lot_bin_splits(items=list({r.item for r in rows}), warehouse=self.warehouse) if rows else {}
+            rows = [r for r in rows if any(b in zb and flt(q) > 1e-9 for b, q in
+                                           ((splits.get((r.item, self.warehouse, r.batch or "")) or {}).get("bins") or {}).items())]
 
         self.items = []
         for r in rows:
@@ -428,7 +468,7 @@ class SCInventoryCountSheet(Document):
         from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
         need_create("SC Stock Reconciliation", _("phiếu điều chỉnh tồn"))
         if self.docstatus != 1:
-            frappe.throw(_("ICS phải submit (Counted) trước"))
+            frappe.throw(_("Phiếu kiểm kê phải ghi sổ (đã đếm xong) trước"))
         if self.status == "Reconciled" or self.stock_reconciliation:
             frappe.throw(_("Phiếu đếm đã có phiếu điều chỉnh tồn {0}").format(self.stock_reconciliation))
         # UX-V36-03: phiếu đếm thuộc đợt kiểm kê — điều chỉnh tồn do đợt tự lập sau khi hội đồng ký và duyệt

@@ -31,6 +31,21 @@ class SCRecallNotice(Document):
                 ", ".join(done)), title=_("Không hủy được"))
         self.ignore_linked_doctypes = ("SC Stock Entry",)
 
+    def _posted_destroyed(self):
+        """UX-R9-G2-05: {dòng: SL đã lập phiếu hủy} — chỉ tính khi còn ít nhất một phiếu hủy đang ghi sổ."""
+        import json
+        names = self._write_off_list()
+        if not names or not frappe.db.exists("SC Stock Entry", {"name": ["in", names], "docstatus": 1}):
+            return {}
+        try:
+            done = json.loads(self.write_off_rows or "{}") or {}
+        except Exception:
+            done = {}
+        if not done:  # dữ liệu cũ (1 phiếu / lệnh) — coi như đã hủy đủ số ghi lúc đó
+            done = {r.name: flt(r.destroyed_qty) for r in self.affected_items
+                    if r.location_type == "Warehouse" and flt(r.destroyed_qty) > 0}
+        return {k: flt(v) for k, v in done.items()}
+
     def _write_off_list(self):
         names = [x.strip() for x in (self.write_off_entries or "").replace(",", "\n").split("\n") if x.strip()]
         if self.write_off_entry and self.write_off_entry not in names:
@@ -285,6 +300,19 @@ class SCRecallNotice(Document):
             from supplycore.utils.labels import qty_label  # UX-R3-G2-13
             frappe.throw(_("Thu hồi {0} + tiêu hủy {1} vượt số lượng ảnh hưởng {2}").format(
                 qty_label(recovered_qty), qty_label(destroyed_qty), qty_label(row.qty_dispensed)))
+        # UX-R9-G2-05: số đã hủy không giảm dưới SL trên phiếu hủy ĐÃ GHI SỔ của dòng; số đã thu không giảm khi phiếu trả NCC
+        # đã lập (nháp / ghi sổ) — trước nút "Thu" đặt hủy = 0 ghi đè số đã xuất hủy, lệch tồn với phiếu trả NCC
+        from supplycore.utils.labels import qty_label
+        posted_d = self._posted_destroyed().get(row.name, 0)
+        if flt(destroyed_qty) + 1e-9 < posted_d:
+            frappe.throw(_("Dòng này đã có phiếu hủy ghi sổ {0} — số tiêu hủy không nhỏ hơn {1}. Muốn sửa thì hủy phiếu hủy trước.").format(
+                ", ".join(self._write_off_list()), qty_label(posted_d)), title=_("Không giảm được số đã hủy"))
+        if (self.return_pr and row.location_type == "Warehouse"
+                and (frappe.db.get_value("SC Purchase Receipt", self.return_pr, "docstatus") or 0) < 2
+                and flt(recovered_qty) + 1e-9 < flt(row.recovered_qty)):
+            frappe.throw(_("Đã lập phiếu trả NCC {0} theo số thu hồi {1} — không giảm số thu hồi của dòng này. "
+                           "Muốn sửa thì hủy / xóa phiếu trả NCC trước.").format(self.return_pr, qty_label(row.recovered_qty)),
+                         title=_("Không giảm được số đã thu"))
         if flt(destroyed_qty) > 0:
             witness = destruction_witnessed_by or row.destruction_witnessed_by
             reason_d = destruction_reason or row.destruction_reason
@@ -333,7 +361,7 @@ class SCRecallNotice(Document):
         rows = [r for r in self.affected_items
                 if r.location_type == "Warehouse" and flt(r.recovered_qty) > 0]
         if not rows:
-            frappe.throw(_("SC-E-RCL-NO-AFFECTED: Không có qty thu hồi từ kho để trả NCC"))
+            frappe.throw(_("SC-E-RCL-NO-AFFECTED: Chưa có số lượng thu hồi về kho để trả NCC — ghi số đã thu ở các dòng kho trước"))  # UX-R9-G2-08
         uom = frappe.db.get_value("SC Item", self.item, "uom")
         # UX-D4-03: xuất từ kho đang thực giữ lô (thường là kho Biệt trữ sau khi ban hành), đơn giá = giá vốn lô
         from supplycore.utils.disposal import _valuation
@@ -345,10 +373,16 @@ class SCRecallNotice(Document):
         pr.to_warehouse = primary_wh
         pr.is_return = 1
         pr.return_reason = f"Thu hồi {self.name}: {self.recall_reason or ''}"[:140]  # UX-R2-G2-07
+        _bm = frappe.db.get_value("SC Batch", self.batch_no, ["supplier_batch_no", "expiry_date", "manufacturing_date"],
+                                  as_dict=True) or {}
         for wh, q in alloc:
             pr.append("items", {
                 "item": self.item,
                 "batch_no": self.batch_no,
+                # UX-R9-G2-08: dòng trả NCC ghi lô NCC + hạn dùng (đối chiếu với NCC)
+                "supplier_batch_no": _bm.get("supplier_batch_no"),
+                "expiry_date": _bm.get("expiry_date"),
+                "manufacturing_date": _bm.get("manufacturing_date"),
                 "warehouse": wh,
                 "qty": q,
                 "uom": uom,
@@ -421,7 +455,7 @@ class SCRecallNotice(Document):
         if not todo:
             if self.write_off_entry:
                 frappe.throw(_("Đã lập phiếu hủy cho toàn bộ số hủy đã ghi ({0})").format(", ".join(self._write_off_list())))
-            frappe.throw(_("SC-E-RCL-NO-AFFECTED: Không có qty destroyed từ kho để hủy"))
+            frappe.throw(_("SC-E-RCL-NO-AFFECTED: Chưa có số lượng tiêu hủy ở các dòng kho để lập phiếu hủy — ghi số hủy trước"))  # UX-R9-G2-08
         by_wh, taken = {}, {}
         for r, q in todo:
             if r.warehouse:

@@ -48,7 +48,7 @@ function urgencyClass(days) {
 <template>
   <div v-if="loading" class="sc-card p-4 text-sm text-sc-text-muted">Đang tính FEFO...</div>
   <div v-else-if="!item || !warehouse" class="sc-card p-4 text-sm text-sc-text-muted">
-    Chọn item + kho để xem hướng dẫn FEFO
+    Chọn vật tư và kho để xem hướng dẫn FEFO
   </div>
   <div v-else-if="guide?.error" class="sc-card p-4 border-l-4 border-sc-danger text-sm text-sc-danger">
     {{ guide.error }}
@@ -65,7 +65,8 @@ function urgencyClass(days) {
     </div>
 
     <div v-if="!guide.picks.length" class="p-6 text-center text-sc-text-muted text-sm">
-      Không có lô nào khả dụng (đã hết, blocked, hoặc chưa Accept QC)
+      <!-- UX-R9-G2-08: tiếng Việt; UX-R9-G2-03: kho ngoài phạm vi / đang đếm mù -->
+      {{ guide.hidden ? guide.summary : 'Không có lô nào dùng được (đã hết, bị khóa, hết hạn hoặc chưa đạt kiểm nhập)' }}
     </div>
     <div v-else>
       <div v-for="(p, idx) in guide.picks" :key="idx"

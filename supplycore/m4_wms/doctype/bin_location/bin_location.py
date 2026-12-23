@@ -22,6 +22,15 @@ class BinLocation(Document):
                 if self.max_temperature <= self.min_temperature:
                     frappe.throw(_("Nhiệt độ max phải lớn hơn min"))
 
+    def as_dict(self, *args, **kwargs):
+        # UX-R9-G2-03: kho đang kiểm kê đếm mù — người đếm không đọc SL đang ở ô qua frappe.client.get / REST
+        d = super().as_dict(*args, **kwargs)
+        if self.warehouse and frappe.session.user != "Administrator":
+            from supplycore.utils.stock_count import blind_warehouses_for
+            if self.warehouse in blind_warehouses_for():
+                d.update({"current_qty": None, "occupancy_pct": None, "status": None})
+        return d
+
     def _ensure_barcode(self):
         """Tự sinh barcode = bin_code khi tạo vị trí (nếu chưa có).
 
@@ -89,6 +98,16 @@ def _whole_uom(item: str) -> bool:
     """UX-R8-G2-01: ĐVT của vật tư phải là số nguyên (Cái, Đôi, Chai…)."""
     uom = frappe.get_cached_value("SC Item", item, "uom") if item else None
     return bool(uom and frappe.get_cached_value("SC UOM", uom, "must_be_whole_number"))
+
+
+def assert_whole_qty(item: str, qty, label=None):
+    """UX-R9-G2-07: ĐVT nguyên (must_be_whole_number) → chặn số lẻ ở xếp kệ / nhập đếm (câu báo tiếng Việt)."""
+    q = flt(qty)
+    if abs(q - round(q)) > 1e-9 and _whole_uom(item):
+        from supplycore.utils.printing import fmt_qty
+        uom = frappe.get_cached_value("SC Item", item, "uom")
+        frappe.throw(_("{0} {1} không hợp lệ: đơn vị tính \"{2}\" của vật tư {3} chỉ nhận số nguyên.").format(
+            label or _("Số lượng"), fmt_qty(q), uom, item), title=_("Số lượng phải là số nguyên"))
 
 
 def _split_lot(stock: float, placed: dict, whole: bool) -> dict:
@@ -226,3 +245,15 @@ def refresh_bins_for(item: str, warehouse: str, batch=None):
     from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import _refresh_bin_status
     for b in bins:
         _refresh_bin_status(b)
+
+
+def bin_location_query(user=None, doctype=None):
+    """UX-R9-G2-03: danh sách vị trí kệ — phạm vi hết hạn không thấy gì (D6-01); vị trí của kho đang kiểm kê đếm mù
+    không hiện với người đếm (cột current_qty là tồn sổ của ô)."""
+    from supplycore.utils.scope import expired_scope_query
+    exp = expired_scope_query(user, doctype)
+    if exp:
+        return exp
+    from supplycore.utils.stock_count import blind_condition
+    cond = blind_condition("`tabBin Location`.warehouse", user)
+    return cond[len(" AND "):] if cond else ""

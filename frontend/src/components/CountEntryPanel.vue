@@ -48,7 +48,7 @@ const filtered = computed(() => {
     String(r.item || '').toLowerCase().includes(q) ||
     String(r.item_name || '').toLowerCase().includes(q) ||
     String(r.batch || '').toLowerCase().includes(q) ||
-    String(r.bin_location || '').toLowerCase().includes(q))
+    String(r.bin_codes || r.bin_location || '').toLowerCase().includes(q))
   if (filter.value === 'pending') arr = arr.filter(r => Number(r.is_counted) !== 1)
   else if (filter.value === 'mismatch') arr = arr.filter(r => {
     const a = Number(r.actual_qty), s = Number(r.system_qty || 0)
@@ -278,7 +278,7 @@ function reloadDoc() {
               <span v-if="r.counted_by_2" class="sc-badge sc-badge-info ml-1" :title="`Đếm lần 2: ${r.counted_by_2}`">Đã đếm lại</span><!-- UX-V70-06 -->
               <div class="sm:hidden font-mono text-[11px] text-sc-text-muted">{{ r.batch || '—' }}</div></td>
             <td class="font-mono hidden sm:table-cell">{{ r.batch || '—' }}</td>
-            <td class="font-mono text-xs hidden sm:table-cell">{{ r.bin_location || '—' }}</td>
+            <td class="font-mono text-xs hidden sm:table-cell">{{ r.bin_codes || r.bin_location || '—' }}</td>
             <td v-if="!hideSys" class="text-right font-mono">{{ fmtNumber(r.system_qty) }}</td>
             <td class="text-right">
               <input :id="`count-input-${r.name}`"

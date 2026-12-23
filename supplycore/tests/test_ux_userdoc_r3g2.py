@@ -207,12 +207,22 @@ class TestUxR3G2(FrappeTestCase):
         from supplycore.m8_accounting.doctype.sc_purchase_invoice import sc_purchase_invoice as m
         src = inspect.getsource(m.make_invoice_from_pr)
         self.assertIn("không chấp nhận hàng nào", src)
-        for pr in ("SC-PR-2026-03713", "SC-PR-2026-03750"):
-            if frappe.db.exists("SC Purchase Receipt", pr):
-                with self.assertRaises(frappe.ValidationError) as cm:
-                    m.make_invoice_from_pr(pr)
-                self.assertNotIn("MandatoryError", type(cm.exception).__name__)
-                return
+        # R9-G5: chọn bằng điều kiện chặt (không cố định PR của tester — tester có thể đã lập hóa đơn nháp cho PR đó):
+        # PR đã ghi sổ, biên bản kiểm nhập đã ký, mọi dòng của PR có SL chấp nhận = 0, chưa có hóa đơn mua nào
+        rows = frappe.db.sql("""SELECT pr.name FROM `tabSC Purchase Receipt` pr
+            JOIN `tabSC Receiving Inspection Record` ir ON ir.name = pr.inspection_record AND ir.docstatus = 1
+            WHERE pr.docstatus = 1 AND IFNULL(pr.qc_status, '') NOT IN ('Rejected', 'Pending', '')
+              AND NOT EXISTS (SELECT 1 FROM `tabSC Purchase Invoice` pi WHERE pi.purchase_receipt = pr.name AND pi.docstatus < 2)
+              AND NOT EXISTS (SELECT 1 FROM `tabSC Purchase Receipt Item` pri WHERE pri.parent = pr.name
+                    AND IFNULL((SELECT SUM(it.qty_accepted) FROM `tabSC Inspection Record Item` it
+                                WHERE it.parent = ir.name AND it.receipt_item = pri.name), -1) <> 0)
+            ORDER BY pr.creation DESC LIMIT 1""")
+        if not rows:
+            self.skipTest("không có phiếu nhập bị hội đồng từ chối toàn bộ")
+        with self.assertRaises(frappe.ValidationError) as cm:
+            m.make_invoice_from_pr(rows[0][0])
+        self.assertNotIn("MandatoryError", type(cm.exception).__name__)
+        self.assertIn("không chấp nhận hàng nào", str(cm.exception))
 
     # --- R3-G2-13: nhãn / định dạng ---
     def test_13_labels(self):

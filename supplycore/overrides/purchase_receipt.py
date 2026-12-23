@@ -106,11 +106,11 @@ def validate_against_contract(doc, method=None):
             if expiry:
                 days_to_expiry = date_diff(expiry, today())
                 if days_to_expiry < 0:
-                    frappe.throw(_("Batch {0} đã hết hạn ({1})").format(row.batch_no, expiry),
+                    frappe.throw(_("Lô {0} đã hết hạn ({1})").format(row.batch_no, expiry),
                                  title="SC-E003 EXPIRY_TOO_CLOSE")
                 if days_to_expiry < min_shelf_life:
                     frappe.msgprint(
-                        _("Item {0} batch {1}: hạn dùng còn {2} ngày (< ngưỡng {3}). Cần xác nhận.").format(
+                        _("Vật tư {0} lô {1}: hạn dùng còn {2} ngày (< ngưỡng {3}). Cần xác nhận.").format(
                             row.item_code, row.batch_no, days_to_expiry, min_shelf_life),
                         indicator="orange", alert=True)
 

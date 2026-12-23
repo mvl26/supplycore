@@ -75,7 +75,7 @@ class TestUserDocR2G2(FrappeTestCase):
         item, wh = row[0].item, row[0].warehouse
         with patch("supplycore.utils.stock_count.blind_warehouses_for", return_value=[wh]):
             rows = warehouse_stock_for_item(wh, item)
-            self.assertTrue(rows and all(r["qty"] is None for r in rows))
+            self.assertEqual(rows, [])  # UX-R9-G2-03: kho đang đếm mù → không trả dòng nào (trước: dòng lô, SL ẩn)
             f = get_suggested_batches(item, wh, 0)
             self.assertIsNone(f["total_available"])
             self.assertTrue(all(b["available_qty"] is None for b in f["batches"]))

@@ -58,16 +58,24 @@ const ROLE_WIDGETS = {
   'SupplyCore Manager': ['stock_value','monthly_cost','pending_pos',
                          'expiring_soon','low_stock_items','contract_expiring_30d','po_overdue_count'],
   'SupplyCore Accountant': ['monthly_cost','ap_outstanding','pending_pos'],
+  // UX-R9-G4-02: Kế toán trưởng
+  'SupplyCore Chief Accountant': ['stock_value','monthly_cost','ap_outstanding','pending_pos','contract_expiring_30d'],
   'SupplyCore Storekeeper': ['stock_value','expiring_soon','low_stock_items'],
   'Pharmacy Officer': ['monthly_cost','expiring_soon'],
 }
 
 const visibleKpiKeys = computed(() => {
   // Manual dropdown override wins.
-  if (roleView.value) return new Set(ROLE_WIDGETS[roleView.value] || [])
+  // UX-R9-G4-02: vai chưa có bộ thẻ riêng ở đây → theo danh sách máy chủ trả (không ẩn hết)
+  if (roleView.value) return ROLE_WIDGETS[roleView.value] ? new Set(ROLE_WIDGETS[roleView.value]) : null
   // Default: persona's widget set. null = show all (admin/lan).
   const w = PERSONA_WIDGETS[persona.value?.id]
-  return w === null || w === undefined ? null : new Set(w)
+  if (w === null || w === undefined) return null
+  const set = new Set(w)
+  // UX-R9-G4-02: Kế toán trưởng (persona "phong") xem thêm giá trị tồn, hợp đồng sắp hết hạn
+  if ((auth.user?.roles || []).map(x => x.role || x).includes('SupplyCore Chief Accountant'))
+    ROLE_WIDGETS['SupplyCore Chief Accountant'].forEach(k => set.add(k))
+  return set
 })
 
 // Hero (giao diện Medcons): 4 chỉ số chính; các chỉ số còn lại hiện ở lưới bên dưới
@@ -85,7 +93,10 @@ const myRoleText = computed(() => {
   return mine.length ? mine.slice(0, 2).map(roleLabel).join(', ') : 'Điều hành chung'
 })
 const ROLE_VIEW_LABEL = { 'SupplyCore Executive': 'Xem đầy đủ (Giám đốc)', 'SupplyCore Manager': 'Vai trò Quản lý',
-  'SupplyCore Accountant': 'Vai trò Kế toán', 'SupplyCore Storekeeper': 'Vai trò Thủ kho', 'Pharmacy Officer': 'Vai trò Dược sĩ' }
+  'SupplyCore Accountant': 'Vai trò Kế toán', 'SupplyCore Chief Accountant': 'Vai trò Kế toán trưởng',
+  'SupplyCore Purchaser': 'Vai trò Mua sắm', 'SupplyCore Auditor': 'Vai trò Kiểm soát nội bộ',
+  'Warehouse Officer': 'Vai trò Nhân viên kho', 'SupplyCore Tender Officer': 'Vai trò Đấu thầu',
+  'SupplyCore Storekeeper': 'Vai trò Thủ kho', 'Pharmacy Officer': 'Vai trò Dược sĩ' }
 const roleOptions = computed(() => (dashboard.value?.role_options || []).map(v => ({ v, t: ROLE_VIEW_LABEL[v] || v })))
 const greeting = computed(() => {
   const h = new Date().getHours()

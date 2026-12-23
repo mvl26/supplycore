@@ -22,8 +22,10 @@ def scan_barcode(barcode: str, context: str = None):
         barcode: chuỗi barcode quét được
         context: 'receipt' / 'issue' / 'transfer' / 'count' (optional, ảnh hưởng suggestion)
     """
+    from supplycore.utils.guards import deny_technical_stock
+    deny_technical_stock()  # UX-R9-G2-03: tài khoản tích hợp không tra vật tư / ô kệ trong kho
     if not barcode:
-        frappe.throw(_("barcode không được rỗng"))
+        frappe.throw(_("Chưa có mã vạch để tra"))  # UX-R9-G2-08
     barcode = barcode.strip()
 
     # 0. F22: mã GS1 (GTIN + lô + hạn + seri)
@@ -111,6 +113,10 @@ def _build_item_response(item_code: str, context: str = None) -> dict:
 @frappe.whitelist()
 def lookup_bin_for_item(item_code: str, warehouse: str = None) -> dict:
     """Gợi ý bin theo thứ tự: Item.default → Putaway Rule → bin trống đầu tiên trong warehouse."""
+    from supplycore.utils.guards import stock_hidden
+    # UX-R9-G2-03: tích hợp → 403; kho ngoài phạm vi / đang đếm mù → không gợi ý ô
+    if warehouse and stock_hidden(warehouse):
+        return {"source": "none", "warehouse": warehouse, "bin_location": None}
     # 1. Item default
     default_bin = frappe.db.get_value("SC Item", item_code, "default_bin_location")
     if default_bin and frappe.db.exists("Bin Location", default_bin):
@@ -140,8 +146,11 @@ def lookup_bin_for_item(item_code: str, warehouse: str = None) -> dict:
 @frappe.whitelist()
 def get_bin_inventory(bin_location: str) -> list:
     if not frappe.db.exists("Bin Location", bin_location):
-        frappe.throw(_("Bin Location {0} không tồn tại").format(bin_location))
+        frappe.throw(_("Không tìm thấy vị trí kệ {0}").format(bin_location))
     bin_doc = frappe.get_doc("Bin Location", bin_location)
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(bin_doc.warehouse):  # UX-R9-G2-03: tích hợp → 403; ngoài phạm vi / kho đang đếm mù → []
+        return []
     return bin_doc.get_current_inventory()
 
 
@@ -169,6 +178,8 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
 
     if not frappe.db.exists("SC Item", item_code):
         frappe.throw(_("Vật tư {0} không tồn tại trong danh mục").format(item_code))
+    from supplycore.m4_wms.doctype.bin_location.bin_location import assert_whole_qty
+    assert_whole_qty(item_code, qty, _("Số lượng xếp kệ"))  # UX-R9-G2-07: ĐVT nguyên (Đôi, Cái…) không nhận 2,5
     if not bin_location:
         frappe.throw(_("Thiếu thông tin: Vị trí kệ"))
     if not frappe.db.exists("Bin Location", bin_location):  # nhận cả mã ô kệ (bin_code)

@@ -67,8 +67,11 @@ class TestUserDocRetest(FrappeTestCase):
         row = next((r for r in rn.affected_items if flt(r.qty_dispensed) >= 1), None)
         if not row:
             self.skipTest("no row")
-        with self.assertRaises(frappe.ValidationError) as cm:
-            rn.update_recovery(row.name, destroyed_qty=1, destruction_reason="Hỏng",
+        from unittest.mock import patch
+        rn.return_pr = None  # UX-R9-G2-05: bỏ qua sàn "đã lập phiếu hủy / trả NCC" — ca này kiểm người chứng kiến
+        with self.assertRaises(frappe.ValidationError) as cm, \
+                patch.object(type(rn), "_posted_destroyed", return_value={}):
+            rn.update_recovery(row.name, recovered_qty=0, destroyed_qty=1, destruction_reason="Hỏng",
                                destruction_witnessed_by="khongco-ux@x.local")
         self.assertIn("không phải tài khoản", str(cm.exception))
 

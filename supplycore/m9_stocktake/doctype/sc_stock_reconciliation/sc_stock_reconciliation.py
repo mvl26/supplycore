@@ -60,8 +60,8 @@ class SCStockReconciliation(Document):
             self.requires_investigation = 1
             if self.is_new() and self.docstatus == 0:
                 frappe.msgprint(
-                    _("⚠ Chênh lệch giá trị {0} > {1} — yêu cầu điều tra "
-                      "trước khi submit").format(
+                    _("⚠ Chênh lệch giá trị {0} > {1} — cần ghi kết quả điều tra "
+                      "trước khi ghi sổ").format(
                         frappe.format(abs(flt(self.total_difference_value)),
                                        {"fieldtype": "Currency"}),
                         frappe.format(threshold, {"fieldtype": "Currency"})),
@@ -86,9 +86,8 @@ class SCStockReconciliation(Document):
         # F26: phiếu sinh từ đợt kiểm kê đã qua hội đồng ký + duyệt F03
         if not (user_roles & allowed) and not self.flags.from_campaign:
             frappe.throw(_(
-                "SC-E-SR-MANAGER-REQUIRED: Submit SR yêu cầu role "
-                "SupplyCore Manager / Accountant"
-            ))
+                "SC-E-SR-MANAGER-REQUIRED: Chỉ Trưởng phòng VT hoặc Kế toán được ghi sổ phiếu điều chỉnh tồn"
+            ), frappe.PermissionError)  # UX-R9-G2-08
         # UX-R3-G2-02: dòng có chênh lệch mà chưa có đơn giá → không ghi sổ (giá trị / bút toán sẽ bằng 0)
         zero = [f"{r.idx} ({r.item})" for r in self.items if abs(flt(r.difference)) > 0.01 and not flt(r.valuation_rate)]
         if zero and not self.flags.from_campaign:
@@ -98,7 +97,7 @@ class SCStockReconciliation(Document):
         for r in self.items:
             if flt(r.actual_qty) < 0:
                 frappe.throw(_(
-                    "SC-E-SR-NEGATIVE: Item {0}: actual_qty không thể âm"
+                    "SC-E-SR-NEGATIVE: Vật tư {0}: SL thực tế không được âm"
                 ).format(r.item))
         # UC-28 ngoại lệ: investigation reqd
         if self.requires_investigation:
@@ -107,7 +106,7 @@ class SCStockReconciliation(Document):
                     "SupplyCore Settings", "large_variance_threshold") or 10_000_000)
                 frappe.throw(_(
                     "SC-E-SR-INVESTIGATION-REQUIRED: Chênh lệch giá trị > {0} — "
-                    "phải nhập 'Investigation notes' trước khi submit"
+                    "phải nhập \"Kết quả điều tra\" trước khi ghi sổ"
                 ).format(frappe.format(threshold, {"fieldtype": "Currency"})))
             if not self.investigated_by:
                 self.investigated_by = frappe.session.user
@@ -143,6 +142,10 @@ class SCStockReconciliation(Document):
 
     def on_trash(self):
         """UX-V70-04: xóa phiếu đối soát nháp → phiếu kiểm kê bỏ liên kết (không khóa vòng)."""
+        # UX-R9-G2-06: phiếu "Đã gửi duyệt" không xóa được (kể cả người duyệt / người lập) — người lập "Rút lại để sửa"
+        # trước, như hóa đơn chờ duyệt. Chỉ Quản trị hệ thống xóa được (dọn dữ liệu).
+        from supplycore.utils.approval import block_trash_when_locked
+        block_trash_when_locked(self, self.status == REVIEW_STATUS, _("Phiếu điều chỉnh tồn"), _("đã gửi duyệt"))
         close_review_todos(self.name)  # UX-R6-G2-06
         if self.count_sheet and frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation") == self.name:
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation", None)
@@ -222,9 +225,10 @@ class SCStockReconciliation(Document):
                             "document_name": self.name, "from_user": frappe.session.user,
                             "subject": _("Phiếu điều chỉnh tồn {0} chờ anh/chị duyệt").format(self.name)}).insert(ignore_permissions=True)
             new += 1
-        self.add_comment("Info", _("Gửi duyệt cho: {0}").format(", ".join(frappe.utils.get_fullname(u) for u in users)))
+        from supplycore.utils.labels import people_label  # UX-R9-G2-08: trùng họ tên → kèm email
+        self.add_comment("Info", _("Gửi duyệt cho: {0}").format(people_label(users)))
         self.db_set("status", REVIEW_STATUS)  # UX-R7-G2-04: hiện "Đã gửi duyệt" trên form / danh sách; nội dung khóa
-        return {"message": _("Đã gửi duyệt cho {0}").format(", ".join(frappe.utils.get_fullname(u) for u in users)),
+        return {"message": _("Đã gửi duyệt cho {0}").format(people_label(users)),
                 "assigned": new}
 
     @frappe.whitelist(methods=["POST"])

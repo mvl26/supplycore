@@ -348,12 +348,12 @@ class SCAlert(Document):
                 self.action_doctype, self.action_name),
                 title="SC-E-ALERT-ACTION")
         if self.reference_doctype != "SC Batch" or not self.reference_name:
-            frappe.throw(_("Alert thiếu reference SC Batch"), title="SC-E-ALERT-ACTION")
+            frappe.throw(_("Cảnh báo chưa gắn lô"), title="SC-E-ALERT-ACTION")
 
         batch = frappe.db.get_value("SC Batch", self.reference_name,
                                       ["item", "expiry_date"], as_dict=True)
         if not batch:
-            frappe.throw(_("Batch {0} không tồn tại").format(self.reference_name))
+            frappe.throw(_("Lô {0} không tồn tại").format(self.reference_name))
 
         quarantine = self._get_quarantine_warehouse()
 
@@ -367,7 +367,7 @@ class SCAlert(Document):
             ORDER BY qty DESC LIMIT 1
         """, (self.reference_name, quarantine), as_dict=True)
         if not rows:
-            frappe.throw(_("Batch {0} không còn stock ở kho nào (ngoại trừ quarantine)").format(
+            frappe.throw(_("Lô {0} không còn tồn ở kho nào (ngoài kho biệt trữ)").format(
                 self.reference_name), title="SC-E-NO-STOCK")
         from_wh, qty = rows[0]["warehouse"], flt(rows[0]["qty"])
 

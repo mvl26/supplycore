@@ -34,11 +34,29 @@ ROLE_WIDGETS = {
     "SupplyCore Accountant": [
         "monthly_cost", "ap_outstanding", "pending_pos",
     ],
+    # UX-R9-G4-02: Kế toán trưởng — thẻ tài chính (chi phí, công nợ, giá trị tồn) + đơn chờ, hợp đồng sắp hết hạn
+    "SupplyCore Chief Accountant": [
+        "stock_value", "monthly_cost", "ap_outstanding", "pending_pos", "contract_expiring_30d",
+    ],
     "SupplyCore Storekeeper": [
         "stock_value", "expiring_soon", "low_stock_items",
     ],
     "Pharmacy Officer": [
         "monthly_cost", "expiring_soon",
+    ],
+    # UX-R9-G4-02: rà 16 vai — mỗi vai thấy thẻ ứng với chứng từ mình được đọc (drill-down mở được)
+    "Warehouse Officer": [
+        "stock_value", "expiring_soon", "low_stock_items",
+    ],
+    "SupplyCore Purchaser": [
+        "pending_pos", "po_overdue_count", "contract_expiring_30d", "low_stock_items", "expiring_soon",
+    ],
+    "SupplyCore Tender Officer": [
+        "contract_expiring_30d", "expiring_soon", "low_stock_items",
+    ],
+    "SupplyCore Auditor": [  # không có quyền Sổ kho → không thẻ giá trị tồn
+        "monthly_cost", "ap_outstanding", "pending_pos", "po_overdue_count", "contract_expiring_30d",
+        "expiring_soon", "low_stock_items",
     ],
     # UX-V30-02: vai trò khác (khoa, QC, BHYT…) — chỉ chỉ số vận hành, không giá trị tồn / chi phí / công nợ
     "_basic": [
@@ -105,11 +123,12 @@ def _warehouses_for_department(department: str) -> list:
 # -----------------------------------------------------------------------
 # UC-32 main: executive dashboard (extended)
 # -----------------------------------------------------------------------
-def allowed_widgets(user=None):
-    """UX-V30-02: chỉ số người dùng được xem = hợp các vai trò đang có (Quản trị hệ thống, Administrator: tất cả)."""
+def allowed_widgets(user=None, strict=False):
+    """UX-V30-02: chỉ số người dùng được xem = hợp các vai trò đang có (Quản trị hệ thống, Administrator: tất cả).
+    UX-R9-G4-04: strict=True — luôn lọc theo vai kể cả khi chạy nền (trợ lý AI chạy trong hàng đợi, không có request)."""
     user = user or frappe.session.user
     roles = set(frappe.get_roles(user))
-    if user == "Administrator" or "System Manager" in roles or not getattr(frappe.local, "request", None):
+    if user == "Administrator" or "System Manager" in roles or (not strict and not getattr(frappe.local, "request", None)):
         return None
     out = set()
     for r, ws in ROLE_WIDGETS.items():
@@ -214,11 +233,9 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
 
     # ---- 3. AP outstanding: tổng PI còn phải trả ----
     # UX-V31-D23-04: chỉ hóa đơn còn nợ (> 0) — hóa đơn trả thừa (âm) không trừ vào công nợ, khớp danh sách drill-down
-    ap_outstanding = flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(outstanding_amount), 0)
-        FROM `tabSC Purchase Invoice`
-        WHERE docstatus = 1 AND status != 'Cancelled' AND outstanding_amount > 0
-    """)[0][0])
+    # UX-R9-G4-03: cùng công thức với số dư TK 331 / Báo cáo tài chính (trừ giấy báo nợ / có, tiền trả chưa phân bổ)
+    from supplycore.m8_accounting.api.financial_reports import ap_outstanding_total
+    ap_outstanding = ap_outstanding_total()
 
     # ---- 4. Pending POs ----
     po_filters = {"docstatus": 1, "status": ["in", ["Approved", "Sent to Supplier", "Partially Received"]]}
@@ -373,7 +390,9 @@ def _drill_down_urls(from_date=None, to_date=None, low_codes=None):
         "stock_value": "/supplycore/stock-balance",
         "monthly_cost": lst("SC Purchase Invoice", [["docstatus", "=", 1], ["invoice_date", "between",
                             [str(from_date or t0), str(to_date or t0)]]], "hóa đơn mua trong kỳ"),
-        "ap_outstanding": lst("SC Purchase Invoice", [["docstatus", "=", 1], ["outstanding_amount", ">", 0]], "hóa đơn còn nợ"),
+        # UX-R9-G4-03: gồm cả giấy báo nợ / có còn treo (dư âm) để cộng khớp thẻ / sổ 331
+        "ap_outstanding": lst("SC Purchase Invoice", [["docstatus", "=", 1], ["outstanding_amount", "!=", 0]],
+                              "hóa đơn / giấy báo còn dư công nợ"),
         "pending_pos": lst("SC Purchase Order", [["docstatus", "=", 1], ["status", "in", open_po]], "đơn mua đang chờ giao"),
         "expiring_soon": "/supplycore/stock-reports?tab=expiry&days=30",
         "low_stock_items": lst("SC Item", [["name", "in", list(low_codes or [])[:300] or ["__none__"]]], "vật tư dưới tồn an toàn"),
@@ -422,7 +441,7 @@ def get_dashboard_for_role(role: str = None, period: str = "this_month",
     if role and role not in user_roles and "System Manager" not in user_roles:
         role = None
     if not role:
-        for r in ("SupplyCore Executive", "SupplyCore Manager",
+        for r in ("SupplyCore Executive", "SupplyCore Manager", "SupplyCore Chief Accountant",
                    "SupplyCore Accountant", "SupplyCore Storekeeper",
                    "Pharmacy Officer"):
             if r in user_roles:
@@ -500,6 +519,9 @@ def get_warehouse_dashboard(warehouse: str) -> dict:
         FROM `tabSC Stock Ledger Entry`
         WHERE warehouse = %s AND is_cancelled = 0
     """, warehouse)[0][0])
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(warehouse):  # UX-R9-G2-03: kho đang đếm mù → không lộ tổng tồn sổ
+        qty_total = None
 
     rows_exp = frappe.db.sql("""
         SELECT COUNT(DISTINCT b.name)

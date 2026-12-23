@@ -100,13 +100,13 @@ def _enforce_fefo_rules(doc):
 
         # 1. Block expired
         if batch.expiry_date and getdate(batch.expiry_date) < today_d:
-            frappe.throw(_("Batch {0} đã hết hạn ngày {1}")
+            frappe.throw(_("Lô {0} đã hết hạn ngày {1}")
                          .format(row.batch_no, batch.expiry_date),
                          title="SC-E003 EXPIRY_TOO_CLOSE")
 
         # 2. Block recalled / blocked batches
         if batch.sc_blocked:
-            frappe.throw(_("Batch {0} đang bị block: {1}")
+            frappe.throw(_("Lô {0} đang bị khóa: {1}")
                          .format(row.batch_no, batch.sc_block_reason or "—"),
                          title="SC-E008 BATCH_RECALLED")
 

@@ -386,8 +386,15 @@ const statusBadge = computed(() => {
   if (!doc.value) return null
   const ds = doc.value.docstatus
   // U-03: "Đã gửi" chỉ dùng cho việc gửi đơn tới NCC
-  if (ds === 1 && doctype.value === 'SC Purchase Order')
-    return doc.value.sent_to_supplier_at ? { text: 'Đã gửi NCC', cls: 'sc-badge-success' } : { text: 'Đã duyệt — chưa gửi NCC', cls: 'sc-badge-info' }
+  if (ds === 1 && doctype.value === 'SC Purchase Order') {
+    // UX-R9-G4-06: theo trạng thái thực — đã nhận một phần / đủ / đã đóng; "chưa gửi NCC" chỉ khi Đã duyệt và chưa gửi
+    const st = doc.value.status
+    if (st === 'Received') return { text: 'Đã nhận đủ', cls: 'sc-badge-success' }
+    if (st === 'Partially Received') return { text: 'Nhận một phần', cls: 'sc-badge-warning' }
+    if (st === 'Closed') return { text: 'Đã đóng', cls: 'sc-badge-info' }
+    if (st === 'Sent to Supplier' || doc.value.sent_to_supplier_at) return { text: 'Đã gửi NCC', cls: 'sc-badge-success' }
+    return { text: 'Đã duyệt — chưa gửi NCC', cls: 'sc-badge-info' }
+  }
   // UX-V14-09: chứng từ có trạng thái nghiệp vụ riêng (Đã ghi nhận, Đang hiệu lực, Hiệu lực…) — dùng luôn, không "Đã ghi sổ"
   if (ds === 1 && doctype.value === 'Framework Contract' && doc.value.status === 'Active') return { text: 'Đang hiệu lực', cls: 'sc-badge-success' }
   // UX-R7-G1-02: Yêu cầu cấp phát — nhãn trạng thái riêng (Issued = Đã cấp đủ, Dispensed = Đã cấp cho người bệnh)

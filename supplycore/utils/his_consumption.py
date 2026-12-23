@@ -195,6 +195,13 @@ def ingest(src, rec):
     qty = flt(_pick(rec, "qty"))
     if not enc or qty <= 0:
         return {"his_record_id": rid, "status": "INVALID", "message": _("Thiếu encounter_id hoặc số lượng")}
+    # UX-R9-G4-07: trần số lượng như các chứng từ kho khác (1.000.000.000) — báo INVALID, không tạo bản ghi "Thiếu tồn"
+    from supplycore.utils.stock_count import MAX_COUNT_QTY
+    if qty != qty or qty > MAX_COUNT_QTY:
+        from supplycore.utils.printing import fmt_qty
+        return {"his_record_id": rid, "status": "INVALID",
+                "message": _("Số lượng quá lớn ({0}) — tối đa 1.000.000.000. Kiểm tra lại dữ liệu HIS.").format(
+                    fmt_qty(qty) if qty == qty else "NaN")}
     _when = get_datetime(_pick(rec, "consumed_on") or now_datetime())
     if _when > frappe.utils.add_to_date(now_datetime(), minutes=10):  # UX-R3-G2-08: thời điểm tiêu hao ở tương lai — không trừ kho
         return {"his_record_id": rid, "status": "INVALID",
@@ -263,6 +270,8 @@ def validate_record(doc):
         frappe.throw(_("Bản ghi HIS {0} đã có").format(doc.his_record_id), frappe.DuplicateEntryError, title=_("F31-BR02"))
     if flt(doc.qty) <= 0:
         frappe.throw(_("Số lượng phải > 0"))
+    from supplycore.utils.stock_count import check_doc_qty_max
+    check_doc_qty_max(doc)  # UX-R9-G4-07: nhập tay / sửa bản ghi cũng chặn SL quá lớn
 
 
 def _resolve(doc):
@@ -329,8 +338,9 @@ def process(doc, manual=False):
     picks, avail = _picks(doc, allow_neg)
     if picks is None:  # E2
         doc.status = SHORT
-        doc.error_message = _("Tồn khả dụng tại {0}: {1:g}, cần {2:g}. Bù tủ / chuyển kho rồi xử lý lại.").format(
-            doc.warehouse, avail, flt(doc.qty))
+        from supplycore.utils.printing import fmt_qty  # UX-R9-G4-07: số kiểu VN (1.000.000.000), không "1e+09"
+        doc.error_message = _("Tồn khả dụng tại {0}: {1}, cần {2}. Bù tủ / chuyển kho rồi xử lý lại.").format(
+            doc.warehouse, fmt_qty(avail), fmt_qty(doc.qty))
         doc.save()
         return doc.status
     if len(picks) == 1 and picks[0][0]:

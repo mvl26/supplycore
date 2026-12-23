@@ -81,7 +81,9 @@ class TestUserDocApproval(FrappeTestCase):
     def test_d12_05_po_overrun_message_has_billed(self):
         import inspect
         from supplycore.m8_accounting.doctype.sc_purchase_invoice import sc_purchase_invoice as m
-        src = inspect.getsource(m.SCPurchaseInvoice._three_way_match)
+        # UX-R9-G3-01: câu báo tách sang _throw_po_overage (dùng cho cả hóa đơn một / nhiều đơn mua)
+        src = inspect.getsource(m.SCPurchaseInvoice._three_way_match) + inspect.getsource(m.SCPurchaseInvoice._throw_po_overage)
+        self.assertIn("_throw_po_overage", inspect.getsource(m.SCPurchaseInvoice._three_way_match))
         self.assertIn("đã lập hóa đơn khác", src)
 
     def test_d12_05_batch_seq_uses_max(self):

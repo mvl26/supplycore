@@ -57,6 +57,9 @@ def quick_putaway(item: str = None, qty=None, uom: str = None, warehouse: str = 
     _guard(warehouse)
     _require(item=item, qty=qty, uom=uom, warehouse=warehouse, bin_location=bin_location)
     bin_location = _resolve_bin(bin_location, warehouse)  # UX-R6-G2-08: nhận cả mã ô kệ (bin_code)
+    from supplycore.m4_wms.doctype.bin_location.bin_location import assert_whole_qty
+    if not uom or uom == frappe.get_cached_value("SC Item", item, "uom"):
+        assert_whole_qty(item, qty, _("Số lượng xếp kệ"))  # UX-R9-G2-07 (SL theo ĐVT gốc)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Receipt"
     se.posting_date = today()
@@ -151,7 +154,9 @@ def lookup_bin(text: str, warehouse: str = None, limit: int = 10) -> list:
     params = {"t": f"%{text}%", "lim": int(limit)}
     if warehouse:
         params["warehouse"] = warehouse
-    return frappe.db.sql(sql, params, as_dict=True)
+    # UX-R9-G2-03: tích hợp → 403; bỏ ô của kho ngoài phạm vi / kho đang kiểm kê đếm mù
+    from supplycore.utils.guards import stock_visible_rows
+    return stock_visible_rows(frappe.db.sql(sql, params, as_dict=True))
 
 
 # ----------------------------------------------------------------------

@@ -93,7 +93,7 @@ class SCBatch(Document):
 
         frappe.throw(_(
             "SC-E-BATCH-SHORT-EXPIRY: Hạn dùng còn <{0} tháng — "
-            "Manager xác nhận (tick 'Xác nhận nhập lô hạn ngắn') trước khi tạo"
+            "Trưởng phòng VT xác nhận (đánh dấu \"Xác nhận nhập lô hạn ngắn\") trước khi tạo"
         ).format(min_shelf_life_months()))
 
     def _compute_short_expiry(self):
@@ -107,7 +107,7 @@ class SCBatch(Document):
         self.is_short_expiry = 1 if days < min_shelf_life_days() else 0
         if self.is_short_expiry and self.is_new():
             frappe.msgprint(
-                _("⚠ Hạn dùng còn {0} ngày (<{1} tháng) — cần Manager xác nhận").format(days, min_shelf_life_months()),
+                _("⚠ Hạn dùng còn {0} ngày (<{1} tháng) — cần Trưởng phòng VT xác nhận").format(days, min_shelf_life_months()),
                 indicator="red", alert=True,
             )
 

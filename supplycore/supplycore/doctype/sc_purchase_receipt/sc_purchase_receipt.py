@@ -344,6 +344,14 @@ class SCPurchaseReceipt(Document):
                     self.make_debit_note()
                 except Exception as e:
                     frappe.log_error(message=str(e)[:1000], title="UC-11 auto make_debit_note")
+                    # UX-R9-G3-02: báo người dùng (không chỉ Error Log) — phiếu trả đã ghi sổ, giấy báo nợ cần lập lại
+                    _msg = _("Đã ghi sổ phiếu trả nhưng chưa tự lập được giấy báo nợ NCC: {0} — Kế toán mở phiếu trả và bấm "
+                             "\"Lập giấy báo nợ NCC\" sau khi xử lý.").format(frappe.utils.strip_html(str(e))[:300])
+                    try:
+                        self.add_comment("Comment", _msg)
+                    except Exception:
+                        pass
+                    frappe.msgprint(_msg, title=_("Chưa lập được giấy báo nợ"), indicator="orange")
 
     def before_cancel(self):
         """UX-V36-01: không hủy phiếu nhập khi hàng đã đi khỏi kho nhập (chuyển, xuất, trả) — tồn sẽ âm.
@@ -494,8 +502,7 @@ class SCPurchaseReceipt(Document):
         pi.is_debit_note = 1
         pi.return_against_pr = self.name
         # UX-V55-02: theo hóa đơn gốc của phiếu nhập bị trả — cùng thuế suất và đơn giá chưa VAT
-        orig = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": self.get("return_against"), "docstatus": 1,
-                                   "is_debit_note": 0}, ["name", "vat_rate"], as_dict=True) if self.get("return_against") else None
+        orig = _orig_invoice_of(self.get("return_against"))  # UX-R9-G3-02: cả hóa đơn gộp nhiều phiếu nhập (HĐĐT)
         orig_rate = {}
         if orig:
             pi.vat_rate = orig.vat_rate
@@ -526,6 +533,8 @@ class SCPurchaseReceipt(Document):
                 "item": r.item, "qty": qty, "uom": r.uom, "batch_no": r.batch_no,
                 "rate": rate, "amount": qty * rate,
             })
+        if orig:
+            _copy_line_vat(pi, orig.name)  # UX-R9-G3-02: thuế suất theo dòng gốc
         if not pi.items:
             msg = _("Không lập giấy báo nợ: hàng trả chưa được tính tiền trên hóa đơn (hàng hội đồng không chấp nhận) — không có công nợ để ghi giảm.")
             if self.flags.get("auto_debit"):
@@ -583,9 +592,7 @@ class SCPurchaseReceipt(Document):
         pi.is_credit_note = 1
         pi.return_against_pr = self.name
         # UX-RT-G3 D8-02: đơn giá / thuế suất theo hóa đơn gốc (như giấy báo nợ), không theo phiếu nhập
-        orig = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": self.get("return_against"), "docstatus": 1,
-                                   "is_debit_note": 0, "is_credit_note": 0}, ["name", "vat_rate"], as_dict=True) \
-            if self.get("return_against") else None
+        orig = _orig_invoice_of(self.get("return_against"))  # UX-R9-G3-02
         orig_rate = {}
         if orig:
             pi.vat_rate = orig.vat_rate
@@ -597,6 +604,8 @@ class SCPurchaseReceipt(Document):
                 "item": r.item, "qty": flt(r.qty), "uom": r.uom, "batch_no": r.get("batch_no"),
                 "rate": rate, "amount": flt(r.qty) * rate,
             })
+        if orig:
+            _copy_line_vat(pi, orig.name)  # UX-R9-G3-02
         pi.remarks = _("Giấy báo có (NCC hoàn tiền) cho phiếu trả {0}").format(self.name) + \
             (" " + _("Hóa đơn gốc: {0}.").format(orig.name) if orig else "")
         pi.flags.ignore_permissions = True
@@ -1005,3 +1014,38 @@ def _vnd(v):
     """UX-R5-G1-04: tiền VND không lẻ "1.400" (không "1.400,00")."""
     from frappe.utils import fmt_money
     return fmt_money(flt(v), precision=0)
+
+
+def _orig_invoice_of(pr_name):
+    """UX-R9-G3-02: hóa đơn mua gốc (đã ghi sổ) của phiếu nhập — theo đầu phiếu, không có thì theo dòng hóa đơn trỏ tới
+    dòng phiếu nhập (pr_item_ref — hóa đơn HĐĐT gộp nhiều phiếu nhập chỉ ghi phiếu nhập đầu ở đầu phiếu)."""
+    if not pr_name:
+        return None
+    flt_ = {"docstatus": 1, "is_debit_note": 0, "is_credit_note": 0}
+    orig = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": pr_name, **flt_}, ["name", "vat_rate"], as_dict=True)
+    if orig:
+        return orig
+    name = (frappe.db.sql("""SELECT pi.name FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
+        JOIN `tabSC Purchase Receipt Item` pri ON pri.name = pii.pr_item_ref
+        WHERE pri.parent = %s AND pi.docstatus = 1 AND COALESCE(pi.is_debit_note, 0) = 0 AND COALESCE(pi.is_credit_note, 0) = 0
+        ORDER BY pi.creation LIMIT 1""", pr_name) or [[None]])[0][0]
+    return frappe.db.get_value("SC Purchase Invoice", name, ["name", "vat_rate"], as_dict=True) if name else None
+
+
+def _copy_line_vat(pi, orig_name):
+    """UX-R9-G3-02: giấy báo nợ / có lấy thuế suất theo dòng hóa đơn gốc (hóa đơn nhiều thuế suất); hóa đơn gốc một thuế
+    suất thì giữ như cũ (thuế suất đầu phiếu)."""
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import invoice_line_vat
+    vat = invoice_line_vat(orig_name)
+    head = vat.pop("__header__", None)
+    if not vat:
+        return
+    default = head or (flt(pi.vat_rate), None)
+    lines = [vat.get(r.item, default) for r in pi.items]
+    if len(set(lines)) <= 1 and lines:
+        pi.vat_rate, pi.vat_category = lines[0][0], lines[0][1]
+        pi.sc_vat_by_line = 0
+        return
+    pi.sc_vat_by_line = 1
+    for r, (rate, cat) in zip(pi.items, lines):
+        r.vat_rate, r.vat_category = rate, cat

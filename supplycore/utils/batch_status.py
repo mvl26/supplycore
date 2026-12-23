@@ -20,6 +20,20 @@ TEMP_ROLES = (PENDING, QUARANTINE, TO_DESTROY, IN_TRANSIT)
 LOCK_STATUSES = (LOCKED, RECALLED, TO_DESTROY, DESTROYED)  # bật blocked
 RANK = {AVAILABLE: 0, PENDING: 1, QUARANTINE: 2, LOCKED: 3, TO_DESTROY: 4, RECALLED: 5, DESTROYED: 6}
 STORE_TYPES = ("Main", "Sub", "Transit")
+# UX-R9-G2-01: tập trạng thái QC "dùng được" dùng chung cho FEFO / chọn lô / cấp phát / tự điền phiếu.
+# "Conditional" = Đạt có điều kiện (BBKN đã duyệt) — dùng được như "Accepted"; rỗng = lô không qua QC.
+USABLE_QC = ("", "Accepted", "Conditional")
+
+
+def qc_usable(qc_status) -> bool:
+    return (qc_status or "") in USABLE_QC
+
+
+def usable_qc_sql(alias: str = "b") -> str:
+    """Điều kiện SQL "QC dùng được" cho bảng SC Batch có bí danh `alias`."""
+    return f"IFNULL({alias}.qc_status, '') IN ('', 'Accepted', 'Conditional')"
+
+
 CHILD_TYPE = {PENDING: "Quarantine", QUARANTINE: "Quarantine", TO_DESTROY: "Quarantine", IN_TRANSIT: "Transit"}
 
 # Chuyển đổi cho phép: (từ, sang) → (vai trò duyệt, vai trò kho đích hoặc None = không chuyển kho)

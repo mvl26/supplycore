@@ -6,7 +6,7 @@ import { runDocMethod } from '../api'
 import { useToastStore } from '../stores/toast'
 import Modal from './Modal.vue'
 import Icon from './Icon.vue'
-import { fmtNumber } from '../utils'
+import { fmtNumber, fmtDate } from '../utils'
 
 const props = defineProps({
   doc: Object,        // SC Inventory Count Sheet
@@ -70,7 +70,7 @@ async function openPrintSheet() {
 function downloadCsv() {
   const rows = items.value
   if (!rows.length) return
-  const keys = ['item', 'item_name', 'batch', 'bin_location', 'uom', 'system_qty', 'actual_qty', 'difference', 'variance_pct']
+  const keys = ['item', 'item_name', 'batch', 'bin_codes', 'uom', 'system_qty', 'actual_qty', 'difference', 'variance_pct']  // UX-R9-G2-08: mã ô
   // UX-R7-G2-06: tiêu đề cột tiếng Việt (trước đây là tên trường tiếng Anh)
   const heads = ['Mã vật tư', 'Tên vật tư', 'Lô', 'Vị trí kệ', 'ĐVT', 'SL sổ sách', 'SL thực tế', 'Chênh lệch', '% chênh lệch']
   const csv = [
@@ -204,12 +204,12 @@ const fmtVal = (v) => fmtVND(Math.round(Number(v) || 0))  // UX-R5-G2-04
         <div class="text-center font-semibold text-base mb-3">
           PHIẾU KIỂM KÊ KHO
           <div class="text-xs text-sc-text-muted font-normal">
-            {{ doc.name }} · {{ doc.warehouse }} · {{ doc.count_date }}
+            {{ doc.name }} · {{ doc.warehouse }} · {{ fmtDate(doc.count_date) }}
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div>Người đếm: {{ doc.counted_by ? userFullName(doc.counted_by) : '___________' }}</div>
-          <div>Ngày: {{ doc.count_date }}</div>
+          <div>Ngày: {{ fmtDate(doc.count_date) }}</div>
         </div>
         <table class="text-xs w-full border-collapse">
           <thead>
@@ -225,7 +225,8 @@ const fmtVal = (v) => fmtVND(Math.round(Number(v) || 0))  // UX-R5-G2-04
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(r, i) in (printData.rows || items)" :key="i">
+            <!-- UX-R9-G2-08: dùng dòng máy chủ trả (có mã ô ở cột Vị trí) -->
+            <tr v-for="(r, i) in (printData.items || printData.rows || items)" :key="i">
               <td class="border p-1 text-center">{{ i + 1 }}</td>
               <td class="border p-1 font-mono">{{ r.item }}</td>
               <td class="border p-1">{{ r.item_name }}</td>

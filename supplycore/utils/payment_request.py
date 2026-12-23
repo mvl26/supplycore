@@ -485,14 +485,13 @@ def schedule(supplier=None, until=None):
     for r in rows:
         r.requested = requested_open(r.name)
         r.available = max(0, flt(r.outstanding_amount) - r.requested)
-    allocate_debit_notes(rows)
-    for r in rows:
         r.open_requests = open_request_names(r.name) if r.requested else []
         r.blockers = blockers(r.name)
         if not (cint(r.has_bank) and cint(r.has_bank_name)):
             r.blockers.append(NO_BANK_MSG())  # UX-R7-G3-01: NCC chưa có tài khoản thụ hưởng — khóa ngay trên lịch
         elif not cint(r.bank_verified):
             r.blockers.append(_("TK ngân hàng NCC chưa được KT xác nhận"))
+    allocate_debit_notes(rows)  # UX-R9-G3-04: sau khi biết dòng bị khóa — giấy báo nợ chỉ cấn vào hóa đơn chọn được
     return rows
 
 
@@ -502,6 +501,8 @@ def allocate_debit_notes(rows):
     cho cả màn lịch và create_request để số đề nghị = số "Còn đề nghị được" đang hiện."""
     credit = supplier_credits([r.supplier for r in rows])
     for r in rows:
+        if r.get("blockers"):  # UX-R9-G3-04: hóa đơn đang bị khóa lập đề nghị không nhận giấy báo nợ
+            continue
         c = credit.get(r.supplier)
         if c and c["left"] > 0.5 and flt(r.available) > 0:
             take = min(c["left"], flt(r.available))

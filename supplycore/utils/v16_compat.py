@@ -9,6 +9,8 @@ Không làm gì trên v15 (Engine chưa có permission_doctype / get_permission_
 import frappe
 
 _FLAG = "_supplycore_child_pqc"
+# UX-R9-G2-02: bảng con có hook quyền phải áp cả khi bị nối vào truy vấn của bảng cha
+CHILD_GUARDED = ("SC ICS Item",)
 
 
 def install(*args, **kwargs):
@@ -28,6 +30,21 @@ def install(*args, **kwargs):
             for method in frappe.get_hooks("permission_query_conditions", {}).get(self.doctype, []):
                 if c := frappe.call(frappe.get_attr(method), self.user, doctype=self.doctype):
                     conditions.append(RawCriterion(f"({c})") if isinstance(c, str) else c)
+        # UX-R9-G2-02: truy vấn bảng CHA có lấy trường bảng con (reportview fields [`tabSC ICS Item`.actual_qty])
+        # → Engine nối bảng con mà không áp hook của bảng con. Cộng hook của bảng con có trong câu truy vấn.
+        elif (doctype or perm_dt) == perm_dt and table is getattr(self, "permission_table", None):
+            hooks = frappe.get_hooks("permission_query_conditions", {})
+            try:
+                # get_sql: "tabSC ICS Item" / "`tabSC ICS Item`" (tên có khoảng trắng), có thể kèm bí danh
+                queried = [t.replace("`", "").replace('"', "").strip() for t in self.get_queried_tables() if t]
+            except Exception:
+                queried = set()
+            for child_dt in CHILD_GUARDED:
+                tn = f"tab{child_dt}"
+                if child_dt != self.doctype and any(q == tn or q.startswith(tn + " ") for q in queried):
+                    for method in hooks.get(child_dt, []):
+                        if c := frappe.call(frappe.get_attr(method), self.user, doctype=child_dt):
+                            conditions.append(RawCriterion(f"({c})") if isinstance(c, str) else c)
         return conditions
 
     setattr(get_permission_query_conditions, _FLAG, True)

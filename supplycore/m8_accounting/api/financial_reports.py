@@ -162,6 +162,16 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     """
     _require_report_access(bhyt=False)
     asof = str(_parse_date(as_of_date, _("Ngày báo cáo"))) if as_of_date else today()  # UX-V31-D20-05
+    return _ap_aging(supplier, asof, limit)
+
+
+def ap_outstanding_total(as_of_date=None):
+    """UX-R9-G4-03: tổng công nợ NCC (= số dư TK 331, trừ giấy báo nợ / có và tiền trả chưa phân bổ) — dùng chung
+    cho thẻ "Công nợ NCC" ở Tổng quan, trợ lý và Báo cáo tài chính. Không kiểm quyền (nơi gọi tự kiểm)."""
+    return flt(_ap_aging(None, str(as_of_date or today()), 10 ** 9)["total_outstanding"])
+
+
+def _ap_aging(supplier, asof, limit):
     # F35 R-08: dư nợ tại ngày as_of (HĐ lập đến ngày đó trừ phiếu chi đến ngày đó), không phải dư nợ hiện tại
     where = ["pi.docstatus = 1", "pi.invoice_date <= %(asof)s"]  # UX-R4-G3-03: gồm cả giấy báo có (âm) để khớp sổ 331
     params = {"asof": asof, "lim": int(limit)}
@@ -271,12 +281,15 @@ def period_cost_report(from_date: str, to_date: str,
     if warehouse:  # UX-V31-D20-03: lọc theo kho nhận của dòng hóa đơn (kho không tồn tại → 0)
         where.append("pii.warehouse = %(wh)s"); params["wh"] = warehouse
 
+    # UX-R9-G3-02: VAT theo thuế suất của dòng (hóa đơn nhiều thuế suất), không theo thuế suất đầu phiếu
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import line_vat_rate_sql
+    _line_vat = line_vat_rate_sql()
     breakdown = frappe.db.sql(f"""
         SELECT i.item_group, COUNT(DISTINCT CASE WHEN COALESCE(pi.is_debit_note, 0) = 0 AND COALESCE(pi.is_credit_note, 0) = 0 THEN pi.name END) AS pi_count,
                SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.qty) ELSE pii.qty END) AS total_qty,
                SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END) AS subtotal,
                SUM((CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END)
-                   * IFNULL(pi.vat_rate, 0) / 100) AS vat
+                   * {_line_vat} / 100) AS vat
         FROM `tabSC PI Item` pii
         JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
         JOIN `tabSC Item` i ON i.name = pii.item

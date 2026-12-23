@@ -157,8 +157,11 @@ def backdate_status(doctype, name):
                                         "description": ["like", f"%{MARK}%"]},
                        fields=["assigned_by", "creation"], order_by="creation asc", limit_page_length=1)
     ktt = _is_ktt()
-    can_w = (not ktt and _withdrawable(doctype)
-             and bool(frappe.has_permission(doctype, "write", doc=name) or frappe.has_permission(doctype, "submit", doc=name)))
+    if _withdrawable(doctype):
+        can_w = (not ktt
+                 and bool(frappe.has_permission(doctype, "write", doc=name) or frappe.has_permission(doctype, "submit", doc=name)))
+    else:  # UX-R9-G3-03: chứng từ qua luồng duyệt — người lập rút lại theo bộ máy duyệt (về Nháp, đóng việc KTT)
+        can_w = _engine_can_withdraw(doctype, name)
     return {"pending": True, "is_ktt": ktt, "can_withdraw": can_w,
             "requested_by": frappe.utils.get_fullname(t[0].assigned_by) if t and t[0].assigned_by else None,
             "requested_at": t[0].creation if t else None}
@@ -173,14 +176,65 @@ def withdraw_backdate_request(doctype, name):
         frappe.throw(_("Không có quyền với {0} {1}").format(_label(doctype), name), frappe.PermissionError)
     if doc.docstatus != 0:
         frappe.throw(_("{0} {1} không còn ở trạng thái nháp").format(_label(doctype), name))
-    if not _withdrawable(doctype):
-        frappe.throw(_("{0} {1} đã duyệt theo luồng duyệt — không rút lại ở đây; nhờ Kế toán trưởng ghi sổ hoặc từ chối.").format(
-            _label(doctype), name))
     if not is_pending(doctype, name):
         frappe.throw(_("{0} {1} không có yêu cầu ghi sổ lùi ngày đang chờ").format(_label(doctype), name))
+    if not _withdrawable(doctype):
+        # UX-R9-G3-03: chứng từ qua luồng duyệt (phiếu chi Đã duyệt chờ KTT ghi lùi) — rút lại theo bộ máy duyệt: về Nháp,
+        # các lượt duyệt hết hiệu lực, đóng việc KTT; sửa xong trình duyệt lại
+        from supplycore.utils import approval as eng
+        eng.withdraw(doc)
+        _close_todos(doctype, name)
+        return {"withdrawn": True, "approval_status": doc.get("approval_status")}
     _close_todos(doctype, name)
     doc.add_comment("Info", _("Rút lại yêu cầu Kế toán trưởng ghi sổ lùi ngày để sửa"))
     return {"withdrawn": True}
+
+
+def _engine_can_withdraw(doctype, name):
+    """UX-R9-G3-03: người xem rút lại được theo bộ máy duyệt (người lập, chứng từ Chờ duyệt / Đã duyệt chưa ghi sổ)."""
+    try:
+        from supplycore.utils import approval as eng
+        return bool(eng.summary(frappe.get_doc(doctype, name)).get("can_withdraw"))
+    except Exception:
+        return False
+
+
+@frappe.whitelist(methods=["POST"])
+def return_backdate_request(doctype, name, reason):
+    """UX-R9-G3-03: Kế toán trưởng trả lại người lập chứng từ đang chờ ghi sổ lùi ngày (kèm lý do) — đóng việc của KTT,
+    mở khóa nội dung. Chứng từ qua luồng duyệt chuyển "Từ chối" (người lập sửa rồi trình lại từ bậc 1)."""
+    if not _is_ktt():
+        frappe.throw(_("Chỉ Kế toán trưởng trả lại chứng từ chờ ghi sổ lùi ngày"), frappe.PermissionError)
+    _check_doctype(doctype)
+    reason = (reason or "").strip()
+    if len(reason) < 5:
+        frappe.throw(_("Nhập lý do trả lại (tối thiểu 5 ký tự)"), title=_("Thiếu lý do"))
+    frappe.db.sql(f"SELECT name FROM `tab{doctype}` WHERE name = %s FOR UPDATE", name)
+    if not frappe.db.exists(doctype, name) or not is_pending(doctype, name):
+        frappe.throw(_("{0} {1} không nằm trong danh sách chờ ghi sổ lùi ngày").format(_label(doctype), name))
+    doc = frappe.get_doc(doctype, name)
+    if doc.docstatus != 0:
+        _close_todos(doctype, name)
+        frappe.throw(_("{0} {1} đã ghi sổ hoặc đã hủy").format(_label(doctype), name))
+    from supplycore.utils import approval as eng
+    if eng.is_registered(doctype) and not eng.cfg(doctype).get("post_submit") \
+            and doc.get("approval_status") in (eng.PENDING, eng.APPROVED):
+        eng._log(doc, eng.LOG_RESET, _("Kế toán trưởng trả lại (chờ ghi sổ lùi ngày): {0}").format(reason),
+                 step=eng.current_step(doc) or {})
+        eng._set(doc, {"approval_status": eng.REJECTED, "step_started_at": None})
+        eng._sync_legacy(doc, reject_reason=reason)
+        eng._call_hook(doc, "on_approval_rejected", reason)
+    _close_todos(doctype, name)
+    msg = _("Kế toán trưởng {0} trả lại {1} {2} (chờ ghi sổ lùi ngày): {3}").format(
+        frappe.utils.get_fullname(frappe.session.user), _label(doctype), name, frappe.utils.escape_html(reason[:300]))
+    doc.add_comment("Comment", msg)
+    if doc.owner and doc.owner != frappe.session.user and doc.owner not in ("Administrator", "Guest"):
+        try:
+            frappe.get_doc({"doctype": "Notification Log", "for_user": doc.owner, "type": "Alert", "document_type": doctype,
+                            "document_name": name, "subject": msg}).insert(ignore_permissions=True)
+        except Exception:
+            frappe.log_error(title="SupplyCore: báo trả lại ghi sổ lùi ngày")
+    return {"returned": True, "approval_status": doc.get("approval_status")}
 
 
 @frappe.whitelist()

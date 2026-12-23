@@ -252,6 +252,7 @@ class TestUserDocD21to23(FrappeTestCase):
         dd = res["drill_down"]
         self.assertNotIn("30d", "".join(dd.values()))
         self.assertIn(res["period"]["from"], __import__("urllib.parse", fromlist=["unquote"]).unquote(dd["monthly_cost"]))
-        ap = flt(frappe.db.sql("""SELECT COALESCE(SUM(outstanding_amount), 0) FROM `tabSC Purchase Invoice`
-            WHERE docstatus = 1 AND status != 'Cancelled' AND outstanding_amount > 0""")[0][0])
-        self.assertAlmostEqual(res["kpis"]["ap_outstanding"], ap, places=0)
+        # UX-R9-G4-03: thẻ Công nợ NCC = tổng Báo cáo tài chính / số dư 331 (đã trừ giấy báo nợ / có còn treo)
+        from supplycore.m8_accounting.api.financial_reports import ap_outstanding_total
+        self.assertAlmostEqual(res["kpis"]["ap_outstanding"], ap_outstanding_total(), places=0)
+        self.assertIn('"!="', __import__("urllib.parse", fromlist=["unquote"]).unquote(dd["ap_outstanding"]))

@@ -152,7 +152,11 @@ def _steps(doc) -> list:
             raw = json.loads(raw)
         except ValueError:
             return []
-    return raw or []
+    # UX-R9-G3 (approval.info "'str' object has no attribute 'get'"): trường bị ghi sai dữ liệu (vd danh sách đường dẫn tệp
+    # qua API) → bỏ phần tử không phải bậc duyệt thay vì lỗi 500 khi mở chứng từ
+    if not isinstance(raw, list):
+        return []
+    return [s for s in raw if isinstance(s, dict)]
 
 
 def current_step(doc):
@@ -606,6 +610,7 @@ def return_to_owner(doc, comment):
     _log(doc, LOG_RESET, _("Trả về sau duyệt: {0}").format(comment.strip()), step=current_step(doc) or {})
     _set(doc, {"approval_status": REJECTED, "step_started_at": None})
     _sync_legacy(doc, reject_reason=comment.strip())
+    _close_backdate_request(doc)  # UX-R9-G3-03
     _call_hook(doc, "on_approval_rejected", comment)
     if frappe.session.user != doc.owner:
         _notify_owner(doc, REJECTED, comment)
@@ -740,10 +745,27 @@ def _direct_api_save():
             or any(cmd.startswith(g) or g in path for g in generic) or path.startswith("/api/method/frappe.client."))
 
 
+_ENGINE_FIELDS = ("approval_status", "current_step", "approval_rule", "approval_steps", "step_started_at")
+
+
+def _keep_engine_fields(doc):
+    """UX-R9-G3: các trường của bộ máy duyệt chỉ do bộ máy ghi — lưu thẳng qua API chung (frappe.client / REST) không đổi
+    được (trước đây ghi được approval_steps thành danh sách đường dẫn tệp → approval.info lỗi 500)."""
+    if doc.is_new() or not _direct_api_save():
+        return
+    before = doc.get_doc_before_save()
+    if not before:
+        return
+    for f in _ENGINE_FIELDS:
+        if doc.meta.has_field(f) and doc.get(f) != before.get(f):
+            doc.set(f, before.get(f))
+
+
 def on_validate(doc, method=None):
     """Chứng từ mới/được nhân bản: về Nháp. E4: sửa số tiền/dòng hàng sau khi có bậc duyệt → về bậc 1."""
     if not is_registered(doc.doctype) or doc.flags.in_approval:
         return
+    _keep_engine_fields(doc)
     if doc.is_new():
         if doc.docstatus == 0 and doc.get("approval_status") not in (None, "", DRAFT):
             doc.approval_status = DRAFT
@@ -829,7 +851,18 @@ def withdraw(doc):
          step=current_step(doc) or {})
     _set(doc, {"approval_status": DRAFT, "current_step": 0, "step_started_at": None})
     _sync_legacy(doc)
+    _close_backdate_request(doc)  # UX-R9-G3-03
     return DRAFT
+
+
+def _close_backdate_request(doc, name=None):
+    """UX-R9-G3-03: chứng từ đang chờ Kế toán trưởng ghi sổ lùi ngày bị rút lại / trả về → đóng việc "[Ghi sổ lùi ngày]"
+    của KTT (hết khóa nội dung, rời hàng chờ)."""
+    try:
+        from supplycore.utils.backdate_post import _close_todos
+        _close_todos(doc.doctype, name or doc.name)
+    except Exception:
+        frappe.log_error(title="SupplyCore: đóng việc ghi sổ lùi ngày")
 
 
 def _withdraw_submitted(doc, user):
@@ -843,13 +876,28 @@ def _withdraw_submitted(doc, user):
         _log(doc, LOG_RESET, _("Người lập rút lại để sửa — lập bản sửa đổi, trình lại từ bậc 1"), step=current_step(doc) or {})
     doc.reload()
     doc.flags.in_approval = True
+    # UX-R9-G1-01: người lập (thủ kho / NV mua / khoa) không có quyền Cancel loại chứng từ này — đã tự kiểm người lập +
+    # trạng thái ở trên, nên hủy bản đã gửi và lập bản sửa đổi bằng cơ chế nội bộ (bỏ qua DocPerm cancel / create)
+    doc.flags.ignore_permissions = True
+    relink = _RELINK_ON_AMEND.get(doc.doctype) or ()
+    # chứng từ nguồn đã ghi sổ trỏ tới bản này (vd Kế hoạch mua sắm → Đề nghị mua) không chặn hủy; trỏ sang bản sửa đổi
+    doc.ignore_linked_doctypes = list(doc.get("ignore_linked_doctypes") or []) + [dt for dt, _f in relink]
     doc.cancel()
+    _close_backdate_request(doc)  # UX-R9-G3-03
     new = frappe.copy_doc(doc)
     new.amended_from = doc.name
     new.docstatus = 0
     new.flags.in_approval = False
+    new.flags.ignore_permissions = True
     new.insert()
+    for dt, f in relink:
+        for n in frappe.get_all(dt, filters={f: doc.name, "docstatus": 1}, pluck="name"):
+            frappe.db.set_value(dt, n, f, new.name, update_modified=False)
     return new.name
+
+
+# UX-R9-G1-01: rút lại / sửa để trình lại chứng từ duyệt sau khi gửi — chứng từ nguồn trỏ sang bản sửa đổi
+_RELINK_ON_AMEND = {"SC Material Request": (("Procurement Plan", "material_request"),)}
 
 
 def _owner_cannot_write(doc) -> bool:
@@ -1103,3 +1151,12 @@ def summary(doc, user=None) -> dict:
                  "user_name": _full_name(r.user) if r.user else None, "on_behalf_of": r.on_behalf_of,
                  "at": r.at, "comment": r.comment} for r in doc.get("approval_log") or []],
     }
+
+
+def block_trash_when_locked(doc, locked, label=None, state=None):
+    """UX-R9-G2-06: chứng từ đang ở trạng thái gửi duyệt / khóa (ngoài bộ máy duyệt F03) không xóa được — kể cả người lập
+    hay người duyệt; người lập "Rút lại để sửa" về nháp rồi mới xóa. Quản trị hệ thống (dọn dữ liệu) và Administrator được xóa."""
+    if not locked or frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
+        return
+    frappe.throw(_("{0} {1} {2} — không xóa được. Người lập bấm \"Rút lại để sửa\" về nháp rồi mới xóa.").format(
+        label or doc_label(doc.doctype), doc.name, state or _("đang chờ duyệt")), title=_("Không xóa được"))

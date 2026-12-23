@@ -428,10 +428,11 @@ class TestUxV48(FrappeTestCase):
         import supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice as m
         pi = frappe.new_doc("SC Purchase Invoice")
         pi.purchase_order, pi.supplier, pi.subtotal = "PO-X", "SUP-X", pi_sub
-        seq = iter([[[pr_total]], [[billed_other]]])
+        seq = iter([[[pr_total]]])  # R9-G5: "đã lập hóa đơn" nay qua po_billed_subtotal (UX-R9-G3-01) — giả lập hàm đó
         with patch.object(m.frappe.db, "get_value", return_value=frappe._dict(grand_total=po_total, supplier="SUP-X", docstatus=1)), \
              patch.object(m.frappe.db, "sql", side_effect=lambda *a, **k: next(seq)), \
              patch.object(m, "_get_tolerance_pct", return_value=2), \
+             patch.object(m, "po_billed_subtotal", return_value=billed_other), \
              patch.object(m.frappe, "msgprint"), patch.object(pi, "_line_diffs", return_value=""), \
              patch.object(pi, "_line_price_mismatch", return_value=[]):  # so theo tổng (v16: get_all cũng gọi db.sql đã giả lập)
             pi._three_way_match()
@@ -457,7 +458,7 @@ class TestUxV49(TestUxV48):
         import supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice as m
         pi = frappe.new_doc("SC Purchase Invoice")
         pi.purchase_order, pi.supplier, pi.subtotal, pi.purchase_receipt = "PO-X", "SUP-X", pi_sub, "PR-X"
-        seq = iter([[[pr_total]], [[billed_other]]])
+        seq = iter([[[pr_total]]])  # R9-G5: "đã lập hóa đơn" nay qua po_billed_subtotal (UX-R9-G3-01) — giả lập hàm đó
         def gv(dt, name, field=None, *a, **k):
             if dt == "SC Purchase Receipt":
                 return pr_value
@@ -465,6 +466,7 @@ class TestUxV49(TestUxV48):
         with patch.object(m.frappe.db, "get_value", side_effect=gv), \
              patch.object(m.frappe.db, "sql", side_effect=lambda *a, **k: next(seq)), \
              patch.object(m, "_get_tolerance_pct", return_value=2), \
+             patch.object(m, "po_billed_subtotal", return_value=billed_other), \
              patch.object(m.frappe, "msgprint", side_effect=lambda *a, **k: (_ for _ in ()).throw(k["raise_exception"](a[0]))
                           if k.get("raise_exception") else None), patch.object(pi, "_line_diffs", return_value=""), \
              patch.object(pi, "_line_price_mismatch", return_value=[]):  # so theo tổng — dòng xét ở test riêng
@@ -569,9 +571,16 @@ class TestUxV54(FrappeTestCase):
     def test_v54_02_expiry_report_positional_status(self):
         from supplycore.utils.stock_reports import stock_by_expiry
         from supplycore.utils.batch_status import wh_role, NORMAL
+        from supplycore.utils.batch_status import RANK, TO_DESTROY, computed_status
         for r in stock_by_expiry(3000):
             if wh_role(r.warehouse) == "Chờ hủy":
-                self.assertEqual(r.sc_batch_status, "Chờ hủy")
+                # R9-G5: status_at lấy trạng thái xấu hơn giữa lô và kho — lô Thu hồi / Đã hủy nằm ở kho Chờ hủy giữ trạng thái
+                # lô; lô có trạng thái nhẹ hơn thì phải hiện đúng "Chờ hủy" (không hiện trạng thái lô Khả dụng…)
+                own = frappe.db.get_value("SC Batch", r.batch, "sc_batch_status") or computed_status(r.batch)
+                if RANK.get(own, 0) > RANK[TO_DESTROY]:
+                    self.assertEqual(r.sc_batch_status, own)
+                else:
+                    self.assertEqual(r.sc_batch_status, "Chờ hủy")
 
     def test_v54_03_contract_execution_hides_ended(self):
         from supplycore.utils.po_source import contract_execution
@@ -1118,7 +1127,10 @@ class TestUxV72(FrappeTestCase):
     def test_v72_02_conditional_available(self):
         import inspect
         from supplycore.api import frontend
-        self.assertIn('("Accepted", "Conditional")', inspect.getsource(frontend.stock_balance))
+        # UX-R9-G2-01: định nghĩa "QC dùng được" chung (batch_status.qc_usable) — vẫn gồm "Conditional"
+        self.assertIn("qc_usable(", inspect.getsource(frontend.stock_balance))
+        from supplycore.utils.batch_status import qc_usable
+        self.assertTrue(qc_usable("Conditional") and qc_usable("Accepted"))
 
 
 class TestUxV73(FrappeTestCase):

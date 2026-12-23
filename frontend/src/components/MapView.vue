@@ -81,6 +81,8 @@ function cellTitle(cell) {
   if (isSite.value) {
     return `${cell.warehouse}\n${cell.type} · ${cell.block || ''}`
   }
+  // UX-R9-G2-03: kho ngoài phạm vi / đang kiểm kê đếm mù → máy chủ không trả SL / % lấp đầy
+  if (cell.occupancy_pct == null) return `${cell.bin_code}\nKhông xem được tồn ô (ngoài phạm vi hoặc đang kiểm kê đếm mù)`
   return `${cell.bin_code}\nTrạng thái: ${cell.status} · ${cell.occupancy_pct}%`
 }
 
@@ -169,7 +171,7 @@ const legend = computed(() => {
               <span class="text-[11px] font-mono font-semibold leading-tight">
                 {{ cellAt[`${r}-${c}`].bin_code }}
               </span>
-              <span class="text-[10px] leading-tight">
+              <span v-if="cellAt[`${r}-${c}`].occupancy_pct != null" class="text-[10px] leading-tight">
                 {{ cellAt[`${r}-${c}`].occupancy_pct }}%
               </span>
               <span v-if="cellAt[`${r}-${c}`].is_target"

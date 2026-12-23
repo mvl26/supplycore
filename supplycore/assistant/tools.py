@@ -8,6 +8,7 @@ import os
 
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 from supplycore.assistant import kb, links
 
@@ -77,6 +78,29 @@ TOOLS = [
             "item": {"type": "string", "description": "Mã vật tư"},
             "warehouse": {"type": "string"}, "batch": {"type": "string"}},
             "additionalProperties": False},
+    },
+    {
+        "name": "dashboard_kpis",
+        "description": "Chỉ số Tổng quan đúng như thẻ trên màn hình Tổng quan của người hỏi (theo quyền / phạm vi kho): tổng giá trị tồn kho, "
+                       "chi phí mua trong kỳ, công nợ NCC (bằng số dư TK 331, đã trừ giấy báo nợ / có), đơn mua chờ giao, lô sắp hết hạn, "
+                       "vật tư dưới tồn an toàn, hợp đồng sắp hết hạn, đơn quá hạn giao. Dùng khi hỏi tổng giá trị tồn, công nợ, chi phí tổng.",
+        "input_schema": {"type": "object", "properties": {
+            "period": {"type": "string", "enum": ["today", "this_week", "this_month", "this_quarter", "this_year"],
+                       "description": "Kỳ tính chi phí mua (mặc định this_month)"}},
+            "required": ["period"], "additionalProperties": False},
+        "strict": True,
+    },
+    {
+        "name": "dept_cost_report",
+        "description": "Báo cáo chi phí vật tư theo khoa (màn hình \"Chi phí vật tư theo khoa\"): r05 = chi phí khoa × tháng × nhóm, so ngân sách "
+                       "và cùng kỳ; r06 = top 20 vật tư chi phí cao của một khoa (bắt buộc department); r07 = chi phí so doanh thu BHYT. "
+                       "Chạy đúng hàm báo cáo, theo quyền người hỏi. Tháng dạng YYYY-MM.",
+        "input_schema": {"type": "object", "properties": {
+            "report": {"type": "string", "enum": ["r05", "r06", "r07"]},
+            "from_month": {"type": "string", "description": "YYYY-MM, ví dụ 2026-01"},
+            "to_month": {"type": "string", "description": "YYYY-MM (mặc định bằng from_month)"},
+            "department": {"type": "string", "description": "Tên khoa (bắt buộc với r06)"}},
+            "required": ["report", "from_month"], "additionalProperties": False},
     },
     {
         "name": "propose_action",
@@ -331,6 +355,43 @@ def run_read_tool(name, inp, conversation=None):
                 d["batch_link"] = links.doc_link("SC Batch", r.get("batch"))
             out.append(d)
         return _clip(_vi_values(out))
+    if name == "dashboard_kpis":  # UX-R9-G4-04: cùng hàm với thẻ Tổng quan, lọc theo vai như get_executive_dashboard
+        from supplycore.api.kpi import _executive_dashboard, allowed_widgets
+        period = inp.get("period") or "this_month"
+        full = _executive_dashboard(period)
+        allowed = allowed_widgets(strict=True)
+        labels = {"stock_value": "Tổng giá trị tồn kho (₫)", "monthly_cost": "Chi phí mua trong kỳ (₫)",
+                  "ap_outstanding": "Công nợ NCC (₫, = số dư TK 331)", "pending_pos": "Đơn mua chờ giao",
+                  "expiring_soon": "Lô hết hạn trong 30 ngày", "low_stock_items": "Vật tư dưới tồn an toàn",
+                  "contract_expiring_30d": "Hợp đồng hết hạn trong 30 ngày", "po_overdue_count": "Đơn mua quá hạn giao"}
+        kpis = {labels.get(k, k): v for k, v in (full.get("kpis") or {}).items() if allowed is None or k in allowed}
+        hidden = [labels[k] for k in labels if allowed is not None and k not in allowed]
+        dd = {labels[k]: v for k, v in (full.get("drill_down") or {}).items() if k in labels and (allowed is None or k in allowed)}
+        return _clip({"period": full.get("period"), "kpis": kpis, "drill_down_links": dd,
+                      "screen": links.md("Tổng quan", links.tool_link("/dashboard")),
+                      "not_allowed": hidden, "note": "Số liệu đúng như thẻ Tổng quan của người hỏi; chỉ số trong not_allowed "
+                                                     "vai này không được xem — không suy đoán."})
+    if name == "dept_cost_report":  # UX-R9-G4-04: chính hàm báo cáo R-05..R-07 (tự kiểm quyền / khoa được xem)
+        from supplycore.utils import dept_cost
+        rep, f, t, d = inp.get("report"), inp.get("from_month"), inp.get("to_month") or None, inp.get("department") or None
+        scr = links.md("Chi phí vật tư theo khoa", links.tool_link("/dept-cost"))
+        if rep == "r05":
+            res = dept_cost.r05(f, t, d)
+            by_dept = {}
+            for r in res["rows"]:
+                by_dept[r["department"]] = by_dept.get(r["department"], 0) + flt(r["value"])
+            return _clip({"screen": scr, "total": res["total"], "by_department_desc": sorted(by_dept.items(), key=lambda x: -x[1]),
+                          "rows": [{k: r.get(k) for k in ("department", "month", "value", "budget", "pct_budget", "last_year", "pct_yoy")}
+                                   for r in res["rows"]][:120],
+                          "note": "budget rỗng = khoa chưa đặt ngân sách (không kết luận vượt ngân sách)."})
+        if rep == "r06":
+            if not d:
+                return "R-06 cần tên khoa (department)."
+            return _clip({"screen": scr, "department": d, "rows": [{k: r.get(k) for k in ("item", "item_name", "qty", "uom", "value", "share")}
+                                                                   for r in dept_cost.r06(d, f, t)]})
+        if rep == "r07":
+            return _clip({"screen": scr, **dept_cost.r07(f, t, d)})
+        return "report phải là r05, r06 hoặc r07."
     if name == "create_document":
         return create_document(inp, conversation)["message"]
     if name == "create_change_request":

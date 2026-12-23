@@ -34,6 +34,7 @@
   "section_totals",
   "subtotal",
   "vat_rate",
+  "sc_vat_by_line",
   "vat_category",
   "vat_amount",
   "column_break_totals",
@@ -193,6 +194,13 @@
    "fieldtype": "Percent",
    "label": "VAT (%)",
    "default": "10"
+  },
+  {
+   "fieldname": "sc_vat_by_line",
+   "fieldtype": "Check",
+   "label": "Thuế suất theo từng dòng",
+   "default": "0",
+   "description": "Hóa đơn có nhiều thuế suất (vd 10% và KCT): thuế tính theo thuế suất trên từng dòng, Tiền VAT = tổng VAT các dòng; ô VAT (%) đầu phiếu chỉ ghi thuế suất cao nhất để tham khảo."
   },
   {
    "fieldname": "vat_category",
@@ -544,7 +552,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-18 09:51:44.436897",
+ "modified": "2026-12-23 18:00:00.000000",
  "module": "M8 Accounting",
  "name": "SC Purchase Invoice",
  "search_fields": "supplier,supplier_invoice_no,purchase_order",

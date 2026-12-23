@@ -219,7 +219,15 @@ export function stripBaCodes(txt) {
   if (!txt) return txt
   const s = String(txt)
   if (_BA_TITLE.test(s.trim())) return ''
-  return s.replace(_BA_PAREN, '').replace(_BA_TAIL, '')
+  return moveErrCodes(s.replace(_BA_PAREN, '').replace(_BA_TAIL, ''))
+}
+
+// UX-R9-G2-08: mã lỗi máy chủ "SC-E-MIN-MAX: câu báo" không đứng đầu toast — đưa xuống cuối dạng "(Mã: …)"
+// như các lỗi đã ánh xạ (friendlyError), người dùng đọc câu tiếng Việt trước, mã chỉ để báo hỗ trợ
+export function moveErrCodes(txt) {
+  if (!txt) return txt
+  return String(txt).replace(/(^|\n)[ \t]*(SC-E-[A-Z0-9][A-Z0-9-]*)\s*:\s*([^\n]+)/g,
+    (_m, pre, code, rest) => `${pre}${rest.trim()} (Mã: ${code})`)
 }
 
 export function doctypeLabel(dt) {

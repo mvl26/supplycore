@@ -17,11 +17,11 @@ def register_batch(doc, method=None):
         return
     days_left = date_diff(doc.expiry_date, today())
     if days_left < 0:
-        frappe.msgprint(_("Batch {0} hết hạn ngay khi tạo ({1})")
-                        .format(doc.name, doc.expiry_date),
+        frappe.msgprint(_("Lô {0} đã hết hạn ngay khi tạo ({1})")
+                        .format(doc.name, frappe.utils.formatdate(doc.expiry_date, "dd/MM/yyyy")),
                         indicator="red", alert=True)
     elif days_left < _get_min_shelf_life():
-        frappe.msgprint(_("Batch {0}: hạn dùng còn {1} ngày — dưới ngưỡng tối thiểu")
+        frappe.msgprint(_("Lô {0}: hạn dùng còn {1} ngày — dưới ngưỡng tối thiểu")
                         .format(doc.name, days_left),
                         indicator="orange", alert=True)
 

@@ -302,6 +302,8 @@ for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry",
     has_permission.setdefault(_dt, "supplycore.utils.scope.expired_scope_has_permission")
 # UX-R2-G2-04 (D4-12): sổ kho — thêm loại kho đang đếm mù (gồm cả phạm vi hết hạn)
 permission_query_conditions["SC Stock Ledger Entry"] = "supplycore.utils.stock_count.sle_query"
+# UX-R9-G2-03: vị trí kệ (current_qty) — loại kho đang đếm mù với người đếm (gồm cả phạm vi hết hạn)
+permission_query_conditions["Bin Location"] = "supplycore.m4_wms.doctype.bin_location.bin_location.bin_location_query"
 # UX-R6-G2-05: đếm mù — get_list / get_value bảng con phiếu đếm không trả dòng mà người hỏi là người đếm lần 1 (lộ cờ Đếm lại)
 permission_query_conditions["SC ICS Item"] = "supplycore.utils.stock_count.ics_item_query"
 # UX-RT-G3-04: phạm vi hết hạn không lập chứng từ mới (thông báo tiếng Việt, trước kiểm quyền mặc định không có lời)
@@ -349,7 +351,8 @@ jinja = {
     "methods": [f"supplycore.utils.printing.{fn}" for fn in (
         "sc_money_in_words", "sc_fmt_money", "sc_fmt_qty", "sc_fmt_date", "sc_date_line", "sc_print_header",
         "sc_signer", "sc_watermark", "sc_qty", "sc_item", "sc_setting", "sc_code128", "sc_ghs",
-        "sc_period_label", "sc_forecast_left", "sc_entry_type", "sc_open_invoices", "sc_forecast_matrix", "sc_pr_inspection")],
+        "sc_period_label", "sc_forecast_left", "sc_entry_type", "sc_open_invoices", "sc_forecast_matrix", "sc_pr_inspection",
+        "sc_pi_links")],  # UX-R9-G4-09
 }
 
 # UX-V34-07: vai chỉ đọc không chạy nút hành động làm đổi dữ liệu (Frappe chỉ kiểm quyền đọc)

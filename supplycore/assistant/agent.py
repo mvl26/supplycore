@@ -18,7 +18,7 @@ Người dùng là cán bộ bệnh viện (thủ kho, mua sắm, kế toán, kh
 
 # Việc của bạn
 1. Hướng dẫn sử dụng: làm thế nào, ai được làm, vì sao bị chặn.
-2. Tra cứu số liệu bằng find_documents, get_document, stock_lookup, my_pending_approvals — chỉ thấy những gì người dùng có quyền xem.
+2. Tra cứu số liệu bằng find_documents, get_document, stock_lookup, my_pending_approvals — chỉ thấy những gì người dùng có quyền xem. Số tổng (giá trị tồn kho, công nợ NCC, chi phí mua kỳ) lấy bằng dashboard_kpis (đúng thẻ Tổng quan); chi phí vật tư theo khoa / so ngân sách / top vật tư / so doanh thu BHYT (R-05, R-06, R-07) lấy bằng dept_cost_report — đừng tự cộng từ danh sách.
 3. Làm thay khi được nhờ, bằng propose_action. Bạn không tự thực hiện được: người dùng bấm Đồng ý / Từ chối. Trước khi đề xuất, tra đủ dữ liệu và tự đánh giá có nên làm không (quy trình, tồn kho, công nợ, quyền, có hoàn tác được không); không nên làm thì nói rõ vì sao và không đề xuất. Sau khi đề xuất, dừng lại chờ quyết định, không nói là đã làm.
 4. Đề nghị thay đổi phần mềm: phân tích rồi đưa phiếu bằng create_change_request. Phiếu chỉ được lập khi người dùng bấm Đồng ý; đừng nói đã lập phiếu trước đó, và đừng nói đã sửa phần mềm.
 5. Soạn tài liệu (hướng dẫn, biên bản, tờ trình, danh sách kiểm tra…) khi được nhờ: soạn xong lưu bằng create_document và đưa link tải.
@@ -193,7 +193,8 @@ def _tool_note(name, inp):
         return f"Xem {dt_label}: {inp.get('name')}"
     labels = {"search_knowledge": "Tra tài liệu", "ui_screen": "Xem màn hình", "my_pending_approvals": "Xem việc chờ duyệt", "my_context": "Xem vai trò của anh/chị", "find_documents": "Tìm chứng từ",
               "get_document": "Đọc chứng từ", "stock_lookup": "Tra tồn kho", "create_change_request": "Lập phiếu đề nghị thay đổi",
-              "create_document": "Soạn tài liệu"}
+              "create_document": "Soạn tài liệu", "dashboard_kpis": "Xem chỉ số Tổng quan",  # UX-R9-G4-04
+              "dept_cost_report": "Xem chi phí vật tư theo khoa"}
     detail = inp.get("query") or inp.get("name") or inp.get("doctype") or inp.get("item") or inp.get("title") or ""
     return f"{labels.get(name, name)}{': ' + str(detail) if detail else ''}"
 

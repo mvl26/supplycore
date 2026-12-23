@@ -365,17 +365,25 @@ def make_pi(doc, force=False, note=None):
             frappe.throw(_("Dòng {0}: chọn vật tư trước khi ghi nhận").format(ln.line_no))
         alloc = json.loads(ln.allocations or "[]")
         rest = flt(ln.qty) - sum(flt(a["qty"]) for a in alloc)
+        # UX-R9-G3-02: thuế suất / loại thuế của dòng HĐĐT đi theo dòng hóa đơn mua
+        _vat = {"vat_rate": 0 if ln.get("vat_category") in ("KCT", "KKKNT") else flt(ln.vat_pct),
+                "vat_category": ln.get("vat_category") or None}
         for a in alloc:
             items.append({"item": ln.item, "qty": a["qty"], "uom": a["uom"], "rate": ln.rate, "warehouse": a["warehouse"],
-                          "batch_no": a["batch_no"], "po_item_ref": a["po_item"], "pr_item_ref": a["pr_item"]})
+                          "batch_no": a["batch_no"], "po_item_ref": a["po_item"], "pr_item_ref": a["pr_item"], **_vat})
         if rest > 1e-9:
-            items.append({"item": ln.item, "qty": rest, "uom": frappe.db.get_value("SC Item", ln.item, "uom"), "rate": ln.rate})
+            items.append({"item": ln.item, "qty": rest, "uom": frappe.db.get_value("SC Item", ln.item, "uom"), "rate": ln.rate,
+                          **_vat})
     sub = sum(flt(i["qty"]) * flt(i["rate"]) for i in items)
     rates = {flt(ln.vat_pct) for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))}
     vat_rate = rates.pop() if len(rates) == 1 else (round(flt(doc.vat_amount) / sub * 100, 6) if sub else 0)
     # UX-V31-C1: mọi dòng hàng cùng KCT / KKKNT → hóa đơn mua mang đúng loại thuế suất (thuế = 0)
     cats = {(ln.get("vat_category") or "") for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))}
     vat_category = cats.pop() if len(cats) == 1 else ""
+    # UX-R9-G3-02: HĐĐT nhiều thuế suất (vd 10% và KCT) → hóa đơn mua tính thuế theo từng dòng, không dùng số bình quân
+    by_line = len({(i["vat_rate"], i["vat_category"] or "") for i in items}) > 1
+    if by_line:
+        vat_rate, vat_category = max(i["vat_rate"] for i in items), ""
     prs = [r.purchase_receipt for r in doc.matched_receipts]
     # UX-D10-06: các dòng cùng một PO → gắn PO để đối chiếu ba chiều
     pos = {a.get("po") for ln in doc.lines for a in json.loads(ln.allocations or "[]")}
@@ -388,7 +396,7 @@ def make_pi(doc, force=False, note=None):
         "sc_invoice_series": f"{doc.invoice_template}{doc.invoice_series}", "sc_tax_authority_code": doc.tax_authority_code,
         "sc_einvoice": doc.name, "sc_match_status": "Ghi nhận có duyệt KTT" if force else "Khớp",
         "invoice_date": doc.invoice_date, "purchase_receipt": prs[0] if prs else None, "vat_rate": vat_rate,
-        "vat_category": vat_category or None,
+        "vat_category": vat_category or None, "sc_vat_by_line": 1 if by_line else 0,
         "purchase_order": po,
         "mismatch_explanation": note if force else None,
         "remarks": _("Tạo từ hóa đơn điện tử {0}{1} số {2} ({3})").format(doc.invoice_template, doc.invoice_series, doc.invoice_no,

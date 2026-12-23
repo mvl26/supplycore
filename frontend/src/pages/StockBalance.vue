@@ -6,7 +6,10 @@ import PageHeader from '../components/PageHeader.vue'
 import Pagination from '../components/Pagination.vue'
 import Icon from '../components/Icon.vue'
 import { useToastStore } from '../stores/toast'
-import { fmtNumber, fmtVNDShort, fmtVND, fmtDate, groupWarehouses } from '../utils'
+import { fmtNumber, fmtVNDShort as _fmtVNDShort, fmtVND as _fmtVND, fmtDate, groupWarehouses } from '../utils'
+// UX-R9-G2-08: giá trị tồn hiển thị tròn đồng (trước "518.378,38 ₫")
+const fmtVND = (v) => _fmtVND(Math.round(Number(v) || 0))
+const fmtVNDShort = (v) => _fmtVNDShort(Math.abs(Number(v) || 0) >= 1e6 ? Number(v) : Math.round(Number(v) || 0))
 
 const router = useRouter()
 const toast = useToastStore()

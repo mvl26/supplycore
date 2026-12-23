@@ -22,6 +22,7 @@ class ProcurementPlan(Document):
     def validate(self):
         self._validate_dates()
         self._validate_warehouse()
+        self._fill_manual_rows()
         self._compute_amounts()
         self._validate_budget()
         if self.docstatus == 0:
@@ -63,6 +64,18 @@ class ProcurementPlan(Document):
         issue = purchase_warehouse_issue(self.warehouse)
         if issue:
             frappe.throw(issue, title=_("Kho không lập kế hoạch mua"))
+
+    def _fill_manual_rows(self):
+        """UX-R9-G1: dòng thêm tay (chưa có Tồn hiện tại / SL đang đặt) → tính như khi Nạp, để người lập thấy hàng
+        đang về và không đặt trùng. Dòng đã nạp giữ số lúc nạp."""
+        if self.docstatus != 0 or not self.warehouse or self.flags.get("in_approval") \
+                or (self.get("approval_status") or "Nháp") not in ("Nháp", "Từ chối"):
+            return
+        from supplycore.m2_planning.reorder import on_order_qty
+        for r in self.items:
+            if r.item_code and not flt(r.current_stock) and not flt(r.pending_po_qty):
+                r.current_stock = self._get_current_stock(r.item_code, self.warehouse)
+                r.pending_po_qty = round(on_order_qty(r.item_code, self.warehouse), 2)
 
     def _validate_dates(self):
         if getdate(self.from_date) > getdate(self.to_date):

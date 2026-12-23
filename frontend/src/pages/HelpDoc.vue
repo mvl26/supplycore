@@ -47,18 +47,46 @@ function findTarget(raw) {
   }
   return [...box.value.querySelectorAll('p,li')].find(x => loose(x.textContent).startsWith(h)) || null
 }
+// UX-R9-G4-01: cuộn tức thì tới vị trí tuyệt đối trừ chiều cao thanh đầu trang (sticky 52 px) + 28 px — không dùng
+// smooth scroll (bị lệch khi bố cục / ảnh còn thay đổi); cuộn lại khi bố cục ổn định, dừng nếu người dùng tự cuộn
+const HEADER_GAP = 80
+function scrollParent(el) {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p
+  }
+  return null
+}
+function scrollToEl(el) {
+  const sp = scrollParent(el)
+  if (sp) {
+    sp.scrollTop += el.getBoundingClientRect().top - sp.getBoundingClientRect().top - 16
+    const r = el.getBoundingClientRect().top
+    if (r < HEADER_GAP) window.scrollBy(0, r - HEADER_GAP)
+    return
+  }
+  window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - HEADER_GAP), behavior: 'auto' })
+}
 function jump() {
   const el = findTarget(route.query.h)
   if (!el) return
   box.value.querySelectorAll('.sc-hd-hit').forEach(x => x.classList.remove('sc-hd-hit'))
   el.classList.add('sc-hd-hit')
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  let userMoved = false
+  const stop = () => { userMoved = true }
+  const evs = ['wheel', 'touchstart', 'keydown', 'mousedown']
+  evs.forEach(e => window.addEventListener(e, stop, { once: true, passive: true }))
+  const again = () => { if (!userMoved && el.isConnected) scrollToEl(el) }
+  scrollToEl(el)
+  // bố cục (bảng, phông chữ) còn đổi sau lần vẽ đầu → cuộn lại vài lần trong 1,5 s
+  ;[120, 400, 900, 1500].forEach(ms => setTimeout(again, ms))
+  setTimeout(() => evs.forEach(e => window.removeEventListener(e, stop)), 1600)
   // ảnh trong tài liệu tải xong làm lệch vị trí → cuộn lại khi ảnh phía trên mục tải xong
   const imgs = [...box.value.querySelectorAll('img')].filter(i => !i.complete)
   if (imgs.length) {
     let t = null
-    const again = () => { clearTimeout(t); t = setTimeout(() => el.scrollIntoView({ block: 'start' }), 150) }
-    imgs.forEach(i => { i.addEventListener('load', again, { once: true }); i.addEventListener('error', again, { once: true }) })
+    const late = () => { clearTimeout(t); t = setTimeout(again, 150) }
+    imgs.forEach(i => { i.addEventListener('load', late, { once: true }); i.addEventListener('error', late, { once: true }) })
   }
 }
 watch(() => [route.query.path, route.query.h], load, { immediate: true })

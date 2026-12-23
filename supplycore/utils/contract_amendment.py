@@ -295,8 +295,10 @@ def _liquidation_figures(doc):
         WHERE po.docstatus = 1 AND (po.framework_contract = %(f)s OR i.sc_framework_contract = %(f)s)""", {"f": fc.name}, pluck=True)
     inv = paid = 0
     if pos:
-        inv, paid = frappe.db.sql("""SELECT COALESCE(SUM(grand_total), 0), COALESCE(SUM(paid_amount), 0) FROM `tabSC Purchase Invoice`
-            WHERE docstatus = 1 AND purchase_order IN %s""", (tuple(pos),))[0]
+        # UX-R9-G3-01: theo dòng hóa đơn thuộc các đơn mua của hợp đồng (hóa đơn HĐĐT gộp nhiều đơn mua không tính cả phiếu)
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import po_billed_by_line
+        billed = po_billed_by_line(pos).values()
+        inv, paid = sum(b["grand_total"] for b in billed), sum(b["paid"] for b in billed)
     doc.liq_received_value, doc.liq_invoiced_value, doc.liq_paid_value = received, flt(inv), flt(paid)
     doc.liq_outstanding = received - flt(paid)
     doc.liq_summary = "\n".join(f"{r.item_code}: nhận {flt(r.qty_received):g}/{flt(r.contract_qty):g}" for r in fc.items)

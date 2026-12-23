@@ -201,8 +201,9 @@ class SCPurchaseOrder(Document):
         """T12: không cho chốt/gửi PO với đơn giá ≤ 0."""
         for r in self.items:
             if flt(r.rate) <= 0:
+                # UX-R9-G1: không dùng ký tự ">" (bị escape thành "&gt;" trong câu báo)
                 frappe.throw(_(
-                    "SC-E-RATE: Đơn giá phải > 0 trước khi gửi PO "
+                    "SC-E-RATE: Đơn giá phải lớn hơn 0 trước khi gửi PO "
                     "(dòng {0}, vật tư {1})."
                 ).format(r.idx, r.item or "—"), title="SC-E-RATE")
 

@@ -30,6 +30,10 @@ class SCDispensingRequest(Document):
             self.encounter_id = self.encounter_id.strip()
         if self.purpose == "Patient-Specific" and not (self.encounter_id or self.patient):
             frappe.throw(_("Cấp theo người bệnh phải nhập Mã lượt khám (HIS)"))
+        # UX-R9-G1-02 (tạm, chờ BA chốt cách tính BHYT cho phiếu từ yêu cầu): chọn lượt khám mà chưa chọn người bệnh
+        # → lấy người bệnh của lượt khám đó (từ yêu cầu / phiếu cấp trước) để phiếu cấp người bệnh tính được BHYT
+        if self.purpose == "Patient-Specific" and self.encounter_id and not self.patient:
+            self.patient = patient_for_encounter(self.encounter_id, exclude=self.name)
         for r in self.items:  # UX-D3-07
             if flt(r.requested_qty) <= 0:
                 frappe.throw(_("Dòng {0} ({1}): SL yêu cầu phải lớn hơn 0").format(r.idx, r.item_name or r.item),
@@ -244,7 +248,7 @@ class SCDispensingRequest(Document):
         from supplycore.utils.guards import need_create
         need_create("SC Stock Entry", _("phiếu xuất kho (chỉ thủ kho / nhân viên kho)"))
         if self.docstatus != 1:
-            frappe.throw(_("DR phải submit trước"))
+            frappe.throw(_("Yêu cầu cấp phát phải được ghi sổ (duyệt) trước"))
         # UX-D13-02: khóa yêu cầu để hai người bấm "Lập phiếu xuất" cùng lúc không tạo hai phiếu
         from supplycore.utils.locking import locked_values, locked_first  # UX-RT-G4-01: locking read
         # UX-V31-Q4 (BA 22/12): một yêu cầu xuất nhiều phiếu đến khi đủ SL duyệt — khóa vẫn giữ chống tạo trùng
@@ -474,11 +478,16 @@ class SCDispensingRequest(Document):
         pd.stock_entry = self.stock_entry
         pd.ward = self.department
         # UX-R3-G1-02: phiếu xuất tách nhiều lô (FEFO) → mỗi lô một dòng, SL theo lô, để truy xuất lô theo người bệnh
-        se_wh = frappe.db.get_value("SC Stock Entry", self.stock_entry, "from_warehouse") or self.from_warehouse
-        se_rows = {}
-        for x in frappe.get_all("SC Stock Entry Item", filters={"parent": self.stock_entry},
-                                fields=["item", "batch", "stock_qty", "qty"], order_by="idx asc"):
+        # UX-R9-G1-03: lấy dòng + lô từ MỌI phiếu xuất đã ghi sổ (chưa hủy) của yêu cầu (cấp nhiều lần), không chỉ phiếu
+        # gần nhất — trước đây phần của phiếu xuất trước bị gán lô của phiếu sau, truy xuất / thu hồi lô bỏ sót người bệnh
+        se_rows, se_wh_of = {}, {}
+        for x in frappe.db.sql("""SELECT i.item, i.batch, i.stock_qty, i.qty, se.name se, se.from_warehouse wh
+                FROM `tabSC Stock Entry Item` i JOIN `tabSC Stock Entry` se ON se.name = i.parent
+                WHERE se.docstatus = 1 AND (se.purpose = %s OR se.name = %s) ORDER BY se.creation, i.idx""",
+                               (f"Dispensing Request {self.name}", self.stock_entry), as_dict=True):
             se_rows.setdefault(x.item, []).append(x)
+            se_wh_of[x.se] = x.wh
+        se_wh = frappe.db.get_value("SC Stock Entry", self.stock_entry, "from_warehouse") or self.from_warehouse
         for row in self.items:
             need = flt(row.approved_qty)
             if need <= 0:
@@ -487,25 +496,41 @@ class SCDispensingRequest(Document):
             for x in se_rows.get(row.item) or []:
                 if need <= 1e-9:
                     break
-                q = min(need, flt(x.stock_qty) or flt(x.qty))
-                if q > 0:
-                    parts.append((x.batch, q))
+                avail = (flt(x.stock_qty) or flt(x.qty)) - flt(x.get("_used"))
+                q = min(need, avail)
+                if q > 1e-9:
+                    x["_used"] = flt(x.get("_used")) + q  # dòng DR trùng vật tư không lấy lại phần đã chia
+                    parts.append((x.batch, q, x.wh or se_wh))
                     need -= q
             if need > 1e-9 or not parts:
-                parts.append((row.batch, need if parts else flt(row.approved_qty)))
-            for batch, q in parts:
+                parts.append((row.batch, need if parts else flt(row.approved_qty), se_wh))
+            for batch, q, wh in parts:
                 pd.append("items", {
                     "item": row.item,
                     "qty": q,
                     "uom": row.uom,
                     "batch": batch or row.batch,
                     "unit_cost": _last_purchase_rate(row.item),
-                    "warehouse": se_wh,
+                    "warehouse": wh,
                 })
         pd.insert()
         # UX-R2-G1-01: yêu cầu chuyển "Dispensed" khi phiếu cấp người bệnh ghi sổ (on_submit), không phải lúc lập nháp
         self.db_set("patient_dispensing", pd.name)
         return pd.name
+
+
+def patient_for_encounter(encounter_id, exclude=None):
+    """UX-R9-G1-02: người bệnh đã gắn với mã lượt khám (yêu cầu cấp phát / phiếu cấp người bệnh gần nhất), nếu có."""
+    enc = (encounter_id or "").strip()
+    if not enc:
+        return None
+    for dt in ("SC Dispensing Request", "SC Patient Dispensing"):
+        r = frappe.get_all(dt, filters={"encounter_id": enc, "patient": ["is", "set"], "docstatus": ["<", 2],
+                                        "name": ["!=", exclude or ""]},
+                           pluck="patient", order_by="creation desc", limit=1)
+        if r:
+            return r[0]
+    return None
 
 
 def dr_issued_by_item(dr, exclude=None):
@@ -628,7 +653,8 @@ def batch_usable(batch, warehouse=None):
     b = frappe.db.get_value("SC Batch", batch, ["blocked", "disabled", "qc_status", "sc_batch_status"], as_dict=True)
     if not b:
         return True
-    if b.blocked or b.disabled or (b.qc_status or "") not in ("", "Accepted", "Conditional"):
+    from supplycore.utils.batch_status import qc_usable  # UX-R9-G2-01: định nghĩa QC dùng được chung
+    if b.blocked or b.disabled or not qc_usable(b.qc_status):
         return False
     if warehouse:
         from supplycore.utils.batch_status import AVAILABLE, lot_status_at

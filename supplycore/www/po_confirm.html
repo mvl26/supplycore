@@ -41,9 +41,9 @@
   <form id="f" class="card">
     {% for l in lines %}
     <div class="line" data-row="{{ l.name }}">
-      <div><div class="name">{{ l.item_name }}</div><div class="code">{{ l.item }} · đặt {{ "%g"|format(l.qty) }} {{ l.uom }}</div></div>
+      <div><div class="name">{{ l.item_name }}</div><div class="code">{{ l.item }} · đặt {{ l.qty_txt }} {{ l.uom }}</div></div>
       <div class="grid">
-        <div><label>SL xác nhận (tối đa {{ "%g"|format(l.qty) }})</label><input type="number" min="0" max="{{ l.qty }}" step="any" name="q" value="{{ '%g'|format(l.confirmed) }}" required></div>
+        <div><label>SL xác nhận (tối đa {{ l.qty_txt }})</label><input type="number" min="0" max="{{ l.qty }}" step="any" name="q" value="{{ '%g'|format(l.confirmed) }}" required></div>
         <div><label>Ngày giao</label><input type="date" name="d" value="{{ l.date }}"></div>
         <div class="full"><label>Ghi chú</label><input type="text" name="n" maxlength="140" value="{{ l.note }}"></div>
       </div>

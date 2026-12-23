@@ -173,6 +173,60 @@ def r07(from_month, to_month=None, department=None):
     return {"available": True, "rows": rows}
 
 
+def _mmyyyy(m):
+    return f"{m[5:7]}/{m[:4]}" if m and len(m) >= 7 else (m or "")
+
+
+@frappe.whitelist()
+def export_xlsx(report, from_month, to_month=None, department=None, item_group=None):
+    """UX-R9-G4-05: xuất Excel R-05 / R-06 / R-07 như R-01..R-04 (cùng kiểm quyền của báo cáo; chặn công thức safe_export).
+    Tháng ghi mm/yyyy, số là ô số (Excel tự hiển thị theo máy), ngân sách chưa đặt để trống."""
+    import io
+    from openpyxl import Workbook
+    from supplycore.utils.safe_export import harden_wb
+    wb = Workbook()
+    ws = wb.active
+    if report == "r05":
+        d = r05(from_month, to_month, department, item_group)
+        ws.title = "R-05 Chi phi theo khoa"
+        ws.append(["Khoa", "Tháng", "Nhóm vật tư", "Chi phí", "Ngân sách", "% ngân sách", "Cùng kỳ năm trước", "% so cùng kỳ"])
+        for r in d["rows"]:
+            for g in r["groups"]:
+                ws.append([r["department"], _mmyyyy(r["month"]), g["item_group"] or _("(chưa phân nhóm)"), round(flt(g["value"])),
+                           r["budget"] or None, r["pct_budget"], r["last_year"], r["pct_yoy"]])
+        ws.append([_("Tổng"), "", "", round(flt(d["total"]))])
+    elif report == "r06":
+        if not department:
+            frappe.throw(_("Chọn khoa trước khi xuất R-06"), title=_("Thiếu khoa"))
+        ws.title = "R-06 Top vat tu"
+        ws.append(["#", "Khoa", "Mã vật tư", "Tên vật tư", "Số lượng", "ĐVT", "Chi phí", "Tỷ trọng (%)"])
+        for i, r in enumerate(r06(department, from_month, to_month), 1):
+            ws.append([i, r.get("department"), r.get("item"), r.get("item_name"), flt(r.get("qty")), r.get("uom"),
+                       round(flt(r.get("value"))), r.get("share")])
+    elif report == "r07":
+        d = r07(from_month, to_month, department)
+        ws.title = "R-07 So doanh thu BHYT"
+        if not d.get("available"):
+            ws.append([d.get("message")])
+        else:
+            ws.append(["Khoa", "Chi phí thực", "BHYT thanh toán", "Chênh"])
+            for r in d["rows"]:
+                ws.append([r["department"], round(flt(r["cost"])), round(flt(r["bhyt"])), round(flt(r["diff"]))])
+    else:
+        frappe.throw(_("Báo cáo không hỗ trợ xuất Excel"))
+    for row in ws.iter_rows(min_row=2):
+        for c in row:
+            if isinstance(c.value, (int, float)) and not isinstance(c.value, bool):
+                c.number_format = "#,##0.0" if isinstance(c.value, float) and c.value != int(c.value) else "#,##0"
+    harden_wb(wb)
+    buf = io.BytesIO()
+    wb.save(buf)
+    period = _mmyyyy(str(from_month)).replace("/", "-") + ("_" + _mmyyyy(str(to_month)).replace("/", "-") if to_month else "")
+    frappe.response["filename"] = f"{report.upper().replace('R0', 'R-0')}_chi_phi_theo_khoa_{period}.xlsx"
+    frappe.response["filecontent"] = buf.getvalue()
+    frappe.response["type"] = "binary"
+
+
 @frappe.whitelist()
 def dashboard_card():
     """Thẻ dashboard: chi phí tháng này so ngân sách của các khoa người dùng phụ trách."""

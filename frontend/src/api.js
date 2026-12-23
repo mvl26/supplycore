@@ -526,6 +526,7 @@ export const approval = {
   backdateQueue: () => call('supplycore.utils.backdate_post.backdate_queue'),
   backdatePost: (doctype, name, reason) => call('supplycore.utils.backdate_post.backdate_post', { doctype, name, reason }),
   backdatePreview: (doctype, name) => call('supplycore.utils.backdate_post.backdate_preview', { doctype, name }), // UX-R7-G3-02
+  backdateReturn: (doctype, name, reason) => call('supplycore.utils.backdate_post.return_backdate_request', { doctype, name, reason }), // UX-R9-G3-03
   requestBackdatePost: (doctype, name, note) => call('supplycore.utils.backdate_post.request_backdate_post', { doctype, name, note }),
 }
 

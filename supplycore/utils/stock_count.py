@@ -81,6 +81,20 @@ def ics_item_query(user=None, doctype=None):
             " WHERE IFNULL(s.blind_active, 0) = 1 AND s.docstatus = 0))")
 
 
+def lot_bin_codes(warehouse, items=None):
+    """UX-R9-G2-08: vị trí kệ (mã ô) đang giữ từng (vật tư, lô) ở kho — cho cột "Vị trí" của phiếu đếm / bản in.
+    Trả {(item, batch or ''): "A-02-01, B-01-01"} (ô nhiều hàng trước). Chỉ mã ô, không kèm số lượng (đếm mù vẫn dùng được)."""
+    if not warehouse:
+        return {}
+    from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
+    out = {}
+    for (item, _wh, batch), g in (lot_bin_splits(items=items, warehouse=warehouse) or {}).items():
+        bins = [b for b, q in sorted((g.get("bins") or {}).items(), key=lambda x: -flt(x[1])) if flt(q) > 1e-9]
+        if bins:
+            out[(item, batch or "")] = ", ".join(frappe.get_cached_value("Bin Location", b, "bin_code") or b for b in bins)
+    return out
+
+
 def assert_not_blind(warehouse, user=None):
     """UX-D4-12: chặn xem tồn sổ một kho đang đếm mù (người không phải quản lý)."""
     if warehouse and warehouse in blind_warehouses_for(user):
@@ -319,6 +333,7 @@ def record_count(sheet, row, qty, round=1, damaged_qty=None):
     q, user, rnd = _parse_count_qty(qty), frappe.session.user, cint(round) or 1
     if q < 0:
         frappe.throw(_("Số đếm không âm"))
+    _assert_whole_count(r.item, q, _("Số đếm"))  # UX-R9-G2-07: ĐVT nguyên (Đôi, Cái…) không nhận 1,5
     upd = {}
     if rnd == 1:
         if r.counted_by_2:
@@ -602,6 +617,12 @@ def progress(campaign):
                         "recount": s.recount_lines, "stock_reconciliation": s.stock_reconciliation} for s in c.sheets]}
 
 
+def _assert_whole_count(item, qty, label):
+    """UX-R9-G2-07: ĐVT của vật tư là số nguyên (must_be_whole_number) → chặn số lẻ, câu báo tiếng Việt."""
+    from supplycore.m4_wms.doctype.bin_location.bin_location import assert_whole_qty
+    assert_whole_qty(item, qty, label)
+
+
 @frappe.whitelist(methods=["POST"])
 def set_damaged(sheet, row, damaged_qty):
     """UX-V57-03: SL hỏng / hết hạn phát hiện khi đếm (không đổi SL đếm, không đổi người đếm)."""
@@ -613,10 +634,20 @@ def set_damaged(sheet, row, damaged_qty):
         frappe.throw(_("Dòng không thuộc phiếu đếm"))
     if not cint(r.is_counted):
         frappe.throw(_("Nhập SL đếm trước"))
-    d = flt(damaged_qty)
+    d = _parse_count_qty(damaged_qty)
     counted = flt(r.recount_actual_qty) if r.counted_by_2 else flt(r.actual_qty)
-    if d < 0 or d > counted + 1e-9:
+    # UX-R9-G2-02 (R7-G2-03): đếm mù — số so sánh là số đếm của NGƯỜI KHÁC (người đếm lần 2 chưa đếm lại, hoặc người
+    # đếm lần 1 sau khi người khác đếm lại) → không nêu số, và không cho dò số đó qua câu báo (phải tự đếm trước)
+    owner = r.counted_by_2 if r.counted_by_2 else r.counted_by_1
+    blind_other = bool(sh.get("blind_active")) and not _is_manager() and owner != frappe.session.user
+    if blind_other:
+        frappe.throw(_("Đếm mù: SL hỏng / hết hạn do người có số đếm cuối của dòng này nhập (hoặc Trưởng phòng / quản lý kho). "
+                       "Nếu anh/chị được giao đếm lại, nhập SL đếm lại trước."), title=_("Không nhập được"))
+    if d < 0:
+        frappe.throw(_("SL hỏng / hết hạn không âm"))
+    if d > counted + 1e-9:
         from supplycore.utils.printing import fmt_qty
         frappe.throw(_("SL hỏng phải từ 0 đến SL đếm ({0})").format(fmt_qty(counted)))  # UX-R8-G2-07: 1,5
+    _assert_whole_count(r.item, d, _("SL hỏng / hết hạn"))  # UX-R9-G2-07
     r.db_set("damaged_qty", d, update_modified=False)
     return {"damaged_qty": d}

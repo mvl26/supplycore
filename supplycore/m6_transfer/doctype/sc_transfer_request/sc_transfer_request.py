@@ -161,7 +161,7 @@ class SCTransferRequest(Document):
 
         assert_warehouse_scope(self.from_warehouse, _("xuất kho cho phiếu chuyển này"))  # F02-BR04
         if self.docstatus != 1:
-            frappe.throw(_("TR phải submit trước khi tạo Stock Entry"))
+            frappe.throw(_("Yêu cầu chuyển kho phải được ghi sổ (duyệt) trước khi lập phiếu kho"))
         # UX-D13-02: khóa yêu cầu chuyển kho, đọc lại phiếu xuất đã gắn
         from supplycore.utils.locking import locked_values  # UX-RT-G4-01: locking read
         v = locked_values(self.doctype, self.name, ["stock_entry", "status"])

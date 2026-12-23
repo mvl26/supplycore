@@ -81,6 +81,8 @@ class SCStockLedgerEntry(Document):
               AND name != %s
               AND posting_date >= %s AND TIMESTAMP(posting_date, COALESCE(posting_time, '00:00:00')) > %s""",
                       (flt(qty_change), item, warehouse, batch, sle.name, posting_date, _ts(posting_date, posting_time)))  # UX-R7-G3-05
+        if voucher_detail_no and str(voucher_detail_no).endswith("-CANCEL"):
+            _queue_cancel_repost(item, warehouse, batch)  # UX-R9-G3-05
         # QAv3-BUG-BIN-05: update Bin Location.current_qty + status sau mỗi SLE
         if bin_location:
             _refresh_bin_status(bin_location)
@@ -220,6 +222,29 @@ def _repost_balances(item=None, warehouse=None, batch=None):
                           (run, run * flt(r.valuation_rate), r.name))
             changed += 1
     return {"rows": len(rows), "changed": changed}
+
+
+def _queue_cancel_repost(item, warehouse, batch):
+    """UX-R9-G3-05: hủy chứng từ → dòng đối ứng cùng thời điểm dòng gốc; phần cập nhật "dòng sau" chỉ áp cho thời điểm lớn
+    hơn nên dòng khác CÙNG thời điểm (đứng sau dòng gốc) bị lệch lũy kế. Ghi nhận nhóm (vật tư, kho, lô) và tính lại lũy kế
+    của nhóm trước khi commit — lúc đó các bên gọi đã đánh dấu cặp gốc / đối ứng is_cancelled."""
+    groups = getattr(frappe.local, "sc_sle_cancel_groups", None)
+    if groups is None:
+        groups = frappe.local.sc_sle_cancel_groups = set()
+    groups.add((item, warehouse, batch or ""))
+    cb = getattr(frappe.db, "before_commit", None)
+    # rollback xóa hàng đợi callback (nhóm cũ còn lại thì tính lại thừa cũng vô hại) → kiểm lại mỗi lần
+    if cb is not None and flush_cancel_reposts not in (getattr(cb, "_functions", None) or ()):
+        cb.add(flush_cancel_reposts)
+
+
+def flush_cancel_reposts():
+    """UX-R9-G3-05: tính lại lũy kế (balance_qty, stock_value) cho các nhóm vừa có dòng hủy / đảo."""
+    groups = getattr(frappe.local, "sc_sle_cancel_groups", None) or set()
+    frappe.local.sc_sle_cancel_groups = set()
+    for item, warehouse, batch in sorted(groups):
+        _repost_balances(item, warehouse, batch)
+    return len(groups)
 
 
 def _refresh_bin_status(bin_location: str):

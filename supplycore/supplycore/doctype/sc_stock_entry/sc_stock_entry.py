@@ -434,7 +434,7 @@ class SCStockEntry(Document):
                 WHERE b.item = %(item)s
                   AND b.disabled = 0
                   AND COALESCE(b.blocked, 0) = 0
-                  AND (b.qc_status IS NULL OR b.qc_status IN ('', 'Accepted', 'Conditional'))
+                  AND IFNULL(b.qc_status, '') IN ('', 'Accepted', 'Conditional')  -- UX-R9-G2-01 = batch_status.USABLE_QC
                   AND b.name != %(curr)s
                   AND b.expiry_date IS NOT NULL
                   AND b.expiry_date < %(curr_exp)s

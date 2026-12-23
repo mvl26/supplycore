@@ -7,6 +7,7 @@ no_cache = 1
 
 
 def get_context(context):
+    from supplycore.utils.printing import fmt_qty
     from supplycore.utils.po_dispatch import link_used, po_by_token, rate_limited
     token = frappe.form_dict.get("token") or ""
     context.no_breadcrumbs = True
@@ -34,7 +35,8 @@ def get_context(context):
                                              else flt(r.sc_confirmed_qty)),
                                   date=(getdate(r.sc_promised_date or r.schedule_date or po.schedule_date).strftime("%Y-%m-%d")
                                         if (r.sc_promised_date or r.schedule_date or po.schedule_date) else ""),
-                                  note=r.sc_supplier_note or "")
+                                  note=r.sc_supplier_note or "",
+                                  qty_txt=fmt_qty(r.qty))  # UX-R9-G1: SL kiểu Việt "2.900"
                      for r in po.items]
     return context
 

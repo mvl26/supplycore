@@ -127,6 +127,12 @@ EXTRA_SCREENS = [
     ("Tổng quan", "/dashboard", None),
     ("Cảnh báo", "/alerts", "Báo cáo & cảnh báo"),
     ("Báo cáo kho", "/stock-reports", "Kho"),
+    # UX-R9-G4-04: tên gọi theo mã báo cáo (R-01..R-07) → đúng màn hình công cụ
+    ("R-01 Thẻ kho", "/stock-reports", "Kho"), ("R-02 Nhập xuất tồn", "/stock-reports", "Kho"),
+    ("R-03 Sử dụng theo khoa", "/stock-reports", "Kho"), ("R-04 Tồn theo hạn dùng", "/stock-reports", "Kho"),
+    ("Chi phí vật tư theo khoa", "/dept-cost", "Báo cáo & cảnh báo"),
+    ("R-05 Chi phí theo khoa", "/dept-cost", "Báo cáo & cảnh báo"), ("R-06 Top 20 vật tư", "/dept-cost", "Báo cáo & cảnh báo"),
+    ("R-07 So doanh thu BHYT", "/dept-cost", "Báo cáo & cảnh báo"), ("Báo cáo R-05 R-06 R-07", "/dept-cost", "Báo cáo & cảnh báo"),
     ("Phiếu xếp hàng", "/putaway", "Nhận hàng & chứng từ"),
     ("Hóa đơn điện tử đầu vào", "/einvoice", "Thanh toán & công nợ"),
     ("Hồ sơ NCC", "/supplier-docs", "Nhà cung cấp"),

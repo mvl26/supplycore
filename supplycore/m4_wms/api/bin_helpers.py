@@ -106,6 +106,10 @@ def get_alternative_bin(bin_name: str, qty: float = 0, item: str = None) -> dict
            "zone": b.zone, "aisle": b.aisle, "qty": qty}, as_dict=True)
     if item:  # F37-AC02
         candidates = [c for c in candidates if _chem_ok(item, c.name)]
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(b.warehouse):  # UX-R9-G2-03: kho đang đếm mù / ngoài phạm vi → không trả SL đang ở ô
+        for c in candidates:
+            c["current_qty"] = None
     return {"alternatives": candidates[:5]}
 
 

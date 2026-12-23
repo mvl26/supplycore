@@ -16,6 +16,10 @@ def check_stock_availability(item: str, qty: float, warehouse: str) -> dict:
       }
     """
     qty = flt(qty)
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(warehouse):  # UX-R9-G2-03: tích hợp → 403; ngoài phạm vi / kho đang đếm mù → không trả tồn
+        return {"item": item, "warehouse": warehouse, "requested_qty": qty, "available_qty": None,
+                "in_stock": False, "shortfall": None, "alternatives": [], "hidden": 1}
     available = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(qty_change), 0)
         FROM `tabSC Stock Ledger Entry`

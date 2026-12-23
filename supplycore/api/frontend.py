@@ -580,9 +580,13 @@ def related_docs(doctype, name):
             limit=10)
 
     elif doctype == "SC Purchase Invoice":  # UX-V64-10
-        pr = frappe.db.get_value("SC Purchase Invoice", name, "purchase_receipt")
-        out["purchase_receipts"] = _scoped_list("SC Purchase Receipt", filters={"name": pr},
-            fields=["name", "posting_date", "supplier_name", "is_return", "qc_status", "docstatus"], limit=5) if pr else []
+        # UX-R9-G4-09: hóa đơn gộp nhiều PO / phiếu nhập — liệt kê đủ theo dòng (po_item_ref / pr_item_ref)
+        from supplycore.utils.printing import sc_pi_links
+        lk = sc_pi_links(name)
+        out["purchase_orders"] = _scoped_list("SC Purchase Order", filters={"name": ["in", lk.pos]},
+            fields=["name", "transaction_date", "supplier_name", "grand_total", "status", "docstatus"], limit=50) if lk.pos else []
+        out["purchase_receipts"] = _scoped_list("SC Purchase Receipt", filters={"name": ["in", lk.prs]},
+            fields=["name", "posting_date", "supplier_name", "is_return", "qc_status", "docstatus"], limit=50) if lk.prs else []
         pes = frappe.get_all("SC Payment Reference", filters={"purchase_invoice": name, "parenttype": "SC Payment Entry"},
                              pluck="parent", distinct=True)
         out["payment_entries"] = _scoped_list("SC Payment Entry", filters={"name": ["in", pes]},
@@ -779,7 +783,8 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
         r["lot_status"] = lot  # trạng thái cả lô — trang chi tiết lô
         # F23-BR03: hàng ở kho tạm vẫn trong tồn kế toán nhưng là cột Không khả dụng
         # UX-V72-02: KCS "Có điều kiện" là dùng được — cùng định nghĩa với cấp phát / FEFO / phiếu xuất
-        r["available"] = 1 if (r.get("qc_status") in ("Accepted", "Conditional") and not r.get("blocked")
+        from supplycore.utils.batch_status import qc_usable  # UX-R9-G2-01: một định nghĩa "QC dùng được"
+        r["available"] = 1 if (r.get("batch") and qc_usable(r.get("qc_status")) and not r.get("blocked")
                                and r.get("warehouse_role") == "Bình thường") else 0
         # UX-V73-07: dòng không lô — vật tư không quản lý lô thì dùng được ở kho thường; vật tư quản lý lô
         # thì là tồn "chưa gắn lô" (phiếu xuất cấp phát không xuất được) — gắn nhãn để người xem biết vì sao không khả dụng
@@ -811,6 +816,9 @@ def items_in_warehouse(warehouse=None):
     Trả list[str] mã item; rỗng nếu kho không truyền hoặc không có tồn."""
     if not warehouse:
         return []
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(warehouse):  # UX-R9-G2-03: tích hợp → 403; ngoài phạm vi / kho đang đếm mù → []
+        return []
     # UX-V99-03: theo từng lô — vật tư còn lô dương vẫn hiện dù tổng cả mã âm vì một lô âm (dữ liệu sai)
     rows = frappe.db.sql(f"""
         SELECT DISTINCT t.item FROM (
@@ -830,8 +838,12 @@ def warehouse_stock_for_item(warehouse, item=None):
     """
     if not warehouse:
         return []
-    from supplycore.utils.stock_count import blind_warehouses_for
-    _blind = warehouse in blind_warehouses_for()  # UX-R2-G2-04 / D4-12: kho đang đếm mù → không trả SL tồn sổ
+    from supplycore.utils.guards import stock_hidden
+    # UX-R9-G2-03: hàng rào chung — tích hợp → 403; ngoài phạm vi / kho đang đếm mù (D4-12) → không trả dòng nào
+    # (trước chỉ ẩn SL nhưng vẫn lộ danh sách lô còn tồn)
+    if stock_hidden(warehouse):
+        return []
+    _blind = False
     conds = ["sle.warehouse = %(wh)s", "sle.is_cancelled = 0" + warehouse_condition("sle.warehouse")]
     params = {"wh": warehouse}
     if item:
@@ -880,6 +892,10 @@ def check_safety_after_transfer(warehouse, item, qty):
     """Kiểm tra nếu chuyển qty từ warehouse → tồn còn lại có dưới safety_stock không.
     Trả {current, after, safety_stock, below_safety, warning_msg}.
     """
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(warehouse):  # UX-R9-G2-03: không lộ tồn kho ngoài phạm vi / đang đếm mù
+        return {"current": None, "transfer_qty": flt(qty), "after_transfer": None, "safety_stock": None,
+                "below_safety": False, "warning_msg": None, "hidden": 1}
     current = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(qty_change), 0)
         FROM `tabSC Stock Ledger Entry`
@@ -906,16 +922,21 @@ def fefo_pick_guide(item, warehouse, qty_needed):
     Sort batches by expiry_date ASC (first-expired-first-out).
     Skip blocked batches. Skip batches HD đã hết.
     """
-    from supplycore.utils.guards import technical_only
-    if technical_only():  # UX-R8-G2-04: như stock_balance — tài khoản tích hợp không xem tồn kho
-        frappe.throw(_("Tài khoản tích hợp không xem tồn kho"), frappe.PermissionError)
+    from supplycore.utils.guards import stock_hidden
     from supplycore.utils.printing import fmt_qty
+    # UX-R8-G2-04 + UX-R9-G2-03: tài khoản tích hợp → 403; kho ngoài phạm vi / đang đếm mù → không lộ lô, ô, tồn
+    _hidden = stock_hidden(warehouse)
     qty_needed = flt(qty_needed)
     if qty_needed <= 0:
         return {"error": _("Số lượng cần lấy phải lớn hơn 0"), "picks": [], "total_picked": 0}
+    if _hidden:
+        return {"item": item, "warehouse": warehouse, "qty_needed": qty_needed, "total_picked": 0,
+                "shortage": qty_needed, "is_sufficient": False, "picks": [], "hidden": 1,
+                "summary": _("Không xem được tồn của kho này (ngoài phạm vi phụ trách hoặc đang kiểm kê đếm mù)")}
 
     # UX-R8-G2-01: tồn theo LÔ ở kho (không cộng thô theo ô — xuất không ghi ô); ô lấy từ lot_bin_splits
-    rows = frappe.db.sql("""
+    from supplycore.utils.batch_status import usable_qc_sql
+    rows = frappe.db.sql(f"""
         SELECT sle.batch,
                COALESCE(SUM(sle.qty_change), 0) AS qty,
                b.expiry_date, b.qc_status, b.blocked,
@@ -925,12 +946,16 @@ def fefo_pick_guide(item, warehouse, qty_needed):
         WHERE sle.warehouse = %s AND sle.item = %s AND sle.is_cancelled = 0
           AND b.disabled = 0
           AND COALESCE(b.blocked, 0) = 0
-          AND b.qc_status = 'Accepted'
+          AND {usable_qc_sql("b")}
           AND (b.expiry_date IS NULL OR b.expiry_date >= CURDATE())
         GROUP BY sle.batch, b.expiry_date, b.qc_status, b.blocked
         HAVING qty > 0
         ORDER BY b.expiry_date ASC, sle.batch
     """, (warehouse, item), as_dict=True)
+    # UX-R9-G2-01: cùng định nghĩa "lô dùng được" với yêu cầu cấp phát / phiếu kho tự chọn FEFO (Đạt có điều kiện = dùng được;
+    # lô biệt trữ / tạm khóa tại kho này thì không)
+    from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+    rows = [r for r in rows if batch_usable(r["batch"], warehouse)]
     from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
     splits = lot_bin_splits(items=[item], warehouse=warehouse) if rows else {}
 
@@ -1164,8 +1189,10 @@ def pd_item_autofetch(item=None, warehouse=None):
     """
     if not item or not warehouse:
         return {}
-
+    from supplycore.utils.guards import stock_hidden
     uom = frappe.db.get_value("SC Item", item, "uom")
+    if stock_hidden(warehouse):  # UX-R9-G2-03: tích hợp → 403; ngoài phạm vi / đếm mù → không trả lô, tồn, giá
+        return {"uom": uom, "unit_cost": 0, "batch": None, "available_qty": 0, "expiry_date": None, "hidden": 1}
 
     # Đơn giá: ưu tiên valuation_rate gần nhất trong kho; fallback unit_price
     # từ FC Item Active rẻ nhất.
@@ -1187,7 +1214,9 @@ def pd_item_autofetch(item=None, warehouse=None):
         unit_cost = flt(fc_row[0][0]) if fc_row else 0
 
     # FEFO batch trong kho
-    batch_row = frappe.db.sql("""
+    from supplycore.utils.batch_status import usable_qc_sql
+    from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+    batch_row = [r for r in frappe.db.sql(f"""
         SELECT sle.batch, SUM(sle.qty_change) AS qty,
                b.expiry_date, b.qc_status, b.blocked
         FROM `tabSC Stock Ledger Entry` sle
@@ -1195,12 +1224,12 @@ def pd_item_autofetch(item=None, warehouse=None):
         WHERE sle.item=%s AND sle.warehouse=%s AND sle.is_cancelled=0
           AND sle.batch IS NOT NULL AND sle.batch != ''
           AND (b.blocked = 0 OR b.blocked IS NULL)
-          AND (b.qc_status = 'Accepted' OR b.qc_status IS NULL)
+          AND {usable_qc_sql("b")}
+          AND (b.expiry_date IS NULL OR b.expiry_date >= CURDATE())
         GROUP BY sle.batch
         HAVING qty > 0
         ORDER BY b.expiry_date ASC, sle.batch ASC
-        LIMIT 1
-    """, (item, warehouse), as_dict=True)
+    """, (item, warehouse), as_dict=True) if batch_usable(r.batch, warehouse)][:1]  # UX-R9-G2-01: QC dùng được chung
     batch = batch_row[0].batch if batch_row else None
     # UX-V56-04: cùng cách tính với máy chủ khi lưu (giá vốn của lô tại kho)
     from supplycore.utils.disposal import _valuation
@@ -1223,11 +1252,17 @@ def usable_batches(item=None, warehouse=None):
     if not item or not warehouse:
         return []
     frappe.has_permission("SC Batch", "read", throw=True)
-    return [r[0] for r in frappe.db.sql("""
+    from supplycore.utils.guards import stock_hidden
+    if stock_hidden(warehouse):  # UX-R9-G2-03
+        return []
+    from supplycore.utils.batch_status import usable_qc_sql
+    from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
+    return [r[0] for r in frappe.db.sql(f"""
         SELECT sle.batch FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         WHERE sle.item = %s AND sle.warehouse = %s AND sle.is_cancelled = 0 AND IFNULL(sle.batch, '') != ''
-          AND IFNULL(b.blocked, 0) = 0 AND (b.qc_status = 'Accepted' OR b.qc_status IS NULL)
-        GROUP BY sle.batch HAVING SUM(sle.qty_change) > 0 ORDER BY MIN(b.expiry_date)""", (item, warehouse))]
+          AND IFNULL(b.blocked, 0) = 0 AND {usable_qc_sql("b")}
+        GROUP BY sle.batch HAVING SUM(sle.qty_change) > 0 ORDER BY MIN(b.expiry_date)""", (item, warehouse))
+        if batch_usable(r[0], warehouse)]  # UX-R9-G2-01: "Đạt có điều kiện" chọn được như phiếu kho tự chọn FEFO
 
 
 @frappe.whitelist()
@@ -1678,11 +1713,42 @@ def form_schema(doctype):
         sections.append(cur)
     for s in sections:
         s["title"] = s["title"] or _("Thông tin thêm")
+    _patch_auto_schema(doctype, sections, tables[0] if tables else None)
     out = {"sections": sections, "auto": True}
     if tables:
         out["items"] = tables[0]
         out["tables"] = tables[1:]
     return out
+
+
+def _patch_auto_schema(doctype, sections, items=None):
+    """UX-R9-G1: lọc thêm cho ô Link của form tự sinh (Frappe link_filters chỉ cho phép "=")."""
+    if doctype != "Procurement Plan":
+        return
+    from supplycore.m2_planning.reorder import PURCHASE_WH_TYPES
+    if items is not None:
+        # dòng thêm tay: chọn vật tư → tự tính Tồn hiện tại / SL đang đặt / tiêu hao TB theo kho của kế hoạch
+        items["autoFetch"] = {"on": ["item_code"], "parent": ["warehouse"],
+                              "api": "supplycore.api.frontend.pp_item_autofetch"}
+    for sec in sections:
+        for f in sec["fields"]:
+            if f["name"] == "warehouse" and f.get("type") == "Link":
+                # ô Kho chỉ liệt kê kho mua hàng (bỏ Biệt trữ / Chờ… / Đang chuyển / kho khoa / tủ trực / kho nhóm),
+                # khớp kiểm tra purchase_warehouse_issue khi lưu
+                f["filters"] = {"warehouse_type": ["in", list(PURCHASE_WH_TYPES)], "sc_warehouse_role": "Bình thường",
+                                "sc_is_usable": 1, "sc_is_ward_cabinet": 0, "is_group": 0, "disabled": 0}
+
+
+@frappe.whitelist()
+def pp_item_autofetch(item_code=None, warehouse=None):
+    """UX-R9-G1: dòng Kế hoạch mua sắm thêm tay — Tồn hiện tại + SL đang đặt (PO chưa nhận + đề nghị mua mở) như khi Nạp."""
+    if not item_code or not warehouse or not frappe.has_permission("Procurement Plan", "read"):
+        return {}
+    from supplycore.m2_planning.doctype.procurement_plan.procurement_plan import ProcurementPlan
+    from supplycore.m2_planning.reorder import on_order_qty
+    return {"current_stock": ProcurementPlan._get_current_stock(item_code, warehouse),
+            "pending_po_qty": round(on_order_qty(item_code, warehouse), 2),
+            "avg_monthly_consumption": round(ProcurementPlan._get_avg_monthly_consumption(item_code, warehouse), 2)}
 
 
 def _dt_vi(doctype):

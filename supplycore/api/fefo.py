@@ -51,7 +51,7 @@ def get_suggested_batches(item_code: str, warehouse: str, qty: float = 0, uom: s
           AND b.disabled = 0
           AND COALESCE(b.blocked, 0) = 0
           AND (b.expiry_date IS NULL OR b.expiry_date >= CURDATE())
-          AND (b.qc_status IS NULL OR b.qc_status = '' OR b.qc_status IN ('Accepted', 'Conditional'))
+          AND IFNULL(b.qc_status, '') IN ('', 'Accepted', 'Conditional')  -- UX-R9-G2-01 = batch_status.USABLE_QC
         HAVING available_qty > 0
         ORDER BY COALESCE(b.expiry_date, '9999-12-31') ASC, b.creation ASC
     """, {"warehouse": warehouse, "item": item_code}, as_dict=True)
@@ -140,6 +140,8 @@ def get_expiring_dashboard(warehouse: str = None, limit: int = 10) -> dict:
         WHERE resolved = 0 {cond}
         ORDER BY days_to_expiry ASC LIMIT %(lim)s
     """, params2, as_dict=True)
+    from supplycore.utils.guards import stock_visible_rows
+    batches = stock_visible_rows(batches)  # UX-R9-G2-03: tích hợp → 403; bỏ kho ngoài phạm vi / đang đếm mù
 
     return {
         "critical":  by_sev.get("Critical", 0),

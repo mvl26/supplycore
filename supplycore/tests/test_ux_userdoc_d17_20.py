@@ -52,9 +52,12 @@ class TestD17Portals(FrappeTestCase):
 
     # D17-01
     def test_d17_01_recon_system_fields_blocked(self):
-        name = frappe.db.get_value("SC Supplier Reconciliation", {"docstatus": 0, "name": ["not in", PROTECTED]}, "name")
-        if not name:
-            self.skipTest("không có biên bản nháp")
+        # R9-G5: tự tạo biên bản nháp trống (không dùng biên bản của tester — có thể đã mang sẵn giá trị "NCC qua link")
+        supplier = frappe.db.get_value("SC Supplier", {}, "name")
+        if not supplier:
+            self.skipTest("không có NCC")
+        name = frappe.get_doc({"doctype": "SC Supplier Reconciliation", "supplier": supplier,
+                               "from_date": add_days(nowdate(), -30), "to_date": nowdate()}).insert(ignore_permissions=True).name
         for f, v in (("supplier_confirm_source", "NCC qua link"), ("confirm_token", "x" * 32),
                      ("confirm_token_expires", str(add_days(now_datetime(), 300))), ("supplier_confirmed_on", str(now_datetime()))):
             doc = frappe.get_doc("SC Supplier Reconciliation", name)

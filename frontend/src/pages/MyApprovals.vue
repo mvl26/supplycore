@@ -88,6 +88,19 @@ async function postBackdate(r) {
     if (canStuck.value) loadStuck()
   } catch (e) { toast.error(e.message) } finally { bdBusy.value = '' }
 }
+// UX-R9-G3-03: KTT trả lại người lập (kèm lý do) — đóng việc, mở khóa để người lập sửa / xóa
+async function returnBackdate(r) {
+  const res = await askConfirm({ title: `Trả lại ${r.name} cho người lập?`,
+    message: `${r.label} ${r.name} rời hàng chờ ghi sổ lùi ngày, người lập (${r.owner_name}) được sửa lại${r.approval_status ? ' và trình duyệt lại từ bậc 1' : ''}. Lý do được lưu thành bình luận và báo cho người lập.`,
+    confirmText: 'Trả lại', danger: true, reasonLabel: 'Lý do trả lại', reasonPlaceholder: 'Ví dụ: sai ngày chứng từ, cần sửa số tiền…' })
+  if (!res) return
+  bdBusy.value = r.doctype + r.name
+  try {
+    await api.backdateReturn(r.doctype, r.name, res.reason)
+    toast.success(`Đã trả lại ${r.name} cho người lập`)
+    await loadBackdate()
+  } catch (e) { toast.error(e.message) } finally { bdBusy.value = '' }
+}
 </script>
 
 <template>
@@ -187,6 +200,8 @@ async function postBackdate(r) {
             <td class="px-4 py-2 whitespace-nowrap text-right">
               <button class="sc-btn-secondary text-xs mr-1" :disabled="bdViewLoading === r.doctype + r.name" @click="viewBackdate(r)"><Icon name="eye" :size="12" /> Xem</button>
               <button v-if="_acc.canDoctype(r.doctype, 'read')" class="sc-btn-secondary text-xs mr-1" @click="open(r)">Mở</button>
+              <button class="sc-btn-secondary text-xs mr-1" :disabled="bdBusy === r.doctype + r.name" @click="returnBackdate(r)">
+                <Icon name="x-circle" :size="12" /> Trả lại người lập</button>
               <button class="bg-sc-success hover:bg-green-700 text-white px-3 py-1 rounded-md text-xs disabled:opacity-50"
                 :disabled="bdBusy === r.doctype + r.name" @click="postBackdate(r)"><Icon name="check" :size="12" /> Ghi sổ lùi ngày</button>
             </td>

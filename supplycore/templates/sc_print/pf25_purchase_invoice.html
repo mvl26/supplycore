@@ -6,7 +6,8 @@
 <div class="meta">
   <div>Nhà cung cấp: <b>{{ doc.supplier_name or doc.supplier }}</b> · Ngày hạch toán: {{ sc_fmt_date(doc.posting_date or doc.invoice_date) }}</div>
   <div>Hóa đơn NCC: {{ doc.sc_invoice_series or '' }} {{ doc.supplier_invoice_no or '' }} · Ngày hóa đơn: {{ sc_fmt_date(doc.invoice_date) }} · Hạn thanh toán: {{ sc_fmt_date(doc.due_date) }}</div>
-  <div>Đơn mua: {{ doc.purchase_order or '—' }} · Phiếu nhập: {{ doc.purchase_receipt or (doc.return_against_pr or '—') }}</div>
+  {%- set _lk = sc_pi_links(doc) -%}{#- UX-R9-G4-09: đủ các PO / phiếu nhập theo dòng (HĐĐT nhiều PO) -#}
+  <div>Đơn mua: {{ _lk.pos|join(', ') or '—' }} · Phiếu nhập: {{ _lk.prs|join(', ') or '—' }}</div>
 </div>
 <table class="lines">
   <thead><tr><th>STT</th><th>Vật tư</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>

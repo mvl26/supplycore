@@ -67,20 +67,29 @@ function rowLabel(r) {
   return where ? `${r.voucher_no} (${where})` : r.voucher_no
 }
 
+// UX-R9-G2-05: nút nhanh chỉ điền PHẦN CÒN LẠI (SL ảnh hưởng − đã hủy − đã thu), giữ nguyên số đã hủy / đã thu
+// (trước "Thu" đặt hủy = 0, ghi đè 3 đã hủy dù phiếu hủy đã ghi sổ → lập phiếu trả NCC báo thiếu tồn)
+function remainingOf(row) {
+  return Math.max(0, Number(row.qty_dispensed || 0) - Number(row.recovered_qty || 0) - Number(row.destroyed_qty || 0))
+}
+
 async function quickFullRecover(row) {
+  const rest = remainingOf(row)
+  if (rest <= 0.0001) { toast.warning('Dòng này đã thu / hủy đủ số lượng ảnh hưởng'); return }
   await doQuickUpdate(row, {
-    recovered_qty: Number(row.qty_dispensed || 0),
-    destroyed_qty: 0,
+    recovered_qty: Number(row.recovered_qty || 0) + rest,
+    destroyed_qty: Number(row.destroyed_qty || 0),
     status: 'Recovered',
-    remarks: 'Thu hồi toàn bộ (quick action)',
-  }, 'Đã thu hồi toàn bộ')
+    remarks: 'Thu hồi phần còn lại (nút nhanh)',
+  }, 'Đã thu hồi phần còn lại')
 }
 
 // UX-D4-10: tiêu hủy phải ghi lý do và người chứng kiến → mở hộp cập nhật đã điền sẵn số hủy
 function quickFullDestroy(row) {
+  const rest = remainingOf(row)
+  if (rest <= 0.0001) { toast.warning('Dòng này đã thu / hủy đủ số lượng ảnh hưởng'); return }
   openRecovery(row)
-  form.value.recovered_qty = 0
-  form.value.destroyed_qty = Number(row.qty_dispensed || 0)
+  form.value.destroyed_qty = Number(row.destroyed_qty || 0) + rest  // UX-R9-G2-05: giữ số đã thu
   form.value.status = 'Destroyed'
 }
 

@@ -78,3 +78,41 @@ def protect_system_fields(doc, fields, what=None):
     if changed:
         frappe.throw(_("Không sửa trực tiếp {0} — các trường này do hệ thống ghi khi gửi link / NCC xác nhận qua link.")
                      .format(", ".join(changed)), frappe.PermissionError)
+
+
+# ---------------------------------------------------------------------------
+# UX-R9-G2-03 (hồi quy BUG-D4-12): một hàng rào chung cho mọi API trả tồn / ô kệ
+# ---------------------------------------------------------------------------
+def deny_technical_stock(user=None):
+    """Tài khoản tích hợp (chỉ vai SupplyCore Integration) không xem tồn kho / ô kệ."""
+    if technical_only(user):
+        frappe.throw(_("Tài khoản tích hợp không xem tồn kho"), frappe.PermissionError)
+
+
+def stock_hidden(warehouse=None, user=None) -> bool:
+    """Kiểm trước khi trả tồn / lô / ô kệ của một kho.
+
+    - Tài khoản tích hợp → PermissionError (như stock_balance — R8-G2-04).
+    - Kho ngoài phạm vi của người dùng (utils/scope) → True (API trả rỗng, như stock_balance trả []).
+    - Kho đang kiểm kê đếm mù với người đếm (stock_count.blind_warehouses_for — D4-12) → True.
+    """
+    deny_technical_stock(user)
+    if not warehouse:
+        return False
+    from supplycore.utils.scope import allowed_warehouses
+    whs = allowed_warehouses(user)
+    if whs is not None and warehouse not in whs:
+        return True
+    from supplycore.utils.stock_count import blind_warehouses_for
+    return warehouse in blind_warehouses_for(user)
+
+
+def stock_visible_rows(rows, key="warehouse", user=None):
+    """Lọc các dòng tồn theo kho: bỏ kho ngoài phạm vi / kho đang đếm mù (dùng khi API không nhận một kho cố định)."""
+    deny_technical_stock(user)
+    from supplycore.utils.scope import allowed_warehouses
+    from supplycore.utils.stock_count import blind_warehouses_for
+    whs = allowed_warehouses(user)
+    blind = set(blind_warehouses_for(user))
+    get = (lambda r: r.get(key)) if rows and isinstance(rows[0], dict) else (lambda r: getattr(r, key, None))
+    return [r for r in rows if (whs is None or get(r) in whs) and get(r) not in blind]

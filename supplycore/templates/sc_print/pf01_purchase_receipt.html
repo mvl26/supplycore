@@ -1,7 +1,7 @@
 {% from "templates/sc_print/_layout.html" import styles, header, signatures, money_words %}
 {{ styles() }}
 <div class="sc-print">
-{{ header(doc, "Phiếu nhập kho", "C30-HD") }}
+{{ header(doc, "Phiếu xuất trả nhà cung cấp" if doc.get('is_return') else "Phiếu nhập kho", "C30-HD") }}
 <div class="meta">
   <div><span class="k">Nhà cung cấp:</span> {{ doc.supplier_name or doc.supplier }}</div>
   <div><span class="k">Đơn đặt hàng:</span> {{ doc.purchase_order or '' }}</div>
@@ -20,9 +20,12 @@
   {% set nhap = acc_rej[0] if acc_rej else (r.qty or 0) %}
   {% set amt = nhap * (r.rate or 0) %}
   {% set ns.total = ns.total + amt %}
+  {# UX-R9-G2-08: phiếu trả NCC (lập từ lệnh thu hồi) không chép lô NCC / hạn dùng vào dòng → lấy từ lô #}
+  {% set bmeta = frappe.db.get_value('SC Batch', r.batch_no, ['supplier_batch_no', 'expiry_date'], as_dict=True) if r.batch_no and (not r.supplier_batch_no or not r.expiry_date) else None %}
+  {% set sbn = r.supplier_batch_no or (bmeta.supplier_batch_no if bmeta else None) %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td><td>{{ r.item_name }}</td><td class="c">{{ r.uom }}</td>
-    <td>{{ r.batch_no or '' }}{% if r.supplier_batch_no and r.supplier_batch_no != r.batch_no %}<br><small>Lô NCC: {{ r.supplier_batch_no }}</small>{% endif %}</td>
-    <td class="c">{{ sc_fmt_date(r.expiry_date) }}</td>
+    <td>{{ r.batch_no or '' }}{% if sbn and sbn != r.batch_no %}<br><small>Lô NCC: {{ sbn }}</small>{% endif %}</td>
+    <td class="c">{{ sc_fmt_date(r.expiry_date or (bmeta.expiry_date if bmeta else None)) }}</td>
     <td class="n">{{ sc_fmt_qty(r.qty) }}{# UX-V58-07: SL theo chứng từ giao hàng của lần nhập này (không phải SL đặt cả đơn) #}</td><td class="n">{{ sc_fmt_qty(nhap) if acc_rej else sc_qty(r) }}</td>
     {% if insp %}<td class="n">{{ sc_fmt_qty(acc_rej[1]) if acc_rej and acc_rej[1] else '' }}</td>{% endif %}
     <td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(amt) }}</td></tr>

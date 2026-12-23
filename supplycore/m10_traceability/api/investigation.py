@@ -169,7 +169,7 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
     findings = []
     user_neg_count = {}
 
-    reasons = {}
+    reasons, cancellers = {}, {}
     for r in rows:
         qty = flt(r.get("qty_change"))
         is_cancelled = int(r.get("is_cancelled") or 0)
@@ -213,24 +213,31 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
 
         # 3. Cancelled Without Reason
         # UX-R8-G2-07: lý do hủy ghi ở comment "Lý do hủy: …" của chứng từ (cancel_doc) / ô lý do hủy — không chỉ remarks dòng sổ
+        # UX-R9-G2-04: quy cho NGƯỜI HỦY (người sửa cuối của chứng từ đã hủy), không phải người lập phiếu
         if is_cancelled and not (r.get("remarks") or "").strip() and not _has_cancel_reason(r.get("voucher_type"), r.get("voucher_no"), reasons):
             findings.append({
                 **base,
+                "user_suspected": _canceller(r, cancellers) or owner,
                 "finding_type": "Cancelled Without Reason",
                 "severity": "High",
-                "evidence": "Đã hủy, không ghi lý do",
+                "evidence": _("Đã hủy, không ghi lý do — người hủy {0}").format(_canceller(r, cancellers) or owner),
             })
 
-        # 4. Modified After Submit (modified > creation + 1s and modified_by != creator)
+        # 4. Modified After Submit (modified > creation + 60s and modified_by != creator)
+        # UX-R9-G2-04: dòng sổ của chứng từ ĐÃ HỦY không xét ở đây — hủy là thao tác có quyền (có lý do thì hợp lệ,
+        # không lý do đã có mục 3); trước đây phiếu Trưởng phòng hủy có lý do bị báo "Sửa sau khi ghi sổ – Cao" cho thủ kho.
+        # Quy cho người sửa thật (modified_by), không phải người lập.
         try:
-            if creation and modified:
+            if not is_cancelled and creation and modified:
                 delta = time_diff_in_seconds(modified, creation)
                 if delta and delta > 60 and r.get("modified_by") and r.get("modified_by") != owner:
                     findings.append({
                         **base,
+                        "user_suspected": r.get("modified_by"),
                         "finding_type": "Modified After Submit",
                         "severity": "High",
-                        "evidence": f"Người sửa {r.get('modified_by')} khác người lập {owner}; sau {int(delta)} giây",
+                        "evidence": _("Người sửa {0} khác người lập {1}; sau {2} giây").format(
+                            r.get("modified_by"), owner, int(delta)),
                     })
         except Exception:
             pass
@@ -251,19 +258,21 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
             pass
 
         # 6. Accumulate negative stock-ledger rows per user for Repeated User Pattern
-        if qty < 0 and owner:
-            user_neg_count[owner] = user_neg_count.get(owner, 0) + 1
+        # UX-R9-G2-04: đếm theo CHỨNG TỪ (không theo từng dòng sổ), bỏ dòng của chứng từ đã hủy
+        if qty < 0 and owner and not is_cancelled:
+            user_neg_count.setdefault(owner, set()).add((r.get("voucher_type"), r.get("voucher_no")))
 
-    # 7. Repeated User Pattern (>10 SLE âm cùng user)
-    for u, n in user_neg_count.items():
+    # 7. Repeated User Pattern (>10 chứng từ giảm cùng user)
+    for u, vs in user_neg_count.items():
+        n = len(vs)
         if n > 10:
             findings.append({
                 "finding_type": "Repeated User Pattern",
                 "severity": "Medium",
                 "user_suspected": u,
                 "voucher_type": "(tổng hợp)",
-                "voucher_no": f"{n} dòng giảm",  # UX-R5-G2-06
-                "evidence": f"{u} có {n} dòng sổ kho giảm trong kỳ",
+                "voucher_no": _("{0} chứng từ giảm").format(n),  # UX-R5-G2-06
+                "evidence": _("{0} lập {1} chứng từ giảm tồn trong kỳ").format(u, n),
             })
 
     # 8. Balance Mismatch — replay cumulative theo (item, warehouse, batch)
@@ -271,7 +280,51 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
     # UX-D4-15: 9–11. tồn âm theo (vật tư, kho, lô), dòng sổ kho SL 0, xuất thiếu lô với vật tư quản lý lô
     findings.extend(_detect_stock_rules(item, warehouse, start_date, end_date))
 
-    return findings
+    return _merge_by_voucher(findings)
+
+
+def _canceller(r, cache):
+    """UX-R9-G2-04: người hủy chứng từ = người sửa cuối của chứng từ đã hủy (docstatus 2)."""
+    vt, vn = r.get("voucher_type"), r.get("voucher_no")
+    if not (vt and vn):
+        return None
+    if (vt, vn) not in cache:
+        who = None
+        try:
+            if frappe.db.exists("DocType", vt):
+                v = frappe.db.get_value(vt, vn, ["docstatus", "modified_by"], as_dict=True)
+                who = v.modified_by if v and v.docstatus == 2 else None
+        except Exception:
+            who = None
+        cache[(vt, vn)] = who or r.get("modified_by")
+    return cache[(vt, vn)]
+
+
+def _merge_by_voucher(findings):
+    """UX-R9-G2-04: một chứng từ nhiều dòng sổ chỉ ra MỘT phát hiện mỗi loại (trước bị nhân theo từng dòng sổ).
+    Phát hiện tổng hợp (tồn âm, người thao tác lặp lại) giữ nguyên."""
+    out, seen = [], {}
+    for f in findings:
+        vt, vn = f.get("voucher_type"), f.get("voucher_no")
+        if not vt or vt == "(tổng hợp)" or not vn:
+            out.append(f)
+            continue
+        key = (f.get("finding_type"), vt, vn)
+        if key not in seen:
+            seen[key] = dict(f, _lines=1)
+            out.append(seen[key])
+            continue
+        g = seen[key]
+        g["_lines"] += 1
+        if abs(flt(f.get("qty_change"))) > abs(flt(g.get("qty_change"))):
+            g["qty_change"] = flt(f.get("qty_change"))
+        if f.get("severity") == "High":
+            g["severity"] = "High"
+    for f in out:
+        n = f.pop("_lines", 1)
+        if n > 1:
+            f["evidence"] = _("{0} ({1} dòng sổ kho)").format(f.get("evidence") or "", n)
+    return out
 
 
 def _detect_stock_rules(item, warehouse, start_date, end_date):

@@ -54,6 +54,7 @@ class TestUserDocR8G2(FrappeTestCase):
         if not item:
             self.skipTest("không có vật tư lô ĐVT nguyên")
         frappe.db.set_value("SC Batch", batch, {"qc_status": "Accepted", "blocked": 0, "disabled": 0,
+                                                "sc_batch_status": "Khả dụng",  # UX-R9-G2-01: FEFO dùng batch_usable chung
                                                 "expiry_date": add_days(today(), 400)})
         wh, (b1, b2) = self._wh_bins()
         SCStockLedgerEntry.post(item, wh, 7, "SC Stock Entry", "QA-R8G2-01A", batch=batch, bin_location=b1, valuation_rate=1000)

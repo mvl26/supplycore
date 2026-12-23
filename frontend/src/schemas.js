@@ -2038,6 +2038,10 @@ export const FORM_SCHEMAS = {
         { name: 'department', label: 'Khoa yêu cầu', type: 'Link', linkTo: 'SC Department', required: true, default: 'myDepartment' },
         { name: 'encounter_id', label: 'Mã lượt khám (HIS)', type: 'Data', dependsOn: "eval:doc.purpose === 'Patient-Specific'",
           hint: 'Chỉ lưu mã lượt khám, không lưu họ tên người bệnh' },
+        // UX-R9-G1-02 (tạm, chờ BA chốt cách tính BHYT cho phiếu từ yêu cầu): chọn người bệnh để phiếu cấp người bệnh
+        // lấy được quyền lợi BHYT (loại thẻ, tỷ lệ). Bỏ trống mà có mã lượt khám đã dùng trước đó thì máy chủ tự điền.
+        { name: 'patient', label: 'Bệnh nhân', type: 'Link', linkTo: 'SC Patient', dependsOn: "eval:doc.purpose === 'Patient-Specific'",
+          hint: 'Để tính quyền lợi BHYT khi lập phiếu cấp cho người bệnh' },
         { name: 'from_warehouse', label: 'Kho cấp', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 } },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
       ]},

@@ -142,6 +142,8 @@ def get_warehouse_map(warehouse: str, target_bin: str = None) -> dict:
 
     wh = frappe.db.get_value("SC Warehouse", warehouse,
         ["map_rows", "map_cols", "warehouse_type", "site_block"], as_dict=True)
+    from supplycore.utils.guards import stock_hidden
+    _hide_qty = stock_hidden(warehouse)  # UX-R9-G2-03: sơ đồ ô vẫn hiện, SL / % lấp đầy ẩn khi ngoài phạm vi / đếm mù
 
     bins = frappe.get_all("Bin Location",
         filters={"warehouse": warehouse},
@@ -166,9 +168,9 @@ def get_warehouse_map(warehouse: str, target_bin: str = None) -> dict:
             "bin_code": b.bin_code,
             "zone": b.zone or "", "aisle": b.aisle or "",
             "rack": b.rack or "", "shelf": b.shelf or "",
-            "status": b.status or "Empty",
-            "occupancy_pct": float(b.occupancy_pct or 0),
-            "current_qty": float(b.current_qty or 0),
+            "status": None if _hide_qty else (b.status or "Empty"),
+            "occupancy_pct": None if _hide_qty else float(b.occupancy_pct or 0),
+            "current_qty": None if _hide_qty else float(b.current_qty or 0),
             "capacity_qty": float(b.capacity_qty or 0),
             "is_quarantine": int(b.is_quarantine or 0),
             "temperature_controlled": int(b.temperature_controlled or 0),

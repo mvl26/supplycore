@@ -85,20 +85,23 @@ def _runs(text, base_url="", italic=False, ctx=None):
 
 
 def _p(text, size=None, bold=False, indent=None, base_url="", italic=False, quote=False, hanging=None, ctx=None,
-       code=False):
+       code=False, style=None):
     ppr = ""
     if indent or hanging:
         ppr += f'<w:ind w:left="{indent or 0}"' + (f' w:hanging="{hanging}"' if hanging else "") + "/>"
     if quote:  # UX-R8-G4-03: đoạn trích dẫn — viền trái xám, thụt lề, chữ nghiêng
         ppr = ('<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="A6A6A6"/></w:pBdr>'
                '<w:shd w:val="clear" w:color="auto" w:fill="F7F7F7"/>' + ppr)
+    if style:  # UX-R9-G4-08: kiểu đoạn (Title / Heading1..3) — Word có Navigation Pane, mục lục
+        ppr = f'<w:pStyle w:val="{style}"/>' + ppr
     ppr = f"<w:pPr>{ppr}</w:pPr>" if ppr else ""
     if code:
         body = _r(text, code=True)
-    elif size or bold:
+    elif size or bold or style:
         rpr = ("<w:b/>" if bold else "") + (f'<w:sz w:val="{size}"/>' if size else "")
         plain = _INLINE.sub(lambda m: next(v for k, v in m.groupdict().items() if v is not None and k != "lu"), text)
-        body = f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(plain)}</w:t></w:r>'
+        rpr = f"<w:rPr>{rpr}</w:rPr>" if rpr else ""
+        body = f'<w:r>{rpr}<w:t xml:space="preserve">{escape(plain)}</w:t></w:r>'
     else:
         body = _runs(text, base_url, italic=italic or quote, ctx=ctx)
     return f"<w:p>{ppr}{body}</w:p>"
@@ -114,17 +117,37 @@ def _cells(line):
     return [c.replace("\\|", "|").strip() for c in re.split(r"(?<!\\)\|", line)]
 
 
+TEXT_WIDTH = 11906 - 1134 - 1418  # khổ A4 trừ lề trái / phải (twip)
+
+
+def _col_widths(rows, width):
+    """UX-R9-G4-08: độ rộng cột theo độ dài nội dung (tối thiểu ~1,5 cm), tổng bằng khổ chữ."""
+    lens = [max(4, min(40, max((len(re.sub(r"\]\([^)]*\)|[*_`\[]", "", r[i])) if i < len(r) else 0) for r in rows)))
+            for i in range(width)]
+    tot = sum(lens)
+    ws = [max(850, TEXT_WIDTH * n // tot) for n in lens]
+    k = TEXT_WIDTH / sum(ws)
+    ws = [int(w * k) for w in ws]
+    ws[-1] += TEXT_WIDTH - sum(ws)
+    return ws
+
+
 def _table(rows, base_url="", ctx=None, header=False):
     # UX-R8-G4-03: dòng tiêu đề bảng in đậm, có nền; số ô các dòng bằng nhau
+    # UX-R9-G4-08: có w:tblGrid (bắt buộc theo OOXML) và độ rộng cột cố định
     width = max(len(r) for r in rows)
+    ws = _col_widths(rows, width)
 
-    def cell(c, head):
+    def cell(c, head, w):
         body = _p(f"**{c}**" if head and c and "**" not in c else c, base_url=base_url, ctx=ctx)
         shd = '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>' if head else ""
-        return f'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>{shd}</w:tcPr>{body}</w:tc>'
+        return f'<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/>{shd}</w:tcPr>{body}</w:tc>'
     border = "".join(f'<w:{s} w:val="single" w:sz="4" w:space="0" w:color="999999"/>' for s in ("top", "left", "bottom", "right", "insideH", "insideV"))
-    return (f'<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>{border}</w:tblBorders></w:tblPr>'
-            + "".join("<w:tr>" + "".join(cell(c, header and n == 0) for c in (r + [""] * (width - len(r)))) + "</w:tr>"
+    grid = "<w:tblGrid>" + "".join(f'<w:gridCol w:w="{w}"/>' for w in ws) + "</w:tblGrid>"
+    return (f'<w:tbl><w:tblPr><w:tblW w:w="{TEXT_WIDTH}" w:type="dxa"/><w:tblBorders>{border}</w:tblBorders>'
+            '<w:tblLayout w:type="fixed"/></w:tblPr>' + grid
+            + "".join(("<w:tr><w:trPr><w:tblHeader/></w:trPr>" if header and n == 0 else "<w:tr>")
+                      + "".join(cell(c, header and n == 0, ws[i]) for i, c in enumerate(r + [""] * (width - len(r)))) + "</w:tr>"
                       for n, r in enumerate(rows)) + "</w:tbl>")
 
 
@@ -149,6 +172,14 @@ def _level(spaces):
     return min(len(spaces.replace("\t", "    ")) // 2, 4)
 
 
+def _heading_style(sid, name, size, outline, before):
+    """UX-R9-G4-08: kiểu tiêu đề chuẩn Word (tên "heading 1".. để Navigation Pane / mục lục nhận)."""
+    lvl = f'<w:outlineLvl w:val="{outline}"/>' if outline is not None else ""
+    return (f'<w:style w:type="paragraph" w:styleId="{sid}"><w:name w:val="{name}"/><w:basedOn w:val="Normal"/>'
+            f'<w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="{before}" w:after="120"/>{lvl}</w:pPr>'
+            f'<w:rPr><w:b/><w:sz w:val="{size}"/></w:rPr></w:style>')
+
+
 def markdown_to_docx(title, text, base_url=""):
     body, table = [], []
     text = strip_leading_title(title, text)  # UX-R7-G4-06
@@ -160,7 +191,7 @@ def markdown_to_docx(title, text, base_url=""):
             body.append(_table(table, base_url, ctx, header=state["header"]))
             table.clear()
         state["header"] = False
-    body.append(_p(title, size=36, bold=True))
+    body.append(_p(title, style="Title"))  # UX-R9-G4-08
     lines = (text or "").splitlines()
     for n, raw in enumerate(lines):
         line = raw.rstrip()
@@ -195,7 +226,7 @@ def markdown_to_docx(title, text, base_url=""):
             continue
         m = re.match(r"^(#{1,6})\s+(.*?)\s*#*$", line)
         if m:
-            body.append(_p(m.group(2), size={1: 32, 2: 28, 3: 26}.get(len(m.group(1)), 24), bold=True))
+            body.append(_p(m.group(2), style=f"Heading{min(len(m.group(1)), 3)}"))  # UX-R9-G4-08: kiểu Heading 1/2/3
             continue
         if re.match(r"^\s*([-*_])(\s*\1){2,}\s*$", line):  # đường kẻ ngang --- / *** / ___
             body.append('<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="A6A6A6"/></w:pBdr></w:pPr></w:p>')
@@ -224,7 +255,13 @@ def markdown_to_docx(title, text, base_url=""):
     styles = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
               '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>'
               '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/></w:rPr></w:rPrDefault>'
-              '<w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>')
+              '<w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+              '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
+              + _heading_style("Title", "Title", 36, None, 240)
+              + _heading_style("Heading1", "heading 1", 32, 0, 240)
+              + _heading_style("Heading2", "heading 2", 28, 1, 200)
+              + _heading_style("Heading3", "heading 3", 26, 2, 160)
+              + '</w:styles>')
     files = {
         "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'

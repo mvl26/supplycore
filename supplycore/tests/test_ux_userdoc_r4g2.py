@@ -155,8 +155,10 @@ class TestUxR4G2(FrappeTestCase):
             self.skipTest("no row")
         witness = frappe.db.get_value("User", {"enabled": 1, "name": ["not in", ["Administrator", "Guest"]],
                                                "user_type": "System User"}, "name")
-        rn.update_recovery(row.name, destroyed_qty=1, status="Destroyed", destruction_reason="Hỏng",
-                           destruction_witnessed_by=witness)
+        rn.return_pr = None  # UX-R9-G2-05: bỏ qua sàn "đã lập phiếu hủy / trả NCC" — ca này chỉ kiểm trạng thái hủy một phần
+        with patch.object(type(rn), "_posted_destroyed", return_value={}):
+            rn.update_recovery(row.name, recovered_qty=0, destroyed_qty=1, status="Destroyed", destruction_reason="Hỏng",
+                               destruction_witnessed_by=witness)
         self.assertEqual(frappe.db.get_value("SC Recall Affected Item", row.name, "status"), "In Progress")
 
     # --- R4-G2-08: tồn cũ không lô của vật tư quản lý lô được ghi giảm ---

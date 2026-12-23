@@ -46,8 +46,15 @@ class SCPatientDispensing(Document):
             self.ward = dr.department
         # UX-R4-G1-01: có mã lượt khám thì không lưu người bệnh (F31-BR01) nhưng vẫn phải giữ quyền lợi BHYT:
         # chỉ chép loại thẻ + tỷ lệ chi trả (không phải thông tin định danh) từ người bệnh của yêu cầu.
-        if self.encounter_id and not self.patient and dr.patient and not self.get("bhyt_payment_rate"):
-            p = frappe.db.get_value("SC Patient", dr.patient, ["bhyt_card_no", "bhyt_type", "bhyt_payment_rate"], as_dict=True)
+        # UX-R9-G1-02 (tạm, chờ BA chốt cách tính BHYT cho phiếu từ yêu cầu): yêu cầu không gắn người bệnh thì lấy người
+        # bệnh của lượt khám (yêu cầu / phiếu cấp trước cùng mã lượt khám)
+        src_patient = dr.patient
+        if not src_patient and self.encounter_id:
+            from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import patient_for_encounter
+            src_patient = patient_for_encounter(self.encounter_id)
+        self.flags.bhyt_patient_known = bool(src_patient)
+        if self.encounter_id and not self.patient and src_patient and not self.get("bhyt_payment_rate"):
+            p = frappe.db.get_value("SC Patient", src_patient, ["bhyt_card_no", "bhyt_type", "bhyt_payment_rate"], as_dict=True)
             if p and (p.bhyt_card_no or "").strip() and flt(p.bhyt_payment_rate) > 0:
                 self.bhyt_type, self.bhyt_payment_rate = p.bhyt_type, p.bhyt_payment_rate
         se = None
@@ -58,8 +65,15 @@ class SCPatientDispensing(Document):
         se_rows, se_wh = {}, None
         if se:
             se_wh = frappe.db.get_value("SC Stock Entry", se, "from_warehouse")
-            for x in frappe.get_all("SC Stock Entry Item", filters={"parent": se}, fields=["item", "batch", "stock_qty", "qty"],
-                                    order_by="idx asc"):
+            # UX-R9-G1-03: lô từ mọi phiếu xuất đã ghi sổ của yêu cầu (cấp nhiều lần), không chỉ phiếu gần nhất
+            ses = [x[0] for x in frappe.db.sql("""SELECT name FROM `tabSC Stock Entry` WHERE docstatus = 1 AND purpose = %s
+                ORDER BY creation""", (f"Dispensing Request {self.dispensing_request}",))]
+            if se not in ses:
+                ses.append(se)
+            order = {n: i for i, n in enumerate(ses)}
+            items = frappe.get_all("SC Stock Entry Item", filters={"parent": ["in", ses]},
+                                   fields=["parent", "item", "batch", "stock_qty", "qty", "idx"], order_by="idx asc")
+            for x in sorted(items, key=lambda x: (order.get(x.get("parent"), 0), x.get("idx") or 0)):
                 se_rows.setdefault(x.item, []).append(x)
         new_rows = []
         for r in self.items:
@@ -164,7 +178,8 @@ class SCPatientDispensing(Document):
                 frappe.throw(_(
                     "Không đủ tồn khả dụng cho {0}{1} tại kho {2}: "
                     "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa)."
-                ).format(item, batch_label, warehouse, need, avail),
+                ).format(item, batch_label, warehouse,
+                         *[__import__("supplycore.utils.printing", fromlist=["fmt_qty"]).fmt_qty(x) for x in (need, avail)]),  # UX-R9-G2-08: 15,5
                     title="SC-E010 NEGATIVE_STOCK")
 
     def on_submit(self):
@@ -314,10 +329,14 @@ class SCPatientDispensing(Document):
 
         # Warnings
         if no_bhyt_card and self.is_new():
-            frappe.msgprint(
-                _("⚠ BN không có thẻ BHYT — chi phí tự trả 100%"),
-                indicator="orange", alert=True,
-            )
+            # UX-R9-G1-02: chưa xác định người bệnh thì không khẳng định "không có thẻ" (tạm, chờ BA chốt cách tính BHYT
+            # cho phiếu từ yêu cầu)
+            if not self.patient and not self.flags.get("bhyt_patient_known"):
+                msg = _("⚠ Chưa chọn bệnh nhân — chưa xác định được thẻ BHYT, tạm tính người bệnh tự trả 100%. "
+                        "Chọn Bệnh nhân trên yêu cầu cấp phát để tính BHYT.")
+            else:
+                msg = _("⚠ BN không có thẻ BHYT — chi phí tự trả 100%")
+            frappe.msgprint(msg, indicator="orange", alert=True)
         if any_config_changed and self.is_new():
             frappe.msgprint(
                 _("⚠ Mã BHYT có thay đổi quy định — kiểm tra cấu hình trước khi tiếp tục"),

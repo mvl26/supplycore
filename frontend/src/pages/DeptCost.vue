@@ -46,11 +46,24 @@ async function load() {
 function csv() {
   const lines = [['Khoa', 'Tháng', 'Nhóm', 'Giá trị', 'Ngân sách', '% NS', 'Cùng kỳ', '% so cùng kỳ'].join(',')]
   for (const r of r05.value.rows) for (const g of r.groups)
-    lines.push([r.department, r.month, g.item_group || '', Math.round(g.value), r.budget ?? '', r.pct_budget ?? '', r.last_year ?? '', r.pct_yoy ?? ''].map((x) => `"${String(csvSafe(x)).replace(/"/g, '""')}"`).join(','))  // UX-V31-D19-01
+    // UX-R9-G4-05: tháng mm/yyyy, số thập phân dấu phẩy, ngân sách chưa đặt để trống (như màn hình)
+    lines.push([r.department, fmtMonth(r.month), g.item_group || '(chưa phân nhóm)', Math.round(g.value), r.budget || '', dec(r.pct_budget),
+      r.last_year == null ? '' : Math.round(r.last_year), dec(r.pct_yoy)].map((x) => `"${String(csvSafe(x)).replace(/"/g, '""')}"`).join(','))  // UX-V31-D19-01
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }))
   a.download = `R-05_chi_phi_theo_khoa_${from.value}_${to.value}.csv`
   a.click()
+}
+const dec = (v) => (v == null ? '' : String(v).replace('.', ','))
+// UX-R9-G4-05: Excel cho cả R-05 / R-06 / R-07 (máy chủ kiểm quyền, chặn công thức) — như Báo cáo kho R-01..R-04
+const canExcel = computed(() => (tab.value === 'r05' && r05.value.rows.length) || (tab.value === 'r06' && r06.value.length && dept.value)
+  || (tab.value === 'r07' && r07.value?.available && r07.value.rows?.length))
+function excel() {
+  const q = new URLSearchParams({ report: tab.value, from_month: from.value })
+  if (to.value) q.append('to_month', to.value)
+  if (dept.value) q.append('department', dept.value)
+  if (tab.value === 'r05' && group.value) q.append('item_group', group.value)
+  window.open(`/api/method/supplycore.utils.dept_cost.export_xlsx?${q}`, '_blank')
 }
 watch(tab, load)
 onMounted(load)
@@ -67,6 +80,7 @@ onMounted(load)
       <label class="text-xs w-64">Khoa<LinkAutocomplete v-model="dept" link-to="SC Department" class="mt-1" /></label>
       <label v-if="tab === 'r05'" class="text-xs w-56">Nhóm vật tư<LinkAutocomplete v-model="group" link-to="SC Item Group" class="mt-1" /></label>
       <button class="sc-btn-primary" :disabled="busy" @click="load"><Icon name="search" :size="14" /> Xem</button>
+      <button v-if="canExcel" class="sc-btn-secondary" @click="excel"><Icon name="download" :size="14" /> Excel</button>
       <button v-if="tab === 'r05' && r05.rows.length" class="sc-btn-secondary" @click="csv"><Icon name="download" :size="14" /> CSV</button>
     </div>
 

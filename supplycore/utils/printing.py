@@ -339,3 +339,33 @@ def sc_pr_inspection(doc):
         a, j = out.get(r.receipt_item, (0, 0))
         out[r.receipt_item] = (a + flt(r.qty_accepted), j + flt(r.qty_rejected))
     return out
+
+
+def sc_pi_links(doc):
+    """UX-R9-G4-09: hóa đơn mua gộp nhiều PO / phiếu nhập (HĐĐT nhiều PO) → đủ danh sách {"pos": [...], "prs": [...]}
+    theo đầu phiếu và theo từng dòng (po_item_ref / pr_item_ref), thứ tự: đầu phiếu trước rồi theo dòng."""
+    if isinstance(doc, str):
+        doc = frappe.get_doc("SC Purchase Invoice", doc)
+    pos, prs = [], []
+
+    def _add(lst, v):
+        if v and v not in lst:
+            lst.append(v)
+    _add(pos, doc.get("purchase_order"))
+    _add(prs, doc.get("purchase_receipt") or doc.get("return_against_pr"))
+    items = doc.get("items") or []
+    po_refs = [r.get("po_item_ref") for r in items if r.get("po_item_ref")]
+    pr_refs = [r.get("pr_item_ref") for r in items if r.get("pr_item_ref")]
+    po_par = dict(frappe.get_all("SC Purchase Order Item", filters={"name": ["in", po_refs]}, fields=["name", "parent"],
+                                 as_list=True)) if po_refs else {}
+    pr_par = {r.name: r for r in frappe.get_all("SC Purchase Receipt Item", filters={"name": ["in", pr_refs]},
+                                               fields=["name", "parent"])} if pr_refs else {}
+    pr_po = dict(frappe.get_all("SC Purchase Receipt", filters={"name": ["in", list({r.parent for r in pr_par.values()})]},
+                                fields=["name", "purchase_order"], as_list=True)) if pr_par else {}
+    for r in items:
+        _add(pos, po_par.get(r.get("po_item_ref")))
+        pr = pr_par.get(r.get("pr_item_ref"))
+        if pr:
+            _add(prs, pr.parent)
+            _add(pos, pr_po.get(pr.parent))
+    return frappe._dict(pos=pos, prs=prs)

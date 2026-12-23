@@ -228,6 +228,47 @@ class SCPurchaseInvoice(Document):
         self.three_way_match_status = ("Match" if po_var_pct <= tolerance and pr_var_pct <= tolerance and not line_bad
                                        else "Mismatch")
 
+    def _line_po_map(self):
+        """UX-R9-G3-01: đơn mua của từng dòng — po_item_ref → đơn mua; không có thì phiếu nhập của dòng (pr_item_ref);
+        không có nữa thì đơn mua đầu phiếu."""
+        po_refs = [r.po_item_ref for r in self.items if r.get("po_item_ref")]
+        pr_refs = [r.pr_item_ref for r in self.items if r.get("pr_item_ref")]
+        po_par = dict(frappe.get_all("SC Purchase Order Item", filters={"name": ["in", po_refs]}, fields=["name", "parent"],
+                                     as_list=True)) if po_refs else {}
+        pr_po = dict(frappe.db.sql("""SELECT pri.name, pr.purchase_order FROM `tabSC Purchase Receipt Item` pri
+            JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent WHERE pri.name IN %s""", (tuple(pr_refs),))) if pr_refs else {}
+        return {r.idx: po_par.get(r.get("po_item_ref")) or pr_po.get(r.get("pr_item_ref")) or self.purchase_order
+                for r in self.items}
+
+    def _po_overage_multi(self, pi_total):
+        """UX-R9-G3-01: hóa đơn nhiều đơn mua — mỗi đơn mua: phần dòng của đơn đó trên hóa đơn này + đã lập hóa đơn khác
+        (theo dòng) không vượt tổng đơn mua quá trần."""
+        if self.get("is_debit_note") or self.get("is_credit_note") or not flt(self.subtotal):
+            return
+        k = flt(pi_total) / flt(self.subtotal)  # cùng cơ sở so sánh với pi_total (trước thuế / gồm VAT theo hợp đồng)
+        part = {}
+        line_po = self._line_po_map()
+        for r in self.items:
+            po = line_po.get(r.idx)
+            if po:
+                part[po] = part.get(po, 0) + flt(r.amount) * k
+        for po, this in sorted(part.items()):
+            po_total = flt(frappe.db.get_value("SC Purchase Order", po, "grand_total"))
+            billed = po_billed_subtotal(po, exclude=self.name)
+            if po_total and this + billed > po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100):
+                self._throw_po_overage(po, po_total, billed, this)
+
+    def _throw_po_overage(self, po, po_total, billed_other, this):
+        """UX-D12-05: nêu đủ ba con số — tổng đơn mua, đã lập hóa đơn khác, hóa đơn này.
+        UX-R9-G3-06: tiền kiểu Việt không ",00" (_vm)."""
+        cap = po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100)
+        frappe.throw(
+            _("Đơn mua {0}: tổng {1}; đã lập hóa đơn khác {2}; hóa đơn này {3} → cộng {4}, vượt đơn mua quá {5}% "
+              "(còn được lập tối đa {6}). {7}")
+            .format(po, _vm(po_total), _vm(billed_other), _vm(this), _vm(this + billed_other),
+                    _vp(DEFAULT_PO_OVERAGE_HARD_CAP_PCT), _vm(round(max(cap - billed_other, 0))), self._line_diffs()),
+            title=_("Hóa đơn vượt đơn mua"))
+
     def _pr_part_value(self):
         """UX-R2-G4-02: giá trị phiếu nhập tương ứng SL của hóa đơn (theo dòng pr_item_ref); None nếu hóa đơn lập
         đủ phiếu nhập hoặc thiếu tham chiếu dòng."""
@@ -251,8 +292,7 @@ class SCPurchaseInvoice(Document):
         po = {r.item: flt(r.rate) for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
                                                         fields=["item", "rate"])}
         diffs = [_("dòng {0} ({1}): {2} so với đơn {3}").format(r.idx, r.get("item_name") or r.item,
-                                                               frappe.format(r.rate, {"fieldtype": "Currency"}),
-                                                               frappe.format(po[r.item], {"fieldtype": "Currency"}))
+                                                               _vm(r.rate), _vm(po[r.item]))  # UX-R9-G3-06
                  for r in self.items if r.item in po and abs(flt(r.rate) * _k - po[r.item]) > 1]
         out = (_("Dòng lệch giá: ") + "; ".join(diffs) + ".") if diffs else ""
         # UX-V49-02: số lượng hóa đơn vượt số đã nhận trên phiếu nhập
@@ -399,7 +439,9 @@ class SCPurchaseInvoice(Document):
             self.vat_rate = 0
         # UX-D8-03: thuế suất GTGT hợp lệ 0/5/8/10% (hoặc KCT / KKKNT); hóa đơn điện tử nhiều thuế suất có thể là số bình quân trong 0–10%
         before = None if self.is_new() else self.get_doc_before_save()
-        if self.is_new() or (before and flt(before.vat_rate) != flt(self.vat_rate)):
+        if self.get("sc_vat_by_line"):  # UX-R9-G3-02: hóa đơn nhiều thuế suất — kiểm thuế suất từng dòng (_line_vat_totals)
+            pass
+        elif self.is_new() or (before and flt(before.vat_rate) != flt(self.vat_rate)):
             v = flt(self.vat_rate)
             if v < 0 or v > 10 or (not self.get("sc_einvoice") and v not in (0, 5, 8, 10)):
                 frappe.throw(_("Thuế suất GTGT {0}% không hợp lệ — chọn 0, 5, 8, 10% hoặc loại KCT / KKKNT.").format(f"{v:g}"),
@@ -411,7 +453,10 @@ class SCPurchaseInvoice(Document):
             r.amount = round(flt(r.qty) * flt(r.rate))
             subtotal += flt(r.amount)
         self.subtotal = subtotal
-        self.vat_amount = round(flt(subtotal) * flt(self.vat_rate or 0) / 100)
+        if self.get("sc_vat_by_line"):
+            _line_vat_totals(self)  # UX-R9-G3-02: VAT = tổng VAT từng dòng theo thuế suất của dòng
+        else:
+            self.vat_amount = round(flt(subtotal) * flt(self.vat_rate or 0) / 100)
         self.grand_total = self.subtotal + self.vat_amount
         # outstanding = grand_total - paid_amount
         self.outstanding_amount = flt(self.grand_total) - flt(self.paid_amount or 0)
@@ -470,6 +515,7 @@ class SCPurchaseInvoice(Document):
 
         ref_pos = self._ref_pos()
         if len(ref_pos) > 1:  # UX-R5-G4 (R4-G4-04): hóa đơn gồm hàng của nhiều đơn mua (từ HĐĐT) — đối chiếu theo từng dòng
+            self._po_overage_multi(pi_total)  # UX-R9-G3-01: vẫn chặn vượt từng đơn mua (theo phần dòng của đơn đó)
             self._three_way_match_multi(ref_pos, pi_total)
             return
 
@@ -483,10 +529,8 @@ class SCPurchaseInvoice(Document):
         tolerance = _get_tolerance_pct()
         # UX-V48-01: giao / lập hóa đơn từng phần — so hóa đơn với phần đã nhận mà chưa lập hóa đơn
         # (đơn mua chỉ còn là trần: tổng các hóa đơn không vượt đơn mua)
-        billed_other = flt(frappe.db.sql("""
-            SELECT COALESCE(SUM(subtotal), 0) FROM `tabSC Purchase Invoice`
-            WHERE purchase_order = %s AND docstatus = 1 AND name != %s AND COALESCE(is_debit_note, 0) = 0
-        """, (self.purchase_order, self.name or ""))[0][0])
+        # UX-R9-G3-01: "đã lập hóa đơn" của đơn mua tính theo dòng hóa đơn thuộc đơn mua đó (HĐĐT nhiều đơn mua)
+        billed_other = po_billed_subtotal(self.purchase_order, exclude=self.name)
         po_base, pr_base = po_total, pr_total
         if self.get("purchase_receipt"):
             # UX-V49-01: hóa đơn lập theo một phiếu nhập → so với đúng phiếu nhập đó (đơn mua có nhiều lần giao)
@@ -511,15 +555,7 @@ class SCPurchaseInvoice(Document):
 
         # Hard cap: PI > PO + 5% → throw
         if pi_total + billed_other > po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100):
-            _c = lambda v: frappe.format(v, {"fieldtype": "Currency"})
-            # UX-D12-05: nêu đủ ba con số — tổng đơn mua, đã lập hóa đơn khác, hóa đơn này
-            frappe.throw(
-                _("Đơn mua {0}: tổng {1}; đã lập hóa đơn khác {2}; hóa đơn này {3} → cộng {4}, vượt đơn mua quá {5}% "
-                  "(còn được lập tối đa {6}). {7}")
-                .format(self.purchase_order, _c(po_total), _c(billed_other), _c(pi_total), _c(pi_total + billed_other),
-                        DEFAULT_PO_OVERAGE_HARD_CAP_PCT,
-                        _c(max(po_total * (1 + DEFAULT_PO_OVERAGE_HARD_CAP_PCT / 100) - billed_other, 0)), self._line_diffs()),
-                title=_("Hóa đơn vượt đơn mua"))
+            self._throw_po_overage(self.purchase_order, po_total, billed_other, pi_total)
 
         line_bad = self._line_price_mismatch(tolerance)  # UX-RT-G4-07: lệch đơn giá từng dòng cũng là lệch
         if po_var_pct <= tolerance and (pr_total == 0 or pr_var_pct <= tolerance) and not line_bad:
@@ -629,6 +665,94 @@ class SCPurchaseInvoice(Document):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+VALID_VAT_RATES = (0, 5, 8, 10)
+
+
+def _line_vat_totals(doc):
+    """UX-R9-G3-02: hóa đơn nhiều thuế suất (sc_vat_by_line) — mỗi dòng mang thuế suất / loại thuế riêng (lấy từ HĐĐT);
+    VAT dòng = thành tiền × thuế suất dòng; Tiền VAT = tổng VAT dòng. Ô VAT (%) đầu phiếu = thuế suất cao nhất (tham khảo),
+    không còn là số bình quân lẻ."""
+    total, rates = 0, set()
+    for r in doc.items:
+        if r.get("vat_category") in ("KCT", "KKKNT"):
+            r.vat_rate = 0
+        v = flt(r.vat_rate)
+        # như đầu phiếu: HĐĐT có thể mang thuế suất khác (0–10%) theo XML; nhập tay chỉ 0 / 5 / 8 / 10
+        if v < 0 or v > 10 or (not doc.get("sc_einvoice") and v not in VALID_VAT_RATES):
+            frappe.throw(_("Dòng {0}: thuế suất GTGT {1}% không hợp lệ — chọn 0, 5, 8, 10% hoặc loại KCT / KKKNT.").format(
+                r.idx, f"{v:g}"), title=_("Thuế suất không hợp lệ"))
+        r.vat_amount = round(flt(r.amount) * v / 100)
+        total += r.vat_amount
+        rates.add(v)
+    doc.vat_amount = total
+    doc.vat_rate = max(rates) if rates else 0
+    cats = {(r.get("vat_category") or "") for r in doc.items}
+    doc.vat_category = cats.pop() if len(cats) == 1 and doc.items else None
+
+
+def invoice_line_vat(pi_name):
+    """UX-R9-G3-02: thuế suất / loại thuế theo vật tư của một hóa đơn mua — {item: (vat_rate, vat_category)}.
+    Hóa đơn tính theo dòng: lấy trên dòng. Hóa đơn cũ mang thuế suất bình quân lẻ (HĐĐT nhiều thuế suất lập trước khi có
+    thuế suất theo dòng): lấy theo dòng HĐĐT gốc. Còn lại: thuế suất đầu phiếu."""
+    pi = frappe.db.get_value("SC Purchase Invoice", pi_name, ["vat_rate", "vat_category", "sc_vat_by_line", "sc_einvoice"],
+                             as_dict=True)
+    if not pi:
+        return {}
+    out = {}
+    if pi.sc_vat_by_line:
+        for r in frappe.get_all("SC PI Item", filters={"parent": pi_name}, fields=["item", "vat_rate", "vat_category"],
+                                order_by="idx"):
+            out.setdefault(r.item, (flt(r.vat_rate), r.vat_category or None))
+        return out
+    if pi.sc_einvoice and flt(pi.vat_rate) not in VALID_VAT_RATES:
+        meta = frappe.get_meta("SC E-Invoice Line") if frappe.db.exists("DocType", "SC E-Invoice Line") else None
+        if meta and meta.has_field("vat_pct"):
+            fields = ["item", "vat_pct"] + (["vat_category"] if meta.has_field("vat_category") else [])
+            for r in frappe.get_all("SC E-Invoice Line", filters={"parent": pi.sc_einvoice}, fields=fields, order_by="idx"):
+                if r.item:
+                    cat = r.get("vat_category") or None
+                    out.setdefault(r.item, (0 if cat in ("KCT", "KKKNT") else flt(r.vat_pct), cat))
+    out["__header__"] = (flt(pi.vat_rate), pi.vat_category or None)
+    return out
+
+
+def line_vat_rate_sql(pi="pi", pii="pii"):
+    """UX-R9-G3-02: biểu thức SQL thuế suất áp cho một dòng hóa đơn (dòng nếu hóa đơn tính theo dòng, không thì đầu phiếu)."""
+    return f"(CASE WHEN COALESCE({pi}.sc_vat_by_line, 0) = 1 THEN IFNULL({pii}.vat_rate, 0) ELSE IFNULL({pi}.vat_rate, 0) END)"
+
+
+def po_billed_by_line(pos, exclude=None):
+    """UX-R9-G3-01: số đã lập hóa đơn (hóa đơn đã ghi sổ, không kể giấy báo nợ / có) theo đơn mua, cộng theo DÒNG:
+    dòng thuộc đơn mua của dòng (po_item_ref → đơn mua; không có thì phiếu nhập của dòng; không có nữa thì đơn mua đầu
+    phiếu). Trả {po: {"subtotal", "grand_total", "paid"}} — grand_total / paid chia theo tỷ lệ tiền hàng của dòng."""
+    pos = [p for p in (pos or []) if p]
+    if not pos:
+        return {}
+    out = {}
+    for r in frappe.db.sql("""
+            SELECT COALESCE(poi.parent, pr.purchase_order, pi.purchase_order) AS po,
+                   SUM(pii.amount) AS subtotal,
+                   SUM(pii.amount * pi.grand_total / NULLIF(pi.subtotal, 0)) AS grand_total,
+                   SUM(pii.amount * pi.paid_amount / NULLIF(pi.subtotal, 0)) AS paid
+            FROM `tabSC PI Item` pii
+            JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
+            LEFT JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref
+            LEFT JOIN `tabSC Purchase Receipt Item` pri ON pri.name = pii.pr_item_ref
+            LEFT JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
+            WHERE pi.docstatus = 1 AND pi.name != %(x)s
+              AND COALESCE(pi.is_debit_note, 0) = 0 AND COALESCE(pi.is_credit_note, 0) = 0
+              AND COALESCE(poi.parent, pr.purchase_order, pi.purchase_order) IN %(pos)s
+            GROUP BY COALESCE(poi.parent, pr.purchase_order, pi.purchase_order)""",
+                           {"x": exclude or "", "pos": tuple(pos)}, as_dict=True):
+        out[r.po] = {"subtotal": flt(r.subtotal), "grand_total": flt(r.grand_total), "paid": flt(r.paid)}
+    return out
+
+
+def po_billed_subtotal(po, exclude=None):
+    """UX-R9-G3-01: tiền hàng (trước thuế) đã lập hóa đơn cho một đơn mua, theo dòng (po_billed_by_line)."""
+    return flt((po_billed_by_line([po], exclude).get(po) or {}).get("subtotal"))
+
+
 def _get_tolerance_pct() -> float:
     return DEFAULT_MATCH_TOLERANCE_PCT
 
