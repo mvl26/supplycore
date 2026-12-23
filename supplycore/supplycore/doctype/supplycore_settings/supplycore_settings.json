@@ -695,7 +695,7 @@
    "fieldtype": "Link",
    "label": "Tài khoản chi phí hủy hàng",
    "options": "SC GL Account",
-   "description": "Trống = 642"
+   "description": "Trống = 811 (chi phí khác) — UX-V31-Q2, BA chốt D5-02"
   },
   {
    "fieldname": "disposal_inventory_account",
@@ -785,7 +785,8 @@
    "fieldname": "require_receipt_for_invoice",
    "fieldtype": "Check",
    "label": "Bắt buộc có phiếu nhận trước khi ghi sổ hóa đơn mua",
-   "default": "0"
+   "default": "1",
+   "description": "UX-V31-Q9 (BA chốt D4-14): bật mặc định. Hóa đơn dịch vụ không qua kho: đánh dấu \"Hóa đơn dịch vụ không qua kho\" + lý do, chỉ Kế toán trưởng duyệt."
   },
   {
    "fieldname": "einvoice_service_groups",

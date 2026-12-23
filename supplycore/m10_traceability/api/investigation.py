@@ -138,7 +138,7 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                 **base,
                 "finding_type": "Large Qty Change",
                 "severity": "Medium" if abs(qty) <= flt(large_qty_threshold) * 5 else "High",
-                "evidence": f"|qty_change|={abs(qty)} > threshold {large_qty_threshold}",
+                "evidence": f"Biến động {abs(flt(qty)):g} > ngưỡng {flt(large_qty_threshold):g}",
             })
 
         # 2. Off-Hours (creation outside 06:00-22:00 UTC+7 — heuristic)
@@ -150,7 +150,7 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                         **base,
                         "finding_type": "Off-Hours",
                         "severity": "Low",
-                        "evidence": f"creation hour={hour} (outside 06-22)",
+                        "evidence": f"Tạo lúc {hour} giờ (ngoài giờ 6–22)",
                     })
             except Exception:
                 pass
@@ -161,7 +161,7 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                 **base,
                 "finding_type": "Cancelled Without Reason",
                 "severity": "High",
-                "evidence": "is_cancelled=1, remarks rỗng",
+                "evidence": "Đã hủy, không ghi lý do",
             })
 
         # 4. Modified After Submit (modified > creation + 1s and modified_by != creator)
@@ -173,7 +173,7 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                         **base,
                         "finding_type": "Modified After Submit",
                         "severity": "High",
-                        "evidence": f"modified_by={r.get('modified_by')} ≠ creator={owner}; Δ={int(delta)}s",
+                        "evidence": f"Người sửa {r.get('modified_by')} khác người lập {owner}; sau {int(delta)} giây",
                     })
         except Exception:
             pass
@@ -188,12 +188,12 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                         **base,
                         "finding_type": "Backdated Entry",
                         "severity": "High",
-                        "evidence": f"posting_date={pd}, created={creation_d}, Δ={(creation_d - pd).days}d",
+                        "evidence": f"Ngày chứng từ {pd.strftime('%d/%m/%Y')}, lập ngày {creation_d.strftime('%d/%m/%Y')} — lùi {(creation_d - pd).days} ngày",
                     })
         except Exception:
             pass
 
-        # 6. Accumulate negative SLE per user for Repeated User Pattern
+        # 6. Accumulate negative stock-ledger rows per user for Repeated User Pattern
         if qty < 0 and owner:
             user_neg_count[owner] = user_neg_count.get(owner, 0) + 1
 
@@ -204,9 +204,9 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                 "finding_type": "Repeated User Pattern",
                 "severity": "Medium",
                 "user_suspected": u,
-                "voucher_type": "(aggregate)",
-                "voucher_no": f"{n} negative SLE",
-                "evidence": f"User {u} có {n} SLE âm trong period",
+                "voucher_type": "(tổng hợp)",
+                "voucher_no": f"{n} dòng giảm",  # UX-R5-G2-06
+                "evidence": f"{u} có {n} dòng sổ kho giảm trong kỳ",
             })
 
     # 8. Balance Mismatch — replay cumulative theo (item, warehouse, batch)
@@ -232,7 +232,7 @@ def _detect_stock_rules(item, warehouse, start_date, end_date):
     for r in frappe.db.sql(f"""SELECT sle.item, sle.warehouse, sle.batch, SUM(sle.qty_change) bal
             FROM `tabSC Stock Ledger Entry` sle WHERE {neg_where}
             GROUP BY sle.item, sle.warehouse, sle.batch HAVING bal < -0.0000001 LIMIT 500""", params, as_dict=True):
-        out.append({"finding_type": "Negative Balance", "severity": "High", "voucher_type": "(aggregate)",
+        out.append({"finding_type": "Negative Balance", "severity": "High", "voucher_type": "(tổng hợp)",
                     "voucher_no": f"{r.item} / {r.warehouse} / {r.batch or '—'}", "qty_change": flt(r.bal),
                     "balance_after": flt(r.bal),
                     "evidence": _("Tồn âm {0} — vật tư {1}, kho {2}, lô {3}").format(flt(r.bal), r.item, r.warehouse,
@@ -317,6 +317,13 @@ def verify_audit_integrity(doctype, docname) -> dict:
     bởi user thông thường."""
     from supplycore.utils.guards import require, TRACE  # UX-R3-G4-07
     require(TRACE, 'nhật ký thay đổi chứng từ')
+    # UX-V31-D23-03: phải đọc được chính chứng từ (vd. kho/khoa không xem được hóa đơn mua) — trừ Quản lý / Kiểm toán / quản trị
+    if not frappe.db.exists("DocType", doctype) or not frappe.db.exists(doctype, docname):
+        frappe.throw(_("Không tìm thấy chứng từ {0} {1}").format(doctype, docname))
+    if frappe.session.user != "Administrator" and not ({"SupplyCore Manager", "SupplyCore Auditor", "System Manager"}
+                                                       & set(frappe.get_roles())):
+        if not frappe.has_permission(doctype, "read", doc=docname):
+            frappe.throw(_("Không có quyền xem nhật ký của {0}").format(docname), frappe.PermissionError)
     count = frappe.db.count("Version", filters={
         "ref_doctype": doctype, "docname": docname
     })

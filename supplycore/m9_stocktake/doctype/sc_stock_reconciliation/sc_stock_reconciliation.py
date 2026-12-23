@@ -49,6 +49,11 @@ class SCStockReconciliation(Document):
         if self.status == "Rejected":
             frappe.throw(_("Phiếu đối soát này đã bị từ chối{0} — không ghi sổ được. Lập phiếu mới từ phiếu kiểm kê nếu cần.").format(
                 f" ({self.rejection_reason})" if self.rejection_reason else ""), title=_("Phiếu đã bị từ chối"))
+        # UX-V31-Q5 (BUG-D3-09, BA 22/12): Thủ kho lập phiếu, Quản lý duyệt — người ghi sổ khác người lập
+        if (not self.flags.from_campaign and frappe.session.user != "Administrator"
+                and self.owner and self.owner == frappe.session.user):
+            frappe.throw(_("Người lập phiếu điều chỉnh tồn không tự ghi sổ được — chuyển Trưởng phòng VT / Kế toán khác duyệt."),
+                         title=_("Không tự duyệt"))
         # UC-19 step 6: Manager / Accountant role bắt buộc
         user_roles = set(frappe.get_roles(frappe.session.user))
         allowed = {"SupplyCore Manager", "SupplyCore Accountant", "System Manager"}
@@ -113,6 +118,48 @@ class SCStockReconciliation(Document):
         """UX-V70-04: xóa phiếu đối soát nháp → phiếu kiểm kê bỏ liên kết (không khóa vòng)."""
         if self.count_sheet and frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation") == self.name:
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation", None)
+
+    @frappe.whitelist(methods=["POST"])
+    def resolve_shortage(self, account: str = None, note: str = None):
+        """UX-V31-Q2 (D5-02 / D4-02, BA chốt (b)): hàng thiếu kiểm kê treo TK 1381 (tài sản thiếu chờ xử lý). Khi có quyết định
+        xử lý: Nợ 632 / 811 (hoặc 1388 bắt bồi thường) / Có 1381. Chỉ Kế toán trưởng; mỗi phiếu xử lý một lần; hủy phiếu thì đảo cả bút toán này."""
+        from frappe.utils import today
+        from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
+        if not ({"SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles())):
+            frappe.throw(_("Chỉ Kế toán trưởng xử lý hàng thiếu chờ xử lý (TK 1381)"), frappe.PermissionError)
+        if self.docstatus != 1:
+            frappe.throw(_("Chỉ xử lý hàng thiếu của phiếu điều chỉnh tồn đã ghi sổ"))
+        if self.get("shortage_resolved_on"):
+            frappe.throw(_("Hàng thiếu của phiếu {0} đã xử lý ngày {1}").format(
+                self.name, frappe.utils.formatdate(self.shortage_resolved_on, "dd/MM/yyyy")))
+        if len((note or "").strip()) < 5:
+            frappe.throw(_("Nhập quyết định xử lý (tối thiểu 5 ký tự), ví dụ số biên bản xử lý hàng thiếu"))
+        pending = frappe.db.get_single_value("SupplyCore Settings", "count_shortage_account") or "1381"
+        rows = frappe.db.sql("""SELECT COALESCE(SUM(debit - credit), 0) FROM `tabSC GL Entry`
+            WHERE voucher_type = 'SC Stock Reconciliation' AND voucher_no = %s AND account = %s AND is_cancelled = 0""",
+            (self.name, pending))
+        value = flt(rows[0][0]) if rows else 0
+        if value <= 0.5:
+            frappe.throw(_("Phiếu {0} không có hàng thiếu treo TK {1}").format(self.name, pending))
+        acc = account or "811"
+        acc = frappe.db.get_value("SC GL Account", acc, "name") or frappe.db.get_value("SC GL Account", {"account_code": acc}, "name")
+        if not acc:
+            frappe.throw(_("Không tìm thấy tài khoản {0}").format(account or "811"))
+        code = str(frappe.db.get_value("SC GL Account", acc, "account_code") or acc)
+        if not code.startswith(("632", "811", "1388", "334")):
+            frappe.throw(_("TK xử lý hàng thiếu phải là 632, 811, 1388 hoặc 334 — đang chọn {0}").format(code))
+        d = today()
+        SCGLEntry.post_journal(entries=[
+            {"account": acc, "debit": value, "voucher_detail_no": "SHORTAGE-RESOLVE",
+             "remarks": _("SR {0} — xử lý hàng thiếu: {1}").format(self.name, note.strip())[:140]},
+            {"account": pending, "credit": value, "voucher_detail_no": "SHORTAGE-RESOLVE",
+             "remarks": _("SR {0} — tất toán tài sản thiếu chờ xử lý").format(self.name)},
+        ], voucher_type="SC Stock Reconciliation", voucher_no=self.name, posting_date=d)
+        self.db_set({"shortage_resolution_account": acc, "shortage_resolved_by": frappe.session.user,
+                     "shortage_resolved_on": d, "shortage_resolution_note": note.strip()})
+        self.add_comment("Info", _("Xử lý hàng thiếu {0}: Nợ {1} / Có {2}. {3}").format(
+            frappe.utils.fmt_money(value, precision=0) + " ₫", code, pending, note.strip()))
+        return {"account": acc, "value": value}
 
     @frappe.whitelist()
     def reject(self, reason: str = None):
@@ -340,7 +387,11 @@ class SCStockReconciliation(Document):
 def _legacy_loose_writedown(r):
     """UX-R4-G2-08: tồn cũ chưa gắn lô của vật tư quản lý lô — cho ghi giảm (đếm thiếu) về đúng số đếm, không âm.
     Đếm thừa vẫn phải chọn lô (không sinh thêm tồn không lô)."""
-    return flt(r.system_qty) > 0 and flt(r.difference) < 0 and flt(r.system_qty) + flt(r.difference) >= -1e-9
+    if flt(r.system_qty) > 0 and flt(r.difference) < 0 and flt(r.system_qty) + flt(r.difference) >= -1e-9:
+        return True
+    # UX-V31-Q13/D1: tồn "không lô" bị âm (đã xuất không lô trước khi bắt buộc lô) — cho đưa về đúng 0;
+    # phần chênh được gán vào lô bằng dòng lô ghi giảm tương ứng trên cùng phiếu.
+    return flt(r.system_qty) < 0 and abs(flt(r.actual_qty)) < 1e-9
 
 
 def _resolve_account(code: str) -> str:

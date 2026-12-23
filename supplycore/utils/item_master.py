@@ -317,6 +317,8 @@ def review_xlsx():
             c.font = Font(bold=True)
         for r in rows:
             ws.append([r.get(c) for c in cols])
+    from supplycore.utils.safe_export import harden_wb
+    harden_wb(wb)  # UX-V31-D19-01
     buf = BytesIO()
     wb.save(buf)
     frappe.local.response.filename = "ra-soat-danh-muc.xlsx"

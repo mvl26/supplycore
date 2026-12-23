@@ -1,4 +1,5 @@
 <script setup>
+import { csvSafe } from '../utils.js'
 import DateInput from '../components/DateInput.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -148,7 +149,7 @@ const pctRows = computed(() => {
   raw.map((v, i) => [v - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left-- } })
   return fl.map(v => v / 10)
 })
-const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '1–30 ngày', '31_60': '31–60 ngày', '61_90': '61–90 ngày', over_90: '> 90 ngày' }
+const BUCKET_LABELS = { current: 'Chưa đến hạn', '0_30': '1–30 ngày', '31_60': '31–60 ngày', '61_90': '61–90 ngày', over_90: '> 90 ngày', unapplied: 'Ứng trước / chưa phân bổ' }  // UX-V31-D20-02
 function csvValue(k, v) {
   if (k === 'bucket') return BUCKET_LABELS[v] || v
   if (k === 'bhyt_group' && v === 'NoBHYT') return 'Không BHYT'
@@ -169,7 +170,7 @@ function exportCsv() {
     ...rows.map(r => keys.map(k => {
       const v = csvValue(k, r[k])
       if (v == null) return ''
-      const s = String(v).replace(/"/g, '""')
+      const s = String(csvSafe(v)).replace(/"/g, '""')  // UX-V31-D19-01
       return /[",\n]/.test(s) ? `"${s}"` : s
     }).join(',')),
   ].join('\n')
@@ -191,6 +192,7 @@ const apBuckets = computed(() => {
     '31_60': '31–60 ngày',
     '61_90': '61–90 ngày',
     over_90: '> 90 ngày',
+    unapplied: 'Ứng trước / chưa phân bổ',  // UX-V31-D20-02
   }
   return Object.entries(b).map(([k, v]) => ({
     key: k, label: labels[k] || k, amount: v,
@@ -203,6 +205,7 @@ const bucketCls = {
   '31_60': 'bg-amber-50 border-amber-200',
   '61_90': 'bg-orange-50 border-orange-200',
   over_90: 'bg-red-50 border-red-200',
+  unapplied: 'bg-slate-50 border-slate-200',
 }
 
 onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang là có số
@@ -421,9 +424,11 @@ onMounted(() => { loadSuggestions(); runReport() })  // UX-V13-05: mở trang l�
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in data.rows" :key="r.name"
+            <tr v-for="r in data.rows" :key="r.name || ('adv-' + r.supplier)"
               class="hover:bg-sc-bg cursor-pointer">
-              <td class="font-mono text-xs" @click.stop="drillVoucher('SC Purchase Invoice', r.name)">
+              <!-- UX-R5-G3-03: dòng tạm ứng chưa khấu trừ (không có chứng từ hóa đơn) -->
+              <td v-if="r.is_advance" class="text-xs italic text-sc-text-muted">{{ r.description }}</td>
+              <td v-else class="font-mono text-xs" @click.stop="drillVoucher('SC Purchase Invoice', r.name)">
                 <span class="text-sc-royal hover:underline">{{ r.name }}</span>
               </td>
               <td>{{ r.supplier_name }}</td>

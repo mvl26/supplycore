@@ -431,19 +431,34 @@ def on_recall_cancel(doc, method=None):
 
 def _reverse_recall_transfers(doc):
     """UX-R4-G2-03 / D4-01: hủy lệnh thu hồi (không còn lệnh khác) → chuyển trả phần hàng còn nằm ở kho Biệt trữ về kho gốc
-    theo đúng các phiếu chuyển lúc ban hành (đảo chiều). Phần đã hủy / trả NCC từ Biệt trữ thì không còn để chuyển."""
-    reason = _("Lệnh thu hồi {0}").format(doc.name)
-    moves = frappe.db.sql("""SELECT se.from_warehouse, se.to_warehouse, SUM(i.qty) qty
-        FROM `tabSC Stock Entry` se JOIN `tabSC Stock Entry Item` i ON i.parent = se.name
-        WHERE se.docstatus = 1 AND se.entry_type = 'Material Transfer' AND se.remarks = %s AND i.batch = %s
-        GROUP BY se.from_warehouse, se.to_warehouse""", (reason, doc.batch_no), as_dict=True)
+    theo đúng các phiếu chuyển lúc ban hành (đảo chiều). Phần đã hủy / trả NCC từ Biệt trữ thì không còn để chuyển.
+    UX-R5-G2-01: hàng có thể do lệnh khác (đã hủy trước) chuyển sang Biệt trữ — gom phiếu chuyển của MỌI lệnh thu hồi
+    trên lô, trừ phần đã đảo khi hủy các lệnh đó, rồi mới chuyển trả (không vượt SL đang ở Biệt trữ)."""
+    names = frappe.get_all("SC Recall Notice", filters={"batch_no": doc.batch_no}, pluck="name") or []
+    if doc.name not in names:
+        names.append(doc.name)
+    fwd_reasons = [_("Lệnh thu hồi {0}").format(n) for n in names]
+    back_reasons = [_("Hủy lệnh thu hồi {0} — trả hàng từ Biệt trữ về kho").format(n) for n in names]
+
+    def _sum(reasons):
+        return frappe.db.sql("""SELECT se.from_warehouse, se.to_warehouse, SUM(i.qty) qty
+            FROM `tabSC Stock Entry` se JOIN `tabSC Stock Entry Item` i ON i.parent = se.name
+            WHERE se.docstatus = 1 AND se.entry_type = 'Material Transfer' AND se.remarks IN %s AND i.batch = %s
+            GROUP BY se.from_warehouse, se.to_warehouse""", (tuple(reasons), doc.batch_no), as_dict=True)
+
+    moves = _sum(fwd_reasons)
     if not moves:
         return
+    done = {(r.from_warehouse, r.to_warehouse): flt(r.qty) for r in _sum(back_reasons)}
     here = {s.warehouse: flt(s.qty) for s in stock_by_wh(doc.batch_no)}
     back = _("Hủy lệnh thu hồi {0} — trả hàng từ Biệt trữ về kho").format(doc.name)
     for m in moves:
-        qty = min(flt(m.qty), here.get(m.to_warehouse, 0))
-        if qty <= 0 or not m.from_warehouse or not m.to_warehouse:
+        if not m.from_warehouse or not m.to_warehouse:
+            continue
+        # phần đã chuyển trả trước đó (đảo chiều: từ Biệt trữ → kho gốc)
+        left = flt(m.qty) - done.pop((m.to_warehouse, m.from_warehouse), 0)
+        qty = min(left, here.get(m.to_warehouse, 0))
+        if qty <= 0:
             continue
         transfer(doc.batch_no, m.to_warehouse, m.from_warehouse, qty=qty, reason=back)
         here[m.to_warehouse] = here.get(m.to_warehouse, 0) - qty

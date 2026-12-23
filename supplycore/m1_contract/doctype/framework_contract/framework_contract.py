@@ -84,6 +84,7 @@ class FrameworkContract(Document):
         from supplycore.utils.supplier_onboarding import assert_not_blacklisted
         assert_not_blacklisted(self)  # UX-D6-02: bộ máy duyệt đổi trạng thái bằng db_set nên validate không chặn kịp
         self._validate_item_rows(force=True)  # UX-RT-G1-02
+        self._check_out_of_group()  # UX-V31-Q3
         miss = self._award_missing()
         if miss:
             frappe.throw(_("Hợp đồng theo kết quả {0} còn thiếu: {1} — nhập khi ký rồi mới trình duyệt")
@@ -91,9 +92,32 @@ class FrameworkContract(Document):
 
     def before_submit(self):
         self._validate_item_rows(force=True)  # UX-RT-G1-02
+        self._check_out_of_group()  # UX-V31-Q3
         miss = self._award_missing()
         if miss:
             frappe.throw(_("Hợp đồng chưa hiệu lực được — còn thiếu: {0}").format(", ".join(miss)), title=_("Chưa đủ hồ sơ ký"))
+
+    def _out_of_group(self):
+        from supplycore.utils.supplier_onboarding import out_of_group_items
+        return out_of_group_items(self.supplier, [r.item_code for r in self.items or []])
+
+    def _check_out_of_group(self):
+        """UX-V31-Q3 (BUG-M1-4, BA 22/12): hợp đồng có vật tư ngoài nhóm hàng NCC được duyệt bị chặn,
+        trừ khi nhập "Lý do ngoại lệ nhóm hàng" — Trưởng phòng VT (bậc 1 duyệt hợp đồng) thấy cảnh báo trên khung phê duyệt."""
+        bad = self._out_of_group()
+        if bad and not (self.get("out_of_group_reason") or "").strip():
+            sname = self.supplier_name or self.supplier
+            frappe.throw(_("Vật tư ngoài nhóm hàng {0} được duyệt: {1}. Bỏ các dòng này, hoặc nhập \"Lý do ngoại lệ nhóm hàng\" "
+                           "để Trưởng phòng VT xem xét khi duyệt.").format(sname, ", ".join(bad[:10])),
+                         title=_("Vật tư ngoài nhóm hàng NCC"))
+
+    def approval_warnings(self):
+        """UX-V31-Q3: cảnh báo cho người duyệt trước khi duyệt."""
+        bad = self._out_of_group()
+        if not bad:
+            return []
+        return [_("Có vật tư ngoài nhóm hàng NCC được duyệt: {0}. Lý do ngoại lệ: {1}").format(
+            ", ".join(bad[:10]), (self.get("out_of_group_reason") or "").strip() or _("(chưa nhập)"))]
 
     def before_cancel(self):
         # UX-V14-01: hợp đồng sinh từ kết quả trúng thầu hủy được (khi chưa có đơn hàng — Frappe vẫn chặn nếu có PO):
@@ -158,22 +182,25 @@ class FrameworkContract(Document):
             frappe.throw(_("Chỉ Giám đốc được bật / tắt \"Cho phép NCC danh sách đen\""), frappe.PermissionError)  # UX-R4-G3-05
         if not self.is_new():
             self.add_comment("Info", _("{0} {1} cho phép NCC danh sách đen lúc {2}").format(
-                frappe.session.user, _("bật") if new else _("tắt"), frappe.utils.now()))
+                frappe.utils.get_fullname(frappe.session.user), _("bật") if new else _("tắt"),
+                frappe.format(frappe.utils.now_datetime(), {"fieldtype": "Datetime"})))
 
     def _validate_supplier_active(self):
         self._guard_blacklist_override()
         from supplycore.utils.validators import validate_supplier
         sup = validate_supplier(self.supplier)
         if sup and sup.blacklist_flag:
-            # UC-03 ngoại lệ: NCC blacklist → require Executive override
+            # UC-03 ngoại lệ: NCC danh sách đen → cần Giám đốc cho phép
             if not self.executive_override_blacklist:
-                msg = _("NCC {0} đang trong BLACKLIST. Cần Lãnh đạo bật cờ "
-                         "'Executive override blacklist' để tiếp tục.").format(self.supplier)
+                # UX-R5-G3 (R4-G3-05): thông báo tiếng Việt, nêu tên NCC và nhãn trường đúng như trên màn hình
+                _nm = frappe.db.get_value("SC Supplier", self.supplier, "supplier_name") or self.supplier
+                msg = _("NCC {0} ({1}) đang trong danh sách đen. Đề nghị Giám đốc tích \"Cho phép NCC danh sách đen\" "
+                        "trên hợp đồng khung này để tiếp tục.").format(_nm, self.supplier)
                 if self.docstatus == 0 and self.approval_stage in (None, "", "Draft"):
                     # Cho draft nhưng warning
                     frappe.msgprint(msg, indicator="orange", alert=True)
                 else:
-                    frappe.throw(msg, title="SC-E-FC-BLACKLIST")
+                    frappe.throw(msg, title=_("NCC trong danh sách đen"))
 
     # ------------------------------------------------------------------
     # Computations
@@ -433,6 +460,9 @@ class FrameworkContract(Document):
             frappe.throw(_("HĐ đã thanh lý"), title="SC-E-FC-TERMINATED")
         if not reason or not reason.strip():
             frappe.throw(_("Bắt buộc nhập lý do thanh lý"), title="SC-E-FC-TERMINATE")
+        # UX-V31-Q8 (BUG-D6-08, BA 22/12): thanh lý bắt buộc có biên bản thanh lý (tệp đính kèm)
+        if not ((attachment_url or "").strip() or self.termination_minutes):
+            frappe.throw(_("Đính kèm biên bản thanh lý hợp đồng trước khi thanh lý."), title=_("Thiếu biên bản thanh lý"))
         self.db_set({
             "status": "Terminated",
             "termination_date": today(),

@@ -99,7 +99,7 @@ def validate_campaign(c):
         for wh in _whs(c):
             assert_council_valid(c.council, "Kiểm kê", wh, c.cutoff_time or now())
     if c.status == "Lập kế hoạch":
-        _assert_no_open_campaign(c)  # UX-R4-G2-01: chặn cả lúc tạo mới (trước chỉ nhắc màu cam khi lưu lại nháp)
+        _assert_no_open_campaign(c, action="save")  # UX-R4-G2-01: chặn cả lúc tạo mới (trước chỉ nhắc màu cam khi lưu lại nháp)
     _summary(c)
 
 
@@ -119,13 +119,15 @@ def open_campaigns_on(warehouses, exclude=None, for_update=False):
                          {"st": OPEN_STATUSES, "me": exclude or "", "whs": tuple(whs)})
 
 
-def _assert_no_open_campaign(c, for_update=False):
+def _assert_no_open_campaign(c, for_update=False, action="open"):
     busy = open_campaigns_on(_whs(c), exclude=c.name, for_update=for_update)
     if busy:
         from supplycore.utils.labels import wh_label
-        frappe.throw(_("Không mở được đợt kiểm kê: {0}. Hoàn tất hoặc hủy đợt đang dở trước khi kiểm kê lại cùng kho "
-                       "(tránh điều chỉnh chênh lệch hai lần).").format(
-            "; ".join(_("{0} đang có đợt {1} ({2})").format(wh_label(w), n, _(st)) for n, w, st in busy)),
+        # UX-R5-G2-06: lúc bấm Lưu nháp thì nói "Không lưu được", lúc bấm "Mở đợt" thì nói "Không mở được"
+        head = _("Không lưu được đợt kiểm kê") if action == "save" else _("Không mở được đợt kiểm kê")
+        busy_txt = "; ".join(_("{0} đang có đợt {1} ({2})").format(wh_label(w), n, _(st)) for n, w, st in busy)
+        frappe.throw(_("{0}: {1}. Hoàn tất hoặc hủy đợt đang dở trước khi kiểm kê lại cùng kho "
+                       "(tránh điều chỉnh chênh lệch hai lần).").format(head, busy_txt),
                      title=_("Kho đang có đợt kiểm kê chưa xong"))
 
 
@@ -241,13 +243,30 @@ def _sheet_and_campaign(sheet):
 
 
 @frappe.whitelist(methods=["POST"])
+def _parse_count_qty(qty):
+    """UX-V31-D21-03: số đếm phải là số hợp lệ — không đổi "abc"/rỗng thành 0 (chênh lệch giả 100%)."""
+    if isinstance(qty, bool) or qty is None or (isinstance(qty, str) and not qty.strip()):
+        frappe.throw(_("Số đếm không hợp lệ: chưa nhập số"))
+    if isinstance(qty, (int, float)):
+        v = float(qty)
+    else:
+        try:
+            v = float(str(qty).strip().replace(",", "."))
+        except (TypeError, ValueError):
+            frappe.throw(_("Số đếm không hợp lệ: {0}").format(frappe.utils.escape_html(str(qty))[:40]))
+    import math
+    if math.isnan(v) or math.isinf(v):
+        frappe.throw(_("Số đếm không hợp lệ"))
+    return v
+
+
 def record_count(sheet, row, qty, round=1, damaged_qty=None):
     """(3)(4) Ghi số đếm. Lần 1 chênh quá ngưỡng → Đếm lại, giao người khác (AC02); lần 2 phải người khác (BR02)."""
     sh, c = _sheet_and_campaign(sheet)
     r = next((x for x in sh.items if x.name == row), None)
     if not r:
         frappe.throw(_("Dòng không thuộc phiếu đếm"))
-    q, user, rnd = flt(qty), frappe.session.user, cint(round) or 1
+    q, user, rnd = _parse_count_qty(qty), frappe.session.user, cint(round) or 1
     if q < 0:
         frappe.throw(_("Số đếm không âm"))
     upd = {}
@@ -276,7 +295,7 @@ def record_count(sheet, row, qty, round=1, damaged_qty=None):
             frappe.throw(_("Lần đếm 2 phải do người khác người đếm lần 1 ({0})").format(r.counted_by_1), title=_("F26-BR02"))
         upd = {"recount_actual_qty": q, "counted_by_2": user}
     if damaged_qty not in (None, ""):
-        upd["damaged_qty"] = flt(damaged_qty)
+        upd["damaged_qty"] = _parse_count_qty(damaged_qty)  # UX-V31-D21-03
     r.db_set(upd, update_modified=False)
     if rnd == 1 and not sh.get("counted_by"):
         sh.db_set("counted_by", user, update_modified=False)  # UX-V34-15: "Thủ kho đếm" = người nhập lần đếm đầu tiên
@@ -385,6 +404,11 @@ def reason_labels(valid):
     return out
 
 
+def _legacy_loose_writedown(r):
+    from supplycore.m9_stocktake.doctype.sc_stock_reconciliation.sc_stock_reconciliation import _legacy_loose_writedown as f
+    return f(r)
+
+
 def sign_minutes(c, reason=None):
     """(6) Hội đồng ký biên bản (PF-08): dòng chênh phải có nguyên nhân (UX-V36-02: ghi được ngay khi ký)."""
     if c.status != TO_SIGN:
@@ -404,9 +428,12 @@ def sign_minutes(c, reason=None):
     miss = []
     nobatch = []
     for s in c.sheets:
-        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet}, fields=["name", "idx", "item", "difference", "reason", "batch"]):
+        for r in frappe.get_all("SC ICS Item", filters={"parent": s.sheet},
+                                fields=["name", "idx", "item", "difference", "reason", "batch", "system_qty"]):
             # UX-RT-G1-05 / D3-06: dòng chênh của vật tư quản lý lô phải có lô (không sinh tồn âm không lô)
-            if abs(flt(r.difference)) > 1e-9 and not r.batch and frappe.get_cached_value("SC Item", r.item, "has_batch_no"):
+            # UX-R5-G2-02: trừ dòng ghi giảm tồn cũ chưa gắn lô (cùng ngoại lệ với phiếu đếm / phiếu điều chỉnh)
+            if abs(flt(r.difference)) > 1e-9 and not r.batch and frappe.get_cached_value("SC Item", r.item, "has_batch_no") \
+                    and not _legacy_loose_writedown(r):
                 nobatch.append(_("phiếu {0} dòng {1} ({2})").format(s.sheet, r.idx, r.item))
             if abs(flt(r.difference)) > 1e-9 and not r.reason:
                 if reason:

@@ -55,12 +55,16 @@ class SCItem(Document):
             frappe.throw(_("SC-E-MIN-MAX: Tồn kho an toàn ({0}) phải ≤ Mức tái đặt hàng ({1})").format(safety, reorder))
 
     def _validate_lead_time(self):
-        """UC-05: lead_time=0 → msgprint warning màu cam, không throw."""
-        if self.lead_time_days is not None and self.lead_time_days == 0:
-            frappe.msgprint(
-                _("Lead time = 0 — nên cập nhật giá trị > 0"),
-                indicator="orange", alert=True,
-            )
+        """UC-05 / UX-V31-Q7 (BUG-D5-10, BA 22/12): lead time phải > 0 — chặn khi tạo mới hoặc khi sửa trường lead time.
+        Vật tư cũ đang có lead time 0 (dữ liệu nhập trước) vẫn lưu được khi sửa trường khác, kèm nhắc cập nhật."""
+        if self.lead_time_days is None or self.lead_time_days > 0:
+            return
+        changed = self.is_new() or (self.get_doc_before_save() and
+                                    self.get_doc_before_save().get("lead_time_days") != self.lead_time_days)
+        if changed:
+            frappe.throw(_("Lead time NCC phải lớn hơn 0 ngày (UC-05)."), title=_("Lead time không hợp lệ"))
+        frappe.msgprint(_("Lead time NCC đang là 0 — cập nhật số ngày > 0 để gợi ý đặt hàng tính đúng thời điểm."),
+                        indicator="orange", alert=True)
 
     def _validate_reorder_rows(self):
         """UC-05: per-warehouse override rows. Warehouse unique trong table;

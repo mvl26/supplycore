@@ -1,4 +1,5 @@
 <script setup>
+import { csvSafe } from '../utils.js'
 import { fmtVND, userFullName } from '@/utils'
 import { computed, ref } from 'vue'
 import { runDocMethod } from '../api'
@@ -33,7 +34,7 @@ const stats = computed(() => {
     if (isCounted && a !== s && !blind.value) {
       mismatch++
       totalVarianceQty += (a - s)
-      totalVarianceValue += (a - s) * Number(x.valuation_rate || 0)
+      totalVarianceValue += Math.round((a - s) * Number(x.valuation_rate || 0))  // UX-R5-G2-04: tròn đồng như variance_value phía máy chủ
     }
     // UX-V72-04: cờ "Đếm lại" tắt sau khi người khác đếm lần 2 → dòng "cần đếm lại" = còn cờ HOẶC đã có người đếm lần 2 / lần 3
     const done2 = !!x.counted_by_2, done3 = Number(x.third_count_qty) > 0 || !!x.counted_by_3
@@ -75,7 +76,7 @@ function downloadCsv() {
     ...rows.map(r => keys.map(k => {
       const v = r[k]
       if (v == null) return ''
-      const s = String(v).replace(/"/g, '""')
+      const s = String(csvSafe(v)).replace(/"/g, '""')  // UX-V31-D19-01
       return /[",\n]/.test(s) ? `"${s}"` : s
     }).join(','))
   ].join('\n')
@@ -92,7 +93,7 @@ function printNow() {
 }
 
 // UX-V47-07: ghi đủ số như các ô khác trên trang
-const fmtVal = (v) => fmtVND(v)
+const fmtVal = (v) => fmtVND(Math.round(Number(v) || 0))  // UX-R5-G2-04
 </script>
 
 <template>

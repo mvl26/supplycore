@@ -117,7 +117,7 @@ class TestF24Disposal(FrappeTestCase):
         gl = frappe.get_all("SC GL Entry", filters={"voucher_type": DT, "voucher_no": doc.name, "is_cancelled": 0},
                             fields=["account", "debit", "credit"])
         self.assertEqual({(g.account, flt(g.debit), flt(g.credit)) for g in gl},
-                         {("642", 15000000.0, 0.0), ("152", 0.0, 15000000.0)})
+                         {("811", 15000000.0, 0.0), ("152", 0.0, 15000000.0)})  # UX-V31-Q2: hàng hủy Nợ 811
         self.assertEqual(frappe.db.get_value("SC Batch", batch, "sc_batch_status"), bs.DESTROYED)
         self.assertEqual(frappe.db.get_value(DT, doc.name, "status"), "Đã hủy")
         doc.cancel()  # đảo xuất kho + bút toán

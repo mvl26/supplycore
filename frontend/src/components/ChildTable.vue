@@ -1,4 +1,5 @@
 <script setup>
+import { csvSafe } from '../utils.js'
 import { computed, ref, watch } from 'vue'
 import FormField from './FormField.vue'
 import Icon from './Icon.vue'
@@ -288,7 +289,7 @@ async function downloadGridTemplate(ft) {
 function exportGrid() {
   const cols = props.schema.columns || []
   const esc = (v) => {
-    const s = v == null ? '' : String(v)
+    const s = v == null ? '' : String(csvSafe(v))  // UX-V31-D19-01
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
   }
   const lines = [

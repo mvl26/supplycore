@@ -12,7 +12,7 @@ def _any(dt, filters=None, field="name"):
 class TestUserDocContract(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.sup = _any("SC Supplier", {"disabled": 0}) if frappe.get_meta("SC Supplier").has_field("disabled") else _any("SC Supplier")
+        self.sup = (_any("SC Supplier", {"disabled": 0, "sc_supplier_status": "Đã duyệt", "blacklist_flag": 0}) or _any("SC Supplier", {"disabled": 0})) if frappe.get_meta("SC Supplier").has_field("disabled") else _any("SC Supplier")
         self.item = frappe.db.get_value("SC Item", {}, ["name", "uom"], as_dict=True)
         if not (self.sup and self.item):
             self.skipTest("no master data")

@@ -78,8 +78,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def mark_resolved(self, action: str = "Acknowledged", remarks: str = None):
         """Đánh dấu alert đã xử lý kèm ghi chú hành động."""
-        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
-        need_write(self, _("cảnh báo"))
+        self._need_act()  # UX-R5-G4-01: vai nghiệp vụ xử lý được cảnh báo của mình; vai chỉ xem bị chặn
         if self.resolved:
             frappe.throw(_("Cảnh báo đã được xử lý"))
         if action not in ("Acknowledged", "Acted Upon", "Dismissed", "Escalated"):
@@ -105,8 +104,7 @@ class SCAlert(Document):
     @frappe.whitelist()
     def snooze_alert(self, hours, reason: str = None):
         """Tạm ẩn alert X giờ kèm lý do."""
-        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
-        need_write(self, _("cảnh báo"))
+        self._need_act()  # UX-R5-G4-01: vai nghiệp vụ xử lý được cảnh báo của mình; vai chỉ xem bị chặn
         if self.resolved:
             frappe.throw(_("Cảnh báo đã xử lý — không tạm ẩn được"))
         try:
@@ -131,8 +129,7 @@ class SCAlert(Document):
     # ==================================================================
     @frappe.whitelist()
     def assign_alert(self, user: str, note: str = None):
-        from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
-        need_write(self, _("cảnh báo"))
+        self._need_act()  # UX-R5-G4-01: vai nghiệp vụ xử lý được cảnh báo của mình; vai chỉ xem bị chặn
         if not user or not frappe.db.exists("User", user):
             frappe.throw(_(
                 "SC-E-ALERT-NO-USER: User {0} không tồn tại"
@@ -160,12 +157,25 @@ class SCAlert(Document):
     # ==================================================================
     # UC-34 step 4 actions
     # ==================================================================
+    def _need_act(self):
+        """UX-R5-G4-01: thao tác (xử lý / tạm ẩn / phân công / hành động) khi người dùng xem được cảnh báo theo phạm vi
+        (alert_scope: giao cho mình, gửi cho mình hoặc thuộc nghiệp vụ vai mình) VÀ có vai nghiệp vụ được xử lý cảnh báo.
+        Vai chỉ xem (Kiểm soát nội bộ, BHYT, Khoa, Tích hợp) bị chặn. Không đổi DocPerm / alert_scope."""
+        user = frappe.session.user
+        roles = set(frappe.get_roles(user))
+        if user == "Administrator" or "System Manager" in roles:
+            return
+        from supplycore.utils.alert_scope import ROLE_DOCTYPES
+        act_roles = (set(ROLE_DOCTYPES) - {"BHYT Officer"}) | {"SupplyCore Manager", "SupplyCore Executive"}
+        if not (roles & act_roles) or not frappe.has_permission("SC Alert", "read", doc=self):
+            frappe.throw(_("Vai trò của bạn chỉ được xem cảnh báo — không thực hiện được thao tác này"),
+                         frappe.PermissionError, title=_("Không có quyền"))
+
     def _need(self, doctype=None):
         """UX-R3-G4-04: hành động trên cảnh báo cần quyền ghi cảnh báo; tạo chứng từ cần quyền tạo chứng từ đó."""
         if frappe.session.user == "Administrator":
             return
-        from supplycore.utils.guards import need_write
-        need_write(self, _("cảnh báo"))  # UX-R4-G4-12b: check_permission báo lỗi rỗng → câu tiếng Việt
+        self._need_act()  # UX-R5-G4-01: thay need_write (alert_scope chỉ cho QL/GĐ ghi) → vai nghiệp vụ bị chặn oan
         if doctype and not frappe.has_permission(doctype, "create"):
             frappe.throw(_("Vai trò của bạn không được tạo {0} từ cảnh báo").format(_(doctype)), frappe.PermissionError)
 
@@ -175,25 +185,28 @@ class SCAlert(Document):
         self._need("SC Purchase Order")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """Tạo SC Purchase Order draft khi alert là low_stock có MR linked."""
         if self.alert_type != "low_stock":
-            frappe.throw(_("Action chỉ áp dụng cho low_stock"))
+            frappe.throw(_("Chỉ lập đơn mua khẩn từ cảnh báo tồn thấp"))
         if self.action_taken and self.action_doctype != "SC Material Request":
-            frappe.throw(_("Alert đã có action: {0} {1}").format(
-                self.action_doctype, self.action_name))
+            frappe.throw(_("Cảnh báo đã được xử lý bằng {0} {1}").format(
+                _(self.action_doctype), self.action_name))
+        item_code = self.reference_name
+        # UX-R5-G4-02: trường đúng là default_supplier (preferred_supplier không tồn tại → lỗi SQL); không lấy bừa NCC bất kỳ
+        supplier = frappe.db.get_value("SC Item", item_code, "default_supplier") if item_code else None
+        if not supplier and item_code:  # NCC của hợp đồng khung đang hiệu lực có vật tư, rồi NCC đơn mua gần nhất
+            r = frappe.db.sql("""SELECT fc.supplier FROM `tabFramework Contract` fc JOIN `tabFC Item` i ON i.parent = fc.name
+                WHERE i.item_code = %s AND fc.docstatus = 1 AND fc.status = 'Active' AND IFNULL(fc.valid_to, '2999-12-31') >= CURDATE()
+                ORDER BY fc.valid_to DESC LIMIT 1""", item_code) or frappe.db.sql("""SELECT po.supplier
+                FROM `tabSC Purchase Order` po JOIN `tabSC Purchase Order Item` i ON i.parent = po.name
+                WHERE i.item = %s AND po.docstatus = 1 ORDER BY po.transaction_date DESC, po.creation DESC LIMIT 1""", item_code)
+            supplier = r[0][0] if r else None
+        if not supplier:
+            frappe.throw(_("Vật tư chưa có NCC mặc định, hợp đồng khung hay đơn mua trước — không lập được đơn mua khẩn. Lập yêu cầu mua rồi chọn NCC trên đơn mua."))
         if self.action_doctype == "SC Material Request" and self.action_name:
             mr_name = self.action_name
         else:
-            # No MR yet - cần tạo MR trước
-            frappe.throw(_(
-                "Trước tiên gọi action_create_material_request để có MR, "
-                "sau đó tạo PO từ MR đó"
-            ))
+            # UX-R5-G4-02: chưa có yêu cầu mua → tự lập yêu cầu mua rồi lập đơn mua khẩn (một bước)
+            mr_name = self._make_mr()
         mr = frappe.get_doc("SC Material Request", mr_name)
-        # Find item supplier (best-effort)
-        item_code = self.reference_name
-        supplier = frappe.db.get_value("SC Item", item_code, "preferred_supplier") \
-            or frappe.db.get_value("SC Supplier", {"disabled": 0}, "name")
-        if not supplier:
-            frappe.throw(_("Không có supplier để tạo PO"))
         po = frappe.new_doc("SC Purchase Order")
         po.supplier = supplier
         po.transaction_date = today()
@@ -206,7 +219,7 @@ class SCAlert(Document):
                 "warehouse": mr.warehouse,
                 "schedule_date": r.schedule_date or add_days(today(), 7),
             })
-        po.remarks = f"Auto từ Alert {self.name}: tạo PO từ MR {mr.name}"
+        po.remarks = f"Tự lập từ cảnh báo {self.name}: đơn mua khẩn từ yêu cầu mua {mr.name}"
         po.flags.ignore_permissions = True
         po.insert()
         # Update action link to PO
@@ -262,10 +275,14 @@ class SCAlert(Document):
             supplier = frappe.db.get_value("SC Purchase Invoice", self.reference_name, "supplier")
         elif self.reference_doctype == "Framework Contract":
             supplier = frappe.db.get_value("Framework Contract", self.reference_name, "supplier")
+        elif self.reference_doctype in ("SC Purchase Order", "SC Supplier Quotation"):  # UX-R5-G4-03
+            supplier = frappe.db.get_value(self.reference_doctype, self.reference_name, "supplier")
+        elif self.reference_doctype == "SC Supplier":
+            supplier = self.reference_name
         if not supplier:
             frappe.throw(_(
-                "Không xác định được NCC từ reference {0} {1}"
-            ).format(self.reference_doctype, self.reference_name))
+                "Không xác định được NCC từ chứng từ tham chiếu {0} {1}"
+            ).format(_(self.reference_doctype or ""), self.reference_name or ""))
         supplier_email = frappe.db.get_value("SC Supplier", supplier, "email_id")
         if not supplier_email:
             frappe.throw(_("NCC {0} không có email").format(supplier))
@@ -363,19 +380,26 @@ class SCAlert(Document):
         self._need("SC Material Request")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """low_stock alert → tạo SC Material Request draft với item này, qty = safety_stock × 2."""
         if self.alert_type != "low_stock":
-            frappe.throw(_("Action chỉ áp dụng cho alert low_stock"),
+            frappe.throw(_("Chỉ lập yêu cầu mua từ cảnh báo tồn thấp"),
                           title="SC-E-ALERT-ACTION")
         if self.action_taken:
-            frappe.throw(_("Alert này đã có action: {0} {1}").format(
-                self.action_doctype, self.action_name),
+            frappe.throw(_("Cảnh báo đã có chứng từ xử lý: {0} {1}").format(
+                _(self.action_doctype), self.action_name),
                 title="SC-E-ALERT-ACTION")
+        mr_name = self._make_mr()
+        # UX-R5-G4-02: chỉ gắn yêu cầu mua, KHÔNG đóng cảnh báo — còn bấm "Tạo PO khẩn" được; đóng khi lập đơn mua
+        self.db_set({"action_taken": 1, "action_doctype": "SC Material Request", "action_name": mr_name})
+        return mr_name
+
+    def _make_mr(self):
+        """Lập SC Material Request nháp cho vật tư của cảnh báo tồn thấp (qty = tồn an toàn × 2)."""
         if self.reference_doctype != "SC Item" or not self.reference_name:
-            frappe.throw(_("Alert thiếu reference SC Item"), title="SC-E-ALERT-ACTION")
+            frappe.throw(_("Cảnh báo không gắn vật tư — không lập được yêu cầu mua"), title="SC-E-ALERT-ACTION")
 
         item = frappe.db.get_value("SC Item", self.reference_name,
                                      ["safety_stock", "uom", "item_name"], as_dict=True)
         if not item:
-            frappe.throw(_("Item {0} không tồn tại").format(self.reference_name))
+            frappe.throw(_("Vật tư {0} không tồn tại").format(self.reference_name))
 
         # Default warehouse cho refill: dùng warehouse main đầu tiên (is_group=0, depth=1)
         wh = frappe.db.get_value("SC Warehouse",
@@ -400,8 +424,6 @@ class SCAlert(Document):
         })
         mr.flags.ignore_permissions = True
         mr.insert()
-
-        self._mark_action("SC Material Request", mr.name)
         return mr.name
 
     @frappe.whitelist()

@@ -123,6 +123,9 @@ def check_bin_capacity(doc, method=None):
         if cuom and cuom != uoms.get(b):  # sức chứa tính theo đơn vị khác đơn vị tồn → không so được
             continue
         if flt(cap) > 0 and flt(cur) + q > flt(cap) + 1e-9:
-            frappe.throw(frappe._("SC-E-BIN-CAPACITY: Vị trí {0} sức chứa {1}, đang có {2} — nhập thêm {3} sẽ vượt. "
-                                  "Chọn vị trí khác hoặc chia sang nhiều vị trí.").format(b, flt(cap), flt(cur), q),
-                         title=frappe._("Vượt sức chứa vị trí"))
+            # UX-R5-G2-06: tên ô kệ (bin_code) và số không ".0"; mã lỗi kỹ thuật chuyển lên tiêu đề
+            from supplycore.utils.labels import qty_label
+            frappe.throw(frappe._("Vị trí {0} sức chứa {1}, đang có {2} — nhập thêm {3} sẽ vượt. "
+                                  "Chọn vị trí khác hoặc chia sang nhiều vị trí.").format(
+                frappe.db.get_value("Bin Location", b, "bin_code") or b, qty_label(cap), qty_label(cur), qty_label(q)),
+                         title=frappe._("Vượt sức chứa vị trí (SC-E-BIN-CAPACITY)"))

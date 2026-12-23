@@ -168,9 +168,11 @@ async function runAction(a, argsObj) {
     // Auto-navigate nếu action có navigateOnSuccess
     if (a.navigateOnSuccess && result.value) {
       const nav = a.navigateOnSuccess
-      if (nav.type === 'doc' && nav.from && result.value[nav.from]) {
+      // UX-R5-G4-02: hàm trả về tên chứng từ (chuỗi) cũng mở được chứng từ vừa tạo
+      const target = typeof result.value === 'string' ? result.value : result.value[nav.from]
+      if (nav.type === 'doc' && nav.from && target) {
         setTimeout(() => {
-          router.push(`/doc/${encodeURIComponent(nav.dt)}/${encodeURIComponent(result.value[nav.from])}`)
+          router.push(`/doc/${encodeURIComponent(nav.dt)}/${encodeURIComponent(target)}`)
         }, 600)
       }
     }

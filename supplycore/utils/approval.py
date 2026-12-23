@@ -116,6 +116,17 @@ def doc_amount(doc, rule=None) -> float:
     return flt(doc.get(field)) if field else 0.0
 
 
+def routing_amount(doc, rule=None) -> float:
+    """UX-V31-Q10 (D9-04): số tiền dùng để chọn bậc duyệt. Chứng từ có approval_routing_amount() (phiếu chi: tổng đã chi +
+    đang chờ duyệt của cùng hóa đơn) thì dùng số đó; không ảnh hưởng dấu vân tay duyệt lại (_fingerprint)."""
+    if not (rule and rule.get("condition_amount_field")) and hasattr(doc, "approval_routing_amount"):
+        try:
+            return flt(doc.approval_routing_amount())
+        except Exception:
+            frappe.log_error(title="SupplyCore: approval_routing_amount")
+    return doc_amount(doc, rule)
+
+
 def doc_item_groups(doc) -> set:
     spec = cfg(doc.doctype).get("items")
     if not spec:
@@ -243,7 +254,7 @@ def _plan(doc, rule=None):
         return None, []  # UX-V102-04: miễn duyệt → không gắn quy tắc
     if not rule:
         return None, []
-    return rule, applicable_steps(rule, doc_amount(doc, rule), doc)
+    return rule, applicable_steps(rule, routing_amount(doc, rule), doc)
 
 
 # ---------------------------------------------------------------------------
@@ -675,8 +686,12 @@ def _revert_failed_post(doc, msg):
         pass
     frappe.local.flags.sc_post_error = msg
     # UX-R4-G4-07: một câu duy nhất (giao diện dùng lại post_error_text); kỳ đã khóa → gợi ý KTT mở lại kỳ
-    hint = (_("đề nghị Kế toán trưởng mở lại kỳ (hoặc đổi ngày chứng từ sang kỳ đang mở) rồi duyệt lại")
-            if "đã khóa" in msg and "Kỳ" in msg else _("sửa lỗi rồi duyệt lại"))
+    # UX-R5-G4-05: câu khóa kỳ đã có lời khuyên "đề nghị kế toán trưởng mở lại kỳ" → chỉ còn "rồi duyệt lại"
+    if "đã khóa" in msg and "Kỳ" in msg:
+        hint = _("duyệt lại sau khi kỳ được mở lại hoặc đổi ngày chứng từ") if "mở lại kỳ" in msg else \
+            _("đề nghị Kế toán trưởng mở lại kỳ (hoặc đổi ngày chứng từ sang kỳ đang mở) rồi duyệt lại")
+    else:
+        hint = _("sửa lỗi rồi duyệt lại")
     if msg.rstrip().endswith("."):
         text = _("Chưa ghi sổ được: {0} {1} — {2}.").format(msg.rstrip(), back, hint)
     else:

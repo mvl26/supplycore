@@ -16,6 +16,9 @@ class SCPatientDispensing(Document):
         if not (self.encounter_id or self.patient):
             frappe.throw(_("Nhập Mã lượt khám (HIS)"))
         for r in self.items:
+            # UX-V31-D20-01: mọi dòng phải có kho xuất — không kho thì không trừ kho, không kiểm tồn, đơn giá gõ tay lọt vào BHYT
+            if r.item and not r.warehouse and not self.flags.get("from_his_import"):
+                frappe.throw(_("Dòng {0} ({1}): chọn Kho xuất").format(r.idx, r.item), title=_("Thiếu kho"))
             if flt(r.qty) <= 0:  # UX-D3-07
                 frappe.throw(_("Dòng {0} ({1}): số lượng phải lớn hơn 0").format(r.idx, r.item), title=_("Số lượng không hợp lệ"))
             # UX-D3-06: vật tư quản lý lô phải ghi lô (trừ khi đã xuất qua phiếu xuất kho của yêu cầu cấp phát)
@@ -96,11 +99,23 @@ class SCPatientDispensing(Document):
         if self.docstatus != 0 or self.flags.get("from_his_import"):
             return
         from supplycore.utils.disposal import _valuation
+        # UX-V31-D20-01: đã xuất qua phiếu xuất kho → lấy đúng giá vốn đã xuất của phiếu đó
+        se_rate = {}
+        if self._issued_by_stock_entry():
+            se = self.get("stock_entry") or frappe.db.get_value("SC Dispensing Request", self.dispensing_request, "stock_entry")
+            for x in frappe.get_all("SC Stock Entry Item", filters={"parent": se}, fields=["item", "batch", "valuation_rate"]):
+                if flt(x.valuation_rate) > 0:
+                    se_rate.setdefault((x.item, x.batch or None), flt(x.valuation_rate))
+                    se_rate.setdefault((x.item, None), flt(x.valuation_rate))
         for row in self.items:
-            if row.item and row.warehouse:
-                rate = _valuation(row.item, row.warehouse, row.batch or None)
-                if rate > 0:
-                    row.unit_cost = rate
+            if not row.item:
+                continue
+            rate = se_rate.get((row.item, row.batch or None)) or se_rate.get((row.item, None)) or (
+                _valuation(row.item, row.warehouse, row.batch or None) if row.warehouse else 0)
+            if rate <= 0:  # UX-V31-D20-01: không có giá vốn → không cho ghi nhận theo giá gõ tay
+                frappe.throw(_("Dòng {0} ({1}): chưa có giá vốn tại kho {2} — không ghi nhận được. Kiểm tra phiếu nhập / tồn kho.").format(
+                    row.idx, row.item, row.warehouse or "—"), title=_("Thiếu giá vốn"))
+            row.unit_cost = rate
 
     def _enforce_no_blocked_batch(self):
         """UC-30 step 4: PD không được dùng batch đang bị recall (blocked)."""
@@ -272,17 +287,24 @@ class SCPatientDispensing(Document):
             row.patient_pays = round(flt(row.total_cost) - bhyt_amount, 2)
 
             # UC-22 ngoại lệ: detect config change
+            # UX-R5-G1-02: so cấu hình BHYT áp cho phiếu trước với cấu hình hiện tại — không so với tỷ lệ
+            # của người bệnh trên phiếu trước (dòng PD lưu tỷ lệ đã giới hạn theo thẻ, ví dụ 95% < 100% của mã)
             last = frappe.db.sql("""
-                SELECT bhyt_rate, ceiling_price FROM `tabSC PD Item`
-                WHERE item = %s AND parent != %s
-                ORDER BY creation DESC LIMIT 1
+                SELECT i.ceiling_price, p.dispensing_date FROM `tabSC PD Item` i
+                JOIN `tabSC Patient Dispensing` p ON p.name = i.parent
+                WHERE i.item = %s AND i.parent != %s AND IFNULL(i.bhyt_code, '') != ''
+                ORDER BY i.creation DESC LIMIT 1
             """, (row.item, self.name or ""), as_dict=True)
             row.bhyt_config_changed = 0
             if last:
-                prev_rate = flt(last[0]["bhyt_rate"])
-                prev_ceiling = flt(last[0]["ceiling_price"])
-                if (prev_rate and prev_rate != cfg_rate) or \
-                   (prev_ceiling and prev_ceiling != ceiling):
+                prev_cfg = get_active_config(row.item, on_date=str(last[0]["dispensing_date"])) if last[0]["dispensing_date"] else None
+                if prev_cfg:
+                    changed = (flt(prev_cfg.get("payment_rate") or 0) != cfg_rate
+                               or flt(prev_cfg.get("ceiling_price") or 0) != ceiling)
+                else:
+                    prev_ceiling = flt(last[0]["ceiling_price"])
+                    changed = bool(prev_ceiling and prev_ceiling != ceiling)
+                if changed:
                     row.bhyt_config_changed = 1
                     any_config_changed = True
 

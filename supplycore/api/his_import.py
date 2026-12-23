@@ -211,6 +211,7 @@ def _process_extracted(data: dict, pdf_file_url=None, force_draft=False,
 def _new_tr(ctx):
     tr = frappe.new_doc("SC Transfer Request")
     tr.import_source = "HIS Import"
+    tr.flags.sc_his_import = True  # UX-V31-D22-01: chỉ luồng nhập HIS ở server được đặt nguồn này
     tr.his_slip_no = ctx["slip_no"]
     tr.his_slip_date = ctx["slip_date"]
     tr.transfer_type = "Routine"

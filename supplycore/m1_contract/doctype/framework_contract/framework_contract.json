@@ -40,6 +40,7 @@
   "performance_bond_expiry",
   "section_items",
   "items",
+  "out_of_group_reason",
   "section_approval",
   "approval_stage",
   "manager_approved_by",
@@ -209,6 +210,13 @@
    "options": "FC Item",
    "label": "Danh mục vật tư",
    "reqd": 1
+  },
+  {
+   "fieldname": "out_of_group_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do ngoại lệ nhóm hàng",
+   "description": "Bắt buộc khi hợp đồng có vật tư ngoài nhóm hàng NCC được duyệt (BA 22/12 – Q3); Trưởng phòng VT xem xét khi duyệt",
+   "allow_on_submit": 0
   },
   {
    "fieldname": "section_approval",
@@ -674,7 +682,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-23 10:00:00.000000",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

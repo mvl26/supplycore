@@ -327,9 +327,10 @@ def match(doc, learn=False):
         hard = True
     multi_po = sorted({po for (_pr, po) in recs if po})
     if len(multi_po) > 1:  # UX-R4-G4-04: hóa đơn mua chỉ gắn được một PO → không tự tạo, KTT xem trước khi ghi nhận
-        issues.append(_("Hóa đơn gồm hàng của nhiều đơn mua ({0}) — đơn giá từng dòng đã đối chiếu theo PO của dòng; hóa đơn mua "
-                        "không gắn được một PO nên không đối chiếu ba chiều tự động. Kế toán kiểm tra rồi chọn \"Ghi nhận có duyệt KTT\" "
-                        "(hoặc đề nghị NCC tách hóa đơn theo đơn mua).").format(", ".join(multi_po)))
+        # UX-R5-G4 (R4-G4-04): hóa đơn mua gắn đơn mua đầu tiên và đối chiếu ba chiều theo từng dòng
+        issues.append(_("Hóa đơn gồm hàng của nhiều đơn mua ({0}) — hóa đơn mua sẽ gắn đơn mua {1} và đối chiếu ba chiều theo từng "
+                        "dòng (dòng đơn mua, dòng phiếu nhập). Kế toán kiểm tra rồi chọn \"Ghi nhận có duyệt KTT\" "
+                        "(hoặc đề nghị NCC tách hóa đơn theo đơn mua).").format(", ".join(multi_po), multi_po[0]))
         hard = True
     doc.set("matched_receipts", [{"purchase_receipt": pr, "purchase_order": po, "amount": v} for (pr, po), v in recs.items()])
     bad = [f"#{ln.line_no} {ln.item_name[:40]}: {ln.match_note or ln.match_status}" for ln in doc.lines
@@ -372,16 +373,22 @@ def make_pi(doc, force=False, note=None):
     sub = sum(flt(i["qty"]) * flt(i["rate"]) for i in items)
     rates = {flt(ln.vat_pct) for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))}
     vat_rate = rates.pop() if len(rates) == 1 else (round(flt(doc.vat_amount) / sub * 100, 6) if sub else 0)
+    # UX-V31-C1: mọi dòng hàng cùng KCT / KKKNT → hóa đơn mua mang đúng loại thuế suất (thuế = 0)
+    cats = {(ln.get("vat_category") or "") for ln in doc.lines if not (ln.match_note or "").startswith(_("Dòng loại"))}
+    vat_category = cats.pop() if len(cats) == 1 else ""
     prs = [r.purchase_receipt for r in doc.matched_receipts]
     # UX-D10-06: các dòng cùng một PO → gắn PO để đối chiếu ba chiều
     pos = {a.get("po") for ln in doc.lines for a in json.loads(ln.allocations or "[]")}
     pos_all = set(pos)
-    po = pos.pop() if len(pos) == 1 else None
+    _pos = sorted(p for p in pos if p)
+    # UX-R5-G4 (R4-G4-04): nhiều đơn mua → gắn đơn mua đầu tiên; hóa đơn đối chiếu theo từng dòng (po_item_ref / pr_item_ref)
+    po = _pos[0] if _pos else None
     pi = frappe.get_doc({
         "doctype": "SC Purchase Invoice", "supplier": doc.matched_supplier, "supplier_invoice_no": doc.invoice_no,
         "sc_invoice_series": f"{doc.invoice_template}{doc.invoice_series}", "sc_tax_authority_code": doc.tax_authority_code,
         "sc_einvoice": doc.name, "sc_match_status": "Ghi nhận có duyệt KTT" if force else "Khớp",
         "invoice_date": doc.invoice_date, "purchase_receipt": prs[0] if prs else None, "vat_rate": vat_rate,
+        "vat_category": vat_category or None,
         "purchase_order": po,
         "mismatch_explanation": note if force else None,
         "remarks": _("Tạo từ hóa đơn điện tử {0}{1} số {2} ({3})").format(doc.invoice_template, doc.invoice_series, doc.invoice_no,
@@ -392,7 +399,8 @@ def make_pi(doc, force=False, note=None):
     pi.flags.ignore_permissions = True
     pi.insert()
     if force:  # UX-D10-06: ghi nhận chênh lệch có duyệt KTT → giữ thanh toán đến khi KTT gỡ
-        pi.db_set("payment_hold", 1)
+        pi.db_set({"payment_hold": 1, "sc_einvoice_ack_by": frappe.session.user,  # UX-V31-Q11
+                   "sc_einvoice_ack_on": frappe.utils.now_datetime()})
     doc.db_set({"purchase_invoice": pi.name, "status": DONE})
     doc.purchase_invoice, doc.status = pi.name, DONE
     _tick_receipt_docs(doc, prs)
@@ -466,6 +474,11 @@ def apply_decision(doc, decision, note=None):
                 reference_doctype=doc.doctype, reference_name=doc.name)
         return doc.status
     if decision == "Ghi nhận có duyệt KTT":
+        # UX-V31-Q11 (BUG-D10-05, BA chốt 22/12): chỉ Kế toán trưởng được ghi nhận chênh lệch; lưu tên người ghi nhận trên hóa đơn mua
+        if not ({"SupplyCore Chief Accountant", "System Manager"} & set(frappe.get_roles())):
+            frappe.throw(_("Chỉ Kế toán trưởng được \"Ghi nhận có duyệt KTT\" cho hóa đơn điện tử chênh lệch. "
+                           "Kế toán chọn \"Yêu cầu NCC điều chỉnh\" hoặc chuyển Kế toán trưởng xử lý."),
+                         frappe.PermissionError, title=_("Cần Kế toán trưởng"))
         doc.save()
         return make_pi(doc, force=True, note=note)
     frappe.throw(_("Cách xử lý không hợp lệ"))
@@ -507,11 +520,32 @@ def pi_before_submit(doc, method=None):
         return
     if doc.get("is_credit_note") or doc.get("is_debit_note") or doc.purchase_receipt or any(r.pr_item_ref for r in doc.items):
         return
+    if frappe.session.user == "Administrator" and not cint(doc.get("service_invoice")):
+        return  # UX-V31-Q9: script quản trị / bộ test nhập dữ liệu — người dùng nghiệp vụ luôn bị kiểm
+    # UX-V31-Q9 (BUG-D4-14, BA chốt 22/12): hóa đơn dịch vụ không qua kho là ngoại lệ — đánh dấu + lý do, chỉ Kế toán trưởng duyệt
+    if cint(doc.get("service_invoice")):
+        if len((doc.get("service_invoice_reason") or "").strip()) < 5:
+            frappe.throw(_("Hóa đơn dịch vụ không qua kho: nhập lý do (tối thiểu 5 ký tự)."), title=_("Thiếu lý do"))
+        if not _ktt_ok(doc):
+            frappe.throw(_("Hóa đơn {0} không có phiếu nhập (hóa đơn dịch vụ không qua kho) — chỉ Kế toán trưởng duyệt ghi sổ.").format(doc.name),
+                         frappe.PermissionError, title=_("Cần Kế toán trưởng duyệt"))
+        return
     service = {g.strip() for g in (frappe.db.get_single_value("SupplyCore Settings", "einvoice_service_groups") or "").splitlines()
                if g.strip()}
     goods = [r.item for r in doc.items if frappe.get_cached_value("SC Item", r.item, "item_group") not in service]
     if goods:
-        frappe.throw(_("F33-BR02: hóa đơn mua hàng hóa phải gắn phiếu nhận ({0})").format(", ".join(goods[:5])))
+        frappe.throw(_("F33-BR02: hóa đơn mua hàng hóa phải gắn phiếu nhận ({0}). Hóa đơn dịch vụ không qua kho: đánh dấu "
+                       "\"Hóa đơn dịch vụ không qua kho\", nhập lý do và trình Kế toán trưởng duyệt.").format(", ".join(goods[:5])))
+
+
+def _ktt_ok(doc):
+    """UX-V31-Q9: người ghi sổ là KTT, hoặc lịch sử duyệt có một dòng "Duyệt" của KTT (kể cả duyệt thay theo ủy quyền)."""
+    ktt = {"SupplyCore Chief Accountant", "System Manager"}
+    if frappe.session.user == "Administrator" or ktt & set(frappe.get_roles()):
+        return True
+    users = {u for r in (doc.get("approval_log") or []) if r.get("action") == "Duyệt"
+             for u in (r.get("user"), r.get("on_behalf_of")) if u}
+    return any(ktt & set(frappe.get_roles(u)) for u in users)
 
 
 # ---------------------------------------------------------------------------

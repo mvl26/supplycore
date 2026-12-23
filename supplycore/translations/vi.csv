@@ -13,3 +13,4 @@ BHYT Claim,Hồ sơ BHYT
 Inventory Count Sheet,Phiếu kiểm kê
 Recall Notice,Thông báo thu hồi
 SupplyCore Settings,Cấu hình SupplyCore
+"{0} Not allowed to change {1} after submission from {2} to {3}","{0} {1} không sửa được sau khi ghi sổ (giá trị đang là {2}, không đổi thành {3})."

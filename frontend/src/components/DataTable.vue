@@ -25,12 +25,13 @@ function fmt(value, col) {
     // QA-BUG-M3-01: truyền col.key để statusLabel pick field-aware label
     // (vd qc_status='Pending' → 'Chờ QC' thay vì 'Chờ duyệt')
     const text = (col.labels && col.labels[value]) || statusLabel(value, col.key) || '—'  // UX-V30-07: nhãn riêng theo loại chứng từ
-    return { __html: `<span class="sc-badge ${cls}">${text}</span>` }
+    // UX-V31-D19-02: không dựng HTML từ giá trị người dùng — template hiển thị {{ text }} (Vue tự escape)
+    return { badge: true, cls, text }
   }
   // Cột enum dạng chữ (không badge) → Việt hoá giá trị
   if (col.translate && value !== '') return statusLabel(value, col.key)
   // UX-V30-07: giá trị lựa chọn tiếng Anh còn sót (Routine, In Transit, Bank Transfer…) → nhãn tiếng Việt nếu có
-  if (typeof value === 'string' && /^[A-Z][A-Za-z -]+$/.test(value)) {
+  if (typeof value === 'string' && /^[A-Z][A-Za-z /-]+$/.test(value)) {  // UX-R5-G2-06: cả giá trị có "/" (Expired/Discarded)
     const t = statusLabel(value, col.key)
     if (t && t !== value) return t
   }
@@ -94,7 +95,10 @@ function onHeaderClick(c) {
 :class="[c.align === 'right' ? 'text-right' : '', c.mono ? 'font-mono text-xs' : '',
                 (c.mono || c.key === 'name' || ['date', 'datetime', 'int', 'float', 'currency', 'badge'].includes(c.type)) ? 'whitespace-nowrap' : 'min-w-[10rem]']">
               <template v-if="c.type === 'badge'">
-                <span v-html="fmt(c.value ? c.value(r) : r[c.key], c).__html"></span>
+                <template v-for="b in [fmt(c.value ? c.value(r) : r[c.key], c)]" :key="'b'">
+                  <span v-if="b && b.badge" :class="['sc-badge', b.cls]">{{ b.text }}</span>
+                  <span v-else-if="typeof b === 'string'">{{ b }}</span>
+                </template>
               </template>
               <template v-else-if="c.type === 'check'">
                 <Icon v-if="r[c.key]" name="check" :size="16" class="text-sc-success" />

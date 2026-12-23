@@ -196,7 +196,14 @@ def final_check(doc):
     validate(doc)
 
 
+def _require_liquidation_minutes(doc):
+    """UX-V31-Q8 (BUG-D6-08, BA 22/12): phụ lục thanh lý bắt buộc đính kèm biên bản thanh lý."""
+    if doc.amendment_type == "Thanh lý" and not (doc.get("attachment") or "").strip():
+        frappe.throw(_("Phụ lục thanh lý phải đính kèm biên bản thanh lý hợp đồng."), title=_("Thiếu biên bản thanh lý"))
+
+
 def before_approval_start(doc):
+    _require_liquidation_minutes(doc)
     final_check(doc)
     doc.db_update()
     doc.update_children()
@@ -206,6 +213,7 @@ def before_submit(doc):
     if not doc.flags.sc_final_check:
         final_check(doc)
     if doc.amendment_type == "Thanh lý":
+        _require_liquidation_minutes(doc)
         _liquidation_figures(doc)
 
 

@@ -19,6 +19,8 @@ def _sle(item, wh, qty, rate, vt="SC Purchase Receipt", vn="_T-F32"):
 class TestF32DeptCost(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
+        frappe.flags.sc_allow_loose_issue = True  # UX-V31-Q13: test dựng sổ kho trực tiếp, không về luật bắt buộc lô
+        self.addCleanup(lambda: frappe.flags.pop("sc_allow_loose_issue", None))
         self.item = frappe.db.get_value("SC Item", {"has_batch_no": 0, "disabled": 0}, "name") or frappe.db.get_value("SC Item", {}, "name")
         self.store = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Sub", "sc_warehouse_role": "Bình thường"}, "name")
         parent = frappe.db.get_value("SC Warehouse", self.store, "parent_warehouse")

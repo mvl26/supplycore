@@ -211,6 +211,12 @@ def _make_one_po(sup, wh, g, mrs):
                             "schedule_date": po.schedule_date, "sc_fc_item": ln.get("fc_item")})
     po.insert()
     _check_sources(po)  # UX-R4-G1-04
+    # UX-R5-G1-03: dòng không tìm được hợp đồng khung thì không để nguồn "Hợp đồng" (người mua chọn báo giá / Khẩn cấp)
+    from supplycore.utils import po_source as ps
+    for r in po.items if ps._law() else []:
+        if r.sc_source_type == ps.CONTRACT and not r.sc_fc_item:
+            r.sc_source_type = ps.UNKNOWN
+            r.sc_remaining_before = None
     for row, ((item, uom), ln) in zip(po.items, g["lines"].items()):
         for l in ln["links"]:
             po.append("sc_mr_links", dict(l, po_item=row.name))
@@ -352,9 +358,24 @@ def rate_limited(token):
     return n > RATE_LIMIT
 
 
+def link_used(po):
+    """UX-V31-D17-04: link xác nhận dùng một lần cho mỗi lần gửi — NCC đã xác nhận qua link sau lần gửi gần nhất thì khóa;
+    muốn đổi: liên hệ bệnh viện (MH ghi thay, hoặc Gửi lại đơn để cấp link mới)."""
+    if po.get("sc_ack_source") != "NCC qua link" or not po.get("sc_ack_on"):
+        return False
+    sent = po.get("sent_to_supplier_at")
+    return not sent or get_datetime(po.sc_ack_on) >= get_datetime(sent)
+
+
 def apply_ack(po, lines, note=None, source="NCC qua link"):
     """lines: {po_item: {confirmed_qty, promised_date, note}}. BR04: confirmed ≤ qty."""
     by = {r.name: r for r in po.items}
+    # UX-V31-D17-04: lưu lịch sử phản hồi trước khi ghi đè
+    if po.get("sc_supplier_ack") and po.sc_supplier_ack != NO_ACK:
+        prev = "; ".join(f"{r.item}: {flt(r.sc_confirmed_qty):g}" for r in po.items)
+        po.add_comment("Comment", _("Phản hồi NCC trước đó: {0} ({1}, {2}) — SL xác nhận: {3}. Ghi đè bởi: {4}").format(
+            po.sc_supplier_ack, po.sc_ack_source or "", frappe.utils.format_datetime(po.sc_ack_on, "dd/MM/yyyy HH:mm") if po.sc_ack_on else "",
+            prev, source))
     for name, v in (lines or {}).items():
         r = by.get(name)
         if not r:
@@ -390,6 +411,9 @@ def supplier_confirm(token, lines, note=None):
     po = po_by_token(token)
     if not po:
         frappe.throw(_("Link xác nhận đã hết hiệu lực. Vui lòng liên hệ bệnh viện để được gửi lại."), title=_("F19-AC03"))
+    if link_used(po):  # UX-V31-D17-04
+        frappe.throw(_("Đơn {0} đã được xác nhận qua link lúc {1} ({2}). Muốn thay đổi, vui lòng liên hệ bệnh viện.").format(
+            po.name, frappe.utils.format_datetime(po.sc_ack_on, "dd/MM/yyyy HH:mm"), po.sc_supplier_ack), title=_("Link đã dùng"))
     lines = json.loads(lines) if isinstance(lines, str) else lines
     frappe.flags.ignore_permissions = True
     ack = apply_ack(po, lines, note, "NCC qua link")
@@ -400,6 +424,9 @@ def record_ack(po, lines, source="Điện thoại", note=None):
     """E5: MH nhập thay NCC, ghi nguồn."""
     if po.docstatus != 1:
         frappe.throw(_("Đơn hàng chưa duyệt"))
+    # UX-V31-D17-02: nguồn "NCC qua link" chỉ do cổng NCC ghi — MH nhập thay ghi đúng kênh nhận
+    if (source or "Điện thoại") == "NCC qua link":
+        frappe.throw(_("Nguồn \"NCC qua link\" chỉ do NCC tự xác nhận qua link — chọn Điện thoại, Email hoặc Khác"))
     lines = json.loads(lines) if isinstance(lines, str) else lines
     if isinstance(lines, list):
         lines = {x["po_item"]: x for x in lines}

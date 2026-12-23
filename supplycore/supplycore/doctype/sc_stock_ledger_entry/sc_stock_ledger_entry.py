@@ -32,6 +32,7 @@ class SCStockLedgerEntry(Document):
                 posting_date, posting_time = orig.posting_date, orig.posting_time or "00:00:00"
         posting_date = posting_date or today()
         posting_time = posting_time or nowtime()
+        _guard_loose_issue(item, qty_change, batch, voucher_type, voucher_detail_no)
         # UX-D7-04: số dư lũy kế tính theo thời điểm chứng từ (ngày, giờ), không theo thứ tự nhập máy
         previous = frappe.db.sql("""
             SELECT COALESCE(SUM(qty_change), 0)
@@ -131,6 +132,26 @@ class SCStockLedgerEntry(Document):
         if for_update:  # UX-RT-G4-01: đọc bản mới nhất sau khi chờ khóa (REPEATABLE-READ)
             sql += " FOR UPDATE"
         return flt(frappe.db.sql(sql, tuple(params))[0][0])
+
+
+# UX-V31-Q13: chứng từ tự kiểm lô theo luật riêng — kiểm kê/điều chỉnh tồn cho ghi giảm tồn cũ không lô (_legacy_loose_writedown)
+_LOOSE_OK_VOUCHERS = {"SC Stock Reconciliation", "SC Stock Count Campaign"}
+
+
+def _guard_loose_issue(item, qty_change, batch, voucher_type, voucher_detail_no):
+    """UX-V31-Q13 (BUG-D7-02, BA 22/12): vật tư quản lý theo lô không xuất / chuyển / cấp phát / tiêu hao "không lô".
+    Dòng đối ứng khi hủy chứng từ và điều chỉnh tồn (kiểm kê) không bị chặn. Tồn cũ không lô: Trưởng phòng gán lô bằng
+    supplycore.utils.loose_stock.make_assign_batch_adjustment rồi mới xuất."""
+    from frappe.utils import flt
+    if batch or flt(qty_change) >= 0 or voucher_type in _LOOSE_OK_VOUCHERS or frappe.flags.get("sc_allow_loose_issue"):
+        return
+    if voucher_detail_no and str(voucher_detail_no).endswith("-CANCEL"):
+        return
+    if not frappe.get_cached_value("SC Item", item, "has_batch_no"):
+        return
+    frappe.throw(_("{0} quản lý theo lô — chọn lô khi xuất (không xuất \"không lô\"). Tồn cũ chưa gắn lô: "
+                   "Trưởng phòng VT gán lô bằng phiếu điều chỉnh tồn trước khi xuất.").format(item),
+                 title=_("Thiếu lô"))
 
 
 @frappe.whitelist(methods=["POST"])

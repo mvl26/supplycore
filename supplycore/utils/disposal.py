@@ -193,11 +193,14 @@ def _post_gl(doc, value, date):
 
 def post_disposal_gl(voucher_type, voucher_no, value, date, reason_label):
     """Bút toán hàng hủy Nợ chi phí hủy / Có hàng tồn kho (TK cấu hình). UX-R4-G2-09: dùng chung cho Đề nghị hủy và
-    phiếu hủy theo lệnh thu hồi — hai đường hủy hạch toán như nhau (TK cuối cùng vẫn chờ BA chốt D5-02)."""
+    phiếu hủy theo lệnh thu hồi — hai đường hủy hạch toán như nhau.
+    UX-V31-Q2 (D5-02 / D4-02, BA chốt (b)): Nợ 811 chi phí khác (hoặc TK cấu hình) / Có 152."""
     value = flt(value, 0)
     if value <= 0:
         return
-    exp, inv = _account("disposal_expense_account", "642"), _account("disposal_inventory_account", "152")
+    # UX-V31-Q2: mặc định 811; site chưa có TK 811 thì vẫn rơi về 642 như trước (không bỏ bút toán)
+    exp = _account("disposal_expense_account", "811") or _account("disposal_expense_account", "642")
+    inv = _account("disposal_inventory_account", "152")
     if not (exp and inv):
         frappe.msgprint(_("Chưa có tài khoản chi phí hủy / hàng tồn kho — bỏ qua bút toán"), indicator="orange", alert=True)
         return

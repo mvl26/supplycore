@@ -21,7 +21,22 @@ def three_way_match(purchase_invoice: str = None,
         pi = frappe.db.get_value("SC Purchase Invoice", purchase_invoice,
                                    ["purchase_order", "subtotal"], as_dict=True)
         if not pi:
-            frappe.throw(_("PI {0} không tồn tại").format(purchase_invoice))
+            frappe.throw(_("Hóa đơn {0} không tồn tại").format(purchase_invoice))
+        if pi.purchase_order:
+            # UX-R5-G4-06: dùng chung logic đối chiếu của hóa đơn (phần nhận tương ứng, nhiều đơn mua, dung sai cấu hình)
+            doc = frappe.get_doc("SC Purchase Invoice", purchase_invoice)
+            doc.check_permission("read")
+            doc.flags.mute_messages = True
+            before = frappe.flags.mute_messages
+            frappe.flags.mute_messages = True
+            try:
+                doc._three_way_match()
+            finally:
+                frappe.flags.mute_messages = before
+            return {"status": doc.three_way_match_status, "pi_total": flt(doc.subtotal),
+                    "po_total": flt(frappe.db.get_value("SC Purchase Order", doc.purchase_order, "grand_total")),
+                    "variance_amount": flt(doc.match_variance_amount), "purchase_order": doc.purchase_order,
+                    "note": _("Theo đúng phần đã nhận tương ứng với hóa đơn (như trên hóa đơn)")}
         po_name = pi.purchase_order
         pi_total = flt(pi.subtotal)
     else:

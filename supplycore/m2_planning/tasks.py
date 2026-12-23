@@ -89,14 +89,9 @@ def _find_reorder_candidates() -> list:
     """, as_dict=True)
     for r in wh_rows:
         th = get_reorder_thresholds(r.item, r.warehouse)
-        current = _get_current_qty(r.item, r.warehouse)
-        if current <= th["reorder_level"] and th["reorder_level"] > 0:
-            candidates.append({
-                "item": r.item, "item_name": r.item_name,
-                "warehouse": r.warehouse,
-                "current_qty": current, "reorder_level": th["reorder_level"],
-                "suggested_qty": _compute_qty(th, current),
-            })
+        c = _candidate(r.item, r.item_name, r.warehouse, th)
+        if c:
+            candidates.append(c)
 
     # Item-level (items không có per-WH override nhưng có reorder_level>0)
     # Scan tất cả warehouse có SLE cho item đó.
@@ -118,16 +113,32 @@ def _find_reorder_candidates() -> list:
         """, r.item) or []
         for wh in warehouses:
             th = get_reorder_thresholds(r.item, wh)
-            current = _get_current_qty(r.item, wh)
-            if current <= th["reorder_level"] and th["reorder_level"] > 0:
-                candidates.append({
-                    "item": r.item, "item_name": r.item_name,
-                    "warehouse": wh,
-                    "current_qty": current, "reorder_level": th["reorder_level"],
-                    "suggested_qty": _compute_qty(th, current),
-                })
+            c = _candidate(r.item, r.item_name, wh, th)
+            if c:
+                candidates.append(c)
 
     return candidates
+
+
+def _candidate(item, item_name, warehouse, th):
+    """UX-V31-D22-02 (Q17 tạm theo đề xuất QA): so ngưỡng với tồn dự kiến = tồn + hàng đang về
+    (PO chưa nhận + MR mở chưa lên PO) → không đặt trùng; chạy nhiều ngày liền không sinh MR thứ hai."""
+    from supplycore.m2_planning.reorder import on_order_qty
+    if th["reorder_level"] <= 0:
+        return None
+    current = _get_current_qty(item, warehouse)
+    on_order = on_order_qty(item, warehouse)
+    projected = max(current, 0) + on_order
+    if projected > th["reorder_level"]:
+        return None
+    qty = _compute_qty(th, projected)
+    if th["standard_order_qty"] <= 0:
+        qty = max(0.0, qty)
+    if qty <= 0:
+        return None
+    return {"item": item, "item_name": item_name, "warehouse": warehouse,
+            "current_qty": current, "on_order_qty": on_order, "reorder_level": th["reorder_level"],
+            "suggested_qty": qty}
 
 
 def _get_current_qty(item: str, warehouse: str) -> float:
@@ -168,7 +179,7 @@ def _create_reorder_mr(warehouse: str, rows: list) -> str:
             "uom": item_uom,
             "warehouse": warehouse,
             "schedule_date": add_days(today(), 14),
-            "remarks": f"Tồn={r['current_qty']:.1f}, Reorder={r['reorder_level']:.1f}",
+            "remarks": f"Tồn={r['current_qty']:.1f}, Đang về={flt(r.get('on_order_qty')):.1f}, Reorder={r['reorder_level']:.1f}",
         })
 
     mr.flags.ignore_permissions = True

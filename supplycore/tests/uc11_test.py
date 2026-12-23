@@ -232,7 +232,7 @@ def test_link_replacement_rejects_return_pr():
     except frappe.ValidationError as e:
         msg = str(e)
         frappe.db.rollback()
-        if "SC-E-RETURN-REPLACE-INVALID" in msg:
+        if "SC-E-RETURN-REPLACE-INVALID" in msg or "phải là phiếu nhập thường" in msg:
             return {"pass": True, "msg": f"OK: {msg[:120]}"}
         return {"pass": False, "msg": f"Wrong error: {msg[:120]}"}
 

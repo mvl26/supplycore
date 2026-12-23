@@ -95,8 +95,10 @@ def check_certificate(cert, invoice_date=None, seller_tax_id=None):
         return True, " (cảnh báo: chứng thư tự ký)" if self_signed else " (chưa cấu hình danh sách CA tin cậy — chưa kiểm tổ chức cấp)"
     # UX-RT-G4 D10-01: chưa cấu hình danh sách CA tin cậy → chứng thư tự ký không hợp lệ; chứng thư khác "Chưa xác minh CA"
     # (hợp lệ về chữ ký nhưng không tự tạo hóa đơn mua — kế toán xem xét)
+    # UX-V31-C5 (BA chốt 22/12): chưa cấu hình CA tin cậy → chứng thư tự ký chỉ CẢNH BÁO (không tự tạo hóa đơn mua, kế toán
+    # xem xét); production bắt buộc cấu hình einvoice_trusted_ca — khi đó chứng thư tự ký bị chặn (nhánh `if cas` ở trên)
     if self_signed:
-        return False, "Chứng thư tự ký — không xác minh được tổ chức chứng thực ({0})".format(issuer[:120])
+        return True, " (cảnh báo: chứng thư tự ký — Chưa xác minh CA, quản trị chưa cấu hình danh sách tổ chức chứng thực tin cậy)"
     return True, " (Chưa xác minh CA — quản trị chưa cấu hình danh sách tổ chức chứng thực tin cậy)"
 
 

@@ -30,7 +30,7 @@ export const STATUS_BADGE = {
   Accepted: 'sc-badge-success',
   Critical: 'sc-badge-critical', Warning: 'sc-badge-warning', Info: 'sc-badge-info',
   Pending: 'sc-badge-warning', 'Sent to Supplier': 'sc-badge-info',
-  'Partially Received': 'sc-badge-warning', Received: 'sc-badge-success',
+  'Partially Received': 'sc-badge-warning', 'Partially Issued': 'sc-badge-warning', Received: 'sc-badge-success',
   'Material Receipt': 'sc-badge-success', 'Material Issue': 'sc-badge-warning',
   'Material Transfer': 'sc-badge-info',
   Pass: 'sc-badge-success', Fail: 'sc-badge-critical', 'Partial Pass': 'sc-badge-warning',
@@ -510,7 +510,7 @@ export const DT = {
       { key: 'from_warehouse', label: 'Kho' },
       { key: 'purpose', label: 'Mục đích', translate: true },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
-        labels: { Issued: 'Đã xuất kho', Approved: 'Đã duyệt', Draft: 'Nháp', 'Chờ duyệt': 'Chờ duyệt', 'Từ chối': 'Bị từ chối' },
+        labels: { Issued: 'Đã cấp đủ', 'Partially Issued': 'Cấp một phần', /* UX-V31-Q4 */ Approved: 'Đã duyệt', Draft: 'Nháp', 'Chờ duyệt': 'Chờ duyệt', 'Từ chối': 'Bị từ chối' },
         // UX-V32-05: nháp đang trong quy trình duyệt hiện theo bước duyệt
         value: (r) => (r.docstatus === 0 && ['Chờ duyệt', 'Từ chối'].includes(r.approval_status)) ? r.approval_status : r.status },  // UX-V30-07
     ],

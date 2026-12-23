@@ -217,6 +217,8 @@ def _build_file(filename_base: str, headers: list[str], rows: list[list[Any]],
             for ci in currency_idx:
                 for rn in range(first_data, ws.max_row + 1):
                     ws.cell(row=rn, column=ci + 1).number_format = VND_NUMFMT
+        from supplycore.utils.safe_export import harden_wb
+        harden_wb(wb)  # UX-V31-D19-01
         buf = io.BytesIO()
         wb.save(buf)
         buf.seek(0)
@@ -232,7 +234,8 @@ def _build_file(filename_base: str, headers: list[str], rows: list[list[Any]],
         return [_vnd_int(v) if i in currency_idx else v for i, v in enumerate(r)]
 
     buf = io.StringIO()
-    w = csv.writer(buf, quoting=csv.QUOTE_MINIMAL)
+    from supplycore.utils.safe_export import writer as _safe_writer
+    w = _safe_writer(buf, quoting=csv.QUOTE_MINIMAL)  # UX-V31-D19-01
     if label_row is not None:
         w.writerow(label_row)
     w.writerow(headers)

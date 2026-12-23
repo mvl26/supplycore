@@ -1,4 +1,5 @@
 <script setup>
+import { csvSafe } from '../utils.js'
 // F32 — Chi phí vật tư theo khoa: R-05 (khoa × tháng × nhóm), R-06 (top 20 vật tư), R-07 (so doanh thu BHYT, cần F31).
 import { ref, computed, onMounted, watch } from 'vue'
 import { call } from '../api'
@@ -45,7 +46,7 @@ async function load() {
 function csv() {
   const lines = [['Khoa', 'Tháng', 'Nhóm', 'Giá trị', 'Ngân sách', '% NS', 'Cùng kỳ', '% so cùng kỳ'].join(',')]
   for (const r of r05.value.rows) for (const g of r.groups)
-    lines.push([r.department, r.month, g.item_group || '', Math.round(g.value), r.budget ?? '', r.pct_budget ?? '', r.last_year ?? '', r.pct_yoy ?? ''].map((x) => `"${x}"`).join(','))
+    lines.push([r.department, r.month, g.item_group || '', Math.round(g.value), r.budget ?? '', r.pct_budget ?? '', r.last_year ?? '', r.pct_yoy ?? ''].map((x) => `"${String(csvSafe(x)).replace(/"/g, '""')}"`).join(','))  // UX-V31-D19-01
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }))
   a.download = `R-05_chi_phi_theo_khoa_${from.value}_${to.value}.csv`

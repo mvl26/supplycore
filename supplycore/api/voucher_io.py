@@ -605,6 +605,8 @@ def _build_workbook(doctype: str, cfg: dict, parents: list[dict],
     _apply_vnd_format(ws_p, _currency_cols(doctype, cfg["header_cols"]), 3)
     _apply_vnd_format(ws_i, _currency_cols(cfg["child_doctype"], cfg["item_cols"]), 3)
 
+    from supplycore.utils.safe_export import harden_wb
+    harden_wb(wb)  # UX-V31-D19-01
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
@@ -901,7 +903,8 @@ def child_template(doctype: str, file_type: str = "xlsx") -> dict:
     if (file_type or "xlsx").lower() == "csv":
         import csv as _csv
         buf = io.StringIO()
-        w = _csv.writer(buf)
+        from supplycore.utils.safe_export import writer as _safe_writer
+        w = _safe_writer(buf)  # UX-V31-D19-01
         w.writerow(labels)
         w.writerow(fields)
         text = "﻿" + buf.getvalue()
@@ -915,6 +918,8 @@ def child_template(doctype: str, file_type: str = "xlsx") -> dict:
     ws.append(labels); ws.append(fields)
     for c in ws[1]:
         c.font = Font(bold=True)
+    from supplycore.utils.safe_export import harden_wb
+    harden_wb(wb)  # UX-V31-D19-01
     b = io.BytesIO(); wb.save(b); b.seek(0)
     return {"filename": f"{fname}.xlsx",
             "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

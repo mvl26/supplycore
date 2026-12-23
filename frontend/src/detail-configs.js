@@ -283,12 +283,14 @@ export const DETAIL_CONFIGS = {
           link: (d) => d.purchase_receipt ? `/doc/SC Purchase Receipt/${d.purchase_receipt}` : null },
         { label: 'Loại', value: (d) => d.is_debit_note ? 'Giấy báo nợ NCC (trả hàng — giảm công nợ)' : d.is_credit_note ? 'Hoàn tiền từ NCC' : 'Hóa đơn thường' },
         { label: 'Giải trình lệch', value: (d) => d.mismatch_explanation, pre: true },
+        { label: 'KTT ghi nhận chênh lệch HĐĐT', value: (d) => d.sc_einvoice_ack_by ? `${userFullName(d.sc_einvoice_ack_by)}${d.sc_einvoice_ack_on ? ' — ' + fmtDateTime(d.sc_einvoice_ack_on) : ''}` : null },  // UX-V31-Q11
+        { label: 'Hóa đơn dịch vụ không qua kho', value: (d) => d.service_invoice ? (d.service_invoice_reason || 'Có') : null, pre: true },  // UX-V31-Q9
         // UX-V83: ghi chú hệ thống (hàng không đạt không tính tiền, tách giá VAT) và tham chiếu hóa đơn gốc
         { label: 'Ghi chú', value: (d) => d.remarks, pre: true },
       ]},
       { title: 'Tiền hàng', icon: 'receipt', fields: [
         { label: 'Tiền chưa VAT', value: (d) => d.subtotal != null ? fmtVND(d.subtotal) : '—' },
-        { label: 'Thuế suất VAT', value: (d) => d.vat_rate != null ? `${d.vat_rate}%` : '—' },
+        { label: 'Thuế suất VAT', value: (d) => d.vat_category ? ({ KCT: 'KCT (không chịu thuế)', KKKNT: 'KKKNT (không kê khai, tính nộp thuế)' })[d.vat_category] : d.vat_rate != null ? `${d.vat_rate}%` : '—' },  // UX-V31-C1
         { label: 'Tiền VAT', value: (d) => d.vat_amount != null ? fmtVND(d.vat_amount) : '—' },
         { label: 'Tổng cộng', value: (d) => fmtVND(d.grand_total) },
       ]},
@@ -538,7 +540,8 @@ export const DETAIL_CONFIGS = {
       return statusByField(d, {
         'Draft': { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' },
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-info', icon: 'check' },
-        'Issued': { label: 'Đã xuất kho', cls: 'sc-badge-info', icon: 'package' },
+        'Partially Issued': { label: 'Cấp một phần', cls: 'sc-badge-warning', icon: 'package' },  // UX-V31-Q4
+        'Issued': { label: 'Đã cấp đủ', cls: 'sc-badge-info', icon: 'package' },
         'Dispensed': { label: 'Đã cấp phát', cls: 'sc-badge-success', icon: 'check-circle-2' },
         'Cancelled': { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' },
       })
@@ -763,8 +766,9 @@ export const DETAIL_CONFIGS = {
       { icon: 'list', label: 'Phát hiện', value: (d) => (d.findings || []).length, fmt: 'number' },
     ],
     sections: [
-      { title: 'Scope điều tra', icon: 'scan-search', fields: [
-        { label: 'Loại sự cố', value: (d) => d.investigation_type },
+      { title: 'Phạm vi điều tra', icon: 'scan-search', fields: [  // UX-R5-G2-06
+        { label: 'Loại sự cố', value: (d) => ({ 'Stock Loss': 'Thất thoát kho', Discrepancy: 'Sai lệch', Fraud: 'Gian lận',
+                                                'System Error': 'Lỗi hệ thống', Other: 'Khác' })[d.investigation_type] || d.investigation_type },
         { label: 'Vật tư', value: (d) => d.item,
           link: (d) => d.item ? `/doc/SC Item/${d.item}` : null },
         { label: 'Kho', value: (d) => d.warehouse },

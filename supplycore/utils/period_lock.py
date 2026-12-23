@@ -91,7 +91,7 @@ def _check_posting_window(doc, date):
     if d > getdate(today()):
         frappe.throw(_("Ngày chứng từ {0} ở tương lai — không ghi sổ được").format(d.strftime("%d/%m/%Y")),
                      title=_("Ngày ghi sổ không hợp lệ"))
-    if doc.doctype in BACKDATE_EXEMPT_DOCTYPES or BACKDATE_ROLES & set(frappe.get_roles()):
+    if doc.doctype in BACKDATE_EXEMPT_DOCTYPES:
         return
     # UX-R2-G3-04: phiếu kho hệ thống sinh khi đổi trạng thái lô (đề nghị hủy đã duyệt, biên bản kiểm nhập, thu hồi,
     # chuyển biệt trữ) mang ngày nghiệp vụ của chứng từ gốc — chứng từ gốc đã qua duyệt, không áp giới hạn lùi ngày
@@ -101,8 +101,23 @@ def _check_posting_window(doc, date):
     # so với ngày LẬP chứng từ (không phải hôm nay): chứng từ chờ duyệt vài ngày không bị coi là ghi lùi
     base = getdate(doc.creation) if doc.get("creation") else getdate(today())
     if limit > 0 and date_diff(base, d) > limit:
-        frappe.throw(_("Ngày chứng từ {0} lùi quá {1} ngày so với ngày lập {2} — chỉ Kế toán trưởng ghi sổ lùi ngày quá giới hạn.").format(
-            d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), title=_("Ghi lùi ngày quá giới hạn"))
+        # UX-V31-Q12 (RT-G3-02 / D7-03, BA chốt 22/12): chỉ Kế toán trưởng ghi lùi quá giới hạn và BẮT BUỘC có lý do
+        # (lưu thành bình luận trên chứng từ); vai trò khác bị chặn rõ ràng
+        if not (BACKDATE_ROLES & set(frappe.get_roles())):
+            frappe.throw(_("Ngày chứng từ {0} lùi quá {1} ngày so với ngày lập {2} — chỉ Kế toán trưởng ghi sổ lùi ngày quá giới hạn. "
+                           "Sửa ngày chứng từ hoặc chuyển Kế toán trưởng ghi sổ.").format(
+                d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), title=_("Ghi lùi ngày quá giới hạn"))
+        reason = ((getattr(doc, "flags", None) or {}).get("sc_backdate_reason") or "").strip()
+        if len(reason) < 5:
+            frappe.throw(_("Ngày chứng từ {0} lùi quá {1} ngày so với ngày lập {2}. Nhập lý do ghi lùi ngày (tối thiểu 5 ký tự) để ghi sổ.").format(
+                d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), title=_("Cần lý do ghi lùi ngày"))
+        if not (getattr(doc, "flags", None) or {}).get("sc_backdate_logged"):
+            doc.flags.sc_backdate_logged = True
+            frappe.get_doc({"doctype": "Comment", "comment_type": "Info", "reference_doctype": doc.doctype,
+                            "reference_name": doc.name, "comment_email": frappe.session.user,
+                            "content": _("Kế toán trưởng ghi lùi ngày {0} (lùi {1} ngày so với ngày lập {2}). Lý do: {3}").format(
+                                d.strftime("%d/%m/%Y"), date_diff(base, d), base.strftime("%d/%m/%Y"),
+                                frappe.utils.escape_html(reason))}).insert(ignore_permissions=True)
 
 
 def check_doc(doc, method=None):

@@ -524,7 +524,8 @@ def create_request(supplier, invoices, funding_source=None):
             opens = frappe.db.sql("""SELECT r.name, SUM(i.amount_to_pay - i.paid_amount) amt FROM `tabSC Payment Request Invoice` i
                 JOIN `tabSC Payment Request` r ON r.name = i.parent WHERE i.purchase_invoice = %s AND r.docstatus < 2
                   AND r.status NOT IN %s AND IFNULL(r.approval_status, '') != 'Từ chối' AND i.amount_to_pay - i.paid_amount > 0
-                GROUP BY r.name ORDER BY r.name""", (i, OPEN_EXCLUDE), as_dict=True)
+                GROUP BY r.name ORDER BY r.name FOR UPDATE""", (i, OPEN_EXCLUDE), as_dict=True)
+            # UX-R5-G4 (R4-G4-06): đọc có khóa — request song song (REPEATABLE READ) thấy đề nghị vừa được request kia ghi
             if opens:
                 frappe.throw(_("Hóa đơn {0} đã nằm trên đề nghị thanh toán đang mở {1} — không lập đề nghị trùng. "
                                "Mở đề nghị đó để xử lý, hoặc hủy / từ chối nó trước khi lập lại.").format(
@@ -554,7 +555,8 @@ def export_unc(names):
     spec = frappe.db.get_single_value("SupplyCore Settings", "payment_export_columns") or ""
     cols = [ln.split("=", 1) for ln in spec.splitlines() if "=" in ln]
     buf = io.StringIO()
-    w = csv.writer(buf)
+    from supplycore.utils.safe_export import writer as _safe_writer
+    w = _safe_writer(buf)  # UX-V31-D19-01: ghi chú / số hóa đơn bắt đầu bằng = + - @ không thành công thức
     w.writerow([c[0].strip() for c in cols])
     for i, n in enumerate(names, 1):
         d = frappe.get_doc("SC Payment Request", n)

@@ -471,6 +471,13 @@ function lockedForReviewer(d) {
   const roles = (auth.user?.roles || []).map(x => x.role || x)
   return d.approval_status === 'Từ chối' && me !== d.owner && me !== 'Administrator' && !roles.includes('System Manager')
 }
+// UX-R5-G3-05: phiếu chi nháp — chỉ người lập, Kế toán trưởng hoặc quản trị thấy nút Xóa nháp (khớp kiểm on_trash)
+function peDeleteOk(d) {
+  if (doctype.value !== 'SC Payment Entry') return true
+  const me = auth.user?.name
+  const roles = (auth.user?.roles || []).map(x => x.role || x)
+  return me === d.owner || me === 'Administrator' || roles.includes('SupplyCore Chief Accountant') || roles.includes('System Manager')
+}
 // UX-V34-01: đã duyệt, chưa ghi sổ — chỉ mở các trường bước thực hiện (vd hồ sơ hội đồng hủy), phần còn lại khóa
 const POST_APPROVAL_FIELDS = {
   'SC Disposal Request': ['council', 'disposal_date', 'disposal_location', 'waste_manifest_no', 'council_minutes', 'onsite_permit', 'disposal_vendor'],
@@ -673,7 +680,16 @@ async function doSubmit() {
     message: submitConfirmText(), confirmText: _sl }))) return
   saving.value = true
   try {
-    await submitDoc(doctype.value, name.value)
+    try {
+      await submitDoc(doctype.value, name.value)
+    } catch (e) {
+      // UX-V31-Q12: KTT ghi lùi ngày quá giới hạn → hỏi lý do rồi ghi sổ lại
+      if (!String(e.message || '').includes('Nhập lý do ghi lùi ngày')) throw e
+      const r = await askConfirm({ title: 'Ghi lùi ngày quá giới hạn', message: e.message, confirmText: _sl,
+        reasonLabel: 'Lý do ghi lùi ngày', reasonPlaceholder: 'Ví dụ: chứng từ giấy về muộn, nhập bù theo ngày thực tế…' })
+      if (!r) return
+      await submitDoc(doctype.value, name.value, r.reason)
+    }
     toast.success(`Đã ${_sl.toLowerCase().replace(/\bncc\b/g, "NCC")} ${doc.value.name}`)
     await load()
     const navFn = POST_SUBMIT_NAV[doctype.value]
@@ -915,7 +931,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
         </template>
         <template v-else-if="editing">
           <!-- UX-V20-05: Xóa nháp nằm đầu thanh (viền đỏ), Lưu luôn ở góc phải như lúc tạo mới — bấm đúp không trúng Xóa -->
-          <button v-if="!qiLocked && doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp' || can('delete')) && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch')" @click="doDeleteDraft" :disabled="saving"
+          <button v-if="!qiLocked && doc.docstatus === 0 && (can('delete') || (_access.doctypes?.[doctype]?.delete_own && doc.owner === auth.user?.name)) && !lockedForReviewer(doc) && (doctype !== 'SC Department Forecast' || doc.status === 'Nháp' || can('delete')) && (doctype !== 'SC Stock Count Campaign' || doc.status === 'Lập kế hoạch') && peDeleteOk(doc)" @click="doDeleteDraft" :disabled="saving"
             class="sc-btn-secondary text-sm danger-outline"
             :title="isSubmittable(doctype) ? 'Xóa bản nháp chưa duyệt' : 'Xóa bản ghi (chỉ được khi chưa có chứng từ liên quan)'">
             <Icon name="trash-2" :size="14" /> {{ isSubmittable(doctype) ? 'Xóa nháp' : 'Xóa' }}
@@ -1008,7 +1024,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
       </div>
     </div>
 
-    <template v-if="doctype === 'SC Patient Dispensing' && doc.docstatus === 0 && doc.items?.length"><!-- UX-V55-09: chỉ khi còn nháp -->
+    <template v-if="doctype === 'SC Patient Dispensing' && doc.docstatus === 0 && !doc.stock_entry && doc.items?.length"><!-- UX-V55-09: chỉ khi còn nháp; UX-R5-G1-01: phiếu lấy từ phiếu xuất đã ghi sổ thì lô đã chọn — không hướng dẫn FEFO lại -->
       <FefoPickGuide v-for="(it, i) in doc.items.filter(it => it.item && it.warehouse && it.qty)"
         :key="`fefo-${i}`" :item="it.item" :warehouse="it.warehouse" :qtyNeeded="it.qty" />
     </template>

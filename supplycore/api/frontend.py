@@ -74,7 +74,9 @@ def list_docs(doctype, fields=None, filters=None, order_by=None, limit=20, start
         kwargs = dict(
             fields=fields,
             filters=filters,
-            order_by=order_by or "modified desc",
+            # UX-V31-D22-03: hàng chờ yêu cầu khẩn lên đầu (phiếu lĩnh / yêu cầu chuyển kho)
+            order_by=(("sc_is_urgent desc, " if doctype in ("SC Dispensing Request", "SC Transfer Request")
+                       and "sc_is_urgent" not in (order_by or "") else "") + (order_by or "modified desc")),
             limit_page_length=int(limit) if limit else 0,
             limit_start=int(start) if start else 0,
         )
@@ -150,6 +152,8 @@ def get_doc(doctype, name):
         frappe.throw(_("Chứng từ {0} nằm ngoài phạm vi kho/khoa được giao cho anh/chị. Liên hệ quản trị viên nếu cần xem.")
                      .format(name), frappe.PermissionError)
     _d = frappe.get_doc(doctype, name)
+    if doctype == "SC Supplier":  # UX-V31-C4: trường ngân hàng NCC (permlevel 1) — Thủ kho / vai ngoài tài chính không xem
+        _d.apply_fieldlevel_read_permissions()
     if doctype == "SC Inventory Count Sheet":  # UX-R4-G2-05: SPA không qua getdoc của Desk — che cờ "Đếm lại" như onload
         _d.onload()
     out = _d.as_dict()
@@ -256,7 +260,7 @@ def count_docs(doctype, filters=None):
 
 
 @frappe.whitelist()
-def submit_doc(doctype, name):
+def submit_doc(doctype, name, backdate_reason=None):
     """Submit doc — tránh TimestampMismatchError do client-side fetch dance.
 
     frappe.client.submit() yêu cầu pass full doc dict + modified timestamp;
@@ -271,6 +275,8 @@ def submit_doc(doctype, name):
         try:
             frappe.db.sql(f"SELECT name FROM `tab{doctype}` WHERE name = %s FOR UPDATE", name)  # UX-D12-05
             doc = frappe.get_doc(doctype, name)
+            if backdate_reason:  # UX-V31-Q12: lý do KTT ghi lùi ngày quá giới hạn
+                doc.flags.sc_backdate_reason = backdate_reason
             doc.submit()
             break
         except frappe.QueryDeadlockError:
@@ -407,6 +413,11 @@ def _cancel_block(doctype, doc):
         from supplycore.utils.period_lock import LOCK_ROLES
         if frappe.session.user != "Administrator" and not LOCK_ROLES & set(frappe.get_roles()):
             return _("Chỉ Kế toán trưởng hủy / mở lại kỳ khóa sổ.")
+    # UX-R5-G3-02: biên bản đối chiếu công nợ đã chốt — chỉ Kế toán trưởng (hoặc người được ủy quyền KTT) hủy
+    if doctype == "SC Supplier Reconciliation":
+        from supplycore.utils.supplier_recon import _can_sign
+        if not _can_sign():
+            return _("Chỉ Kế toán trưởng hủy biên bản đối chiếu công nợ đã chốt.")
     # UX-V70-09: phiếu kiểm kê còn phiếu đối soát nháp — báo ngay trong hộp thoại, không đợi bấm Hủy
     if doctype == "SC Inventory Count Sheet" and doc.get("stock_reconciliation"):
         _sr = frappe.db.get_value("SC Stock Reconciliation", doc.stock_reconciliation, ["docstatus", "status"], as_dict=True)
@@ -1015,11 +1026,11 @@ def assign_bin(assignments):
                                                  ["capacity_qty", "current_qty", "capacity_uom"]) or (0, 0, None)
             if flt(cap) > 0 and not (cuom and cuom != frappe.db.get_value("SC Item", sle.item, "uom")) \
                     and flt(cur) + adding[a["bin_location"]] > flt(cap) + 1e-9:
-                frappe.throw(_("SC-E-BIN-CAPACITY: Vị trí {0} sức chứa {1}, đang có {2} — xếp thêm {3} sẽ vượt. "
+                frappe.throw(_("Vị trí {0} sức chứa {1}, đang có {2} — xếp thêm {3} sẽ vượt. "  # UX-R5-G2-06: bỏ mã kỹ thuật
                                "Chọn vị trí khác hoặc chia sang nhiều vị trí.").format(
                     frappe.db.get_value("Bin Location", a["bin_location"], "bin_code") or a["bin_location"],
                     *[__import__("supplycore.utils.labels", fromlist=["qty_label"]).qty_label(x)
-                      for x in (cap, cur, adding[a["bin_location"]])]), title=_("Vượt sức chứa vị trí"))  # UX-R3-G2-13
+                      for x in (cap, cur, adding[a["bin_location"]])]), title=_("Vượt sức chứa vị trí (SC-E-BIN-CAPACITY)"))  # UX-R3-G2-13
         from supplycore.utils.item_master import check_storage  # F08-BR04
         item = frappe.db.get_value("SC Stock Ledger Entry", a["sle_name"], "item")
         check_storage([(a["sle_name"], item, sle.warehouse, a["bin_location"])])
@@ -1038,6 +1049,15 @@ def assign_bin(assignments):
         """, (a["bin_location"], a["sle_name"]))
         touched.update(b for b in (old, a["bin_location"]) if b)
         updated += 1
+        if old != a["bin_location"]:  # UX-V31-D23-01: lưu lịch sử đổi vị trí (ai, lúc nào, từ → đến)
+            codes = {b: frappe.db.get_value("Bin Location", b, "bin_code") or b for b in (old, a["bin_location"]) if b}
+            txt = _("Xếp kệ {0} (SL {1}, dòng sổ kho {2}): {3} → {4}").format(
+                item, frappe.utils.fmt_money(flt(sle.qty_change), precision=0).replace(",", "."), a["sle_name"],
+                codes.get(old, _("chưa có vị trí")), codes[a["bin_location"]])
+            for b in (old, a["bin_location"]):
+                if b:
+                    frappe.get_doc({"doctype": "Comment", "comment_type": "Info", "reference_doctype": "Bin Location",
+                                    "reference_name": b, "content": txt}).insert(ignore_permissions=True)
     # UX-V17-02: cập nhật SL đang chứa / tỷ lệ đầy / trạng thái của vị trí
     for b in touched:
         frappe.get_doc("Bin Location", b).recompute_occupancy()

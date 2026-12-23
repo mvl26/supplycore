@@ -7,6 +7,33 @@ from supplycore.utils.settings import bhyt_api
 from frappe.utils import flt, today, getdate
 
 
+def _date_range(from_date, to_date, required=True):
+    """UX-V31-D20-05: ngày sai định dạng hoặc Từ ngày > Đến ngày → báo lỗi (417), không lặng lẽ trả 0."""
+    if not (from_date and to_date):
+        if required:
+            frappe.throw(_("Chọn Từ ngày và Đến ngày"), title=_("Thiếu kỳ báo cáo"))
+        return from_date, to_date
+    fd, td = _parse_date(from_date, _("Từ ngày")), _parse_date(to_date, _("Đến ngày"))
+    if fd > td:
+        frappe.throw(_("Từ ngày {0} sau Đến ngày {1}").format(fd.strftime("%d/%m/%Y"), td.strftime("%d/%m/%Y")),
+                     title=_("Kỳ báo cáo không hợp lệ"))
+    return str(fd), str(td)
+
+
+def _parse_date(v, label):
+    import datetime
+    if isinstance(v, datetime.date):
+        return v if not isinstance(v, datetime.datetime) else v.date()
+    try:
+        return datetime.date.fromisoformat(str(v).strip()[:10])
+    except Exception:
+        try:
+            return datetime.datetime.strptime(str(v).strip(), "%d/%m/%Y").date()
+        except Exception:
+            frappe.throw(_("{0} không hợp lệ: \"{1}\" — nhập dạng dd/mm/yyyy").format(label, str(v)[:30]),
+                         title=_("Ngày không hợp lệ"))
+
+
 def _require_report_access(bhyt=False):
     """UX-V36-07: báo cáo tài chính chỉ cho vai được cấp tính năng; Quyết toán BHYT thêm cán bộ BHYT."""
     if frappe.session.user == "Administrator":
@@ -32,6 +59,7 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
     if item_group:
         where.append("i.item_group = %(ig)s"); params["ig"] = item_group
     if as_of_date:
+        as_of_date = str(_parse_date(as_of_date, _("Ngày báo cáo")))  # UX-V31-D20-05
         where.append("sle.posting_date <= %(asof)s"); params["asof"] = as_of_date
     # UX-R4-G2-04: cùng quy tắc đếm mù với trang Tồn kho / Sổ kho (người đếm không thấy tồn sổ kho đang đếm)
     from supplycore.utils.stock_count import blind_condition
@@ -82,7 +110,50 @@ def inventory_value_report(warehouse: str = None, item_group: str = None,
     }
 
 
-@frappe.whitelist()
+def _unapplied_advances(params, supplier=None):
+    """UX-R5-G3-03 / UX-V31-D20-02: tiền đã trả NCC (Nợ 331) chưa phân bổ vào hóa đơn đến ngày báo cáo — dòng âm,
+    không tính tuổi (nhóm "Ứng trước / chưa phân bổ"), để tổng tuổi nợ khớp sổ 331.
+    - Tạm ứng: phiếu chi theo đề nghị "Tạm ứng", trừ phần đã khấu trừ (phiếu "Khấu trừ tạm ứng" không sinh bút toán,
+      đã tính vào cột đã trả của hóa đơn).
+    - Phiếu chi thường có phần chưa phân bổ hóa đơn (số tiền > tổng phân bổ)."""
+    params = {"asof": params["asof"], "supp": supplier}
+    cond = "AND pe.supplier = %(supp)s" if supplier else ""
+    data = frappe.db.sql(f"""
+        SELECT supplier, MAX(supplier_name) AS supplier_name,
+               SUM(CASE WHEN kt = 0 AND is_adv = 1 THEN amount - alloc ELSE 0 END) AS adv,
+               SUM(CASE WHEN kt = 0 AND is_adv = 0 THEN amount - alloc ELSE 0 END) AS other,
+               SUM(CASE WHEN kt = 1 THEN amount ELSE 0 END) AS used
+        FROM (
+          SELECT pe.supplier, pe.supplier_name, pe.amount,
+                 IF(pe.payment_method = 'Khấu trừ tạm ứng', 1, 0) AS kt,
+                 IF(pr.request_type = 'Tạm ứng', 1, 0) AS is_adv,
+                 (SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabSC Payment Reference` ref
+                    WHERE ref.parent = pe.name AND IFNULL(ref.purchase_invoice, '') != '') AS alloc
+          FROM `tabSC Payment Entry` pe
+          LEFT JOIN `tabSC Payment Request` pr ON pr.name = pe.sc_payment_request
+          WHERE pe.docstatus = 1 AND pe.payment_date <= %(asof)s {cond}) t
+        GROUP BY supplier""", params, as_dict=True)
+    out = []
+
+    def _line(d, amt, desc):
+        out.append({"name": None, "supplier": d.supplier, "supplier_name": d.supplier_name, "supplier_invoice_no": None,
+                    "invoice_date": None, "due_date": None, "grand_total": -amt, "paid_amount": 0,
+                    "is_debit_note": 1, "is_advance": 1, "days_overdue": 0, "outstanding_amount": -amt,
+                    "bucket": "unapplied", "description": desc})
+
+    for d in data:
+        adv_left = flt(d.adv) - flt(d.used)
+        other = flt(d.other)
+        if adv_left < -0.5:  # khấu trừ nhiều hơn tạm ứng (vd tạm ứng ghi ở phiếu chi thường) → bù vào phần chưa phân bổ
+            other, adv_left = other + adv_left, 0
+        if abs(adv_left) > 0.5:
+            _line(d, adv_left, _("Tạm ứng chưa khấu trừ"))
+        if abs(other) > 0.5:
+            _line(d, other, _("Đã trả chưa phân bổ hóa đơn") if other > 0 else _("Khấu trừ tạm ứng vượt số đã tạm ứng"))
+    return out
+
+
+@frappe.whitelist()  # UX-V31-D20-02: trả lại decorator (bị dời nhầm sang hàm nội bộ _unapplied_advances)
 def ap_aging_report(supplier: str = None, as_of_date: str = None,
                      limit: int = 500) -> dict:
     """Công nợ NCC aging: bucket theo (today - due_date).
@@ -90,7 +161,7 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     Buckets: current (≤0), 0-30, 31-60, 61-90, >90
     """
     _require_report_access(bhyt=False)
-    asof = as_of_date or today()
+    asof = str(_parse_date(as_of_date, _("Ngày báo cáo"))) if as_of_date else today()  # UX-V31-D20-05
     # F35 R-08: dư nợ tại ngày as_of (HĐ lập đến ngày đó trừ phiếu chi đến ngày đó), không phải dư nợ hiện tại
     where = ["pi.docstatus = 1", "pi.invoice_date <= %(asof)s"]  # UX-R4-G3-03: gồm cả giấy báo có (âm) để khớp sổ 331
     params = {"asof": asof, "lim": int(limit)}
@@ -131,9 +202,17 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
         r["outstanding_amount"] = (flt(r["grand_total"]) - flt(r["paid_amount"]) - inv_cred.get(r["name"], 0)
                                    + dn_cred.get(r["name"], 0) + flt(refunded.get(r["name"], 0)))
     rows = [r for r in rows if abs(flt(r["outstanding_amount"])) > 0.5]
+    rows += _unapplied_advances(params, supplier)  # UX-R5-G3-03
 
-    buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0}
+    # UX-V31-D20-02: hóa đơn trả thừa (còn lại âm) không ghi âm vào nhóm tuổi nợ — đưa sang "Ứng trước / chưa phân bổ"
     for r in rows:
+        if not r.get("is_advance") and not r.get("is_debit_note") and flt(r["outstanding_amount"]) < -0.5:
+            r["bucket"], r["is_advance"], r["description"] = "unapplied", 1, _("Trả thừa hóa đơn {0}").format(r["name"])
+    buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0, "unapplied": 0}
+    for r in rows:
+        if r.get("bucket") == "unapplied":
+            buckets["unapplied"] += flt(r["outstanding_amount"])
+            continue
         d = r.get("days_overdue") or 0
         if r.get("is_debit_note"):
             d = 0  # UX-V38-08: giấy báo nợ là khoản giảm trừ — không có tuổi quá hạn
@@ -152,7 +231,8 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
     by_supplier = {}
     for r in rows:
         g = by_supplier.setdefault(r["supplier"], {"supplier": r["supplier"], "supplier_name": r["supplier_name"],
-                                                   "current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0, "total": 0})
+                                                   "current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0,
+                                                   "unapplied": 0, "total": 0})
         g[r["bucket"]] += flt(r["outstanding_amount"])
         g["total"] += flt(r["outstanding_amount"])
     return {
@@ -170,8 +250,7 @@ def period_cost_report(from_date: str, to_date: str,
                        warehouse: str = None) -> dict:
     """Chi phí vật tư kỳ: PI grand_total + breakdown per item_group."""
     _require_report_access(bhyt=False)
-    if not (from_date and to_date):
-        frappe.throw("from_date và to_date bắt buộc")
+    from_date, to_date = _date_range(from_date, to_date)  # UX-V31-D20-05
 
     # Total cost
     total = flt(frappe.db.sql("""
@@ -187,11 +266,15 @@ def period_cost_report(from_date: str, to_date: str,
     params = {"fd": from_date, "td": to_date}
     if item_group:
         where.append("i.item_group = %(ig)s"); params["ig"] = item_group
+    if warehouse:  # UX-V31-D20-03: lọc theo kho nhận của dòng hóa đơn (kho không tồn tại → 0)
+        where.append("pii.warehouse = %(wh)s"); params["wh"] = warehouse
 
     breakdown = frappe.db.sql(f"""
         SELECT i.item_group, COUNT(DISTINCT CASE WHEN COALESCE(pi.is_debit_note, 0) = 0 AND COALESCE(pi.is_credit_note, 0) = 0 THEN pi.name END) AS pi_count,
                SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.qty) ELSE pii.qty END) AS total_qty,
-               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END) AS subtotal
+               SUM(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END) AS subtotal,
+               SUM((CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -ABS(pii.amount) ELSE pii.amount END)
+                   * IFNULL(pi.vat_rate, 0) / 100) AS vat
         FROM `tabSC PI Item` pii
         JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
         JOIN `tabSC Item` i ON i.name = pii.item
@@ -203,12 +286,16 @@ def period_cost_report(from_date: str, to_date: str,
     fin = check_period_finalized(from_date, to_date)
     # UX-V50-03: tiêu đề và các dòng cùng cơ sở tiền hàng chưa VAT; VAT và tổng gồm VAT ghi riêng
     net = sum(flt(r.subtotal) for r in breakdown)
+    if item_group or warehouse:  # UX-V31-D20-03: tổng = các dòng đã lọc + VAT của các dòng đó
+        total = net + sum(flt(r.vat) for r in breakdown)
+    for r in breakdown:
+        r.pop("vat", None)
     return {
-        "from_date": from_date,
-        "to_date": to_date,
+        "from_date": str(from_date),
+        "to_date": str(to_date),
         "total_cost": total,
         "net_total": net,
-        "vat_total": total - net if not item_group else None,
+        "vat_total": total - net,
         "by_item_group": breakdown,
         "period_finalized": fin["finalized"],
         "pending_drafts": fin["pending"],
@@ -222,8 +309,7 @@ def bhyt_settlement_report(from_date: str, to_date: str,
                             bhyt_group: str = None) -> dict:
     """Quyết toán BHYT: aggregate SC PD Item theo (bhyt_group, ward)."""
     _require_report_access(bhyt=True)
-    if not (from_date and to_date):
-        frappe.throw("from_date và to_date bắt buộc")
+    from_date, to_date = _date_range(from_date, to_date)  # UX-V31-D20-05
 
     where = ["pd.dispensing_date BETWEEN %(fd)s AND %(td)s",
              "pd.docstatus = 1"]
@@ -251,8 +337,8 @@ def bhyt_settlement_report(from_date: str, to_date: str,
     """, params, as_dict=True)
 
     return {
-        "from_date": from_date,
-        "to_date": to_date,
+        "from_date": str(from_date),
+        "to_date": str(to_date),
         "rows": rows,
         "summary": {
             "total_cost": sum(flt(r["total_cost"]) for r in rows),

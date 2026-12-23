@@ -162,6 +162,22 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
     from supplycore.utils.scope import assert_warehouse_scope
     assert_warehouse_scope(warehouse, _("xếp kệ"))  # UX-R3-G4-07
 
+    if not frappe.db.exists("SC Item", item_code):
+        frappe.throw(_("Vật tư {0} không tồn tại trong danh mục").format(item_code))
+    # UX-V31-D21-02: chống ghi trùng theo pda_session (gọi lại cùng gói → trả phiếu đã lập)
+    if pda_session:
+        frappe.db.sql("SELECT name FROM `tabSC Warehouse` WHERE name = %s FOR UPDATE", (warehouse,))
+        dup = frappe.db.sql("""SELECT se.name FROM `tabSC Stock Entry` se
+            JOIN `tabSC Stock Entry Item` it ON it.parent = se.name
+            WHERE se.pda_session_id = %s AND se.docstatus < 2 AND it.item = %s
+              AND IFNULL(it.batch, '') = %s LIMIT 1""", (pda_session, item_code, batch_no or ""))
+        if dup:
+            return {"stock_entry": dup[0][0], "status": "Draft", "duplicate": True}
+    # UX-V31-D21-02: đơn giá lấy từ lô (giá nhập gần nhất của lô) hoặc giá vốn gần nhất của vật tư
+    rate = _putaway_rate(item_code, batch_no)
+    if rate <= 0:
+        frappe.throw(_("Chưa xác định được đơn giá cho {0}{1} — lập phiếu nhập từ phiếu nhận hàng thay vì xếp kệ trực tiếp").format(
+            item_code, f" lô {batch_no}" if batch_no else ""))
     item_uom = frappe.db.get_value("SC Item", item_code, "uom")
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Receipt"
@@ -174,10 +190,23 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
         "uom": item_uom,
         "batch": batch_no,
         "target_bin": bin_location,
+        "valuation_rate": rate,
     })
-    se.flags.ignore_permissions = True
-    se.insert()
+    se.insert()  # UX-V31-D21-02: không ignore_permissions — quyền tạo phiếu kho theo DocPerm của người gọi
     return {"stock_entry": se.name, "status": "Draft"}
+
+
+def _putaway_rate(item_code, batch_no=None):
+    """UX-V31-D21-02: đơn giá cho phiếu xếp kệ PDA — lô trước, rồi vật tư."""
+    q = """SELECT valuation_rate FROM `tabSC Stock Ledger Entry`
+           WHERE item = %s AND is_cancelled = 0 AND valuation_rate > 0 {extra}
+           ORDER BY posting_date DESC, creation DESC LIMIT 1"""
+    if batch_no:
+        v = frappe.db.sql(q.format(extra="AND batch = %s"), (item_code, batch_no))
+        if v:
+            return flt(v[0][0])
+    v = frappe.db.sql(q.format(extra=""), (item_code,))
+    return flt(v[0][0]) if v else 0.0
 
 
 # ---------------------------------------------------------------------------

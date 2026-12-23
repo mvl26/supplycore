@@ -28,7 +28,12 @@
   "investigated_by",
   "investigated_at",
   "amended_from",
-  "remarks"
+  "remarks",
+  "section_shortage",
+  "shortage_resolution_account",
+  "shortage_resolved_by",
+  "shortage_resolved_on",
+  "shortage_resolution_note"
  ],
  "fields": [
   {
@@ -181,6 +186,40 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Ghi chú"
+  },
+  {
+   "fieldname": "section_shortage",
+   "fieldtype": "Section Break",
+   "label": "Xử lý hàng thiếu (TK 1381)",
+   "collapsible": 1,
+   "depends_on": "eval:doc.docstatus==1 && doc.total_difference_value<0"
+  },
+  {
+   "fieldname": "shortage_resolution_account",
+   "fieldtype": "Link",
+   "options": "SC GL Account",
+   "label": "TK xử lý hàng thiếu",
+   "read_only": 1,
+   "description": "UX-V31-Q2: khi xử lý xong ghi Nợ TK này (632 / 811 / 1388) / Có 1381"
+  },
+  {
+   "fieldname": "shortage_resolved_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Người xử lý",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shortage_resolved_on",
+   "fieldtype": "Date",
+   "label": "Ngày xử lý",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shortage_resolution_note",
+   "fieldtype": "Small Text",
+   "label": "Quyết định xử lý",
+   "read_only": 1
   }
  ],
  "permissions": [
@@ -229,12 +268,16 @@
   {
    "role": "SupplyCore Storekeeper",
    "read": 1,
-   "report": 1
+   "report": 1,
+   "create": 1,
+   "write": 1
   },
   {
    "role": "Warehouse Officer",
    "read": 1,
-   "report": 1
+   "report": 1,
+   "create": 1,
+   "write": 1
   },
   {
    "role": "SupplyCore Auditor",
@@ -245,7 +288,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-21 11:58:13.115018",
+ "modified": "2026-12-23 10:00:00.000000",
  "module": "M9 Stocktake",
  "name": "SC Stock Reconciliation",
  "search_fields": "warehouse,count_sheet,status",

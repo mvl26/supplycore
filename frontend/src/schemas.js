@@ -982,6 +982,9 @@ export const FORM_SCHEMAS = {
         { name: 'owner', label: 'Người tạo', type: 'Data', readonly: true,
           hint: 'Tự động ghi user tạo HĐ — không sửa được' },
         { name: 'remarks', label: 'Ghi chú', type: 'Small Text' },
+        // UX-V31-Q3: bắt buộc khi có vật tư ngoài nhóm hàng NCC được duyệt
+        { name: 'out_of_group_reason', label: 'Lý do ngoại lệ nhóm hàng', type: 'Small Text',
+          hint: 'Chỉ nhập khi hợp đồng có vật tư ngoài nhóm hàng NCC được duyệt — Trưởng phòng VT xem xét khi duyệt' },
       ]},
     ],
     items: {
@@ -1106,7 +1109,7 @@ export const FORM_SCHEMAS = {
           scope: { itemField: 'item' },
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '9%', minWidth: '6.5rem',
-          warnWhen: (r) => (r.sc_remaining_before != null && r.sc_remaining_before !== '' && Number(r.qty) > Number(r.sc_remaining_before)
+          warnWhen: (r) => (r.sc_fc_item && r.sc_remaining_before != null && r.sc_remaining_before !== '' && Number(r.qty) > Number(r.sc_remaining_before) /* UX-R5-G1-03: chỉ dòng có HĐ khung */
             ? `Vượt còn lại HĐ (${Number(r.sc_remaining_before).toLocaleString('vi-VN')})` : '') },
         { name: 'sc_remaining_before', label: 'Còn lại HĐ', type: 'Float', width: '8%', readonly: true },
         // F17: đơn giá khóa theo hợp đồng / báo giá (AC03)
@@ -1936,6 +1939,8 @@ export const FORM_SCHEMAS = {
             { value: 'Replenishment', label: 'Bổ sung' },
             { value: 'Return to Main', label: 'Trả về kho chính' },
           ], default: 'Routine' },
+        { name: 'urgent_reason', label: 'Lý do khẩn', type: 'Small Text', required: true, requiredWhen: (d) => d.transfer_type === 'Urgent',
+          dependsOn: "eval:doc.transfer_type === 'Urgent'", hint: 'UX-V31-D22-03: thủ kho kho nguồn nhận thông báo ngay' },
         { name: 'requested_by', label: 'Người yêu cầu', type: 'Link', linkTo: 'User' },
       ]},
       { title: 'Kho', fields: [
@@ -2024,8 +2029,10 @@ export const FORM_SCHEMAS = {
           options: [
             { value: 'Routine', label: 'Thường quy' },
             { value: 'Patient-Specific', label: 'Theo bệnh nhân' },
-            { value: 'Emergency', label: 'Cấp cứu' },
+            { value: 'Urgent', label: 'Khẩn / cấp cứu' },  // UX-V31-D22-03: khớp lựa chọn máy chủ (trước gửi "Emergency" không hợp lệ)
           ], default: 'Routine' },
+        { name: 'urgent_reason', label: 'Lý do khẩn', type: 'Small Text', required: true, requiredWhen: (d) => d.purpose === 'Urgent',
+          dependsOn: "eval:doc.purpose === 'Urgent'", hint: 'Thủ kho kho cấp nhận thông báo ngay; quá 30 phút chưa xử lý thì báo Quản lý' },
         { name: 'required_by', label: 'Cần trước', type: 'Date' },
         // UX-V30-04: điền sẵn khoa duy nhất trong phạm vi của người lập
         { name: 'department', label: 'Khoa yêu cầu', type: 'Link', linkTo: 'SC Department', required: true, default: 'myDepartment' },
@@ -2104,12 +2111,22 @@ export const FORM_SCHEMAS = {
         { name: 'sc_tax_authority_code', label: 'Mã cơ quan thuế', type: 'Data' },
         { name: 'sc_einvoice', label: 'Hóa đơn điện tử', type: 'Link', linkTo: 'SC E-Invoice Inbox', readonly: true },
         { name: 'sc_match_status', label: 'Đối chiếu hóa đơn điện tử', type: 'Data', readonly: true },
+        // UX-V31-Q11: KTT ghi nhận chênh lệch hóa đơn điện tử
+        { name: 'sc_einvoice_ack_by', label: 'KTT ghi nhận chênh lệch', type: 'Link', linkTo: 'User', readonly: true, dependsOn: "eval:doc.sc_match_status=='Ghi nhận có duyệt KTT'" },
+        // UX-V31-Q9: hóa đơn dịch vụ không qua kho (không có phiếu nhập) — chỉ Kế toán trưởng duyệt
+        { name: 'service_invoice', label: 'Hóa đơn dịch vụ không qua kho', type: 'Check', dependsOn: 'eval:!doc.purchase_receipt',
+          hint: 'Hóa đơn không có phiếu nhập (dịch vụ, sửa chữa…) — bắt buộc lý do, chỉ Kế toán trưởng duyệt' },
+        { name: 'service_invoice_reason', label: 'Lý do hóa đơn không qua kho', type: 'Small Text', required: true, dependsOn: 'service_invoice' },
       ]},
       // UX-V27-03: thuế suất chọn rõ (0, 5, 8, 10%) và ba số tiền hiện ngay trên form nháp (sau khi Lưu)
       { title: 'Tiền và thuế', fields: [
         { name: 'vat_rate', label: 'Thuế suất GTGT (%)', type: 'Select', required: true,
           options: [{ value: '0', label: '0%' }, { value: '5', label: '5%' }, { value: '8', label: '8%' }, { value: '10', label: '10%' }],
           hint: 'Theo hóa đơn của NCC' },
+        // UX-V31-C1: KCT (không chịu thuế) / KKKNT (không kê khai, tính nộp thuế) — thuế = 0
+        { name: 'vat_category', label: 'Loại thuế suất đặc biệt', type: 'Select',
+          options: [{ value: '', label: '—' }, { value: 'KCT', label: 'KCT — không chịu thuế GTGT' }, { value: 'KKKNT', label: 'KKKNT — không kê khai, tính nộp thuế' }],
+          hint: 'Chọn khi hóa đơn ghi KCT / KKKNT; thuế suất tự về 0' },
         { name: 'subtotal', label: 'Tiền hàng', type: 'Currency', readonly: true, sumOf: { table: 'items', field: 'qty', mul: 'rate' } },
         { name: 'vat_amount', label: 'Tiền thuế GTGT', type: 'Currency', readonly: true,
           calc: (d) => Number(d.subtotal || 0) * Number(d.vat_rate || 0) / 100 },

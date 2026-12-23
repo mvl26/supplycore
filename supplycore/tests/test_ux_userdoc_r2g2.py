@@ -44,7 +44,7 @@ class TestUserDocR2G2(FrappeTestCase):
         frappe.db.set_value("Bin Location", r.bin, {"capacity_qty": cur + flt(r.qty_change) / 2, "capacity_uom": None})
         with self.assertRaises(frappe.ValidationError) as cm:
             assign_bin([{"sle_name": r.name, "bin_location": r.bin}])
-        self.assertIn("SC-E-BIN-CAPACITY", str(cm.exception))
+        self.assertIn("sức chứa", str(cm.exception))  # UX-R5-G2-06: mã kỹ thuật chuyển lên tiêu đề
 
     # R2-G2-02
     def test_audit_trail_limit_none(self):

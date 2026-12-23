@@ -16,6 +16,9 @@ class TestF34PaymentRequest(FrappeTestCase):
                                                   order_by="creation asc") if f.name not in used), None) \
             or frappe.db.get_value("Framework Contract", {"docstatus": 1}, ["name", "supplier"], as_dict=True)
         self.sup = self.fc.supplier
+        # giấy báo nợ chưa cấn trừ của dữ liệu tester (UX-V52-05) không làm lệch công nợ ròng của test — rollback ở tearDown
+        frappe.db.sql("""UPDATE `tabSC Purchase Invoice` SET docstatus = 2 WHERE supplier = %s AND docstatus = 1
+            AND (COALESCE(is_debit_note, 0) = 1 OR COALESCE(is_credit_note, 0) = 1)""", self.sup)
         frappe.db.set_value("SC Supplier", self.sup, {"bank_account_no": "0123456789", "bank_name": "Vietcombank",
                                                       "bank_account_holder": "CONG TY TNHH THU NGHIEM", "bank_verified": 1,
                                                       "disabled": 0, "blacklist_flag": 0})

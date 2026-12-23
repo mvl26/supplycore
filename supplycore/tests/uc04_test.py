@@ -80,7 +80,7 @@ def run():
     out.append("=== TEST 4: Thanh lý hợp đồng ===")
     fc4 = make_fc('R4', add_days(today(), 60))
     out.append(f"  FC {fc4.name}: status={fc4.status}")
-    r = fc4.terminate_contract(reason='NCC vi phạm điều khoản giao hàng')
+    r = fc4.terminate_contract(reason="NCC vi phạm điều khoản giao hàng", attachment_url="/private/files/bb-thanh-ly.pdf")  # UX-V31-Q8
     out.append(f"  terminate -> {r}")
     fc4.reload()
     out.append(f"  Status={fc4.status}, date={fc4.termination_date}")

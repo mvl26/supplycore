@@ -1,4 +1,5 @@
 <script setup>
+import { csvSafe } from '../utils.js'
 import { roleLabel } from '../i18n'
 import { groupWarehouses } from '../utils'
 import { ref, onMounted, computed } from 'vue'
@@ -204,7 +205,17 @@ const drillTo = {
   po_overdue_count: _lst('SC Purchase Order', [['docstatus', '=', 1], ['status', 'in', OPEN_PO], ['schedule_date', '<', _d(0)]], 'đơn mua quá hạn giao'),
 }
 
-function gotoDrill(key) { router.push(drillTo[key] || '/') }
+// UX-V31-D23-04: chi phí mua lọc đúng kỳ đang xem; tồn thấp mở đúng danh sách vật tư đã đếm (tính trực tiếp)
+function gotoDrill(key) {
+  const d = dashboard.value || {}
+  if (key === 'monthly_cost' && d.period?.from) {
+    return router.push(_lst('SC Purchase Invoice', [['docstatus', '=', 1], ['invoice_date', 'between', [d.period.from, d.period.to]]], 'hóa đơn mua trong kỳ'))
+  }
+  if (key === 'low_stock_items' && Array.isArray(d.low_stock_item_codes)) {
+    return router.push(_lst('SC Item', [['name', 'in', d.low_stock_item_codes.length ? d.low_stock_item_codes : ['__none__']]], 'vật tư dưới tồn an toàn'))
+  }
+  router.push(drillTo[key] || '/')
+}
 
 // FEAT-002: Export CSV cho widget "Top vật tư tiêu thụ" + "Xu hướng chi phí"
 function exportCsv(filename, rows, columns) {
@@ -212,7 +223,7 @@ function exportCsv(filename, rows, columns) {
   const body = rows.map(r => columns.map(c => {
     const v = r[c.key]
     if (v == null) return ''
-    const s = String(v).replace(/"/g, '""')
+    const s = String(csvSafe(v)).replace(/"/g, '""')  // UX-V31-D19-01
     return /[",\n]/.test(s) ? `"${s}"` : s
   }).join(',')).join('\n')
   const blob = new Blob(['﻿' + header + '\n' + body], { type: 'text/csv;charset=utf-8;' })

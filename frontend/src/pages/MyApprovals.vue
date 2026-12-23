@@ -44,6 +44,13 @@ const open = (r) => router.push(`/doc/${encodeURIComponent(r.doctype)}/${encodeU
 // UX-V32-09: chỉ hiện khi xem được danh sách ủy quyền
 const _acc = useAccessStore()
 const canDelegate = computed(() => _acc.canDoctype('SC Approval Delegation', 'read'))
+// UX-V31-D9-06: "Đã duyệt mà vẫn nháp" — cho Trưởng phòng VT / Kế toán trưởng; danh sách đúng phải rỗng
+const canStuck = computed(() => (_acc.roles || []).some(r => ['SupplyCore Manager', 'SupplyCore Chief Accountant', 'System Manager'].includes(r)))
+const stuck = ref(null)
+async function loadStuck() {
+  try { stuck.value = (await api.approvedButDraft()).rows || [] } catch (e) { toast.error(e.message) }
+}
+onMounted(() => { if (canStuck.value) loadStuck() })
 </script>
 
 <template>
@@ -111,6 +118,37 @@ const canDelegate = computed(() => _acc.canDoctype('SC Approval Delegation', 're
               <span v-if="r.overdue" class="sc-pill r">Quá hạn</span>
               <span v-else class="text-xs text-sc-text-muted">{{ fmtDateTime(r.due_at) }}</span>
             </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="canStuck" class="sc-card overflow-x-auto mt-6">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-sc-border">
+        <div>
+          <div class="font-semibold">Đã duyệt mà vẫn nháp</div>
+          <div class="text-xs text-sc-text-muted">Chứng từ đã duyệt bậc cuối nhưng chưa ghi sổ được — mở chứng từ để xử lý (ghi sổ lại hoặc trả về người lập). Danh sách đúng phải rỗng.</div>
+        </div>
+        <button class="sc-btn-secondary text-sm" @click="loadStuck"><Icon name="refresh-ccw" :size="14" /> Tải lại</button>
+      </div>
+      <table class="w-full text-sm">
+        <thead class="bg-sc-bg">
+          <tr class="text-left text-xs text-sc-text-muted">
+            <th class="px-4 py-2">Chứng từ</th><th class="px-4 py-2">Đối tượng</th><th class="px-4 py-2 text-right">Số tiền</th>
+            <th class="px-4 py-2">Người lập</th><th class="px-4 py-2">Người duyệt cuối</th><th class="px-4 py-2">Cập nhật</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-if="stuck === null"><td colspan="6" class="px-4 py-6 text-center text-sc-text-muted">Đang tải…</td></tr>
+          <tr v-else-if="!stuck.length"><td colspan="6" class="px-4 py-6 text-center text-sc-text-muted">Không có chứng từ nào.</td></tr>
+          <tr v-for="r in stuck || []" :key="'s' + r.doctype + r.name" class="border-t border-sc-border hover:bg-sc-bg cursor-pointer"
+            tabindex="0" @click="open(r)" @keydown.enter="open(r)">
+            <td class="px-4 py-2"><div class="font-medium text-sc-royal">{{ r.name }}</div><div class="text-xs text-sc-text-muted">{{ r.label }}</div></td>
+            <td class="px-4 py-2">{{ r.party || '—' }}</td>
+            <td class="px-4 py-2 text-right whitespace-nowrap">{{ r.amount != null ? fmtVND(r.amount) : '—' }}</td>
+            <td class="px-4 py-2">{{ r.owner_name }}</td>
+            <td class="px-4 py-2">{{ r.approved_by || '—' }}</td>
+            <td class="px-4 py-2 whitespace-nowrap text-xs">{{ fmtDateTime(r.modified) }}</td>
           </tr>
         </tbody>
       </table>

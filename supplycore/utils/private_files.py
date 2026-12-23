@@ -91,8 +91,15 @@ def attach_extra(doc, method=None):
     urls = set()
     for df in doc.meta.fields:
         v = doc.get(df.fieldname)
-        if df.fieldtype in ("Long Text", "Small Text", "Text", "Code", "JSON") and isinstance(v, str) and "/private/files/" in v:
-            urls |= set(_URL_RE.findall(v))
+        # UX-V31-D18-01: chỉ quét ô nhiều tệp thật (JSON danh sách tệp, vd "attachments") — không quét ô văn bản tự do
+        # (Ghi chú, Lý do…): dán đường dẫn tệp riêng tư của người khác vào ghi chú không được "chiếm" tệp đó
+        if df.fieldtype in ("Long Text", "Code", "JSON") and isinstance(v, str) and "/private/files/" in v:
+            try:
+                parsed = json.loads(v)
+            except Exception:
+                continue
+            if isinstance(parsed, (list, dict)):
+                urls |= set(_URL_RE.findall(v))
     for tf in doc.meta.get_table_fields():
         cmeta = frappe.get_meta(tf.options)
         afs = [f.fieldname for f in cmeta.fields if f.fieldtype in ("Attach", "Attach Image")]
@@ -103,8 +110,11 @@ def attach_extra(doc, method=None):
                     urls.add(v)
     if not urls:
         return
-    for name in frappe.get_all("File", filters={"file_url": ["in", list(urls)], "is_private": 1,
-                                                "attached_to_name": ["is", "not set"]}, pluck="name"):
+    user = frappe.session.user
+    flt_ = {"file_url": ["in", list(urls)], "is_private": 1, "attached_to_name": ["is", "not set"]}
+    if user != "Administrator":
+        flt_["owner"] = user  # UX-V31-D18-01: chỉ gắn tệp do chính người đang lưu tải lên
+    for name in frappe.get_all("File", filters=flt_, pluck="name"):
         frappe.db.set_value("File", name, {"attached_to_doctype": doc.doctype, "attached_to_name": doc.name},
                             update_modified=False)
 
@@ -129,3 +139,34 @@ def check_image_fields(doc, method=None):
         cmeta = frappe.get_meta(tf.options)
         for r in doc.get(tf.fieldname) or []:
             _chk(cmeta, r, _("Dòng {0}").format(r.idx))
+
+
+# UX-V31-D18-02: chỉ nhận loại tệp chứng từ / ảnh / bảng tính — chặn tệp chạy được (.exe .js .html .bat .sh .svg …)
+# Kiểm ở hook File.validate (không đổi System Settings / site_config). Tệp do hệ thống tạo (job, patch, in PDF) không qua request.
+ALLOWED_EXT = {
+    "pdf", "xml", "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff",
+    "xlsx", "xls", "docx", "doc", "pptx", "ppt", "odt", "ods", "csv", "txt", "zip", "rar", "7z", "p7s",
+}
+
+
+def check_file_type(doc, method=None):
+    import os
+    if doc.is_folder or not getattr(frappe.local, "request", None) or not doc.is_new():
+        return
+    name = doc.file_name or os.path.basename((doc.file_url or "").split("?")[0])
+    ext = os.path.splitext(name or "")[1].lstrip(".").lower()
+    if doc.file_url and doc.file_url.startswith(("http://", "https://")) and not ext:
+        return  # liên kết ngoài (không lưu tệp trên máy chủ)
+    if ext not in ALLOWED_EXT:
+        frappe.throw(_("Không nhận tệp loại .{0} — chỉ đính kèm PDF, XML, ảnh (JPG, PNG…), Word, Excel, CSV, TXT, ZIP").format(
+            ext or "?"), frappe.ValidationError, title=_("Loại tệp không hợp lệ"))
+
+
+def nosniff(response=None, request=None):
+    """UX-V31-D18-02: trình duyệt không đoán lại loại nội dung (tệp .txt / .csv không chạy như script).
+    Tệp công khai /files do nginx phục vụ ở bản chạy thật — cần thêm add_header X-Content-Type-Options nosniff ở nginx."""
+    if response is not None:
+        try:
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        except Exception:
+            pass

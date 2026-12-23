@@ -129,14 +129,15 @@ def test_child_row_inversion_rejected():
 
 
 def test_lead_time_zero_warns_not_throws():
-    """lead_time_days=0 → save OK (msgprint warning, no throw)."""
+    """UX-V31-Q7 (BA 22/12): lead_time_days=0 → bị chặn khi tạo mới (tên test giữ để không đổi danh sách UC-05)."""
     item = _make_item("LT0", lead_time_days=0)
     try:
         item.insert()
         frappe.db.rollback()
-        return {"pass": True, "msg": f"OK item {item.name} saved with lead_time=0"}
+        return {"pass": False, "msg": f"X item {item.name} saved with lead_time=0"}
     except frappe.ValidationError as e:
-        return {"pass": False, "msg": f"X threw on lead_time=0: {str(e)[:120]}"}
+        frappe.db.rollback()
+        return {"pass": "Lead time" in str(e), "msg": f"OK blocked: {str(e)[:80]}"}
 
 
 def test_get_reorder_thresholds_item_fallback():

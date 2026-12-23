@@ -6,11 +6,18 @@ from frappe.model.document import Document
 from frappe.utils import flt, today, now, getdate
 
 
+PO_ACK_SYSTEM_FIELDS = ("sc_ack_token", "sc_ack_token_expires", "sc_supplier_ack", "sc_ack_on", "sc_ack_source")
+
+
 class SCPurchaseOrder(Document):
     def before_update_after_submit(self):
         """UX-D12-04: PO đã duyệt — xác nhận NCC / SL xác nhận / SL đóng chỉ đổi qua cổng NCC và nút Đóng dòng,
         không sửa thẳng qua API; SL xác nhận, SL đóng không vượt SL đặt."""
         from supplycore.utils.approval import _direct_api_save
+        from supplycore.utils.guards import protect_system_fields
+        # UX-V31-D17-02: token link NCC + kết quả xác nhận chỉ do hệ thống ghi (send_po / apply_ack dùng db_set) —
+        # chặn mọi đường lưu của người dùng (REST, frappe.client, save_doc của giao diện)
+        protect_system_fields(self, PO_ACK_SYSTEM_FIELDS)
         before = self.get_doc_before_save()
         if before and _direct_api_save():
             _n = lambda v: None if v in (None, "", 0, 0.0) else str(v)
@@ -34,6 +41,9 @@ class SCPurchaseOrder(Document):
 
 
     def validate(self):
+        if self.is_new() or self.docstatus == 0:
+            from supplycore.utils.guards import protect_system_fields
+            protect_system_fields(self, PO_ACK_SYSTEM_FIELDS)  # UX-V31-D17-02: bản sao / sửa đổi không mang token cũ
         self._compute_totals()
         self._validate_line_quantities()
         self._validate_delivery_date()
@@ -408,6 +418,8 @@ class SCPurchaseOrder(Document):
 # ----------------------------------------------------------------------
 @frappe.whitelist()
 def make_pr_from_po(po_name: str) -> str:
+    from supplycore.utils.guards import need_create
+    need_create("SC Purchase Receipt", _("phiếu nhập kho"))  # UX-R5-G4-04: hàm module whitelisted — tự kiểm quyền tạo
     pr = build_pr_from_po(po_name)
     pr.flags.ignore_permissions = True
     pr.insert()
@@ -431,7 +443,7 @@ def build_pr_from_po(po_name: str):
     if po.docstatus != 1:
         frappe.throw(_("PO chưa submit"), title="SC-E-PO")
     if po.status == "Received":
-        frappe.throw(_("PO {0} đã nhận đủ — không tạo PR mới").format(po.name),
+        frappe.throw(_("Đơn mua {0} đã nhận đủ — không lập phiếu nhập mới").format(po.name),
                       title="SC-E-PO-RECEIVED")
     if po.status == "Cancelled":
         frappe.throw(_("PO {0} đã Cancelled").format(po.name), title="SC-E-PO")

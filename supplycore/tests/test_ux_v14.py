@@ -11,7 +11,14 @@ from supplycore.utils import tender as t
 
 
 class TestUxV14Award(FrappeTestCase):
-    setUp = f15.TestF15AwardDecision.setUp
+    def setUp(self):
+        from unittest.mock import patch
+        p = patch("supplycore.m1_contract.doctype.framework_contract.framework_contract.FrameworkContract._out_of_group",
+                  return_value=[])  # UX-V31-Q3 không thuộc phạm vi test này
+        p.start()
+        self.addCleanup(p.stop)
+        f15.TestF15AwardDecision.setUp(self)
+
     tearDown = f15.TestF15AwardDecision.tearDown
     _decision = f15.TestF15AwardDecision._decision
 

@@ -24,13 +24,46 @@ class SCInventoryCountSheet(Document):
             if r.get("counted_by_1") == me and not r.get("counted_by_2"):
                 r.needs_recount = 0
 
+    def _mask_rows_for(self):
+        """UX-R5-G2-03: đếm mù — tên dòng mà người dùng hiện tại là người đếm lần 1 và chưa phải người đếm lại
+        (những dòng này phải che cờ / kết quả đếm lại, nếu không người đếm suy ra được dòng nào lệch sổ)."""
+        if not self.get("blind_active"):
+            return set()
+        from supplycore.utils.stock_count import _is_manager
+        if _is_manager():
+            return set()
+        me = frappe.session.user
+        return {r.name for r in self.items if r.get("counted_by_1") == me and r.get("counted_by_2") != me}
+
+    def as_dict(self, *args, **kwargs):
+        # UX-R5-G2-03: che cả khi đọc qua REST / frappe.client.get (đều đi qua as_dict), không chỉ onload của giao diện
+        d = super().as_dict(*args, **kwargs)
+        rows = self._mask_rows_for()
+        if rows:
+            for r in d.get("items") or []:
+                if r.get("name") in rows:
+                    r["needs_recount"] = 0
+                    r["counted_by_2"] = None
+                    r["recount_actual_qty"] = None
+        return d
+
     def validate(self):
         if self.get("blind_active") and not self.is_new():  # UX-R3-G2-04: cờ Đếm lại bị che lúc tải — giữ giá trị trong DB
-            old = {r.name: r.needs_recount for r in frappe.get_all("SC ICS Item",
-                                                                  filters={"parent": self.name}, fields=["name", "needs_recount"])}
+            old = {r.name: r for r in frappe.get_all("SC ICS Item", filters={"parent": self.name},
+                                                     fields=["name", "needs_recount", "counted_by_1", "counted_by_2",
+                                                             "recount_actual_qty"])}
+            me = frappe.session.user
             for r in self.items:
-                if r.name in old and not r.get("counted_by_2"):
-                    r.needs_recount = old[r.name]
+                o = old.get(r.name)
+                if not o:
+                    continue
+                # UX-R5-G2-03: người đếm lần 1 nhận bản đã che kết quả đếm lại của người khác — giữ số trong DB
+                if o.counted_by_2 and o.counted_by_2 != me and o.counted_by_1 == me and not r.get("counted_by_2"):
+                    r.counted_by_2 = o.counted_by_2
+                    if r.get("recount_actual_qty") in (None, 0, ""):
+                        r.recount_actual_qty = o.recount_actual_qty
+                if not r.get("counted_by_2"):
+                    r.needs_recount = o.needs_recount
         # QAv3-BUG-M9-01: Block user submit value tùy ý vào summary fields.
         # Schema có read_only=1 nhưng Frappe Desk admin có thể bypass.
         # Lưu giá trị user submit để so sánh — nếu khác giá trị compute thì
@@ -356,7 +389,7 @@ class SCInventoryCountSheet(Document):
 
         diff_rows = [r for r in self.items if abs(flt(r.difference or 0)) > 0.01]
         if not diff_rows:
-            frappe.throw(_("Không có item nào có chênh lệch — không cần reconcile"))
+            frappe.throw(_("Không có dòng nào chênh lệch — không cần điều chỉnh tồn"))
 
         sr = frappe.new_doc("SC Stock Reconciliation")
         sr.posting_date = today()

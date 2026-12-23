@@ -204,3 +204,35 @@ def my_pending(doctype=None, warehouse=None, overdue=0):
 def my_pending_count():
     rows = _pending_rows(frappe.session.user)
     return {"count": len(rows), "overdue": sum(1 for r in rows if r["overdue"])}
+
+
+_STUCK_ROLES = {"SupplyCore Manager", "SupplyCore Chief Accountant", "System Manager"}
+
+
+@frappe.whitelist()
+def approved_but_draft():
+    """UX-V31-D9-06: chứng từ "Đã duyệt" mà vẫn nháp (docstatus 0) — duyệt bậc cuối nhưng ghi sổ không thành.
+    Chỉ loại chứng từ tự ghi sổ khi duyệt xong (auto_submit); danh sách đúng phải rỗng. Cho Trưởng phòng VT / Kế toán trưởng."""
+    user = frappe.session.user
+    if user != "Administrator" and not (_STUCK_ROLES & set(frappe.get_roles(user))):
+        frappe.throw(_("Chỉ Trưởng phòng VT / Kế toán trưởng xem báo cáo này"), frappe.PermissionError)
+    out = []
+    for dt, c in eng.REGISTRY.items():
+        if not c.get("auto_submit") or c.get("post_submit"):
+            continue
+        meta = frappe.get_meta(dt)
+        if not meta.has_field("approval_status") or not meta.is_submittable:
+            continue
+        amount_f, party_f = c.get("amount"), c.get("party")
+        fields = ["name", "owner", "modified"] + [f for f in (amount_f, party_f) if f and meta.has_field(f)]
+        for r in frappe.get_all(dt, filters={"approval_status": eng.APPROVED, "docstatus": 0},
+                                fields=list(dict.fromkeys(fields)), order_by="modified desc", limit_page_length=500):
+            last = frappe.get_all("SC Approval Log", filters={"parenttype": dt, "parent": r.name},
+                                  fields=["user", "creation"], order_by="creation desc", limit=1) \
+                if frappe.db.exists("DocType", "SC Approval Log") else []
+            out.append({"doctype": dt, "label": c.get("label"), "name": r.name, "owner_name": eng._full_name(r.owner),
+                        "amount": r.get(amount_f) if amount_f else None,
+                        "party": _party_label(party_f, r.get(party_f)) if party_f else None,
+                        "approved_by": eng._full_name(last[0].user) if last and last[0].get("user") else None,
+                        "modified": r.modified})
+    return {"rows": out}

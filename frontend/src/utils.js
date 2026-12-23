@@ -129,3 +129,10 @@ export function userFullName(email) {
   }
   return email
 }
+
+// UX-V31-D19-01: chống chèn công thức khi xuất CSV — ô chữ bắt đầu bằng = + - @ / tab / CR thêm tiền tố '.
+// Ô số (number) và chuỗi chỉ là con số ("-100") giữ nguyên.
+export function csvSafe(v) {
+  if (v == null || typeof v !== 'string') return v
+  return /^[=+\-@\t\r]/.test(v) && !/^[+-]?\d+([.,]\d+)*$/.test(v) ? "'" + v : v
+}

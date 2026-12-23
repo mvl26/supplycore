@@ -12,6 +12,7 @@
   "rate",
   "amount",
   "vat_pct",
+  "vat_category",
   "item",
   "match_status",
   "allocations",
@@ -77,6 +78,14 @@
    "in_list_view": 1,
    "label": "Thuế suất",
    "read_only": 1
+  },
+  {
+   "fieldname": "vat_category",
+   "fieldtype": "Select",
+   "label": "Loại thuế suất",
+   "options": "\nKCT\nKKKNT",
+   "read_only": 1,
+   "description": "UX-V31-C1: KCT = không chịu thuế, KKKNT = không kê khai, tính nộp thuế (thuế = 0)"
   },
   {
    "columns": 2,

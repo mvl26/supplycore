@@ -18,6 +18,7 @@ class TestF16ContractAmendment(FrappeTestCase):
         fc = frappe.get_doc({"doctype": "Framework Contract", "supplier": self.sup, "contract_number": "_T-F16-" + frappe.generate_hash(length=4),
                              "contract_date": add_days(today(), -30), "valid_from": add_days(today(), -30), "valid_to": add_days(today(), 300),
                              "contract_type": "Theo đơn giá điều chỉnh",
+                             "out_of_group_reason": "_T F16",  # UX-V31-Q3: vật tư lấy ngẫu nhiên có thể ngoài nhóm hàng NCC
                              "items": [{"item_code": i.name, "uom": i.uom, "contract_qty": 100, "unit_price": 10000, "option_pct": 20}
                                        for i in items]})
         fc.insert()
@@ -57,7 +58,9 @@ class TestF16ContractAmendment(FrappeTestCase):
             fc.save()
 
     def test_ac03_liquidation(self):
-        d = self._amend("Thanh lý")
+        with self.assertRaises(frappe.ValidationError):  # UX-V31-Q8: thiếu biên bản thanh lý
+            self._amend("Thanh lý")
+        d = self._amend("Thanh lý", attachment="/private/files/bb-thanh-ly.pdf", amendment_no="PL-02")
         self.assertEqual(frappe.db.get_value("Framework Contract", self.fc.name, "status"), "Liquidated")
         self.assertIsNotNone(d.liq_outstanding)
         self.assertIsNone(po_source.suggest_fc_item(self.fc.items[0].item_code, self.sup, today(), self.fc.name))

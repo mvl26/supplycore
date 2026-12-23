@@ -353,7 +353,7 @@ function removeAttachAt(idx) {
       <option value="">— Chọn —</option>
       <!-- UX-V12-05: bỏ phương án rỗng trùng với "— Chọn —"; UX-V77-02: field.optionsFilter(value, doc) lọc theo dữ liệu phiếu -->
       <option v-for="o in (field.options || []).filter(x => (x?.value ?? x) !== '' && (!field.optionsFilter || field.optionsFilter(x?.value ?? x, context, parentDoc)))" :key="o.value ?? o" :value="o.value ?? o">
-        {{ o.label ?? statusLabel(o, field.name) }}<!-- UX-R4-G2-07 -->
+        {{ (o?.label != null && o.label !== (o.value ?? o)) ? o.label : statusLabel(o?.value ?? o, field.name) }}<!-- UX-R4-G2-07 / UX-R5-G2-06: nhãn máy chủ chưa dịch (Adhoc, Generated) → bảng nhãn tiếng Việt -->
       </option>
     </select>
 

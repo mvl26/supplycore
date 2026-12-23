@@ -344,6 +344,8 @@ def export_xlsx(report, **filters):
                        r.get("sc_batch_status"), r.get("warehouse"), r.get("qty"), r.get("value")])
     else:
         frappe.throw(_("Báo cáo không hỗ trợ xuất Excel"))
+    from supplycore.utils.safe_export import harden_wb
+    harden_wb(wb)  # UX-V31-D19-01
     buf = io.BytesIO()
     wb.save(buf)
     frappe.response["filename"] = f"{report}_{nowdate()}.xlsx"

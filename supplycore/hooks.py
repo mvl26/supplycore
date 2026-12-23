@@ -29,6 +29,7 @@ doc_events = {
     },
     "File": {
         "on_trash": "supplycore.utils.disposal.protect_files",  # F24-BR04: hồ sơ hủy lưu 10 năm
+        "validate": "supplycore.utils.private_files.check_file_type",  # UX-V31-D18-02
     },
     "SC Recall Notice": {
         "on_submit": "supplycore.utils.batch_status.on_recall_submit",  # F23: Thu hồi → Biệt trữ
@@ -243,6 +244,7 @@ scheduler_events = {
     ],
     "cron": {
         "0 1 * * *": ["supplycore.m9_stocktake.tasks.create_periodic_count"],
+        "*/5 * * * *": ["supplycore.utils.urgent_request.scheduled_check"],  # UX-V31-D22-03: SLA yêu cầu khẩn (chỉ khi bật scheduler)
     },
 }
 
@@ -356,3 +358,6 @@ _star["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_
 
 # Trợ lý AI: dựng lại kho tri thức (tài liệu + mô tả hệ thống tự sinh) sau mỗi lần migrate
 after_migrate = ["supplycore.assistant.kb.rebuild_safe"]
+
+# UX-V31-D18-02: X-Content-Type-Options nosniff cho phản hồi của ứng dụng (kể cả tệp riêng tư /private/files)
+after_request = ["supplycore.utils.private_files.nosniff"]

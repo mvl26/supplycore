@@ -112,6 +112,22 @@ class SCPaymentEntry(Document):
                 frappe.format(self.amount, {"fieldtype": "Currency"}), frappe.format(self.allocated_total, {"fieldtype": "Currency"})))
         self._check_pending_others()  # UX-R2-G3-11
 
+    def approval_routing_amount(self):
+        """UX-V31-Q10 (BUG-D9-04, BA chốt (b)): hạn mức GĐ xét theo TỔNG MỘT HÓA ĐƠN — đã chi (phiếu chi đã ghi sổ) + đang chờ
+        duyệt (phiếu chi khác của cùng hóa đơn) + phiếu này. Phiếu chi nhiều hóa đơn: lấy hóa đơn có tổng lớn nhất, và không
+        nhỏ hơn chính số tiền phiếu này."""
+        best = flt(self.amount)
+        for r in self.references or []:
+            if not r.get("purchase_invoice"):
+                continue
+            other = flt(frappe.db.sql("""SELECT COALESCE(SUM(ref.allocated_amount), 0) FROM `tabSC Payment Reference` ref
+                JOIN `tabSC Payment Entry` pe ON pe.name = ref.parent
+                WHERE ref.purchase_invoice = %s AND pe.name != %s
+                  AND (pe.docstatus = 1 OR (pe.docstatus = 0 AND pe.approval_status = 'Chờ duyệt'))""",
+                (r.purchase_invoice, self.name or ""))[0][0])
+            best = max(best, other + flt(r.allocated_amount))
+        return best
+
     def _check_pending_others(self):
         """UX-R2-G3-11: phiếu chi khác đang chờ duyệt cho cùng hóa đơn cũng tính vào số đã chi khi trình (như đề nghị
         thanh toán dùng requested_open) — hai phiếu chi tay cho cùng toàn bộ nợ không cùng trình được."""
@@ -282,7 +298,8 @@ class SCPaymentEntry(Document):
             self.approval_level = ""
             return
         threshold = _get_exec_threshold()
-        self.approval_level = "Executive" if flt(self.amount) >= threshold else "Manager"
+        # UX-V31-Q10: cùng cách cộng dồn với quy tắc duyệt (tổng một hóa đơn)
+        self.approval_level = "Executive" if self.approval_routing_amount() >= threshold else "Manager"
 
     # ------------------------------------------------------------------
     def _post_gl_entries(self):

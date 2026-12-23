@@ -47,7 +47,7 @@ async function batch() {
 }
 watch([year, period], load)
 onMounted(load)
-const B = [['current', 'Chưa đến hạn'], ['0_30', '1–30 ngày'], ['31_60', '31–60 ngày'], ['61_90', '61–90 ngày'], ['over_90', '> 90 ngày']]
+const B = [['current', 'Chưa đến hạn'], ['0_30', '1–30 ngày'], ['31_60', '31–60 ngày'], ['61_90', '61–90 ngày'], ['over_90', '> 90 ngày'], ['unapplied', 'Ứng trước / chưa phân bổ']]  // UX-V31-D20-02
 </script>
 
 <template>
@@ -92,7 +92,7 @@ const B = [['current', 'Chưa đến hạn'], ['0_30', '1–30 ngày'], ['31_60'
         <tbody>
           <tr v-for="g in aging.by_supplier" :key="g.supplier" class="border-t border-sc-border">
             <td class="p-2">{{ g.supplier_name || g.supplier }}</td>
-            <td v-for="[k] in B" :key="k" class="text-right font-mono" :class="g[k] && k !== 'current' && k !== '0_30' ? 'text-red-700' : (g[k] ? '' : 'text-sc-text-muted')">{{ g[k] ? fmtNumber(Math.round(g[k])) : '—' }}</td>
+            <td v-for="[k] in B" :key="k" class="text-right font-mono" :class="g[k] && k !== 'current' && k !== '0_30' && k !== 'unapplied' ? 'text-red-700' : (g[k] ? '' : 'text-sc-text-muted')">{{ g[k] ? fmtNumber(Math.round(g[k])) : '—' }}</td>
             <td class="text-right font-mono font-semibold pr-3">{{ fmtNumber(Math.round(g.total)) }}</td>
           </tr>
           <tr class="border-t-2 border-sc-border font-semibold">

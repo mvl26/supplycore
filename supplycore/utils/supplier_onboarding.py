@@ -382,6 +382,21 @@ def _check_groups(doc):
     frappe.msgprint(msg, indicator="orange", alert=True)
 
 
+def out_of_group_items(supplier, item_codes):
+    """UX-V31-Q3 (BUG-M1-4): vật tư ngoài nhóm hàng NCC được duyệt → ["mã (nhóm)", …]. NCC chưa khai nhóm → []."""
+    allowed = set(frappe.get_all("SC Supplier Item Group", filters={"parent": supplier, "parenttype": "SC Supplier"},
+                                 pluck="item_group"))
+    if not supplier or not allowed:
+        return []
+    groups = _with_ancestors(allowed)
+    bad = []
+    for code in item_codes:
+        g = code and frappe.get_cached_value("SC Item", code, "item_group")
+        if g and g not in groups:
+            bad.append(f"{code} ({g})")
+    return bad
+
+
 def supplier_block_reason(supplier, item):
     """UX-V7-01: lý do NCC không đặt được vật tư (dùng khi gợi ý NCC) — None nếu đặt được.
     Chỉ tính điều kiện chặn: NCC chưa Đã duyệt; vật tư ngoài nhóm hàng khi cấu hình F12-BR02 = Chặn."""

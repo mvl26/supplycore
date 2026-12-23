@@ -52,3 +52,24 @@ def called_directly(method):
         return False
     fd = frappe.local.form_dict or {}
     return fd.get("method") == method or (getattr(req, "path", "") or "").rstrip("/").endswith("/" + method)
+
+
+def protect_system_fields(doc, fields, what=None):
+    """UX-V31-D17-01/02: trường do hệ thống ghi (token link NCC, nguồn/ngày NCC xác nhận) — người dùng không tự đặt được
+    qua form/REST/API. Chỉ hàm nghiệp vụ đặt doc.flags.sc_system_write = True mới được ghi.
+    Chứng từ mới / bản sửa đổi (amend, copy): xóa lặng lẽ các trường này."""
+    if doc.flags.get("sc_system_write"):
+        return
+    if doc.is_new():
+        for f in fields:
+            if doc.get(f) not in (None, ""):
+                doc.set(f, None)
+        return
+    before = doc.get_doc_before_save()
+    if not before:
+        return
+    _n = lambda v: None if v in (None, "") else str(v)
+    changed = [doc.meta.get_label(f) or f for f in fields if _n(doc.get(f)) != _n(before.get(f))]
+    if changed:
+        frappe.throw(_("Không sửa trực tiếp {0} — các trường này do hệ thống ghi khi gửi link / NCC xác nhận qua link.")
+                     .format(", ".join(changed)), frappe.PermissionError)

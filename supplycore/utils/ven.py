@@ -149,9 +149,12 @@ def day_based_candidates():
                 continue
             level = use * cint(r.days)
             cur = _get_current_qty(r.item, wh)
-            if cur <= level:
+            from supplycore.m2_planning.reorder import on_order_qty
+            oo = on_order_qty(r.item, wh)  # UX-V31-D22-02: trừ hàng đang về
+            proj = max(cur, 0) + oo
+            if proj <= level and 2 * level - proj > 0:
                 out.append({"item": r.item, "item_name": r.item_name, "warehouse": wh, "current_qty": cur, "reorder_level": level,
-                            "suggested_qty": max(0.0, 2 * level - cur), "ven": r.ven})
+                            "on_order_qty": oo, "suggested_qty": max(0.0, 2 * level - proj), "ven": r.ven})
     return out
 
 

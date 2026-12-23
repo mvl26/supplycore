@@ -218,8 +218,7 @@ class SCPurchaseReceipt(Document):
                 continue  # khác đơn vị: để quy đổi xử lý, không ghi đè
             if flt(r.rate) != flt(src.rate):
                 if flt(r.rate):
-                    fixed.append(_("dòng {0}: {1} → {2}").format(r.idx, frappe.format(r.rate, {"fieldtype": "Currency"}),
-                                                                  frappe.format(src.rate, {"fieldtype": "Currency"})))
+                    fixed.append(_("dòng {0}: {1} → {2}").format(r.idx, _vnd(r.rate), _vnd(src.rate)))  # UX-R5-G1-04
                 r.rate = flt(src.rate)
         if fixed and getattr(frappe.local, "request", None):
             frappe.msgprint(_("Đơn giá phiếu nhập lấy theo đơn mua {0}, không sửa trên phiếu nhập ({1}). "
@@ -456,7 +455,7 @@ class SCPurchaseReceipt(Document):
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:
-            frappe.throw(_("Chỉ Return PR (is_return=1) tạo được Debit Note"))
+            frappe.throw(_("Chỉ phiếu trả hàng mới lập được giấy báo nợ"))
         if self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") != 2:
             frappe.throw(_("Phiếu trả đã có giấy báo nợ {0}").format(self.debit_note))
         # UX-RT-G3 D8-02: một phiếu trả chỉ một chứng từ ghi giảm — giấy báo nợ HOẶC giấy báo có (kể cả nháp, trừ đã hủy)
@@ -544,7 +543,7 @@ class SCPurchaseReceipt(Document):
         if self.docstatus != 1:
             frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
         if not self.is_return:
-            frappe.throw(_("Chỉ Return PR (is_return=1) tạo được Credit Note"))
+            frappe.throw(_("Chỉ phiếu trả hàng mới lập được giấy báo có"))
         if self.credit_note and frappe.db.get_value("SC Purchase Invoice", self.credit_note, "docstatus") != 2:
             frappe.throw(_("Phiếu trả đã có giấy báo có {0}").format(self.credit_note))
         # UX-V96-05: hàng trả chưa từng được tính tiền (phiếu nhập gốc chưa có hóa đơn) → không có gì để NCC hoàn
@@ -588,12 +587,11 @@ class SCPurchaseReceipt(Document):
         if self.docstatus != 1:
             frappe.throw(_("Return PR phải submitted"))
         if not self.is_return:
-            frappe.throw(_("Chỉ Return PR mới link replacement"))
+            frappe.throw(_("Chỉ phiếu trả hàng mới gắn được phiếu đổi hàng"))
         rep = frappe.get_doc("SC Purchase Receipt", replacement_pr_name)
         if rep.is_return:
-            frappe.throw(_(
-                "SC-E-RETURN-REPLACE-INVALID: PR đổi hàng phải là PR thường (is_return=0)"
-            ))
+            frappe.throw(_("Phiếu đổi hàng {0} phải là phiếu nhập thường, không phải phiếu trả.").format(replacement_pr_name),
+                         title="SC-E-RETURN-REPLACE-INVALID")  # UX-R5-G1-04: câu thuần Việt, mã lỗi ở tiêu đề
         self.db_set("replacement_pr", replacement_pr_name)
         self.db_set("return_status", "Replaced")
         return {"replacement_pr": replacement_pr_name, "return_status": "Replaced"}
@@ -977,3 +975,9 @@ def po_returned_by_ref(po):
         if ref:
             out[ref] = out.get(ref, 0) + abs(flt(r.qty))
     return out
+
+
+def _vnd(v):
+    """UX-R5-G1-04: tiền VND không lẻ "1.400" (không "1.400,00")."""
+    from frappe.utils import fmt_money
+    return fmt_money(flt(v), precision=0)

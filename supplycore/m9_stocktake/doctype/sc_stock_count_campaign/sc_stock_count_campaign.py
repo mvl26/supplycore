@@ -10,8 +10,9 @@ class SCStockCountCampaign(Document):
         """UX-D4-12: đợt đếm mù đang đếm — người không phải quản lý không thấy SL sổ sách trong book_lines."""
         if not self.get("blind_count") or self.get("status") not in ("Đang đếm", "Đếm lại"):
             return False
-        from supplycore.utils.stock_count import MANAGER_ROLES
-        return frappe.session.user != "Administrator" and not (MANAGER_ROLES & set(frappe.get_roles()))
+        # UX-R5-G2-05: cùng quy tắc với Tồn kho / Sổ kho — chỉ che với người đếm; KTT, GĐ, kế toán, kiểm soát nội bộ vẫn thấy
+        from supplycore.utils.stock_count import sees_book_during_blind
+        return not sees_book_during_blind()
 
     def as_dict(self, *args, **kwargs):
         d = super().as_dict(*args, **kwargs)

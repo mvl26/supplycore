@@ -80,7 +80,10 @@ async function makePOs() {
     })
     outcome.value = res
     if (res.created.length) toast.success(`Đã tạo ${res.created.length} đơn hàng nháp`)
-    if (res.created.length === 1 && !res.errors.length) return router.push(`/doc/SC Purchase Order/${res.created[0]}`)
+    // UX-R5-G1-03: đơn có ghi chú (thiếu nguồn mua, vật tư ngoài nhóm hàng NCC…) thì ở lại trang kết quả để đọc ghi chú
+    const notes1 = res.created.length === 1 ? (res.notes?.[res.created[0]] || []) : []
+    if (notes1.length) toast.warning(`Đơn ${res.created[0]}: ${notes1.join(' · ')}`)
+    if (res.created.length === 1 && !res.errors.length && !notes1.length) return router.push(`/doc/SC Purchase Order/${res.created[0]}`)
     load()
   } catch (e) { toast.error(e.message) } finally { busy.value = false }
 }

@@ -91,6 +91,33 @@ def _fq(v):
     return fmt_qty(v)
 
 
+def _min_balance_from(item, warehouse, batch, posting_date, posting_time=None, exclude_voucher=None):
+    """UX-V31-D23-02: (tồn thấp nhất từ thời điểm ghi sổ trở đi, ngày đạt mức đó). None khi không có dòng sổ kho nào sau thời điểm này
+    (tồn tại thời điểm = tổng tồn — đã kiểm ở trên)."""
+    from frappe.utils import nowtime, to_timedelta
+    ptime = to_timedelta(str(posting_time or nowtime()))
+    cond, params = "", [item, warehouse, exclude_voucher or ""]
+    if batch is not None:
+        cond, params = " AND batch = %s", params + [batch]
+    rows = frappe.db.sql(f"""SELECT posting_date, COALESCE(posting_time, '00:00:00') AS t, qty_change
+        FROM `tabSC Stock Ledger Entry` WHERE item = %s AND warehouse = %s AND is_cancelled = 0
+          AND voucher_no != %s{cond}
+        ORDER BY posting_date, COALESCE(posting_time, '00:00:00'), creation""", params, as_dict=True)
+    pdate = getdate(posting_date)
+    bal, low, at, later = 0.0, None, pdate, False
+    for r in rows:
+        if (getdate(r.posting_date), to_timedelta(str(r.t))) <= (pdate, ptime):
+            bal += flt(r.qty_change)
+            continue
+        if low is None:
+            low, at = bal, pdate
+        later = True
+        bal += flt(r.qty_change)
+        if bal < low:
+            low, at = bal, r.posting_date
+    return (low, at) if later else (None, None)
+
+
 class SCStockEntry(Document):
 
     def validate(self):
@@ -107,18 +134,22 @@ class SCStockEntry(Document):
         dr = self._dispensing_request()
         if not dr or self.docstatus == 2:
             return
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import dr_issued_by_item
         approved = {}
         for r in frappe.get_all("SC DR Item", filters={"parent": dr}, fields=["item", "approved_qty"]):
             approved[r.item] = approved.get(r.item, 0) + flt(r.approved_qty)
+        # UX-V31-Q4 (BA 22/12): xuất nhiều lần đến khi đủ SL duyệt — trừ phần các phiếu khác đã ghi sổ
+        issued = dr_issued_by_item(dr, exclude=self.name)
         got = {}
         for r in self.items:
             got[r.item] = got.get(r.item, 0) + flt(r.qty)
         for item, q in got.items():
             if item not in approved:
                 frappe.throw(_("{0} không có trong yêu cầu cấp phát {1}").format(item, dr), title=_("Ngoài yêu cầu"))
-            if q > approved[item] + 1e-9:
-                frappe.throw(_("{0}: xuất {1:g} vượt số đã duyệt {2:g} của yêu cầu {3}").format(item, q, approved[item], dr),
-                             title=_("Vượt số duyệt"))
+            left = approved[item] - issued.get(item, 0)
+            if q > left + 1e-9:
+                frappe.throw(_("{0}: xuất {1:g} vượt số còn được cấp {2:g} của yêu cầu {3} (duyệt {4:g}, đã xuất {5:g})").format(
+                    item, q, max(left, 0), dr, approved[item], issued.get(item, 0)), title=_("Vượt số duyệt"))
 
     def _block_unusable_batches_for_dispensing(self):
         """UX-V69-03: phiếu xuất theo yêu cầu cấp phát không được xuất lô biệt trữ / tạm khóa / chưa đạt KCS."""
@@ -146,9 +177,11 @@ class SCStockEntry(Document):
             from supplycore.utils.locking import locked_values  # UX-RT-G4-01: đọc bằng locking read
             v = locked_values("SC Dispensing Request", dr, ["status", "stock_entry"])
             st, se = v.get("status"), v.get("stock_entry")
-            if (se and se != self.name) or st == "Issued":
-                frappe.throw(_("Yêu cầu cấp phát {0} đã được xuất bằng phiếu {1} — không ghi sổ thêm phiếu này (xóa phiếu nháp này).")
-                             .format(dr, se or "—"), title=_("Đã xuất kho"))
+            # UX-V31-Q4: cho xuất tiếp phần còn lại; đủ SL duyệt rồi thì không ghi sổ thêm phiếu
+            if st == "Issued":
+                frappe.throw(_("Yêu cầu cấp phát {0} đã cấp đủ số duyệt (phiếu {1}) — không ghi sổ thêm phiếu này (xóa phiếu nháp này).")
+                             .format(dr, se or "—"), title=_("Đã cấp đủ"))
+            self._validate_dr_qty()  # kiểm lại sau khi khóa yêu cầu (hai phiếu ghi sổ cùng lúc)
         tr = self.get("transfer_request")
         if tr and frappe.db.exists("SC Transfer Request", tr):
             from supplycore.utils.locking import locked_values, locked_first
@@ -187,31 +220,16 @@ class SCStockEntry(Document):
         return name if name and frappe.db.exists("SC Dispensing Request", name) else None
 
     def _sync_dispensing_request(self, event):
-        """UX-V23-02/03: phiếu xuất từ Yêu cầu cấp phát — ghi sổ thì cập nhật Đã cấp, Lô; hủy thì yêu cầu về Đã duyệt
-        để xuất lại."""
+        """UX-V23-02/03: phiếu xuất từ Yêu cầu cấp phát — ghi sổ thì cập nhật Đã cấp, Lô; hủy thì trả phần đã cấp.
+        UX-V31-Q4 (BA 22/12): một yêu cầu xuất được nhiều phiếu đến khi đủ SL duyệt → tính lại từ mọi phiếu đã ghi sổ;
+        trạng thái "Cấp một phần" / "Đã cấp đủ" (Issued); trường stock_entry trỏ phiếu ghi sổ gần nhất."""
         dr = self._dispensing_request()
         if not dr:
             return
-        rows = frappe.get_all("SC DR Item", filters={"parent": dr}, fields=["name", "item", "approved_qty"], order_by="idx")
+        from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import sync_dr_issue
+        sync_dr_issue(dr)
         if event == "submit":
-            qty, lots = {}, {}
-            for r in self.items:
-                qty[r.item] = qty.get(r.item, 0) + flt(r.qty)
-                if r.batch:
-                    lots.setdefault(r.item, []).append(r.batch)
-            for row in rows:
-                take = min(flt(row.approved_qty), qty.get(row.item, 0))
-                qty[row.item] = qty.get(row.item, 0) - take
-                b = lots.get(row.item) or []
-                frappe.db.set_value("SC DR Item", row.name, {"issued_qty": take, "batch": b[0] if len(set(b)) == 1 else None},
-                                    update_modified=False)
-            frappe.db.set_value("SC Dispensing Request", dr, {"status": "Issued", "stock_entry": self.name})
             frappe.get_doc("SC Dispensing Request", dr)._notify_department()
-        else:
-            for row in rows:
-                frappe.db.set_value("SC DR Item", row.name, "issued_qty", 0, update_modified=False)
-            if frappe.db.get_value("SC Dispensing Request", dr, "stock_entry") == self.name:
-                frappe.db.set_value("SC Dispensing Request", dr, {"status": "Approved", "stock_entry": None})
 
     def before_cancel(self):
         # UX-V32-01: phiếu kho do chứng từ khác sinh ra (xác nhận nhận chuyển kho, biên bản kiểm nhập) chỉ đảo qua chứng từ đó
@@ -538,6 +556,21 @@ class SCStockEntry(Document):
                     _("Không đủ tồn khả dụng cho {0}{1} tại {2}: "
                       "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa).")
                     .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse), _fq(need), _fq(avail)),  # UX-R2-G4-06 / UX-R3-G1-06
+                    title="SC-E010 NEGATIVE_STOCK",
+                )
+            # UX-V31-D23-02: phiếu ghi lùi ngày — tồn TẠI NGÀY GHI SỔ (và mọi thời điểm sau đó) phải đủ.
+            # Trước đây chỉ so tổng tồn hiện tại → xuất ngày 05/12 trước phiếu nhập ngày 15/12 vẫn qua, sổ kho âm
+            # giữa kỳ rồi để lại chênh lệch giá trị khi nhập bù.
+            low, at = _min_balance_from(item, self.from_warehouse, batch, self.posting_date or today(),
+                                        self.posting_time, exclude_voucher=self.name)
+            if low is not None and need > low + 1e-9:
+                batch_label = f" lô {batch}" if batch else ""
+                frappe.throw(
+                    _("Không đủ tồn cho {0}{1} tại {2} vào ngày ghi sổ {3}: cần {4}, tồn thấp nhất từ ngày này "
+                      "là {5} (ngày {6}). Hàng nhập sau ngày ghi sổ — chọn ngày ghi sổ từ ngày nhập hàng.")
+                    .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse),
+                            frappe.utils.formatdate(self.posting_date or today(), "dd/MM/yyyy"), _fq(need), _fq(max(low, 0)),
+                            frappe.utils.formatdate(at, "dd/MM/yyyy")),
                     title="SC-E010 NEGATIVE_STOCK",
                 )
 

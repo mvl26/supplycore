@@ -26,12 +26,25 @@ def _guard(warehouse=None):
                          frappe.PermissionError, title=frappe._("Ngoài phạm vi kho"))
 
 
+_LABELS = {"item": "Vật tư", "qty": "Số lượng", "uom": "Đơn vị tính", "warehouse": "Kho", "bin_location": "Vị trí kệ"}
+
+
+def _require(**kw):
+    """UX-R5-G2-06: thiếu tham số → câu tiếng Việt (trước: lỗi 500 TypeError tiếng Anh)."""
+    miss = [frappe._(_LABELS[k]) for k, v in kw.items() if v in (None, "")]
+    if miss:
+        frappe.throw(frappe._("Thiếu thông tin: {0}").format(", ".join(miss)), title=frappe._("Thiếu thông tin"))
+    if flt(kw.get("qty")) <= 0:
+        frappe.throw(frappe._("Số lượng phải lớn hơn 0"))
+
+
 @frappe.whitelist()
-def quick_putaway(item: str, qty, uom: str, warehouse: str,
-                   bin_location: str, batch: str = None,
+def quick_putaway(item: str = None, qty=None, uom: str = None, warehouse: str = None,
+                   bin_location: str = None, batch: str = None,
                    valuation_rate=0, remarks: str = None) -> dict:
     """Xếp hàng vào bin — tạo SC Stock Entry Material Receipt + submit."""
     _guard(warehouse)
+    _require(item=item, qty=qty, uom=uom, warehouse=warehouse, bin_location=bin_location)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Receipt"
     se.posting_date = today()
@@ -53,11 +66,12 @@ def quick_putaway(item: str, qty, uom: str, warehouse: str,
 
 
 @frappe.whitelist()
-def quick_picking(item: str, qty, uom: str, warehouse: str,
-                   bin_location: str, batch: str = None,
+def quick_picking(item: str = None, qty=None, uom: str = None, warehouse: str = None,
+                   bin_location: str = None, batch: str = None,
                    remarks: str = None) -> dict:
     """Lấy hàng từ bin — tạo SC Stock Entry Material Issue + submit."""
     _guard(warehouse)
+    _require(item=item, qty=qty, uom=uom, warehouse=warehouse, bin_location=bin_location)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Issue"
     se.posting_date = today()
@@ -222,6 +236,11 @@ def reconcile_bin(bin_name: str) -> dict:
     """UC-14 ngoại lệ: recompute current_qty + status của 1 bin từ SLE."""
     from supplycore.utils.guards import require  # UX-R3-G4-07
     require({"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}, 'đối soát vị trí kệ')
+    wh = frappe.db.get_value("Bin Location", bin_name, "warehouse")
+    if not wh:
+        frappe.throw(frappe._("Không tìm thấy vị trí kệ {0}").format(bin_name))
+    from supplycore.utils.scope import assert_warehouse_scope
+    assert_warehouse_scope(wh, frappe._("đối soát vị trí kệ"))  # UX-V31-D23-01: chỉ kho trong phạm vi
     return frappe.get_doc("Bin Location", bin_name).recompute_occupancy()
 
 

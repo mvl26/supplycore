@@ -16,8 +16,14 @@ class SCDispensingRequest(Document):
             if depts and len(depts) == 1:
                 self.department = depts[0]
 
+    def on_update(self):
+        from supplycore.utils.urgent_request import on_update as _urgent_on_update
+        _urgent_on_update(self)  # UX-V31-D22-03: báo thủ kho ngay khi có yêu cầu khẩn
+
     def validate(self):
-        # F31-BR01 / UX-B02: chỉ lưu mã lượt khám, không lưu thông tin nhận dạng người bệnh
+        # F31-BR01
+        from supplycore.utils.urgent_request import validate as _urgent_validate
+        _urgent_validate(self)  # UX-V31-D22-03: cờ khẩn + lý do khẩn / UX-B02: chỉ lưu mã lượt khám, không lưu thông tin nhận dạng người bệnh
         if self.encounter_id:
             self.encounter_id = self.encounter_id.strip()
         if self.purpose == "Patient-Specific" and not (self.encounter_id or self.patient):
@@ -237,9 +243,11 @@ class SCDispensingRequest(Document):
             frappe.throw(_("DR phải submit trước"))
         # UX-D13-02: khóa yêu cầu để hai người bấm "Lập phiếu xuất" cùng lúc không tạo hai phiếu
         from supplycore.utils.locking import locked_values, locked_first  # UX-RT-G4-01: locking read
-        self.stock_entry = locked_values(self.doctype, self.name, ["stock_entry"]).get("stock_entry")
-        if self.stock_entry:
-            frappe.throw(_("Yêu cầu đã có phiếu xuất kho {0}").format(self.stock_entry))
+        # UX-V31-Q4 (BA 22/12): một yêu cầu xuất nhiều phiếu đến khi đủ SL duyệt — khóa vẫn giữ chống tạo trùng
+        v = locked_values(self.doctype, self.name, ["stock_entry", "status"])
+        if v.get("status") == "Issued":
+            frappe.throw(_("Yêu cầu đã cấp đủ số duyệt (phiếu xuất {0})").format(v.get("stock_entry") or "—"))
+        issued = dr_issued_by_item(self.name)
         # UX-V23-02: phiếu xuất nháp đã lập → mở lại phiếu đó, không lập trùng. Yêu cầu chỉ gắn phiếu khi phiếu được ghi sổ.
         draft = locked_first("SELECT name FROM `tabSC Stock Entry` WHERE purpose = %s AND docstatus = 0 ORDER BY creation LIMIT 1",
                              (f"Dispensing Request {self.name}",))
@@ -259,9 +267,21 @@ class SCDispensingRequest(Document):
                 "Thủ kho kiểm đếm thực tế; nếu lệch, Trưởng phòng VT lập Phiếu kiểm kê / điều chỉnh tồn cho lô âm rồi lập lại phiếu xuất."
             ).format(details))
 
-        valid = [r for r in self.items if flt(r.approved_qty) > 0]
+        # UX-V31-Q4: phần còn lại = duyệt − đã xuất (phân bổ theo thứ tự dòng cho cùng vật tư)
+        left_by_item = {}
+        for r in self.items:
+            left_by_item[r.item] = left_by_item.get(r.item, 0) + flt(r.approved_qty)
+        for it, q in issued.items():
+            left_by_item[it] = left_by_item.get(it, 0) - q
+        valid = []
+        for r in self.items:
+            q = min(flt(r.approved_qty), max(left_by_item.get(r.item, 0), 0))
+            if q > 0:
+                left_by_item[r.item] -= q
+                valid.append((r, q))
         if not valid:
-            frappe.throw(_("Không có item nào có approved_qty > 0"))
+            frappe.throw(_("Không còn số lượng nào cần cấp (đã xuất đủ số duyệt)") if issued else
+                         _("Không có item nào có approved_qty > 0"))
 
         from supplycore.api.fefo import get_suggested_batches
 
@@ -270,8 +290,7 @@ class SCDispensingRequest(Document):
         se.posting_date = today()
         se.from_warehouse = self.from_warehouse
         se.purpose = f"Dispensing Request {self.name}"
-        for row in valid:
-            qty = flt(row.approved_qty)
+        for row, qty in valid:
             base = {"item": row.item, "uom": row.uom, "valuation_rate": _last_purchase_rate(row.item)}
             if row.batch:
                 se.append("items", dict(base, qty=qty, batch=row.batch))
@@ -457,6 +476,44 @@ class SCDispensingRequest(Document):
         # UX-R2-G1-01: yêu cầu chuyển "Dispensed" khi phiếu cấp người bệnh ghi sổ (on_submit), không phải lúc lập nháp
         self.db_set("patient_dispensing", pd.name)
         return pd.name
+
+
+def dr_issued_by_item(dr, exclude=None):
+    """UX-V31-Q4: SL đã xuất theo vật tư từ mọi phiếu xuất đã ghi sổ của yêu cầu cấp phát."""
+    rows = frappe.db.sql("""SELECT i.item, SUM(i.qty) q FROM `tabSC Stock Entry Item` i JOIN `tabSC Stock Entry` se ON se.name = i.parent
+        WHERE se.docstatus = 1 AND se.purpose = %s AND se.name != %s GROUP BY i.item""",
+                         (f"Dispensing Request {dr}", exclude or ""), as_dict=True)
+    return {r.item: flt(r.q) for r in rows}
+
+
+def sync_dr_issue(dr):
+    """UX-V31-Q4: tính lại Đã cấp / Lô / trạng thái của yêu cầu từ mọi phiếu xuất đã ghi sổ.
+    Đủ SL duyệt mọi dòng → Issued ("Đã cấp đủ"); có xuất nhưng chưa đủ → Partially Issued ("Cấp một phần");
+    chưa xuất gì → Approved. stock_entry = phiếu ghi sổ gần nhất."""
+    purpose = f"Dispensing Request {dr}"
+    lines = frappe.db.sql("""SELECT i.item, i.qty, i.batch, se.name se FROM `tabSC Stock Entry Item` i
+        JOIN `tabSC Stock Entry` se ON se.name = i.parent WHERE se.docstatus = 1 AND se.purpose = %s
+        ORDER BY se.creation, i.idx""", (purpose,), as_dict=True)
+    qty, lots = {}, {}
+    for l in lines:
+        qty[l.item] = qty.get(l.item, 0) + flt(l.qty)
+        if l.batch:
+            lots.setdefault(l.item, []).append(l.batch)
+    rows = frappe.get_all("SC DR Item", filters={"parent": dr}, fields=["name", "item", "approved_qty"], order_by="idx")
+    full = True
+    for row in rows:
+        take = min(flt(row.approved_qty), qty.get(row.item, 0))
+        qty[row.item] = qty.get(row.item, 0) - take
+        if take + 1e-9 < flt(row.approved_qty):
+            full = False
+        b = lots.get(row.item) or []
+        frappe.db.set_value("SC DR Item", row.name, {"issued_qty": take, "batch": b[0] if len(set(b)) == 1 else None},
+                            update_modified=False)
+    last = lines[-1].se if lines else None
+    if frappe.db.get_value("SC Dispensing Request", dr, "docstatus") != 1:
+        return
+    status = "Approved" if not lines else ("Issued" if full else "Partially Issued")
+    frappe.db.set_value("SC Dispensing Request", dr, {"status": status, "stock_entry": last})
 
 
 def _n(v):

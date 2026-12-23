@@ -7,7 +7,7 @@ no_cache = 1
 
 
 def get_context(context):
-    from supplycore.utils.po_dispatch import po_by_token, rate_limited
+    from supplycore.utils.po_dispatch import link_used, po_by_token, rate_limited
     token = frappe.form_dict.get("token") or ""
     context.no_breadcrumbs = True
     context.title = "Xác nhận đơn hàng"
@@ -17,6 +17,10 @@ def get_context(context):
     po = po_by_token(token)
     if not po:  # AC03 / BR03
         context.error = "Link xác nhận đã hết hiệu lực hoặc không đúng. Vui lòng liên hệ bệnh viện để được gửi lại."
+        return context
+    if link_used(po):  # UX-V31-D17-04: link dùng một lần
+        context.error = "Đơn {0} đã được xác nhận ({1}) lúc {2}. Muốn thay đổi, vui lòng liên hệ bệnh viện.".format(
+            po.name, po.sc_supplier_ack, frappe.utils.format_datetime(po.sc_ack_on, "dd/MM/yyyy HH:mm"))
         return context
     # BR03: chỉ dữ liệu của PO này
     context.token = token

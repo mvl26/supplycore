@@ -62,7 +62,11 @@ def execute(dry_run=1, confirm=None):
         w = csv.DictWriter(buf, fieldnames=["name"] + cols)
         w.writeheader()
         w.writerows(rows)
-        f = frappe.get_doc({"doctype": "File", "file_name": f"sc_patient_backup_{nowdate()}.csv", "is_private": 1,
+        # UX-V31-D18-03: tên khó đoán (hậu tố ngẫu nhiên) + gắn vào System Settings (chỉ System Manager đọc được) —
+        # tệp riêng tư chưa gắn chứng từ thì bất kỳ người nào biết đường dẫn và "gắn" được đều có thể mở
+        import secrets
+        f = frappe.get_doc({"doctype": "File", "file_name": f"sc_patient_backup_{nowdate()}_{secrets.token_hex(12)}.csv", "is_private": 1,
+                            "attached_to_doctype": "System Settings", "attached_to_name": "System Settings",
                             "content": buf.getvalue().encode("utf-8-sig")})
         f.save(ignore_permissions=True)
         report["backup_file"] = f.file_url

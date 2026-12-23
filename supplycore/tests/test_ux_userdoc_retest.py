@@ -232,6 +232,7 @@ class TestUserDocRetest(FrappeTestCase):
         with patch("supplycore.m2_planning.reorder.get_reorder_thresholds",
                    return_value={"reorder_level": 100, "standard_order_qty": 0, "max_stock": 0, "safety_stock": 0}), \
                 patch.object(ProcurementPlan, "save", lambda self, **k: None), \
+                patch("supplycore.m2_planning.reorder.on_order_qty", return_value=0.0), \
                 patch.object(ProcurementPlan, "_compute_amounts", lambda self: None), \
                 patch.object(ProcurementPlan, "_get_last_purchase_rate", lambda self, i: 0), \
                 patch.object(ProcurementPlan, "_get_preferred_supplier", lambda self, i: None), \

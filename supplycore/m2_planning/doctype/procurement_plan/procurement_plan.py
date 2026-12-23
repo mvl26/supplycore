@@ -204,12 +204,15 @@ class ProcurementPlan(Document):
             if reorder <= 0:
                 continue
             current = self._get_current_stock(it.item_code, self.warehouse)
-            if current > reorder:
-                continue
             # UX-RT-G2-03: như auto_load_items — tồn âm tính như 0 kèm cảnh báo, làm tròn lên theo đơn vị nguyên
+            # UX-V31-D22-02 (Q17 tạm theo đề xuất QA): trừ hàng đang về (PO chưa nhận + MR mở chưa lên PO)
+            from supplycore.m2_planning.reorder import on_order_qty
+            on_order = on_order_qty(it.item_code, self.warehouse)
+            if max(current, 0) + on_order > reorder:
+                continue
             if current < 0:
                 neg.append(f"{it.item_code} ({current:g})")
-            cur = max(current, 0)
+            cur = max(current, 0) + on_order
 
             if th["standard_order_qty"] > 0:
                 qty = th["standard_order_qty"]
@@ -219,6 +222,8 @@ class ProcurementPlan(Document):
                 qty = max(0.0, reorder * 2 - cur)
             if frappe.db.get_value("SC UOM", it.stock_uom, "must_be_whole_number"):
                 qty = math.ceil(qty - 1e-9)
+            if qty <= 0:
+                continue  # UX-V31-D22-02: hàng đang về đã đủ
 
             self.append("items", {
                 "item_code": it.item_code,

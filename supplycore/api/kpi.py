@@ -132,6 +132,8 @@ def get_executive_dashboard(period: str = "this_month",
         return out
     out["kpis"] = {k: v for k, v in full["kpis"].items() if k in allowed}
     out["drill_down"] = {k: v for k, v in full["drill_down"].items() if k in allowed or k == "open_alerts"}
+    if "low_stock_items" not in allowed:
+        out.pop("low_stock_item_codes", None)
     if not ({"SupplyCore Executive", "SupplyCore Manager"} & roles):
         out["top_items"] = []
     return out
@@ -211,10 +213,11 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
     """, (from_date, to_date))[0][0])
 
     # ---- 3. AP outstanding: tổng PI còn phải trả ----
+    # UX-V31-D23-04: chỉ hóa đơn còn nợ (> 0) — hóa đơn trả thừa (âm) không trừ vào công nợ, khớp danh sách drill-down
     ap_outstanding = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(outstanding_amount), 0)
         FROM `tabSC Purchase Invoice`
-        WHERE docstatus = 1 AND status != 'Cancelled'
+        WHERE docstatus = 1 AND status != 'Cancelled' AND outstanding_amount > 0
     """)[0][0])
 
     # ---- 4. Pending POs ----
@@ -262,8 +265,11 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
         wh_join = (" AND sle.warehouse IN (" + ", ".join(frappe.db.escape(w) for w in effective_whs) + ")"
                    if effective_whs else " AND 1=0")
     # ---- 6. Low stock items ---- (UX-B06: cùng định nghĩa với cảnh báo — tồn khả dụng)
-    from supplycore.utils.stock_levels import count_below_safety
-    low_stock = 0 if effective_whs is not None and not effective_whs else count_below_safety(effective_whs)
+    # UX-V31-D23-04: drill-down dùng đúng danh sách vật tư đã đếm (tính trực tiếp), không dùng cảnh báo cũ của scheduler
+    from supplycore.utils.stock_levels import below_safety_rows
+    low_codes = sorted({r.item for r in below_safety_rows(effective_whs)}) \
+        if not (effective_whs is not None and not effective_whs) else []
+    low_stock = len(low_codes)
 
     # ---- 7. UC-32: Contract expiring trong 30d ----
     contract_expiring_30d = flt(frappe.db.sql("""
@@ -344,24 +350,38 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
                        for r in top_items],
         "open_alerts": alert_breakdown,
         "open_alerts_total": sum(alert_breakdown.values()),
-        "drill_down": _drill_down_urls(),
+        "drill_down": _drill_down_urls(from_date, to_date, low_codes),
+        "low_stock_item_codes": low_codes[:300],  # UX-V31-D23-04
         "last_updated_at": now(),
     }
     return _cache_set(key, payload)
 
 
-def _drill_down_urls():
-    """UC-32 step 5: URL drill-down cho mỗi KPI key."""
+def _drill_down_urls(from_date=None, to_date=None, low_codes=None):
+    """UC-32 step 5: đường dẫn drill-down (trang danh sách SPA) — cùng điều kiện với thẻ KPI (UX-V31-D23-04:
+    bỏ bộ lọc không hợp lệ kiểu "expiry_date=<=30d"; chi phí lọc theo kỳ; tồn thấp theo danh sách tính trực tiếp)."""
+    import json
+    from urllib.parse import quote
+    from frappe.utils import add_days, getdate, today as _today
+
+    def lst(dt, f, label):
+        return f"/supplycore/list/{dt}?f={quote(json.dumps(f, ensure_ascii=False))}&fl={quote(label)}"
+
+    t0 = str(getdate(_today()))
+    open_po = ["Approved", "Sent to Supplier", "Partially Received"]
     return {
-        "stock_value": "/app/sc-stock-ledger-entry?is_cancelled=0",
-        "monthly_cost": "/app/sc-purchase-invoice?docstatus=1",
-        "ap_outstanding": "/app/sc-purchase-invoice?docstatus=1&outstanding_amount=>0",
-        "pending_pos": "/app/sc-purchase-order?docstatus=1&status=[%22in%22,%5B%22Approved%22,%22Sent%20to%20Supplier%22,%22Partially%20Received%22%5D]",
-        "expiring_soon": "/app/sc-batch?expiry_date=<=30d",
-        "low_stock_items": "/app/sc-item?safety_stock=>0",
-        "contract_expiring_30d": "/app/framework-contract?status=Active&valid_to=<=30d",
-        "po_overdue_count": "/app/sc-purchase-order?docstatus=1&schedule_date=<today",
-        "open_alerts": "/app/sc-alert?resolved=0",
+        "stock_value": "/supplycore/stock-balance",
+        "monthly_cost": lst("SC Purchase Invoice", [["docstatus", "=", 1], ["invoice_date", "between",
+                            [str(from_date or t0), str(to_date or t0)]]], "hóa đơn mua trong kỳ"),
+        "ap_outstanding": lst("SC Purchase Invoice", [["docstatus", "=", 1], ["outstanding_amount", ">", 0]], "hóa đơn còn nợ"),
+        "pending_pos": lst("SC Purchase Order", [["docstatus", "=", 1], ["status", "in", open_po]], "đơn mua đang chờ giao"),
+        "expiring_soon": "/supplycore/stock-reports?tab=expiry&days=30",
+        "low_stock_items": lst("SC Item", [["name", "in", list(low_codes or [])[:300] or ["__none__"]]], "vật tư dưới tồn an toàn"),
+        "contract_expiring_30d": lst("Framework Contract", [["status", "=", "Active"], ["valid_to", "between",
+                                     [t0, str(add_days(t0, 30))]]], "hợp đồng hết hạn trong 30 ngày"),
+        "po_overdue_count": lst("SC Purchase Order", [["docstatus", "=", 1], ["status", "in", open_po], ["schedule_date", "<", t0]],
+                                "đơn mua quá hạn giao"),
+        "open_alerts": lst("SC Alert", [["resolved", "=", 0]], "cảnh báo đang mở"),
     }
 
 
@@ -495,7 +515,7 @@ def get_warehouse_dashboard(warehouse: str) -> dict:
 
     pending_dr = frappe.db.count("SC Dispensing Request",
         {"from_warehouse": warehouse, "docstatus": 1,
-         "status": ["in", ["Approved", "Issued"]]})
+         "status": ["in", ["Approved", "Partially Issued", "Issued"]]})
 
     pending_tr = frappe.db.count("SC Transfer Request",
         {"from_warehouse": warehouse, "docstatus": 1,

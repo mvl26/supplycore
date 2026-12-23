@@ -223,19 +223,22 @@
    "fieldname": "bank_name",
    "fieldtype": "Data",
    "label": "Tên ngân hàng",
-   "description": "VD: Vietcombank, BIDV, Techcombank"
+   "description": "VD: Vietcombank, BIDV, Techcombank",
+   "permlevel": 1
   },
   {
    "fieldname": "bank_account_no",
    "fieldtype": "Data",
    "label": "Số tài khoản",
-   "search_index": 1
+   "search_index": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "bank_account_holder",
    "fieldtype": "Data",
    "label": "Tên chủ tài khoản",
-   "description": "Để trống = lấy theo supplier_name"
+   "description": "Để trống = lấy theo supplier_name",
+   "permlevel": 1
   },
   {
    "fieldname": "section_compliance",
@@ -373,7 +376,8 @@
    "label": "Tài khoản đã được KT xác nhận",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Đổi ngân hàng / số tài khoản thì phải KT xác nhận lại trước khi thanh toán (F11-BR03)"
+   "description": "Đổi ngân hàng / số tài khoản thì phải KT xác nhận lại trước khi thanh toán (F11-BR03)",
+   "permlevel": 1
   },
   {
    "fieldname": "bank_verified_by",
@@ -381,14 +385,16 @@
    "label": "KT xác nhận",
    "options": "User",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "bank_verified_on",
    "fieldtype": "Datetime",
    "label": "Lúc xác nhận",
    "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "section_sc_approval",
@@ -589,6 +595,46 @@
    "select": 1,
    "report": 1,
    "permlevel": 0
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "SupplyCore Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "SupplyCore Accountant",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "SupplyCore Chief Accountant",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "SupplyCore Purchaser",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "SupplyCore Executive",
+   "permlevel": 1,
+   "read": 1
+  },
+  {
+   "role": "SupplyCore Auditor",
+   "permlevel": 1,
+   "read": 1
   }
  ],
  "owner": "Administrator",

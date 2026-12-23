@@ -10,6 +10,8 @@
   "section_main",
   "request_date",
   "purpose",
+  "urgent_reason",
+  "sc_is_urgent",
   "required_by",
   "column_break_1",
   "department",
@@ -63,6 +65,22 @@
    "default": "Routine",
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_is_urgent",
+   "fieldtype": "Check",
+   "label": "Khẩn",
+   "read_only": 1,
+   "hidden": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "urgent_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do khẩn",
+   "depends_on": "eval:doc.purpose=='Urgent'",
+   "mandatory_depends_on": "eval:doc.purpose=='Urgent'",
+   "description": "UX-V31-D22-03: bắt buộc khi yêu cầu khẩn"
   },
   {
    "fieldname": "required_by",
@@ -140,7 +158,7 @@
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Draft\nPending\nApproved\nIssued\nDispensed\nCancelled",
+   "options": "Draft\nPending\nApproved\nPartially Issued\nIssued\nDispensed\nCancelled",
    "label": "Status",
    "default": "Draft",
    "read_only": 1,
@@ -354,7 +372,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-17 19:39:33.215079",
+ "modified": "2026-12-23 10:00:00.000000",
  "module": "M7 Dispensing",
  "name": "SC Dispensing Request",
  "search_fields": "department,patient,status",

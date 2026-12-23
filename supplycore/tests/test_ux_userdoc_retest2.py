@@ -253,7 +253,7 @@ class TestPeriodClosingRT(_Base):
 
 class TestEInvoiceRT(_Base):
     def test_self_signed_without_ca_invalid(self):
-        """D10-01: chưa cấu hình CA tin cậy → chứng thư tự ký không hợp lệ (ngoài chế độ thử nghiệm)."""
+        """D10-01 → UX-V31-C5 (BA chốt 22/12): chưa cấu hình CA tin cậy → chứng thư tự ký chỉ cảnh báo (Chưa xác minh CA)."""
         from supplycore.tests.test_f33_einvoice import sign, build_xml
         from supplycore.utils.einvoice import xmldsig
         from lxml import etree
@@ -263,8 +263,9 @@ class TestEInvoiceRT(_Base):
         with patch.dict(frappe.conf, {"einvoice_test_mode": 0, "einvoice_trusted_ca": []}):
             present, valid, note = xmldsig.verify(root, today(), tax)
         self.assertTrue(present)
-        self.assertFalse(valid)
+        self.assertTrue(valid)  # UX-V31-C5
         self.assertIn("tự ký", note)
+        self.assertIn("Chưa xác minh CA", note)
 
     def test_missing_hospital_tax_id_flagged(self):
         """D10-03: chưa cấu hình MST bệnh viện → hóa đơn ra Chênh lệch có lý do (không tự tạo hóa đơn mua)."""

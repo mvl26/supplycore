@@ -11,6 +11,9 @@ function recordClashNote(d) {
   return rows.length ? `⚠ Dòng ${rows.join(', ')}: biên bản ghi Đạt nhưng phiếu KCS kết luận Không đạt — xem Ghi chú dòng.` : ''
 }
 
+// UX-R5-G3-02: biên bản đối chiếu đã chuyển KTT (đang chờ duyệt / đã duyệt) — ẩn các nút sửa số liệu
+const _reconInApproval = (d) => ["Chờ duyệt", "Đã duyệt"].includes(d.approval_status)
+
 export const ACTIONS = {
   // === F38: phân tích ABC ===
   'SC ABC Analysis': [
@@ -44,15 +47,15 @@ export const ACTIONS = {
   ],
   // === F35: đối chiếu công nợ ===
   'SC Supplier Reconciliation': [
-    { method: 'recompute', label: 'Tính lại từ sổ cái', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },
-    { method: 'send_to_supplier', label: 'Gửi NCC xác nhận qua email', icon: 'send', variant: 'primary', when: (d) => d.docstatus === 0 && !d.__islocal },
-    { method: 'record_supplier_balance', label: 'Ghi số dư NCC xác nhận', icon: 'edit', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal,
+    { method: 'recompute', label: 'Tính lại từ sổ cái', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal && !_reconInApproval(d) },
+    { method: 'send_to_supplier', label: 'Gửi NCC xác nhận qua email', icon: 'send', variant: 'primary', when: (d) => d.docstatus === 0 && !d.__islocal && !_reconInApproval(d) },
+    { method: 'record_supplier_balance', label: 'Ghi số dư NCC xác nhận', icon: 'edit', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal && !_reconInApproval(d),
       args: [{ key: 'supplier_closing', label: 'Số dư cuối kỳ theo NCC (đồng)', type: 'text', required: true },
              { key: 'source', label: 'Nguồn', type: 'select', options: ['Bản ký scan', 'Email', 'Điện thoại'], required: true },
              { key: 'note', label: 'Ý kiến NCC', type: 'textarea' }] },
     // UX-R4-G3-04: Kế toán lập, Kế toán trưởng ký chốt
     { method: 'request_sign', label: 'Chuyển KTT ký', icon: 'send', variant: 'primary', roles: ['SupplyCore Accountant'],
-      when: (d) => d.docstatus === 0 && !d.__islocal && !!d.supplier_confirm_source },
+      when: (d) => d.docstatus === 0 && !d.__islocal && !!d.supplier_confirm_source && !_reconInApproval(d) },
   ],
   // === F34: đề nghị thanh toán ===
   'SC Payment Request': [
@@ -405,7 +408,8 @@ export const ACTIONS = {
         { key: 'reason', label: 'Lý do điều chỉnh', type: 'text', required: true },
       ] },
     { method: 'make_stock_entry', label: 'Lập / mở phiếu xuất kho', icon: 'package', variant: 'primary',
-      when: (d) => d.docstatus === 1 && d.status === 'Approved' && !d.stock_entry,
+      // UX-V31-Q4: cấp nhiều lần đến khi đủ SL duyệt — "Cấp một phần" vẫn lập phiếu cho phần còn lại
+      when: (d) => d.docstatus === 1 && (d.status === 'Partially Issued' || (d.status === 'Approved' && !d.stock_entry)),
       navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'stock_entry' } },
     { route: (d) => `/doc/SC Stock Entry/${encodeURIComponent(d.stock_entry)}`, label: 'Mở phiếu xuất kho', icon: 'external-link', variant: 'secondary',
       when: (d) => d.docstatus === 1 && !!d.stock_entry },
@@ -476,7 +480,7 @@ export const ACTIONS = {
     { method: 'make_debit_note',     label: 'Lập giấy báo nợ NCC',          icon: 'file-text', variant: 'primary',
       when: (d) => d.is_return === 1 && d.docstatus === 1 && !d.debit_note && d.sc_orig_billed
         && !(d.credit_note && d.sc_credit_note_ds !== 2) },  // UX-V96-04
-    { method: 'make_credit_note',    label: 'Ghi nhận NCC hoàn tiền',         icon: 'banknote', variant: 'success',
+    { method: 'make_credit_note',    label: 'Lập giấy báo có (NCC hoàn tiền)', icon: 'banknote', variant: 'success',  // UX-R5-G3-06
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],  // UX-V96-05
       when: (d) => d.is_return === 1 && d.docstatus === 1 && d.sc_orig_billed
         && !(d.credit_note && d.sc_credit_note_ds !== 2) && !(d.debit_note && d.sc_debit_note_ds === 1),
@@ -499,9 +503,10 @@ export const ACTIONS = {
       label: 'Gỡ giữ thanh toán', icon: 'unlock', variant: 'primary', roles: ['SupplyCore Chief Accountant', 'System Manager'],
       when: (d) => d.docstatus === 1 && !!d.payment_hold,
       args: [{ key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
-    // UX-R4-G3-02: NCC chuyển trả tiền cho giấy báo có — Nợ 1121 / 1111, Có 331 (đề xuất, chờ KTT chốt D8-01)
+    // UX-R4-G3-02: NCC chuyển trả tiền cho giấy báo có — Nợ 1121 / 1111, Có 331 (UX-V31-Q1: BA chốt D8-01)
     { apiMethod: 'supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice.record_supplier_refund', apiNameArg: 'name',
-      label: 'Ghi nhận NCC hoàn tiền', icon: 'banknote', variant: 'primary',
+      label: 'Ghi nhận tiền NCC hoàn trả', icon: 'banknote', variant: 'primary',  // UX-R5-G3-06
+      successMsg: (r) => r?.message || 'Đã ghi nhận tiền NCC hoàn trả',
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
       when: (d) => d.docstatus === 1 && !!d.is_credit_note && Number(d.outstanding_amount) < -0.5,
       args: [{ key: 'amount', label: 'Số tiền NCC đã trả (đồng)', type: 'number', required: true, default: (d) => Math.abs(Number(d.outstanding_amount) || 0) },
@@ -565,6 +570,12 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 0 && d.status !== 'Rejected',
       args: [{ key: 'reason', label: 'Lý do', type: 'textarea', required: true }] },
     // UX-V17-03: biên bản đối soát in qua nút In (PF-24), nút cũ chỉ trả dữ liệu nên không mở gì
+    // UX-V31-Q2: KTT xử lý hàng thiếu treo 1381 → Nợ 632 / 811 / 1388 / Có 1381
+    { method: 'resolve_shortage', label: 'Xử lý hàng thiếu (TK 1381)', icon: 'check-square', variant: 'secondary',
+      roles: ['SupplyCore Chief Accountant', 'System Manager'],
+      when: (d) => d.docstatus === 1 && Number(d.total_difference_value) < 0 && !d.expense_account && !d.shortage_resolved_on,
+      args: [{ key: 'account', label: 'Ghi Nợ tài khoản', type: 'select', options: ['811', '632', '1388'], default: '811', required: true },
+             { key: 'note', label: 'Quyết định xử lý (số biên bản, lý do)', type: 'textarea', required: true }] },
   ],
 
   // === M10 Recall Notice — UC-30 ===
@@ -650,33 +661,44 @@ export const ACTIONS = {
     // Low stock → tạo PO khẩn
     { method: 'action_create_purchase_order',
       label: 'Tạo PO khẩn', icon: 'shopping-cart', variant: 'primary',
-      when: (d) => !d.resolved && d.alert_type === 'low_stock',
+      // UX-R5-G4-02: chỉ vai lập được đơn mua; chưa có yêu cầu mua thì máy chủ tự lập rồi lập đơn mua
+      roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'System Manager'],
+      when: (d) => !d.resolved && d.alert_type === 'low_stock' && !(d.action_taken && d.action_doctype !== 'SC Material Request'),
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Order', from: 'po' } },
     // Low stock → tạo MR (chậm hơn)
     { method: 'action_create_material_request',
       label: 'Tạo Yêu cầu mua (MR)', icon: 'file-text', variant: 'secondary',
-      when: (d) => !d.resolved && d.alert_type === 'low_stock',
+      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'System Manager'],  // UX-R5-G4-02: vai lập được yêu cầu mua
+      when: (d) => !d.resolved && d.alert_type === 'low_stock' && !d.action_taken,
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'mr' } },
     // Expiring → ưu tiên cấp phát lô gần hết hạn
     { method: 'action_priority_dispense',
       label: 'Ưu tiên cấp phát', icon: 'zap', variant: 'warning',
-      when: (d) => !d.resolved && (d.alert_type === 'expiring' || d.alert_type === 'expiring_soon'),
+      // UX-R5-G4-03: loại cảnh báo thật do bộ quét sinh là expiring_batch
+      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'Warehouse Officer', 'Pharmacy Officer', 'System Manager'],
+      when: (d) => !d.resolved && d.alert_type === 'expiring_batch',
       args: [{ key: 'note', label: 'Ghi chú dispense', type: 'textarea' }] },
     // PO overdue / supplier issue → liên hệ NCC
     { method: 'action_contact_supplier',
       label: 'Liên hệ NCC', icon: 'mail', variant: 'primary',
-      when: (d) => !d.resolved && ['po_overdue', 'supplier_quality', 'po_late'].includes(d.alert_type),
+      // UX-R5-G4-03: hiện khi chứng từ tham chiếu xác định được NCC (máy chủ tra NCC theo chứng từ)
+      roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'QC Officer', 'System Manager'],
+      when: (d) => !d.resolved && ['SC Purchase Order', 'SC Purchase Receipt', 'SC Purchase Invoice', 'SC Batch',
+        'Framework Contract', 'SC Supplier', 'SC Supplier Quotation'].includes(d.reference_doctype),
       args: [{ key: 'message', label: 'Nội dung email', type: 'textarea' }] },
     // Recall / batch fail → cách ly lô
     { method: 'action_quarantine_batch',
       label: 'Cách ly lô', icon: 'ban', variant: 'danger',
       when: (d) => !d.resolved &&
-        ['batch_fail', 'recall_batch', 'qi_failed'].includes(d.alert_type) &&
-        d.reference_doctype === 'SC Batch' },
+        d.alert_type === 'expiring_batch' && !d.action_taken &&  // UX-R5-G4-03: khớp kiểm máy chủ
+        d.reference_doctype === 'SC Batch',
+      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'Warehouse Officer', 'QC Officer', 'System Manager'],
+      navigateOnSuccess: { type: 'doc', dt: 'SC Stock Entry', from: 'name' } },
     // AP outstanding → tạo phiếu thanh toán
     { method: 'action_create_payment',
       label: 'Lập phiếu chi', icon: 'credit-card', variant: 'primary',
-      when: (d) => !d.resolved && ['ap_overdue', 'payment_due'].includes(d.alert_type) &&
+      roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-R5-G4-03
+      when: (d) => !d.resolved && d.alert_type === 'overdue_payment' && !d.action_taken &&
         d.reference_doctype === 'SC Purchase Invoice',
       navigateOnSuccess: { type: 'doc', dt: 'SC Payment Entry', from: 'pe' } },
   ],

@@ -72,9 +72,9 @@
   {"role": "SupplyCore Accountant", "read": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Chief Accountant", "read": 1, "report": 1, "print": 1},
   {"role": "SupplyCore Executive", "read": 1, "report": 1, "print": 1},
-  {"role": "SupplyCore Auditor", "read": 1, "report": 1, "print": 1}
+  {"role": "SupplyCore Auditor", "read": 1, "write": 1, "submit": 1, "report": 1, "print": 1}
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-16 14:00:00.000000",
+ "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-23 10:00:00.000000",
  "module": "M10 Traceability", "name": "SC Investigation Report",
  "search_fields": "item,warehouse,investigation_type,status",
  "sort_field": "investigation_date", "sort_order": "DESC"

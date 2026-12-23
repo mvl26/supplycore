@@ -150,30 +150,52 @@ def request_sign(doc):
     if doc.docstatus != 0:
         frappe.throw(_("Biên bản đã chốt / đã hủy"))
     check_ready(doc)
-    from frappe.desk.form.assign_to import add as _assign
-    users = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Chief Accountant", "parenttype": "User"},
-                                       pluck="parent", distinct=True)
-             if frappe.db.get_value("User", u, "enabled") and u not in ("Administrator", frappe.session.user)]
-    if not users:
+    # UX-R5-G3-01: đưa biên bản vào luồng duyệt (bậc KTT) để Kế toán trưởng thấy nút "Duyệt" — duyệt bậc cuối là chốt
+    from supplycore.utils import approval as eng
+    started = None
+    if eng.is_registered(doc.doctype) and doc.get("approval_status") in (None, "", eng.DRAFT, eng.REJECTED):
+        frappe.db.sql("SELECT name FROM `tabSC Supplier Reconciliation` WHERE name = %s FOR UPDATE", doc.name)
+        doc.reload()
+        started = eng.start(doc)
+    # Giao việc "Ký chốt" cho người duyệt của bậc hiện tại (đã lọc theo quyền xem chứng từ / ủy quyền);
+    # không có bậc thì cho mọi KTT đang hoạt động
+    step = eng.current_step(doc) if eng.is_registered(doc.doctype) else None
+    if step:
+        users = [u for u in eng.eligible_users(doc, step) if u != frappe.session.user]
+    else:
+        users = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Chief Accountant", "parenttype": "User"},
+                                           pluck="parent", distinct=True)
+                 if frappe.db.get_value("User", u, "enabled") and u not in ("Administrator", frappe.session.user)]
+    if not users and doc.docstatus == 0:
         frappe.throw(_("Chưa có người dùng Kế toán trưởng để giao ký"))
+    from frappe.desk.form.assign_to import add as _assign
     open_ = set(frappe.get_all("ToDo", filters={"reference_type": doc.doctype, "reference_name": doc.name, "status": "Open"},
                                pluck="allocated_to"))
     new = [u for u in users if u not in open_]
-    if new:
+    if new and doc.docstatus == 0:
         _assign({"doctype": doc.doctype, "name": doc.name, "assign_to": new,
                  "description": _("Ký chốt biên bản đối chiếu công nợ {0} — {1}").format(doc.name, doc.supplier_name or doc.supplier)})
     doc.add_comment("Info", _("{0} chuyển Kế toán trưởng ký chốt").format(frappe.utils.get_fullname(frappe.session.user)))
-    return {"assigned": users}
+    return {"assigned": users, "approval_status": started or doc.get("approval_status")}
+
+
+def _close_sign_todos(doc):
+    """UX-R5-G3-02: biên bản đã chốt / đã hủy — đóng việc "Ký chốt" đã giao cho Kế toán trưởng."""
+    for t in frappe.get_all("ToDo", filters={"reference_type": doc.doctype, "reference_name": doc.name, "status": "Open"},
+                            pluck="name"):
+        frappe.db.set_value("ToDo", t, "status", "Closed" if doc.docstatus == 1 else "Cancelled", update_modified=False)
 
 
 def on_submit(doc):
     doc.db_set({"status": "Đã chốt", "confirm_token": None})
+    _close_sign_todos(doc)  # UX-R5-G3-02
     if doc.amended_from:
         frappe.db.set_value("SC Supplier Reconciliation", doc.amended_from, "status", "Đã thay thế", update_modified=False)
 
 
 def on_cancel(doc):
     doc.db_set("status", "Đã hủy")
+    _close_sign_todos(doc)  # UX-R5-G3-02
 
 
 # ---------------------------------------------------------------------------
@@ -243,6 +265,7 @@ def apply_supplier_balance(doc, supplier_closing, source, note=None):
     doc.supplier_confirm_source = source
     doc.supplier_confirmed_on = now()
     doc.supplier_note = (note or "")[:1000] or doc.supplier_note
+    doc.flags.sc_system_write = True  # UX-V31-D17-01: hàm nghiệp vụ được ghi nguồn / ngày xác nhận
     doc.save(ignore_permissions=source == "NCC qua link")
     if abs(flt(doc.difference)) > 0.5:
         owner = doc.owner if doc.owner not in ("Administrator", "Guest") else None

@@ -5,9 +5,15 @@ from frappe import _
 from frappe.model.document import Document
 
 
+# UX-V31-D17-01: chỉ hàm gửi link (send_to_supplier) và ghi số dư NCC (apply_supplier_balance) được ghi
+RECON_SYSTEM_FIELDS = ("supplier_confirm_source", "supplier_confirmed_on", "confirm_token", "confirm_token_expires", "sent_at")
+
+
 class SCSupplierReconciliation(Document):
     def validate(self):
+        from supplycore.utils.guards import protect_system_fields
         from supplycore.utils.supplier_recon import validate_recon
+        protect_system_fields(self, RECON_SYSTEM_FIELDS)  # UX-V31-D17-01
         validate_recon(self)
 
     def before_submit(self):
@@ -15,9 +21,10 @@ class SCSupplierReconciliation(Document):
         before_submit(self)
 
     def before_approval_start(self):
-        # Không trình KTT ký khi NCC chưa xác nhận / chênh lệch chưa giải thích / BR01; UX-R4-G3-04: chỉ KTT chốt
-        from supplycore.utils.supplier_recon import before_submit
-        before_submit(self)
+        # Không trình KTT ký khi NCC chưa xác nhận / chênh lệch chưa giải thích / BR01.
+        # UX-R5-G3-01: Kế toán trình được — quyền ký của KTT chỉ kiểm ở bước chốt (before_submit, khi KTT duyệt bậc cuối)
+        from supplycore.utils.supplier_recon import check_ready
+        check_ready(self)
 
     def before_cancel(self):
         from supplycore.utils.supplier_recon import before_cancel
@@ -50,4 +57,7 @@ class SCSupplierReconciliation(Document):
     @frappe.whitelist()
     def record_supplier_balance(self, supplier_closing, source=None, note=None):
         from supplycore.utils.supplier_recon import apply_supplier_balance
+        # UX-V31-D17-01: nguồn "NCC qua link" chỉ do cổng NCC ghi (supplier_confirm, khách không đăng nhập)
+        if (source or "") not in ("", "Bản ký scan", "Email", "Điện thoại"):
+            frappe.throw(_("Nguồn xác nhận không hợp lệ: chọn Bản ký scan, Email hoặc Điện thoại"))
         return apply_supplier_balance(self, supplier_closing, source or "Bản ký scan", note)

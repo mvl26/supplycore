@@ -47,13 +47,31 @@ def _norm_key(k):
     return "".join(ch for ch in str(k).lower() if ch.isalnum())
 
 
+# UX-V31-D17-05: khớp theo mẫu (khóa chứa một trong các cụm dưới, sau khi bỏ dấu gạch / chữ hoa) — vd patient_full_name,
+# ho_ten_benh_nhan, so_cccd, ngay_sinh_bn, the_bhyt. Không khớp khóa nghiệp vụ hợp lệ (bhyt_paid, bhyt_amount, tien_bhyt).
+PII_PATTERNS = ("patient", "benhnhan", "hoten", "fullname", "firstname", "lastname", "tenbn", "cccd", "cmnd", "citizen",
+                "nationalid", "idcard", "passport", "hochieu", "ngaysinh", "namsinh", "dob", "birth", "thebhyt", "sothe",
+                "mathe", "bhytcard", "bhytno", "bhytnumber", "insurancecard", "insuranceno", "cardno", "phone", "mobile",
+                "dienthoai", "sdt", "address", "diachi", "email")
+_PII_SAFE = {"bhytpaid", "bhytamount", "tienbhyt", "encounterid", "malk", "maluotkham", "visitid"}
+
+
+def _is_pii_key(k):
+    n = _norm_key(k)
+    if n in PII_KEYS:
+        return True
+    if n in _PII_SAFE:
+        return False
+    return any(p in n for p in PII_PATTERNS)
+
+
 def pii_keys_in(obj, path=""):
     """Tìm khóa PII trong payload (đệ quy). Trả danh sách đường dẫn."""
     found = []
     if isinstance(obj, dict):
         for k, v in obj.items():
             p = f"{path}.{k}" if path else str(k)
-            if _norm_key(k) in PII_KEYS:
+            if _is_pii_key(k):
                 found.append(p)
             found += pii_keys_in(v, p)
     elif isinstance(obj, list):
@@ -77,14 +95,15 @@ def _source_from_request(source=None, token=None):
     if getattr(frappe.local, "request", None):
         source = source or frappe.get_request_header("X-SC-Source")
         token = token or frappe.get_request_header("X-SC-Token")
+    # UX-V31-D17-07: cùng một câu báo cho nguồn sai / nguồn tắt / token sai — không lộ mã nguồn nào tồn tại
+    _deny = _("Xác thực tích hợp không thành công (nguồn hoặc token không đúng)")
     if not source or not frappe.db.exists("SC Integration Source", source):
-        frappe.throw(_("Nguồn tích hợp không hợp lệ"), frappe.AuthenticationError)
+        hmac.compare_digest("x" * 32, str(token or ""))  # thời gian phản hồi tương đương nhánh kiểm token
+        frappe.throw(_deny, frappe.AuthenticationError)
     src = frappe.get_doc("SC Integration Source", source)
-    if not src.enabled:
-        frappe.throw(_("Nguồn tích hợp đang tắt"), frappe.AuthenticationError)
     secret = src.get_password("api_token", raise_exception=False) or ""
-    if not secret or not hmac.compare_digest(str(secret), str(token or "")):
-        frappe.throw(_("Token không đúng"), frappe.AuthenticationError)
+    if not secret or not hmac.compare_digest(str(secret), str(token or "")) or not src.enabled:
+        frappe.throw(_deny, frappe.AuthenticationError)
     return src
 
 
@@ -168,6 +187,9 @@ def ingest(src, rec):
         return {"his_record_id": rid, "status": "INVALID",
                 "message": _("Thời điểm tiêu hao {0} ở tương lai — kiểm tra đồng hồ / dữ liệu HIS").format(
                     frappe.utils.format_datetime(_when, "dd/MM/yyyy HH:mm"))}
+    _old = _too_old(_when)  # UX-V31-D17-03
+    if _old:
+        return {"his_record_id": rid, "status": "INVALID", "message": _old}
     doc = frappe.get_doc({
         "doctype": VOUCHER, "his_source": src.name, "his_record_id": rid, "encounter_id": enc[:140],
         "consumed_on": get_datetime(_pick(rec, "consumed_on") or now_datetime()), "qty": qty,
@@ -195,8 +217,8 @@ def ingest(src, rec):
 def map_warehouse(code):
     if not code:
         return None
-    return frappe.db.get_value("SC HIS Warehouse Map", {"his_warehouse_name": code, "disabled": 0}, "warehouse") \
-        or (code if frappe.db.exists("SC Warehouse", code) else None)
+    # UX-V31-D17-06: chỉ kho đã khai báo ánh xạ — không tự nhận tên kho SupplyCore bất kỳ (HIS trừ nhầm kho khác)
+    return frappe.db.get_value("SC HIS Warehouse Map", {"his_warehouse_name": code, "disabled": 0}, "warehouse")
 
 
 def map_item(code):
@@ -304,6 +326,24 @@ def process(doc, manual=False):
     doc.status, doc.error_message = DONE, None
     doc.submit()
     return doc.status
+
+
+def _too_old(when):
+    """UX-V31-D17-03: HIS gửi thời điểm tiêu hao cũ quá giới hạn ghi lùi (SupplyCore Settings.backdate_limit_days, mặc định 3 ngày)
+    hoặc rơi vào kỳ đã khóa sổ → từ chối (INVALID), không trừ kho. Trả câu báo lỗi hoặc None."""
+    from supplycore.utils import period_lock
+    d = getdate(when)
+    try:
+        lock = period_lock.locked_by(d)
+    except Exception:
+        lock = None
+    if lock:
+        return _("Thời điểm tiêu hao {0} thuộc kỳ đã khóa sổ — không trừ kho, liên hệ kế toán").format(d.strftime("%d/%m/%Y"))
+    limit = cint(frappe.db.get_single_value("SupplyCore Settings", "backdate_limit_days") or 3)
+    if d < add_days(getdate(nowdate()), -limit):
+        return _("Thời điểm tiêu hao {0} cũ quá {1} ngày cho phép ghi lùi — không trừ kho, kiểm tra dữ liệu HIS").format(
+            d.strftime("%d/%m/%Y"), limit)
+    return None
 
 
 def _posting_date(d):

@@ -42,6 +42,12 @@ def vat(v):
     return num(v.rstrip("%"))
 
 
+def vat_category(v):
+    """UX-V31-C1: KCT (không chịu thuế) / KKKNT (không kê khai, tính nộp thuế) — thuế = 0 nhưng phải giữ nhãn."""
+    v = (v or "").strip().upper()
+    return v if v in ("KCT", "KKKNT") else ""
+
+
 def find_first(root, name):
     if _ln(root) == name:
         return root
@@ -73,7 +79,7 @@ class TCTv2:
             lines.append({"line_no": int(num(text(hh, "STT"))) or i, "nature": text(hh, "TChat") or "1",
                           "seller_item_code": text(hh, "MHHDVu"), "item_name": text(hh, "THHDVu"), "uom": text(hh, "DVTinh"),
                           "qty": num(text(hh, "SLuong")), "rate": num(text(hh, "DGia")), "amount": num(text(hh, "ThTien")),
-                          "vat_pct": vat(text(hh, "TSuat"))})
+                          "vat_pct": vat(text(hh, "TSuat")), "vat_category": vat_category(text(hh, "TSuat"))})
         pay = child(nd, "TToan")
         return {
             "parser_version": TCTv2.version,

@@ -35,7 +35,7 @@
 </style>
 {%- endmacro %}
 
-{% macro header(doc, title, form_no="", subtitle="") -%}
+{% macro header(doc, title, form_no="", subtitle="", date_label="Ngày") -%}
 {% set h = sc_print_header() %}
 {% set wm = sc_watermark(doc) %}
 {% if wm %}<div class="wm">{{ wm }}</div>{% endif %}
@@ -50,8 +50,9 @@
     {#- UX-V14-09: mã nội bộ PF-xx không in là "Mẫu số" — chỉ in mẫu số theo quy định (vd C31-HD) #}
     {% if form_no and not form_no.startswith('PF-') %}<b>Mẫu số: {{ form_no }}</b>{% endif %}
     <span>Số: <b style="display:inline">{{ doc.name }}</b></span><br>
-    {% set d = doc.get('posting_date') or doc.get('transaction_date') or doc.get('request_date') or doc.get('count_date') or doc.get('recall_date') or doc.get('creation') %}
-    <span>Ngày: {{ sc_fmt_date(d) }}</span>
+    {#- UX-R5-G4 (R4-G4-11): có nhãn ngày; hóa đơn mua lấy ngày hạch toán / ngày hóa đơn thay vì ngày tạo -#}
+    {% set d = doc.get('posting_date') or doc.get('transaction_date') or doc.get('request_date') or doc.get('count_date') or doc.get('recall_date') or doc.get('invoice_date') or doc.get('payment_date') or doc.get('creation') %}
+    <span>{{ date_label }}: {{ sc_fmt_date(d) }}</span>
   </div>
 </div>
 <h1>{{ title }}</h1>

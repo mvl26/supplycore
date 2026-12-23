@@ -28,6 +28,10 @@ class TestF31HisConsumption(FrappeTestCase):
         self.avail = SLE.get_available_qty(self.r.item, self.r.warehouse, self.r.batch)
         if self.avail < 2:
             self.skipTest("tồn khả dụng thấp")
+        # UX-V31-D17-06: HIS chỉ trừ kho đã ánh xạ
+        if not frappe.db.exists("SC HIS Warehouse Map", {"his_warehouse_name": self.r.warehouse, "disabled": 0}):
+            frappe.get_doc({"doctype": "SC HIS Warehouse Map", "his_warehouse_name": self.r.warehouse,
+                            "warehouse": self.r.warehouse}).insert(ignore_permissions=True)
         frappe.local.response = frappe._dict()
 
     def tearDown(self):

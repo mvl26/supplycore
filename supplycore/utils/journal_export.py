@@ -276,7 +276,8 @@ def render(doc, lines):
     base = f"{doc.name}{'-BAN-SAO' if doc.export_type == 'Bản sao' else ''}{'-TAM' if doc.export_type == 'Tạm' else ''}"
     if doc.format == "CSV":
         buf = io.StringIO()
-        w = csv.writer(buf)
+        from supplycore.utils.safe_export import writer as _safe_writer
+        w = _safe_writer(buf)  # UX-V31-D19-01
         if stamp:
             w.writerow([stamp])
         w.writerow(COLUMNS)

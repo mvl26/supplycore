@@ -1,4 +1,11 @@
 <script setup>
+// UX-R5-G3-04: nêu đúng lý do không chọn được — đề nghị đang mở trước, rồi mới tới giấy báo nợ
+function unavailTip(r) {
+  const parts = []
+  if (r.open_requests?.length) parts.push(`Đang nằm trên đề nghị thanh toán ${r.open_requests.join(', ')}`)
+  if (r.credit_applied) parts.push(`Đã cấn trừ bằng giấy báo nợ ${(r.credit_notes || []).join(', ')}`)
+  return parts.join('; ') || 'Không còn số tiền để đề nghị'
+}
 // F34 — Lịch thanh toán: hóa đơn còn nợ theo NCC và hạn; chọn hóa đơn → lập đề nghị thanh toán; xuất ủy nhiệm chi.
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -88,7 +95,7 @@ onMounted(load)
         <tbody>
           <tr v-for="r in g.rows" :key="r.name" class="border-t border-sc-border" :class="r.blockers.length ? 'opacity-70' : ''">
             <td class="p-2"><input type="checkbox" v-model="picked[r.name]" :disabled="!!r.blockers.length || r.available <= 0" :aria-label="`Chọn ${r.name}`"
-              :title="r.blockers.length ? r.blockers.join('; ') : r.available <= 0 ? (r.credit_applied ? `Đã cấn trừ hết bằng giấy báo nợ ${(r.credit_notes || []).join(', ')}` : `Đã nằm trên ${(r.open_requests || []).join(', ')}`) : ''" /></td>
+              :title="r.blockers.length ? r.blockers.join('; ') : r.available <= 0 ? unavailTip(r) : ''" /></td>
             <td><a class="text-sc-royal hover:underline" @click="router.push(`/doc/SC Purchase Invoice/${r.name}`)">{{ r.supplier_invoice_no || r.name }}</a></td>
             <td>{{ fmtDate(r.invoice_date) }}</td>
             <td :class="bucketOf(r).cls">{{ fmtDate(r.due_date) }} <span class="text-[11px]">({{ r.days_left < 0 ? `quá ${-r.days_left} ngày` : `còn ${r.days_left} ngày` }})</span></td>

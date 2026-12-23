@@ -14,7 +14,14 @@ from frappe.utils import flt, getdate, today, now
 
 class SCTransferRequest(Document):
 
+    def on_update(self):
+        from supplycore.utils.urgent_request import on_update as _urgent_on_update
+        _urgent_on_update(self)  # UX-V31-D22-03: báo thủ kho ngay khi có yêu cầu khẩn
+
     def validate(self):
+        self._guard_import_source()  # UX-V31-D22-01
+        from supplycore.utils.urgent_request import validate as _urgent_validate
+        _urgent_validate(self)  # UX-V31-D22-03: cờ khẩn + lý do khẩn
         # UC-18B: phiếu nhập từ HIS có dòng lỗi được tạo dạng staging Draft —
         # bỏ qua các check cứng (kho/ngày/tồn) để lưu được phiếu nháp kèm dòng
         # lỗi cho user sửa tay. Khi user sửa & save lại (không còn flag) hoặc
@@ -39,6 +46,18 @@ class SCTransferRequest(Document):
         if self.docstatus == 0:
             self.status = "Draft"
 
+    def _guard_import_source(self):
+        """UX-V31-D22-01: import_source = "HIS Import" bỏ qua bước duyệt — chỉ luồng nhập HIS ở server được đặt.
+        Giá trị client gửi lên bị bỏ: phiếu mới → "Manual"; phiếu đã có → giữ giá trị trong CSDL."""
+        if self.flags.get("sc_his_import"):
+            self.import_source = "HIS Import"
+            return
+        if self.is_new():
+            if self.import_source == "HIS Import":
+                self.import_source = "Manual"
+        else:
+            self.import_source = frappe.db.get_value(self.doctype, self.name, "import_source") or "Manual"
+
     def on_submit(self):
         # UC-18 step 5: cross-tier → enforce Manager role.
         # UC-18B: phiếu nhập từ HIS là GHI NHẬN việc đã xuất kho thực tế bên HIS
@@ -48,8 +67,8 @@ class SCTransferRequest(Document):
         # Người duyệt lấy từ lịch sử duyệt, không phải người bấm ghi sổ.
         approver = next((r.user for r in reversed(self.get("approval_log") or []) if r.action == "Duyệt"), None)
         self.db_set("status", "Approved")
-        self.db_set("approved_by", approver or (frappe.session.user
-                    if frappe.session.user not in (None, "", "Guest") else "Administrator"))
+        # UX-V31-D22-01: không lấy người bấm ghi sổ làm người duyệt; phiếu HIS / bù tủ trực không có bước duyệt → để trống
+        self.db_set("approved_by", approver)
         self.db_set("approved_at", now())
 
     def on_cancel(self):
@@ -183,14 +202,11 @@ class SCTransferRequest(Document):
                     "batch": b["batch_no"], "valuation_rate": 0,
                 })
             shortfall = flt(pick.get("shortfall", 0))
-            if shortfall > 0:
-                move = min(shortfall, _batchless_stock(row.item, self.from_warehouse))
-                if move > 0:
-                    se.append("items", {
-                        "item": row.item, "qty": move, "uom": row.uom,
-                        "batch": None, "valuation_rate": 0,
-                    })
-                    shortfall -= move
+            # UX-V31-Q13 (BUG-D7-02, BA 22/12): không chuyển tồn cũ "không lô" nguyên trạng — Trưởng phòng VT gán lô trước
+            loose = _batchless_stock(row.item, self.from_warehouse) if shortfall > 0 else 0
+            if shortfall > 0 and loose > 0:
+                frappe.throw(_("Item {0}: kho nguồn còn {1:g} tồn cũ chưa gắn lô — Trưởng phòng VT gán lô cho phần này "
+                               "(phiếu điều chỉnh tồn) rồi lập lại phiếu chuyển.").format(row.item, loose), title=_("Thiếu lô"))
             if shortfall > 0:
                 frappe.throw(_(
                     "SC-E-TRANSFER-SHORTAGE: Item {0} — kho nguồn không đủ tồn để "

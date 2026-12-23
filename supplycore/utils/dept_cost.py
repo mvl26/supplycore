@@ -17,17 +17,43 @@ ALERT = "dept_budget"
 
 
 def _months(from_month, to_month):
-    f = getdate(f"{from_month}-01")
-    t = get_last_day(getdate(f"{to_month or from_month}-01"))
+    import re
+    for m in (from_month, to_month or from_month):  # UX-V31-D20-05: tháng sai định dạng → báo lỗi, không trả 0
+        if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(m or "").strip()):
+            frappe.throw(_("Tháng không hợp lệ: \"{0}\" — chọn tháng dạng mm/yyyy").format(str(m or "")[:20]),
+                         title=_("Tháng không hợp lệ"))
+    f = getdate(f"{str(from_month).strip()}-01")
+    t = get_last_day(getdate(f"{str(to_month or from_month).strip()}-01"))
     if f > t:
-        frappe.throw(_("Tháng bắt đầu sau tháng kết thúc"))
+        frappe.throw(_("Tháng bắt đầu sau tháng kết thúc"), title=_("Kỳ báo cáo không hợp lệ"))
     return f, t
+
+
+_DEPT_ROLES = {"Department Requester", "SupplyCore Ward Staff"}
+
+
+def _require_access(soft=False):
+    """UX-V31-D20-04: R-05/06/07 chỉ cho Kế toán / KTT / Quản lý / Giám đốc / Kiểm soát (toàn viện) và Trưởng khoa / khoa
+    phòng đã được gán khoa (chỉ khoa mình). Thủ kho, mua hàng, BHYT… → 403. Trả danh sách khoa được xem (None = toàn viện)."""
+    from supplycore.utils.guards import FINANCE
+    from supplycore.utils.scope import allowed_departments
+    if frappe.session.user == "Administrator":
+        return allowed_departments()
+    roles = set(frappe.get_roles())
+    if roles & FINANCE:
+        return allowed_departments()
+    if roles & _DEPT_ROLES:
+        allowed = allowed_departments()
+        if allowed:  # khoa phòng chỉ xem khi đã gán khoa cụ thể (không mặc định toàn viện)
+            return allowed
+    if soft:
+        return False
+    frappe.throw(_("Báo cáo chi phí vật tư theo khoa không nằm trong phạm vi quyền của anh/chị"), frappe.PermissionError)
 
 
 def _dept_filter(department=None):
     """F02/AC02: Trưởng khoa chỉ thấy khoa mình."""
-    from supplycore.utils.scope import allowed_departments
-    allowed = allowed_departments()
+    allowed = _require_access()  # UX-V31-D20-04
     if department:
         if allowed is not None and department not in allowed:
             frappe.throw(_("Không có quyền xem khoa {0}").format(department), frappe.PermissionError)
@@ -147,6 +173,8 @@ def dashboard_card():
     from supplycore.api.kpi import allowed_widgets
     allowed = allowed_widgets()
     if allowed is not None and "monthly_cost" not in allowed:  # UX-V32-02: vai không xem chi phí (vd Khoa) → không có thẻ
+        return None
+    if _require_access(soft=True) is False:  # UX-V31-D20-04
         return None
     depts = _dept_filter()
     f = get_first_day(nowdate())

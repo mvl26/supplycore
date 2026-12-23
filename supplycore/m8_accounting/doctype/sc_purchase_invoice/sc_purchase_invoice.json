@@ -15,6 +15,10 @@
   "sc_invoice_series",
   "sc_tax_authority_code",
   "sc_match_status",
+  "sc_einvoice_ack_by",
+  "sc_einvoice_ack_on",
+  "service_invoice",
+  "service_invoice_reason",
   "column_break_1",
   "invoice_date",
   "due_date",
@@ -30,6 +34,7 @@
   "section_totals",
   "subtotal",
   "vat_rate",
+  "vat_category",
   "vat_amount",
   "column_break_totals",
   "grand_total",
@@ -188,6 +193,13 @@
    "fieldtype": "Percent",
    "label": "VAT (%)",
    "default": "10"
+  },
+  {
+   "fieldname": "vat_category",
+   "fieldtype": "Select",
+   "label": "Loại thuế suất đặc biệt",
+   "options": "\nKCT\nKKKNT",
+   "description": "KCT: không chịu thuế GTGT · KKKNT: không kê khai, tính nộp thuế GTGT. Chọn loại này thì thuế suất = 0."
   },
   {
    "fieldname": "vat_amount",
@@ -415,6 +427,35 @@
    "label": "Đối chiếu hóa đơn điện tử",
    "options": "\nKhớp\nChênh lệch\nGhi nhận có duyệt KTT",
    "read_only": 1
+  },
+  {
+   "fieldname": "sc_einvoice_ack_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "KTT ghi nhận chênh lệch HĐĐT",
+   "read_only": 1,
+   "depends_on": "eval:doc.sc_match_status=='Ghi nhận có duyệt KTT'",
+   "description": "UX-V31-Q11: chỉ Kế toán trưởng được ghi nhận"
+  },
+  {
+   "fieldname": "sc_einvoice_ack_on",
+   "fieldtype": "Datetime",
+   "label": "Thời điểm KTT ghi nhận",
+   "read_only": 1,
+   "depends_on": "eval:doc.sc_match_status=='Ghi nhận có duyệt KTT'"
+  },
+  {
+   "fieldname": "service_invoice",
+   "fieldtype": "Check",
+   "label": "Hóa đơn dịch vụ không qua kho",
+   "description": "UX-V31-Q9: hóa đơn không có phiếu nhập — chỉ Kế toán trưởng duyệt, bắt buộc lý do"
+  },
+  {
+   "fieldname": "service_invoice_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do hóa đơn không qua kho",
+   "depends_on": "eval:doc.service_invoice",
+   "mandatory_depends_on": "eval:doc.service_invoice"
   }
  ],
  "permissions": [

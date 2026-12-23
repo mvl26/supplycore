@@ -184,6 +184,11 @@ class SCPurchaseInvoice(Document):
         for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order}, fields=["name", "item", "rate"]):
             po_by_ref[r.name] = flt(r.rate)
             po_by_item.setdefault(r.item, flt(r.rate))
+        # UX-R5-G4 (R4-G4-04): dòng tham chiếu đơn mua khác (hóa đơn nhiều đơn mua) → so đúng dòng đơn mua của nó
+        extra = [r.po_item_ref for r in self.items if r.get("po_item_ref") and r.po_item_ref not in po_by_ref]
+        if extra:
+            for r in frappe.get_all("SC Purchase Order Item", filters={"name": ["in", extra]}, fields=["name", "rate"]):
+                po_by_ref[r.name] = flt(r.rate)
         bad = []
         for r in self.items:
             base = po_by_ref.get(r.get("po_item_ref")) if r.get("po_item_ref") else None
@@ -195,6 +200,30 @@ class SCPurchaseInvoice(Document):
             if abs(got - base) > 1 and abs(got - base) / base * 100 > tolerance:
                 bad.append(r.idx)
         return bad
+
+    def _ref_pos(self):
+        """Các đơn mua mà dòng hóa đơn tham chiếu (po_item_ref) — kèm đơn mua đầu phiếu."""
+        refs = [r.po_item_ref for r in self.items if r.get("po_item_ref")]
+        pos = set(frappe.get_all("SC Purchase Order Item", filters={"name": ["in", refs]}, pluck="parent", distinct=True)) if refs else set()
+        if self.purchase_order:
+            pos.add(self.purchase_order)
+        return pos
+
+    def _three_way_match_multi(self, ref_pos, pi_total):
+        """UX-R5-G4 (R4-G4-04): mỗi dòng so với đơn giá dòng đơn mua (po_item_ref) và giá trị phần phiếu nhập (pr_item_ref);
+        không áp trần "vượt đơn mua" của một đơn — từng dòng đã gắn đúng dòng đơn mua và dòng phiếu nhập của nó."""
+        po_rate = {r.name: flt(r.rate) for r in frappe.get_all("SC Purchase Order Item", filters={"parent": ["in", list(ref_pos)]},
+                                                              fields=["name", "rate"])}
+        po_base = sum(po_rate.get(r.po_item_ref, flt(r.rate)) * flt(r.qty) for r in self.items)
+        _part = self._pr_part_value()
+        pr_base = _part if _part is not None else po_base
+        tolerance = _get_tolerance_pct()
+        po_var_pct = abs(pi_total - po_base) / po_base * 100 if po_base else 0
+        pr_var_pct = abs(pi_total - pr_base) / pr_base * 100 if pr_base else 0
+        self.match_variance_amount = round(max(abs(pi_total - po_base), abs(pi_total - pr_base)), 2)
+        line_bad = self._line_price_mismatch(tolerance)
+        self.three_way_match_status = ("Match" if po_var_pct <= tolerance and pr_var_pct <= tolerance and not line_bad
+                                       else "Mismatch")
 
     def _pr_part_value(self):
         """UX-R2-G4-02: giá trị phiếu nhập tương ứng SL của hóa đơn (theo dòng pr_item_ref); None nếu hóa đơn lập
@@ -356,12 +385,18 @@ class SCPurchaseInvoice(Document):
             if abs(flt(r.rate)) >= LIMIT or abs(flt(r.qty)) >= LIMIT or abs(flt(r.qty) * flt(r.rate)) >= LIMIT:
                 frappe.throw(_("Dòng {0}: số lượng / đơn giá / thành tiền quá lớn (tối đa dưới 1.000 tỷ ₫) — kiểm tra lại số nhập.").format(r.idx),
                              title=_("Số liệu không hợp lệ"))
-        # UX-D8-03: thuế suất GTGT hợp lệ 0/5/8/10%; hóa đơn điện tử nhiều thuế suất có thể là số bình quân trong 0–10%
+        # UX-V31-Q9: có phiếu nhập thì không còn là hóa đơn dịch vụ không qua kho
+        if self.get("purchase_receipt") and self.get("service_invoice"):
+            self.service_invoice = 0
+        # UX-V31-C1: KCT / KKKNT — không chịu thuế / không kê khai nộp thuế → thuế suất 0
+        if self.get("vat_category") in ("KCT", "KKKNT"):
+            self.vat_rate = 0
+        # UX-D8-03: thuế suất GTGT hợp lệ 0/5/8/10% (hoặc KCT / KKKNT); hóa đơn điện tử nhiều thuế suất có thể là số bình quân trong 0–10%
         before = None if self.is_new() else self.get_doc_before_save()
         if self.is_new() or (before and flt(before.vat_rate) != flt(self.vat_rate)):
             v = flt(self.vat_rate)
             if v < 0 or v > 10 or (not self.get("sc_einvoice") and v not in (0, 5, 8, 10)):
-                frappe.throw(_("Thuế suất GTGT {0}% không hợp lệ — chọn 0, 5, 8 hoặc 10%.").format(f"{v:g}"),
+                frappe.throw(_("Thuế suất GTGT {0}% không hợp lệ — chọn 0, 5, 8, 10% hoặc loại KCT / KKKNT.").format(f"{v:g}"),
                              title=_("Thuế suất không hợp lệ"))
         # UX-V56-01: tiền VND làm tròn tới đồng (đơn giá giữ 2 số lẻ)
         subtotal = 0
@@ -426,6 +461,11 @@ class SCPurchaseInvoice(Document):
         pi_total = flt(self.subtotal)  # so sánh trước thuế
         if self._prices_include_vat():
             pi_total = flt(self.subtotal) + flt(self.vat_amount)  # UX-V55-02: giá hợp đồng / phiếu nhập đã gồm VAT
+
+        ref_pos = self._ref_pos()
+        if len(ref_pos) > 1:  # UX-R5-G4 (R4-G4-04): hóa đơn gồm hàng của nhiều đơn mua (từ HĐĐT) — đối chiếu theo từng dòng
+            self._three_way_match_multi(ref_pos, pi_total)
+            return
 
         # PR total: cộng tất cả PR đã submit liên kết với PO này (trừ is_return)
         pr_total = flt(frappe.db.sql("""
@@ -529,7 +569,8 @@ class SCPurchaseInvoice(Document):
         if self.get("is_debit_note") or self.get("is_credit_note"):
             # UX-V36-05: giấy báo nợ trả hàng — Nợ 331 / Có 152, Có 1331 (đảo bút toán mua)
             # UX-R2-G3-01: giấy báo có (NCC hoàn tiền) cũng là đảo bút toán mua — trước đây ghi như hóa đơn mua (tăng nợ phải trả).
-            # Phần NCC hoàn tiền về (Nợ 112 / Có 331) ghi khi nhận tiền — chờ KTT chốt (D8-01).
+            # Phần NCC hoàn tiền về (Nợ 112 / Có 331) ghi khi nhận tiền (record_supplier_refund).
+            # UX-V31-Q1 (D8-01, BA chốt 22/12): giấy báo có = Nợ 331 / Có 152 (tiền hàng), Có 1331 (VAT); hủy thì đảo (cancel_voucher).
             lbl = "Giấy báo có" if self.get("is_credit_note") else "Giấy báo nợ"
             entries = [{"account": acc_payable, "debit": flt(self.grand_total), "party_type": "SC Supplier",
                         "party": self.supplier, "remarks": f"{lbl} {self.name} — giảm phải trả NCC"},
@@ -851,7 +892,8 @@ def record_supplier_refund(name, amount, posting_date=None, account_code="1121",
     """Ghi nhận NCC đã chuyển trả tiền cho giấy báo có (hoàn tiền) đã ghi sổ.
 
     Bút toán: Nợ 1121 (chuyển khoản) / 1111 (tiền mặt) — Có 331 (đối tượng NCC); giảm phần còn phải thu của
-    giấy báo có (outstanding âm → 0). Hạch toán theo đề xuất của dev, chờ KTT chốt D8-01.
+    giấy báo có (outstanding âm → 0). UX-V31-Q1: BA đã chốt D8-01 (22/12) — giấy báo có ghi Nợ 331 / Có 152, 1331;
+    tiền NCC hoàn về ghi Nợ 112 / Có 331.
     """
     from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
     from supplycore.utils.payment_request import _vnd
@@ -893,5 +935,8 @@ def record_supplier_refund(name, amount, posting_date=None, account_code="1121",
         frappe.utils.get_fullname(frappe.session.user), _vnd(amount),
         frappe.format(posting_date, {"fieldtype": "Date"}), account_code, bank_txt,
         f": {note.strip()}" if (note or "").strip() else ""))
-    return {"outstanding_amount": frappe.db.get_value("SC Purchase Invoice", name, "outstanding_amount"),
-            "refunded": supplier_refunded(name)}
+    out = frappe.db.get_value("SC Purchase Invoice", name, "outstanding_amount")
+    return {"outstanding_amount": out, "refunded": supplier_refunded(name),
+            # UX-R5-G3-06: toast nêu số tiền, ngày
+            "message": _("Đã ghi nhận NCC hoàn {0} ngày {1} vào {2}. Giấy báo có còn {3}.").format(
+                _vnd(amount), frappe.format(posting_date, {"fieldtype": "Date"}), account_code, _vnd(abs(flt(out))))}

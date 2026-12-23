@@ -154,6 +154,11 @@ export function friendlyError(rawMsg) {
   // UX-V37-09: "Item Row #1: Value cannot be negative for SL nhận"
   txt = txt.replace(/(?:[\w ]+ )?Row #?(\d+):\s*Value cannot be negative for ([^\n<]+)/gi,
     (_m, n, f) => `Dòng ${n}: ${f.trim()} không được âm.`)
+  // UX-R5-G4-07: sửa trường sau khi ghi sổ (UpdateAfterSubmitError) — tiếng Anh / bản dịch máy
+  txt = txt.replace(/\s*Not allowed to change (.+?) after submission(?: from .+? to [^\n<]+)?\.?/gi,
+    (_m, f) => `${fieldLabel(f.trim()) || f.trim()} không sửa được sau khi ghi sổ.`)
+  txt = txt.replace(/\s*Không được phép thay đổi (.+?) sau khi (?:gửi|nộp|duyệt)(?: từ .+? thành [^\n<]+)?\.?/gi,
+    (_m, f) => `${f.trim()} không sửa được sau khi ghi sổ.`)
   // UX-V37-06: lỗi quyền Frappe tiếng Anh → tiếng Việt
   txt = txt.replace(/User \S+ does not have doctype access via role permission for document ([A-Za-z][A-Za-z -]*[A-Za-z])/g,
     (_m, dt) => `Tài khoản của anh/chị không có quyền xem ${doctypeLabel(dt.trim())} — trang này không thuộc phạm vi vai trò.`)
@@ -350,9 +355,10 @@ export async function count(doctype, filters = {}) {
   return call('supplycore.api.frontend.count_docs', { doctype, filters })
 }
 
-export async function submitDoc(doctype, name) {
+export async function submitDoc(doctype, name, backdateReason) {
   // Dùng backend wrapper để tránh TimestampMismatchError
-  return call('supplycore.api.frontend.submit_doc', { doctype, name })
+  // UX-V31-Q12: KTT ghi lùi ngày quá giới hạn phải kèm lý do
+  return call('supplycore.api.frontend.submit_doc', backdateReason ? { doctype, name, backdate_reason: backdateReason } : { doctype, name })
 }
 
 
@@ -515,6 +521,7 @@ export const approval = {
   returnToOwner: (doctype, name, comment) => call('supplycore.api.approval.return_to_owner', { doctype, name, comment }),
   myPending: (params = {}) => call('supplycore.api.approval.my_pending', params),
   myPendingCount: () => call('supplycore.api.approval.my_pending_count'),
+  approvedButDraft: () => call('supplycore.api.approval.approved_but_draft'),  // UX-V31-D9-06
 }
 
 export const users = {

@@ -237,6 +237,8 @@ def export_xlsx(list_type="04", on_date=None):
     for col in ws.columns:
         ws.column_dimensions[col[0].column_letter].width = min(40, max(10, *(len(str(c.value or "")) for c in col[:50])))
     from io import BytesIO
+    from supplycore.utils.safe_export import harden_wb
+    harden_wb(wb)  # UX-V31-D19-01
     buf = BytesIO()
     wb.save(buf)
     frappe.local.response.filename = f"danh-muc-BHYT-{list_type}DM-{getdate(on_date or nowdate()).strftime('%Y%m%d')}.xlsx"

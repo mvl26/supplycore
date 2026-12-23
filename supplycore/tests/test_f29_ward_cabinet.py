@@ -12,9 +12,16 @@ CAB = "_T Tủ trực F29"
 class TestF29WardCabinet(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
+        # UX-V31-Q13: vật tư quản lý lô không chuyển tồn "không lô" → chọn vật tư không quản lý lô cho kịch bản tủ trực
         row = frappe.db.sql("""SELECT sle.warehouse, sle.item FROM `tabSC Stock Ledger Entry` sle
             JOIN `tabSC Warehouse` w ON w.name = sle.warehouse AND w.warehouse_type = 'Sub'
-            WHERE sle.is_cancelled = 0 GROUP BY sle.warehouse, sle.item HAVING SUM(sle.qty_change) >= 20 LIMIT 2""")
+            JOIN `tabSC Item` i ON i.name = sle.item
+            LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
+            WHERE sle.is_cancelled = 0 AND (i.has_batch_no = 0 OR (IFNULL(sle.batch, '') != '' AND IFNULL(b.blocked, 0) = 0
+                  AND b.expiry_date > DATE_ADD(CURDATE(), INTERVAL 30 DAY) AND IFNULL(b.qc_status, '') IN ('', 'Accepted')))
+            GROUP BY sle.warehouse, sle.item HAVING SUM(sle.qty_change) >= 20 ORDER BY MAX(i.has_batch_no) LIMIT 2""")
+        if not row:
+            self.skipTest("không có vật tư (lô dùng được) còn tồn ở kho con")
         self.store, self.item = row[0]
         self.item2 = frappe.db.get_value("SC Item", {"name": ["not in", [self.item]], "disabled": 0}, "name")
         if not frappe.db.exists("SC Warehouse", CAB):

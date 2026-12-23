@@ -10,6 +10,8 @@
   "section_main",
   "request_date",
   "transfer_type",
+  "urgent_reason",
+  "sc_is_urgent",
   "required_by",
   "column_break_1",
   "requested_by",
@@ -74,6 +76,22 @@
    "default": "Routine",
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sc_is_urgent",
+   "fieldtype": "Check",
+   "label": "Khẩn",
+   "read_only": 1,
+   "hidden": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "urgent_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do khẩn",
+   "depends_on": "eval:doc.transfer_type=='Urgent'",
+   "mandatory_depends_on": "eval:doc.transfer_type=='Urgent'",
+   "description": "UX-V31-D22-03: bắt buộc khi yêu cầu khẩn"
   },
   {
    "fieldname": "required_by",

@@ -206,7 +206,7 @@ def test_drill_down_urls_provided():
                      "pending_pos", "expiring_soon", "low_stock_items",
                      "contract_expiring_30d", "po_overdue_count"}
         missing = expected - set(drill.keys())
-        if not missing and all(v.startswith("/app/") for v in drill.values()):
+        if not missing and all(v.startswith("/supplycore/") for v in drill.values()):  # UX-V31-D23-04: trang SPA
             return {"pass": True, "msg": f"OK {len(drill)} URLs"}
         return {"pass": False, "msg": f"X missing={missing}"}
     except Exception as e:

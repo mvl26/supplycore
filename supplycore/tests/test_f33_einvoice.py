@@ -167,8 +167,15 @@ class TestF33EInvoice(FrappeTestCase):
         pi = frappe.get_doc({"doctype": "SC Purchase Invoice", "supplier": self.pr.supplier, "supplier_invoice_no": "_T-F33-BR02",
                              "invoice_date": nowdate(), "vat_rate": 0, "items": [{"item": self.rows[0][0], "qty": 1, "rate": 1000, "uom": self.rows[0][2]}]})
         pi.insert()
-        with self.assertRaises(frappe.ValidationError):
-            ei.pi_before_submit(pi)
+        # UX-V31-Q9: Administrator (script / nhập liệu) được miễn — kiểm bằng tài khoản kế toán test
+        acc = "test.accountant@sc.local"
+        if frappe.db.exists("User", acc):
+            frappe.set_user(acc)
+        try:
+            with self.assertRaises(frappe.ValidationError):
+                ei.pi_before_submit(pi)
+        finally:
+            frappe.set_user("Administrator")
 
     def test_br01_no_delete(self):
         res = self._upload(build_xml(self.tax, self.rows, no="0000128"))
