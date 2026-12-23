@@ -42,6 +42,20 @@ const FC_SIZE_ACTIONS = [
 ]
 
 export const ACTIONS = {
+  // === F39: chuyển tồn mã chung (nhập trước khi tách cỡ) sang mã cỡ — giữ lô, hạn dùng, giá trị; chỉ quản lý kho / kế toán ===
+  'SC Item': [
+    { apiMethod: 'supplycore.utils.size_stock.convert_to_sizes', apiNameArg: 'source_item', label: 'Chuyển tồn sang mã cỡ',
+      icon: 'arrow-left-right', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
+      when: (d) => !d.__islocal && !d.disabled,
+      note: 'Ghi một phiếu xuất mã chung và một phiếu nhập mã cỡ cùng kho, cùng đơn giá vốn lô nguồn. Mã cỡ phải đã khai ở bảng Cỡ của dòng hợp đồng.',
+      successMsg: (r) => `Đã chuyển: phiếu xuất ${r?.issue || ''}, phiếu nhập ${r?.receipt || ''}`,
+      args: [
+        { key: 'warehouse', label: 'Kho', type: 'text', required: true },
+        { key: 'lines', label: 'Mỗi dòng: LÔ | MÃ CỠ | SỐ LƯỢNG (theo ĐVT gốc), vd: GPT-02 | GT-70 | 120', type: 'textarea', required: true },
+        { key: 'remarks', label: 'Ghi chú (biên bản kiểm đếm theo cỡ)', type: 'text' },
+      ] },
+  ],
   // === F38: phân tích ABC ===
   'SC ABC Analysis': [
     { method: 'recompute', label: 'Tính lại theo kỳ, cơ sở, ngưỡng', icon: 'refresh-ccw', variant: 'secondary', when: (d) => d.docstatus === 0 && !d.__islocal },

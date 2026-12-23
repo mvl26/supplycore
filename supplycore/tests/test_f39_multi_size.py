@@ -512,7 +512,8 @@ class TestF39MultiSize(FrappeTestCase):
         self._receipt(self.base.name, lot, 100, add_days(today(), 365), rate=4285.71)
         from supplycore.utils.size_stock import convert_to_sizes
         res = convert_to_sizes(self.base.name, self.wh, [{"batch": lot, "target_item": self.codes["7.0"], "qty": 60},
-                                                        {"batch": lot, "target_item": self.codes["7.5"], "qty": 40}])
+                                                        {"batch": lot, "target_item": self.codes["7.5"], "qty": 30}])
+        convert_to_sizes(self.base.name, self.wh, f"{lot} | {self.codes['7.5']} | 10")  # nhập tay trên giao diện
         q = lambda item, b: flt(frappe.db.sql("""SELECT SUM(qty_change) FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0
             AND item = %s AND warehouse = %s AND batch = %s""", (item, self.wh, b))[0][0])
         self.assertEqual(q(self.base.name, lot), 0)

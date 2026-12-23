@@ -15,7 +15,7 @@
   <thead><tr><th>STT</th><th>Tên hàng</th><th>Hãng / Nước SX</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Căn cứ</th></tr></thead>
   <tbody>
   {% for r in doc.items %}
-  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name }}<br><small>{{ r.item }}</small></td>
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item_name }}{% if r.sc_size_label and ('cỡ ' ~ r.sc_size_label) not in (r.item_name or '') %} — cỡ {{ r.sc_size_label }}{% endif %}<br><small>{{ r.item }}</small></td>
     {# UX PF-05: danh mục vật tư chưa khai hãng/nước → lấy theo dòng hợp đồng (hàng trúng thầu) #}
     {% set fci = frappe.db.get_value('FC Item', r.sc_fc_item, ['brand', 'origin'], as_dict=True) if r.sc_fc_item else None %}
     {% set hang = sc_item(r.item, 'manufacturer') or sc_item(r.item, 'brand_name') or (fci.brand if fci else '') %}

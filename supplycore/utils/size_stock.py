@@ -62,7 +62,18 @@ def convert_to_sizes(source_item, warehouse, lines, posting_date=None, remarks=N
     """lines: [{batch, target_item, qty}] (SL theo ĐVT gốc). Trả {issue, receipt, lines}."""
     _guard()
     if isinstance(lines, str):
-        lines = json.loads(lines or "[]")
+        t = lines.strip()
+        if t.startswith("["):
+            lines = json.loads(t)
+        else:  # nhập tay trên giao diện: mỗi dòng "LÔ | MÃ CỠ | SL" (vật tư không lô: "| MÃ CỠ | SL")
+            lines = []
+            for ln in t.splitlines():
+                parts = [x.strip() for x in ln.split("|")]
+                if len(parts) == 3 and parts[1]:
+                    lines.append({"batch": parts[0] or None, "target_item": parts[1],
+                                  "qty": flt(parts[2].replace(".", "").replace(",", "."))})
+                elif ln.strip():
+                    frappe.throw(_("Dòng \"{0}\": nhập theo mẫu LÔ | MÃ CỠ | SỐ LƯỢNG").format(ln.strip()))
     lines = [l for l in lines or [] if flt(l.get("qty")) > 0 and l.get("target_item")]
     if not (source_item and warehouse and lines):
         frappe.throw(_("Chọn mã chung, kho và ít nhất một dòng cỡ có số lượng"))

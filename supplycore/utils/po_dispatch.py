@@ -309,7 +309,11 @@ def send_po(po, resend=False):
     expires = add_to_date(now_datetime(), days=TOKEN_DAYS)
     po.db_set({"sc_ack_token": token, "sc_ack_token_expires": expires, "sc_sent_to": ", ".join(to),
                "sc_supplier_ack": po.get("sc_supplier_ack") or NO_ACK})
-    rows = "".join(f"<tr><td>{r.item}</td><td>{frappe.utils.escape_html(r.item_name or '')}</td><td align='right'>{flt(r.qty):g}</td>"
+    def _nm(r):  # F39: mã cỡ — kèm nhãn cỡ trong mô tả dòng nếu tên chưa có
+        lbl = r.get("sc_size_label")
+        n = r.item_name or ""
+        return n + (f" — cỡ {lbl}" if lbl and f"cỡ {lbl}" not in n else "")
+    rows = "".join(f"<tr><td>{r.item}</td><td>{frappe.utils.escape_html(_nm(r))}</td><td align='right'>{flt(r.qty):g}</td>"
                    f"<td>{r.uom or ''}</td><td align='right'>{frappe.format(r.rate, {'fieldtype': 'Currency'})}</td></tr>"
                    for r in po.items)
     msg = f"""<p>Kính gửi {frappe.utils.escape_html(po.supplier_name or po.supplier)},</p>
