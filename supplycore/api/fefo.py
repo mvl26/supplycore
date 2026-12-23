@@ -28,9 +28,21 @@ def get_suggested_batches(item_code: str, warehouse: str, qty: float = 0, uom: s
         }
     """
     if not item_code or not warehouse:
-        frappe.throw(_("item_code và warehouse bắt buộc"))
+        frappe.throw(_("Thiếu thông tin: chọn vật tư và kho"))  # UX-R10-G2-02
 
     qty = flt(qty)
+    # UX-R10-G2-02 (R9-G2-03 / BUG-D4-12): gọi thẳng API → cùng hàng rào như fefo_pick_guide / usable_batches:
+    # tài khoản tích hợp 403; kho ngoài phạm vi → rỗng; kho đang đếm mù → không trả SL (kể cả suggested_qty / shortfall)
+    hide = None
+    if _direct_call():
+        from supplycore.utils.guards import stock_hidden
+        if stock_hidden(warehouse):
+            from supplycore.utils.scope import allowed_warehouses
+            whs = allowed_warehouses()
+            if whs is not None and warehouse not in whs:
+                return {"batches": [], "total_available": 0, "fully_satisfied": qty == 0,
+                        "shortfall": qty if qty > 0 else 0, "hidden": 1}
+            hide = "blind"
 
     # SC v0.2: Stock Ledger duy nhất là SC Stock Ledger Entry với field `batch` + `qty_change`.
     rows = frappe.db.sql("""
@@ -86,12 +98,26 @@ def get_suggested_batches(item_code: str, warehouse: str, qty: float = 0, uom: s
         for b in suggested:
             b["available_qty"] = None
         total_available = None
+    if hide:  # UX-R10-G2-02: người đếm mù gọi thẳng API — không suy ra tồn từ SL gợi ý / phần thiếu
+        for b in suggested:
+            b["suggested_qty"] = None
+        return {"batches": suggested, "total_available": None, "fully_satisfied": None, "shortfall": None, "hidden": 1}
     return {
         "batches":          suggested,
         "total_available":  total_available,
         "fully_satisfied":  qty == 0 or remaining <= 0,
         "shortfall":        max(0, remaining) if qty > 0 else 0,
     }
+
+
+_DIRECT_ENDPOINTS = ("supplycore.api.fefo.get_suggested_batches", "supplycore.api.fefo.auto_pick_fefo",
+                     "supplycore.m5_fefo.api.fefo_picker.suggest_batches")
+
+
+def _direct_call() -> bool:
+    """UX-R10-G2-02: request HTTP gọi thẳng một endpoint FEFO (không phải gọi nội bộ khi lập DR / TR / HIS)."""
+    from supplycore.utils.guards import called_directly
+    return any(called_directly(m) for m in _DIRECT_ENDPOINTS)
 
 
 @frappe.whitelist()
@@ -110,6 +136,9 @@ def auto_pick_fefo(item_code: str, warehouse: str, qty: float) -> dict:
     qty = flt(qty)
     suggested = get_suggested_batches(item_code, warehouse, qty)
     picked = [b for b in suggested["batches"] if flt(b["suggested_qty"]) > 0]
+    if suggested.get("hidden"):  # UX-R10-G2-02
+        return {"picked": [], "single_batch": False, "fully_satisfied": suggested["fully_satisfied"],
+                "shortfall": suggested["shortfall"], "total_picked": None, "hidden": 1}
     return {
         "picked":           picked,
         "single_batch":     len(picked) == 1 and not suggested["shortfall"],

@@ -46,10 +46,11 @@ OL	Đặt **Quy tắc**: tích **Strict mode (block FEFO violation)** để ch�
 OL	Đặt **Hạn dùng tối thiểu khi nhập (ngày)** (mặc định 30), **Cảnh báo Yellow (ngày)** (mặc định 90) và **Cảnh báo Red (ngày)** (mặc định 30) rồi **Lưu**.
 IMG	Form FEFO Picker Rule với mục Phạm vi áp dụng và Quy tắc.
 H4	3.5.3.6	Xử lý cảnh báo lô sắp hết hạn
-OL	Mỗi ngày hệ thống tự quét tồn kho và tạo **Cảnh báo hết hạn (Batch Expiry Alert)** cho từng cặp (lô, kho) còn tồn, phân mức theo số ngày còn lại.
-OL	Xem cảnh báo ở trang **Cảnh báo** (/alerts) hoặc **Danh sách** Batch Expiry Alert; lọc theo **Kho** và **Mức độ**.
-OL	Mở một cảnh báo và chọn hành động ở mục **Xử lý**: **Priority Issue** (ưu tiên cấp phát đợt tới — FEFO vốn đã xếp lô gần hết hạn lên trước), **Return to Supplier** (trả NCC), **Write Off** (hủy), hoặc **No Action**.
-OL	Khi chọn hủy, hệ thống tạo Phiếu xuất kho **Material Issue** mục đích "Expired Disposal", ghi giảm tồn lô và đặt lô về trạng thái Disabled; cảnh báo được đánh dấu **Đã xử lý** kèm người và thời điểm xử lý.
+OL	Mỗi ngày hệ thống tự quét các lô còn tồn và tạo **Cảnh báo** loại **Lô sắp hết hạn** (tiêu đề "Lô <mã lô> sắp hết hạn (≤N ngày)"), mỗi lô một cảnh báo đang mở. Mức ngày theo quy tắc cảnh báo (trường "Các mức ngày", mặc định **90 / 60 / 30**): khi lô sang mức thấp hơn, cảnh báo đang mở được nâng mức, không tạo trùng.
+OL	Mức **≤90 ngày** và **≤60 ngày** (mức độ Cảnh báo): nội dung ghi "ưu tiên cấp phát trước (FEFO)". Mức **≤30 ngày** (mức độ Nghiêm trọng): nội dung ghi "đề nghị cách ly".
+OL	Xem cảnh báo ở **Trung tâm cảnh báo** (/alerts) hoặc danh sách **Cảnh báo**; mở cảnh báo để chọn nút xử lý: **Ưu tiên cấp phát** (ghi nhận và đóng cảnh báo — FEFO vốn đã xếp lô gần hết hạn lên trước), **Cách ly lô**, **Liên hệ NCC**, **Tạm ẩn**, **Phân công**, **Đánh dấu xử lý**.
+OL	Bấm **Cách ly lô**: hệ thống lập **phiếu chuyển kho nháp theo từng kho** đang giữ lô (kho chính, kho khoa, tủ trực), kho đích là **kho con Biệt trữ của chính kho đó** (vd "Kho Khoa Nội tổng hợp - Biệt trữ"); thông báo "Đã lập N phiếu chuyển cách ly (nháp): <số phiếu> — <kho> <SL>; …". Phiếu không đi quy trình duyệt — thủ kho của từng kho mở phiếu và bấm **Ghi sổ**. Ghi sổ xong lô nằm ở kho Biệt trữ (trạng thái Biệt trữ), không được cấp phát; báo cáo tồn theo hạn dùng (R-04) hiện lô ở kho Biệt trữ.
+OL	Lô hết hạn hoặc không dùng nữa thì xử lý tiếp qua **Đề nghị hủy** (hoặc trả nhà cung cấp) từ kho Biệt trữ.
 IMG	Trang Cảnh báo liệt kê các lô sắp hết hạn theo mức Critical / Warning / Info.
 H3	3.5.4	Trạng thái & phê duyệt
 BODY	**Trạng thái QC của lô** (do Kiểm soát Chất lượng đặt qua M3):
@@ -58,16 +59,16 @@ ROW	Pending|Chờ kiểm tra (mặc định khi mới tạo)|Có (nếu chưa g�
 ROW	Accepted|Đạt, dùng được|Có
 ROW	Conditional|Đạt có điều kiện|Có
 ROW	Rejected|Không đạt|Không
-BODY	**Mức cảnh báo hết hạn** (tính theo ngưỡng trong SupplyCore Settings, mặc định 90/30 ngày):
-TABLE	Mức|Số ngày còn lại|Màu
-ROW	Info|90–180 ngày|Xanh
-ROW	Warning|30–90 ngày|Vàng
-ROW	Critical|dưới 30 ngày|Đỏ
-ROW	Expired|đã quá hạn|Đỏ (không xuất được)
+BODY	**Mức cảnh báo lô sắp hết hạn** (theo "Các mức ngày" của quy tắc cảnh báo, mặc định 90 / 60 / 30 ngày):
+TABLE	Mức|Số ngày còn lại|Mức độ|Việc cần làm
+ROW	≤90 ngày|61–90 ngày|Cảnh báo (vàng)|Ưu tiên cấp phát trước (FEFO)
+ROW	≤60 ngày|31–60 ngày|Cảnh báo (vàng)|Ưu tiên cấp phát trước (FEFO)
+ROW	≤30 ngày|0–30 ngày|Nghiêm trọng (đỏ)|Cách ly lô sang kho Biệt trữ của kho đang giữ
+ROW	Đã hết hạn|đã quá hạn|—|Không xuất được; lập Đề nghị hủy
 BODY	**Phê duyệt:** nhập lô hạn ngắn (<6 tháng) cần Trưởng phòng Vật tư tích xác nhận; xuất trái FEFO (FEFO Override) cần vai trò Manager và ghi lý do, có lưu vết kiểm toán.
 H3	3.5.5	Kết quả & truy vết
 UL	Tạo bản ghi **SC Batch** với Batch ID dạng **[Mã VT]-YYYYMM-NNN** và barcode tra cứu được.
-UL	Quy tắc FEFO lưu dưới mã **SC-FEFO-#####**; cảnh báo hết hạn lưu dưới mã **SC-EXP-YYYY-#####**.
+UL	Quy tắc FEFO lưu dưới mã **SC-FEFO-#####**; cảnh báo lô sắp hết hạn là bản ghi **Cảnh báo** mã **SC-ALR-YYYY-########**; phiếu chuyển cách ly là Phiếu kho mã **SC-SE-YYYY-#####**.
 UL	Mỗi lần xuất theo lô ghi vào **Sổ kho (Stock Ledger)** theo từng lô; xuất trái FEFO để lại bình luận kiểm toán trên phiếu kèm người duyệt và thời điểm.
 UL	Mọi thay đổi trên lô được theo dõi (track changes): người và thời điểm khóa lô, người và thời điểm xác nhận lô hạn ngắn, người và thời điểm xử lý cảnh báo.
 UL	Truy xuất nguồn gốc lô qua màn hình **Truy xuất lô** (/batch-trace); theo dõi lô sắp hết hạn qua trang **Cảnh báo** (/alerts) và dashboard cảnh báo theo kho.
@@ -79,7 +80,7 @@ UL	**SC-E-FEFO-MANAGER-REQUIRED:** chỉ vai trò SupplyCore Manager / System Ma
 UL	**SC-E-BATCH-SHORT-EXPIRY:** lô hạn còn dưới 6 tháng chưa được xác nhận; nhờ Manager tích **Xác nhận nhập lô hạn ngắn** trước khi lưu.
 UL	**SC-E020 BATCH_ID_INVALID_CHAR:** Batch ID chứa ký tự đặc biệt (/, \\, ?, #, %); chỉ dùng chữ, số và các dấu '-', '_', '.'.
 UL	**Phải ghi lý do khi block batch:** không bỏ trống **Lý do block** khi tích Block.
-UL	**Mẹo —** muốn một lô sắp hết hạn được cấp trước, vào cảnh báo của lô và chọn **Priority Issue**; FEFO vốn đã xếp lô gần hết hạn lên đầu.
+UL	**Mẹo —** muốn một lô sắp hết hạn được cấp trước, mở cảnh báo của lô và bấm **Ưu tiên cấp phát**; FEFO vốn đã xếp lô gần hết hạn lên đầu. Lô còn ≤30 ngày thì bấm **Cách ly lô** rồi ghi sổ các phiếu chuyển nháp.
 UL	**Mẹo —** dùng **Strict mode** của FEFO Picker Rule cho nhóm vật tư quan trọng để chặn cứng việc xuất sai thứ tự; tắt strict cho nhóm ít rủi ro để chỉ cảnh báo.
 UL	**Mẹo —** đặt **Hạn dùng tối thiểu khi nhập** trong FEFO Picker Rule để từ chối nhập hàng quá cận hạn.
 H3	3.5.7	Liên quan

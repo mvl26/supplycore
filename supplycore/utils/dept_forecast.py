@@ -390,6 +390,14 @@ def validate_consolidation(cons):
             frappe.throw(_("Chưa tổng hợp — bấm \"Tổng hợp\""))
 
 
+def check_consolidation_lines(cons):
+    """UX-R10-G1-03: đợt tổng hợp chưa có dòng đề xuất (chưa khoa nào gửi dự trù / chưa bấm "Tổng hợp") thì không trình,
+    không duyệt — gọi trước khi trình (before_approval_start) và trước khi duyệt xong (before_submit)."""
+    if not cons.get("lines"):
+        frappe.throw(_("Đợt tổng hợp {0} chưa có dòng đề xuất mua — chưa có khoa gửi dự trù hoặc chưa bấm \"Tổng hợp\". "
+                       "Không trình / duyệt đợt trống.").format(cons.name or ""), title=_("Chưa tổng hợp"))
+
+
 def on_submit_consolidation(cons):
     """Duyệt tổng hợp → các phiếu khoa Đã duyệt (SL duyệt không trống — BR02)."""
     cons.db_set("status", APPROVED)
@@ -418,6 +426,10 @@ def make_procurement_plan(cons, warehouse=None):
     if warehouse and cons.get("warehouse") and warehouse != cons.warehouse:
         frappe.throw(_("Đợt dự trù {0} đã trừ tồn theo kho {1} — kế hoạch mua sắm lập cho đúng kho này (muốn đổi kho: hủy đợt, "
                        "sửa kho rồi tổng hợp lại).").format(cons.name, cons.warehouse), title=_("Khác kho mua hàng"))
+    # UX-R10-G1-03: không sinh kế hoạch mua sắm rỗng
+    if not any(flt(r.proposed_qty) > 0 for r in cons.lines):
+        frappe.throw(_("Đợt tổng hợp {0} không có vật tư nào cần mua (số đề xuất mua đều bằng 0 hoặc chưa có dòng) — "
+                       "không lập kế hoạch mua sắm.").format(cons.name), title=_("Không có vật tư cần mua"))
     wh = _purchase_warehouse(cons, warehouse)
     y = cint(cons.fiscal_year)
     q = {"Quý 1": (1, 3), "Quý 2": (4, 6), "Quý 3": (7, 9), "Quý 4": (10, 12)}.get(cons.period)

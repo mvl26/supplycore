@@ -79,7 +79,7 @@ def validate_item(doc, method=None):
             frappe.throw(_("ĐVT {0} lặp trong bảng quy đổi").format(r.uom))
         seen.add(r.uom)
         if flt(r.conversion_factor) <= 0:
-            frappe.throw(_("Dòng {0}: hệ số quy đổi phải > 0").format(r.idx))
+            frappe.throw(_("Dòng {0}: hệ số quy đổi phải lớn hơn 0").format(r.idx))
         if r.uom == base and flt(r.conversion_factor) != 1:
             frappe.throw(_("ĐVT gốc {0} phải có hệ số 1").format(base))
         if r.barcode:

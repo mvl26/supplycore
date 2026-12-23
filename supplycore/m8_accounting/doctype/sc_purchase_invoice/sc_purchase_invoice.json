@@ -36,6 +36,7 @@
   "vat_rate",
   "sc_vat_by_line",
   "vat_category",
+  "sc_vat_zero_confirmed",
   "vat_amount",
   "column_break_totals",
   "grand_total",
@@ -208,6 +209,13 @@
    "label": "Loại thuế suất đặc biệt",
    "options": "\nKCT\nKKKNT",
    "description": "KCT: không chịu thuế GTGT · KKKNT: không kê khai, tính nộp thuế GTGT. Chọn loại này thì thuế suất = 0."
+  },
+  {
+   "fieldname": "sc_vat_zero_confirmed",
+   "fieldtype": "Check",
+   "label": "Xác nhận thuế suất 0% theo hóa đơn NCC",
+   "default": "0",
+   "description": "UX-R10-G1-02: dòng hợp đồng chưa có thuế suất và hóa đơn NCC ghi thuế suất 0% — tích để xác nhận 0% là thuế suất đã chọn."
   },
   {
    "fieldname": "vat_amount",
@@ -552,7 +560,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 18:00:00.000000",
+ "modified": "2026-12-23 22:00:00.000000",
  "module": "M8 Accounting",
  "name": "SC Purchase Invoice",
  "search_fields": "supplier,supplier_invoice_no,purchase_order",

@@ -375,6 +375,7 @@ _cur = _star.get("on_update_after_submit")
 _star["on_update_after_submit"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.private_files.attach_extra"]
 _cur = _star.get("validate")
 _star["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.private_files.check_image_fields"]  # UX-V42-03
+_star["validate"].append("supplycore.utils.stock_count.check_qty_max_any")  # UX-R10-G2-05: SL > 1e9 → câu tiếng Việt, không 500
 
 # Trợ lý AI: dựng lại kho tri thức (tài liệu + mô tả hệ thống tự sinh) sau mỗi lần migrate
 after_migrate = ["supplycore.assistant.kb.rebuild_safe"]

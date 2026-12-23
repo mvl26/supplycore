@@ -46,7 +46,7 @@ class SCItem(Document):
         if self.has_bhyt and not self.bhyt_code:
             frappe.throw(_("Vật tư có BHYT phải nhập mã BHYT"))
         if self.uom_conversion_factor and self.uom_conversion_factor <= 0:
-            frappe.throw(_("uom_conversion_factor phải > 0"))
+            frappe.throw(_("Hệ số quy đổi ĐVT phải lớn hơn 0"))
         # Auto-fill use_uom = stock UOM nếu chưa nhập
         if not self.use_uom:
             self.use_uom = self.uom
@@ -75,17 +75,17 @@ class SCItem(Document):
             val = self.get(fld) or 0
             if val < 0:
                 label = meta.get_label(fld) or fld
-                frappe.throw(_("SC-E-NEGATIVE: {0} không được âm").format(label))
+                frappe.throw(_("{0} không được âm. (Mã: SC-E-NEGATIVE)").format(label))  # UX-R10-G2-08
 
         safety = self.safety_stock or 0
         reorder = self.reorder_level or 0
         max_s = self.max_stock or 0
         if max_s > 0 and not (safety <= reorder <= max_s):
             frappe.throw(_(
-                "SC-E-MIN-MAX: Phải thỏa Tồn kho an toàn ({0}) ≤ Mức tái đặt hàng ({1}) ≤ Tồn kho tối đa ({2})"
+                "Phải thỏa Tồn kho an toàn ({0}) ≤ Mức tái đặt hàng ({1}) ≤ Tồn kho tối đa ({2}). (Mã: SC-E-MIN-MAX)"
             ).format(_q(safety), _q(reorder), _q(max_s)))  # UX-R8-G2-07: số kiểu Việt (5, 2,5)
         if max_s <= 0 and reorder > 0 and safety > reorder:  # UX-D5-10: không có tồn tối đa vẫn kiểm an toàn ≤ tái đặt hàng
-            frappe.throw(_("SC-E-MIN-MAX: Tồn kho an toàn ({0}) phải ≤ Mức tái đặt hàng ({1})").format(_q(safety), _q(reorder)))
+            frappe.throw(_("Tồn kho an toàn ({0}) phải ≤ Mức tái đặt hàng ({1}). (Mã: SC-E-MIN-MAX)").format(_q(safety), _q(reorder)))
 
     def _validate_lead_time(self):
         """UC-05 / UX-V31-Q7 (BUG-D5-10, BA 22/12): lead time phải > 0 — chặn khi tạo mới hoặc khi sửa trường lead time.
@@ -96,7 +96,7 @@ class SCItem(Document):
                                     self.get_doc_before_save().get("lead_time_days") != self.lead_time_days)
         if changed:
             frappe.throw(_("Lead time NCC phải lớn hơn 0 ngày (UC-05)."), title=_("Lead time không hợp lệ"))
-        frappe.msgprint(_("Lead time NCC đang là 0 — cập nhật số ngày > 0 để gợi ý đặt hàng tính đúng thời điểm."),
+        frappe.msgprint(_("Lead time NCC đang là 0 — cập nhật số ngày lớn hơn 0 để gợi ý đặt hàng tính đúng thời điểm."),
                         indicator="orange", alert=True)
 
     def _validate_reorder_rows(self):
@@ -108,7 +108,7 @@ class SCItem(Document):
                 continue
             if row.warehouse in seen:
                 frappe.throw(_(
-                    "SC-E-DUPLICATE-WAREHOUSE: Kho {0} đã có override — không trùng"
+                    "Kho {0} đã có dòng mức tồn riêng — mỗi kho chỉ một dòng. (Mã: SC-E-DUPLICATE-WAREHOUSE)"
                 ).format(row.warehouse))
             seen.add(row.warehouse)
 
@@ -117,15 +117,15 @@ class SCItem(Document):
                 val = row.get(fld) or 0
                 if val < 0:
                     frappe.throw(_(
-                        "SC-E-NEGATIVE: row {0}.{1} không được âm"
-                    ).format(row.warehouse, fld))
+                        "Kho {0}: {1} không được âm. (Mã: SC-E-NEGATIVE)"
+                    ).format(row.warehouse, _(row.meta.get_label(fld) or fld)))  # UX-R10-G2-08
 
             safety = row.safety_stock or 0
             reorder = row.reorder_level or 0
             max_s = row.max_stock or 0
             if max_s > 0 and not (safety <= reorder <= max_s):
                 frappe.throw(_(
-                    "SC-E-MIN-MAX: {0} — phải thỏa Tồn kho an toàn ({1}) ≤ Mức tái đặt hàng ({2}) ≤ Tồn kho tối đa ({3})"
+                    "{0} — phải thỏa Tồn kho an toàn ({1}) ≤ Mức tái đặt hàng ({2}) ≤ Tồn kho tối đa ({3}). (Mã: SC-E-MIN-MAX)"
                 ).format(row.warehouse, _q(safety), _q(reorder), _q(max_s)))  # UX-R8-G2-07
 
 

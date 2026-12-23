@@ -88,7 +88,7 @@ def _build_item_response(item_code: str, context: str = None) -> dict:
                                  "inspection_required_before_purchase"],
                                 as_dict=True)
     if not item:
-        frappe.throw(_("Item {0} không tồn tại").format(item_code))
+        frappe.throw(_("Vật tư {0} không tồn tại").format(item_code))
 
     response = {
         "type": "item",

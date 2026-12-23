@@ -1311,7 +1311,11 @@ def bins_for_warehouse(warehouse=None):
 @frappe.whitelist()
 def warehouse_summary():
     """Liệt kê warehouse trong phạm vi + tổng SL + tổng giá trị + số items."""
-    return frappe.db.sql(f"""
+    from supplycore.utils.guards import deny_technical_stock  # UX-R10-G2-02
+    from supplycore.utils.stock_count import blind_warehouses_for
+    deny_technical_stock()
+    blind = set(blind_warehouses_for())
+    rows = frappe.db.sql(f"""
         SELECT
             w.name AS name,
             w.warehouse_name,
@@ -1328,6 +1332,10 @@ def warehouse_summary():
         GROUP BY w.name
         ORDER BY total_value DESC
     """, as_dict=True)
+    for r in rows:  # UX-R10-G2-02: kho đang đếm mù → không lộ tổng SL / giá trị với người đếm
+        if r.name in blind:
+            r.total_qty = r.total_value = r.distinct_items = None
+    return rows
 
 
 @frappe.whitelist()

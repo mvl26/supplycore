@@ -1,5 +1,5 @@
 <script setup>
-import { csvSafe, fmtShort as _fmtShort } from '../utils.js'
+import { csvSafe, fmtShort as _fmtShort, fmtMonth } from '../utils.js'
 import { roleLabel } from '../i18n'
 import { groupWarehouses } from '../utils'
 import { ref, onMounted, computed } from 'vue'
@@ -172,7 +172,7 @@ const fmtVND = (v) => new Intl.NumberFormat('vi-VN', {
 const fmtShort = _fmtShort
 
 const chartData = computed(() => ({
-  labels: trend.value.map(r => r.month),
+  labels: trend.value.map(r => fmtMonth(r.month)),  // UX-R10-G4-09: trục tháng mm/yyyy
   datasets: [{
     label: 'Chi phí mua (VND)',
     data: trend.value.map(r => r.cost),
@@ -203,7 +203,8 @@ const OPEN_PO = ['Approved', 'Sent to Supplier', 'Partially Received']
 const drillTo = {
   stock_value: '/stock-balance',
   monthly_cost: '/list/SC Purchase Invoice',
-  ap_outstanding: _lst('SC Purchase Invoice', [['docstatus', '=', 1], ['outstanding_amount', '>', 0]], 'hóa đơn còn nợ'),
+  // UX-R10-G4-03: cùng điều kiện máy chủ (≠ 0, gồm giấy báo nợ / có dư âm) — cộng ra đúng số thẻ = số dư 331
+  ap_outstanding: _lst('SC Purchase Invoice', [['docstatus', '=', 1], ['outstanding_amount', '!=', 0]], 'hóa đơn / giấy báo còn dư công nợ'),
   pending_pos: _lst('SC Purchase Order', [['docstatus', '=', 1], ['status', 'in', OPEN_PO]], 'đơn mua đang chờ giao'),
   expiring_soon: '/stock-reports?tab=expiry&days=30',
   low_stock_items: _lst('SC Alert', [['resolved', '=', 0], ['alert_type', '=', 'low_stock']], 'vật tư dưới tồn an toàn'),
@@ -220,8 +221,19 @@ function gotoDrill(key) {
   if (key === 'low_stock_items' && Array.isArray(d.low_stock_item_codes)) {
     return router.push(_lst('SC Item', [['name', 'in', d.low_stock_item_codes.length ? d.low_stock_item_codes : ['__none__']]], 'vật tư dưới tồn an toàn'))
   }
+  // UX-R10-G4-03: ưu tiên đường dẫn máy chủ trả (cùng điều kiện tính thẻ)
+  const srv = d.drill_down?.[key]
+  if (typeof srv === 'string' && srv.startsWith('/supplycore/')) return router.push(srv.slice('/supplycore'.length))
   router.push(drillTo[key] || '/')
 }
+
+// UX-R10-G4-02: nhãn tiếng Việt cho bản PDF tổng quan (máy chủ cũng trả kpi_labels)
+const KPI_LABELS = {
+  stock_value: 'Giá trị tồn kho (VND)', monthly_cost: 'Chi phí mua kỳ này (VND)', ap_outstanding: 'Công nợ NCC (VND)',
+  pending_pos: 'Đơn mua đang chờ', expiring_soon: 'Lô hết hạn trong 30 ngày', low_stock_items: 'Vật tư dưới tồn an toàn',
+  contract_expiring_30d: 'Hợp đồng hết hạn trong 30 ngày', po_overdue_count: 'PO quá hạn giao',
+}
+const kpiLabel = (k) => pdfData.value?.kpi_labels?.[k] || KPI_LABELS[k] || k
 
 // FEAT-002: Export CSV cho widget "Top vật tư tiêu thụ" + "Xu hướng chi phí"
 function exportCsv(filename, rows, columns) {
@@ -253,7 +265,7 @@ function exportTopItems() {
 
 function exportTrend() {
   exportCsv(`cost_trend_${new Date().toISOString().slice(0,10)}.csv`,
-    trend.value || [],
+    (trend.value || []).map(r => ({ ...r, month: fmtMonth(r.month) })),  // UX-R10-G4-09
     [
       { key: 'month', label: 'Tháng' },
       { key: 'cost',  label: 'Chi phí (VND)' },
@@ -415,7 +427,8 @@ function exportTrend() {
       </div>
     </div>
 
-    <div class="sc-card p-5">
+    <!-- UX-R10-G4-08: vai máy chủ không trả Top 10 (top_items_visible = false) thì ẩn cả khung, không hiện "Chưa có dữ liệu" -->
+    <div v-if="dashboard.top_items_visible !== false" class="sc-card p-5">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-semibold text-sc-text">Top 10 vật tư tiêu thụ</h3>
         <div class="flex items-center gap-3">
@@ -455,13 +468,13 @@ function exportTrend() {
     @close="pdfOpen = false">
     <div v-if="pdfData" class="space-y-4 text-sm print:p-6">
       <div class="text-xs text-sc-text-muted border-b pb-2 print:text-sm">
-        Tạo lúc: {{ pdfData.generated_at }} · Bởi: {{ pdfData.generated_by }} ·
-        Kỳ: <strong>{{ pdfData.period.label }}</strong> ({{ pdfData.period.from }} → {{ pdfData.period.to }})
+        Tạo lúc: {{ pdfData.generated_at }} · Bởi: {{ pdfData.generated_by_name || pdfData.generated_by }} ·
+        Kỳ: <strong>{{ pdfData.period.label }}</strong> ({{ pdfData.period.from }} – {{ pdfData.period.to }})
         <span v-if="pdfData.filters.warehouse"> · Kho: {{ pdfData.filters.warehouse }}</span>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div v-for="(v, k) in pdfData.kpis" :key="k" class="border rounded p-3">
-          <div class="text-xs text-sc-text-muted">{{ k }}</div>
+          <div class="text-xs text-sc-text-muted">{{ kpiLabel(k) }}</div>
           <div class="text-lg font-bold font-mono">{{ fmtShort(v) }}</div>
         </div>
       </div>

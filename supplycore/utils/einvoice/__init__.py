@@ -546,7 +546,7 @@ def _link_replacement(doc):
             frappe.delete_doc("SC Purchase Invoice", o.purchase_invoice, ignore_permissions=True, force=True)
             keep_pi = None
         elif ds == 1:
-            out = _("E4: hóa đơn mua {0} của hóa đơn gốc đã submit — cần hủy hoặc điều chỉnh").format(o.purchase_invoice)
+            out = _("E4: hóa đơn mua {0} của hóa đơn gốc đã ghi sổ — cần hủy hoặc điều chỉnh").format(o.purchase_invoice)
     frappe.db.set_value("SC E-Invoice Inbox", o.name, {"status": REJECTED, "purchase_invoice": keep_pi,
                                                        "issues": _("Bị thay thế bởi hóa đơn {0}{1} số {2}").format(
                                                            doc.invoice_template, doc.invoice_series, doc.invoice_no)})
@@ -628,7 +628,7 @@ def reject(name, reason=None):
 # ---------------------------------------------------------------------------
 def pi_before_submit(doc, method=None):
     if doc.get("sc_match_status") == "Chênh lệch":
-        frappe.throw(_("Hóa đơn điện tử còn chênh lệch — xử lý trước khi submit"))
+        frappe.throw(_("Hóa đơn điện tử còn chênh lệch — xử lý trước khi ghi sổ"))
     pi_receipt_check(doc)
 
 

@@ -574,7 +574,7 @@ class SCStockEntry(Document):
                     _("Không đủ tồn khả dụng cho {0}{1} tại {2}: "
                       "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa).")
                     .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse), _fq(need), _fq(avail)),  # UX-R2-G4-06 / UX-R3-G1-06
-                    title="SC-E010 NEGATIVE_STOCK",
+                    title=_("Không đủ tồn kho (Mã: SC-E010)"),  # UX-R10-G2-08
                 )
             # UX-V31-D23-02: phiếu ghi lùi ngày — tồn TẠI NGÀY GHI SỔ (và mọi thời điểm sau đó) phải đủ.
             # Trước đây chỉ so tổng tồn hiện tại → xuất ngày 05/12 trước phiếu nhập ngày 15/12 vẫn qua, sổ kho âm
@@ -589,7 +589,7 @@ class SCStockEntry(Document):
                     .format(item, batch_label, __import__("supplycore.utils.labels", fromlist=["wh_label"]).wh_label(self.from_warehouse),
                             frappe.utils.formatdate(self.posting_date or today(), "dd/MM/yyyy"), _fq(need), _fq(max(low, 0)),
                             frappe.utils.formatdate(at, "dd/MM/yyyy")),
-                    title="SC-E010 NEGATIVE_STOCK",
+                    title=_("Không đủ tồn kho (Mã: SC-E010)"),  # UX-R10-G2-08
                 )
 
     def _log_fefo_override_audit(self):

@@ -13,7 +13,7 @@ class SCSupplierQuotation(Document):
         total = 0
         for r in self.items:
             if flt(r.qty) <= 0 or flt(r.rate) <= 0:
-                frappe.throw(_("Dòng {0}: số lượng và đơn giá phải > 0").format(r.idx))
+                frappe.throw(_("Dòng {0}: số lượng và đơn giá phải lớn hơn 0").format(r.idx))
             r.amount = flt(r.qty) * flt(r.rate)
             total += r.amount * (1 + flt(r.vat_pct) / 100)
         self.grand_total = total

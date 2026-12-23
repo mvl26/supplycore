@@ -21,7 +21,7 @@ def validate(doc, method=None):
     fc_remaining = flt(fc.remaining_value)
     if flt(doc.grand_total) > fc_remaining:
         frappe.throw(
-            _("Tổng PO ({0}) vượt hạn mức còn lại của HĐK ({1})").format(
+            _("Tổng đơn mua ({0}) vượt giá trị còn lại của hợp đồng khung ({1})").format(
                 frappe.format(doc.grand_total, {"fieldtype": "Currency"}),
                 frappe.format(fc_remaining, {"fieldtype": "Currency"})),
             title="SC-E002 FC_EXCEEDED")

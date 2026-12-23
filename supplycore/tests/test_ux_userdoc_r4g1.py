@@ -107,7 +107,14 @@ class TestUserDocR4G1(FrappeTestCase):
         pr.update({"supplier": po.supplier, "purchase_order": po.name, "posting_date": today(), "is_return": 0})
         pr.append("items", {"item": poi.item, "qty": qty, "uom": poi.uom, "po_item_ref": ref})
         pr._server_po_qty()
+        # UX-R6-G1-02: phần "Đóng phần NCC không giao" cũng trừ khỏi SL còn phải nhận (dữ liệu tester có thể đã đóng)
+        closed = flt(poi.get("sc_closed_qty"))
+        self.assertAlmostEqual(flt(pr.items[0].po_qty), max(flt(poi.qty) - closed - got + qty, 0), places=6)
+        # không phụ thuộc việc dòng đơn đã đóng hay chưa: bỏ phần đóng (rollback ở tearDown) → cộng lại đủ phần đã trả
+        frappe.db.set_value("SC Purchase Order Item", ref, "sc_closed_qty", 0, update_modified=False)
+        pr._server_po_qty()
         self.assertAlmostEqual(flt(pr.items[0].po_qty), max(flt(poi.qty) - got + qty, 0), places=6)
+        self.assertGreater(qty, 0)
 
     # ---- R4-G1-03: cảnh báo HĐ khung hết hạn trên thẻ duyệt đề nghị mua (docstatus 1, Chờ duyệt) ----
     def test_expired_fc_warning_for_submitted_pending_mr(self):

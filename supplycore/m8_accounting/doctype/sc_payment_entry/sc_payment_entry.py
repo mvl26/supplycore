@@ -232,9 +232,9 @@ class SCPaymentEntry(Document):
                                        ["supplier", "grand_total", "outstanding_amount",
                                         "docstatus", "payment_hold"], as_dict=True)
             if not pi or pi.docstatus != 1:
-                frappe.throw(_("PI {0} không tồn tại hoặc chưa submit").format(ref.purchase_invoice))
+                frappe.throw(_("Hóa đơn mua {0} không tồn tại hoặc chưa ghi sổ").format(ref.purchase_invoice))
             if pi.supplier != self.supplier:
-                frappe.throw(_("PI {0} thuộc NCC khác: {1}").format(ref.purchase_invoice, pi.supplier))
+                frappe.throw(_("Hóa đơn mua {0} thuộc NCC khác: {1}").format(ref.purchase_invoice, pi.supplier))
             # UC-25 carry from UC-24: PI hold → block
             # UX-V50-01: cùng điều kiện với Lịch thanh toán / đề nghị thanh toán (giữ thanh toán, chênh lệch, thiếu chứng từ nhận hàng)
             from supplycore.utils.payment_request import blockers

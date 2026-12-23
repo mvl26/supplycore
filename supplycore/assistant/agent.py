@@ -184,9 +184,30 @@ def friendly_error(e):
     return _("Trợ lý gặp lỗi khi trả lời — anh/chị thử lại; nếu vẫn lỗi, báo quản trị hệ thống.")
 
 
-def _tool_note(name, inp):
+def _dt_note_label(doctype):
+    """UX-R10-G4-06: tên tiếng Việt của loại chứng từ cho dòng tiến trình — ui_map, bản dịch vi, rồi DocType cùng tiền tố
+    (trợ lý đôi khi gọi tên gần đúng như "SC Stock Count" → "Đợt kiểm kê"); không tìm được thì không hiện tên kỹ thuật."""
     from supplycore.assistant.kb import ui_map
-    dt_label = ui_map().get("doctypes", {}).get(inp.get("doctype") or "", {}).get("label")
+    if not doctype:
+        return None
+    m = ui_map().get("doctypes", {})
+    if m.get(doctype, {}).get("label"):
+        return m[doctype]["label"]
+    try:
+        from frappe.translate import get_full_dict
+        v = (get_full_dict("vi") or {}).get(doctype)
+        if v and v != doctype:
+            return v
+    except Exception:
+        pass
+    pref = sorted(dt for dt in m if dt.startswith(doctype + " ") and m[dt].get("label"))
+    if pref:
+        return m[pref[0]]["label"]
+    return "chứng từ" if doctype.startswith("SC ") else None
+
+
+def _tool_note(name, inp):
+    dt_label = _dt_note_label(inp.get("doctype") or "")
     if dt_label:  # UX-V65-04: tên màn hình tiếng Việt, không tên DocType
         inp = {**inp, "doctype": dt_label}
     if name == "get_document" and dt_label:  # UX-V67-10: "Xem Vật tư: VTTH-…" thay cho "Đọc chứng từ"
@@ -227,7 +248,8 @@ def run_turn(conversation, user, base_url=None):
             text = "\n".join(b.text for b in response.content if b.type == "text").strip()
             # UX-V65-04: chỉ hiện câu trả lời cuối; lời dẫn giữa các lần tra cứu (có thể bằng tiếng Anh) không hiện
             if text and response.stop_reason != "tool_use":
-                display.append({"role": "assistant", "text": text})
+                from supplycore.assistant.links import normalize_md_links  # UX-R10-G4-04
+                display.append({"role": "assistant", "text": normalize_md_links(text)})
             if response.stop_reason == "refusal":
                 display.append({"role": "assistant", "text": "Em không trả lời được yêu cầu này."})
                 break

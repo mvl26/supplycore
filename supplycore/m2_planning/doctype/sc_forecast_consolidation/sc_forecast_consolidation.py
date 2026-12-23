@@ -10,6 +10,14 @@ class SCForecastConsolidation(Document):
         from supplycore.utils.dept_forecast import validate_consolidation
         validate_consolidation(self)
 
+    def before_approval_start(self):
+        from supplycore.utils.dept_forecast import check_consolidation_lines
+        check_consolidation_lines(self)  # UX-R10-G1-03
+
+    def before_submit(self):
+        from supplycore.utils.dept_forecast import check_consolidation_lines
+        check_consolidation_lines(self)  # UX-R10-G1-03
+
     def on_submit(self):
         from supplycore.utils.dept_forecast import on_submit_consolidation
         on_submit_consolidation(self)

@@ -139,10 +139,10 @@ class SCPatientDispensing(Document):
             b = frappe.db.get_value("SC Batch", row.batch,
                                      ["blocked", "block_reason"], as_dict=True)
             if b and b.blocked:
-                frappe.throw(_(
-                    "SC-E-RCL-BATCH-RECALLED: Batch {0} đang bị recall/block — {1}. "
-                    "Không thể cấp phát cho BN."
-                ).format(row.batch, b.block_reason or ""))
+                frappe.throw(_(  # UX-R10-G2-08: câu báo tiếng Việt, mã để cuối
+                    "Lô {0} đang bị thu hồi / khóa{1} — không cấp phát cho người bệnh được. "
+                    "Chọn lô khác. (Mã: SC-E-RCL-BATCH-RECALLED)"
+                ).format(row.batch, (" — " + b.block_reason) if b.block_reason else ""), title=_("Lô đang bị khóa"))
 
     def _issued_by_stock_entry(self):
         """UX-D3-04: phiếu cấp cho người bệnh lập từ yêu cầu cấp phát đã có phiếu xuất kho ghi sổ → hàng đã trừ kho
@@ -180,7 +180,7 @@ class SCPatientDispensing(Document):
                     "cần {3}, còn {4} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa)."
                 ).format(item, batch_label, warehouse,
                          *[__import__("supplycore.utils.printing", fromlist=["fmt_qty"]).fmt_qty(x) for x in (need, avail)]),  # UX-R9-G2-08: 15,5
-                    title="SC-E010 NEGATIVE_STOCK")
+                    title=_("Không đủ tồn kho (Mã: SC-E010)"))  # UX-R10-G2-08
 
     def on_submit(self):
         self._post_stock_ledger()
@@ -289,13 +289,16 @@ class SCPatientDispensing(Document):
                 effective_rate = patient_rate
             row.bhyt_rate = effective_rate
 
-            ceiling = flt(cfg.get("ceiling_price") or 0)
+            # UX-R10-G1-09 (RT-G1-09): trần ≤ 0 (âm / dữ liệu cũ không hợp lệ) = không áp trần như trần trống;
+            # phần vượt trần không âm và không quá thành tiền
+            ceiling = max(flt(cfg.get("ceiling_price") or 0), 0)
             row.ceiling_price = ceiling
             cap_unit = flt(row.unit_cost)
             ceiling_overage = 0
-            if ceiling and flt(row.unit_cost) > ceiling:
+            if ceiling > 0 and flt(row.unit_cost) > ceiling:
                 cap_unit = ceiling
                 ceiling_overage = flt(row.qty) * (flt(row.unit_cost) - ceiling)
+            ceiling_overage = min(max(ceiling_overage, 0), max(flt(row.total_cost), 0))
 
             effective_rate = min(max(effective_rate, 0), 100)  # UX-D3-05
             bhyt_eligible = flt(row.qty) * max(cap_unit, 0)

@@ -27,11 +27,12 @@ def loose_stock_list(warehouse=None):
     cond, params = "", []
     if warehouse:
         cond, params = " AND sle.warehouse = %s", [warehouse]
-    return frappe.db.sql(f"""SELECT sle.item, i.item_name, sle.warehouse, SUM(sle.qty_change) qty
+    from supplycore.utils.guards import stock_visible_rows  # UX-R10-G2-02: phạm vi kho / đếm mù
+    return stock_visible_rows(frappe.db.sql(f"""SELECT sle.item, i.item_name, sle.warehouse, SUM(sle.qty_change) qty
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Item` i ON i.name = sle.item AND i.has_batch_no = 1
         WHERE sle.is_cancelled = 0 AND IFNULL(sle.batch, '') = ''{cond}
         GROUP BY sle.item, sle.warehouse HAVING SUM(sle.qty_change) > 0.0001 ORDER BY sle.warehouse, sle.item""",
-                         params, as_dict=True)
+                         params, as_dict=True))
 
 
 def _check_role():
@@ -55,7 +56,7 @@ def make_assign_batch_adjustment(item, warehouse, batch, qty=None, remarks=None)
         frappe.throw(_("{0} tại {1} không còn tồn không lô.").format(item, warehouse))
     q = flt(qty) if qty not in (None, "") else loose
     if q <= 0 or q > loose + 1e-9:
-        frappe.throw(_("SL gán lô phải > 0 và ≤ tồn không lô {0:g}").format(loose))
+        frappe.throw(_("SL gán lô phải lớn hơn 0 và không quá tồn không lô {0:g}").format(loose))
     from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import _source_valuation
     rate = flt(_source_valuation(item, warehouse, None))
     from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry

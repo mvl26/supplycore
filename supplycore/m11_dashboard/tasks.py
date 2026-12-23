@@ -127,7 +127,7 @@ def _scan_expiring_batch(rule) -> int:
         r.critical = r.level <= lowest
 
     def _title(r):
-        return f"Batch {r.batch} sắp hết hạn (≤{r.level} ngày)"
+        return f"Lô {r.batch} sắp hết hạn (≤{r.level} ngày)"  # UX-R10-G4-06: tiêu đề tiếng Việt
 
     def _msg(r):
         act = ("đề nghị cách ly (bấm \"Cách ly lô\")" if r.critical else "ưu tiên cấp phát trước (FEFO)")
@@ -243,8 +243,8 @@ def _scan_recall_outstanding(rule) -> int:
         LIMIT 30
     """, as_dict=True)
     return _create_alerts_dedup(rule, rows, lambda r:
-        f"Recall {r.rcl} chưa xử lý xong",
-        lambda r: f"Batch {r.batch_no}, item {r.item}, còn {r.outstanding_qty} chưa thu hồi",
+        f"Thông báo thu hồi {r.rcl} chưa xử lý xong",  # UX-R10-G4-06
+        lambda r: f"Lô {r.batch_no}, vật tư {r.item}, còn {r.outstanding_qty} chưa thu hồi",
         lambda r: ("SC Recall Notice", r.rcl))
 
 

@@ -28,7 +28,7 @@ import RouteGuidePanel from '../components/RouteGuidePanel.vue'
 import BarcodeDisplay from '../components/BarcodeDisplay.vue'
 import FrameworkContractDetail from '../components/FrameworkContractDetail.vue'
 import DetailViewGeneric from '../components/DetailViewGeneric.vue'
-import { DETAIL_CONFIGS } from '../detail-configs'
+import { DETAIL_CONFIGS, wasReturned } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
 import { useAuthStore } from '../stores/auth'
 import { askConfirm } from '../stores/confirm'
@@ -142,6 +142,8 @@ async function load(opts) {
       && !isApprovalLocked(doc.value)
       && (!lockedForReviewer(doc.value) || !!postApprovalFields.value)
       && !!schema.value
+      // UX-R10-G3-07: HĐĐT đã tạo hóa đơn mua / đã từ chối — không còn gì để sửa, không hiện nút Lưu
+      && !(doctype.value === 'SC E-Invoice Inbox' && ['Đã tạo hóa đơn', 'Từ chối'].includes(doc.value.status))
     // Nếu vừa quay lại từ Tạo mới Link → patch field bằng record vừa tạo
     try {
       const result = JSON.parse(sessionStorage.getItem(LINK_RESULT_KEY) || 'null')
@@ -381,7 +383,8 @@ const docLabel = computed(() => (doctype.value === 'SC Purchase Receipt' && doc.
 watch(() => [doc.value?.name, docLabel.value], ([n, l]) => { if (n && l && name.value !== 'new') setPageTitle(`${n} — ${l}`) })
 
 const BUSINESS_STATUS_DT = new Set(['SC Dispensing Request', 'SC Award Decision', 'Framework Contract', 'SC Consumption Norm', 'SC Tender Plan',  // UX-V70-11
-  'SC Contract Amendment', 'SC Department Forecast', 'SC Forecast Consolidation'])
+  'SC Contract Amendment', 'SC Department Forecast', 'SC Forecast Consolidation',
+  'SC Supplier Reconciliation'])  // UX-R10-G3-09: biên bản đối chiếu đã chốt hiện "Đã chốt", không "Đã ghi sổ"
 const statusBadge = computed(() => {
   if (!doc.value) return null
   const ds = doc.value.docstatus
@@ -443,7 +446,8 @@ const statusBadge = computed(() => {
   // UX-P03: chứng từ đã trình duyệt không còn là "Nháp"
   if (usesApproval.value && doc.value.approval_status === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
   if (usesApproval.value && doc.value.approval_status === 'Đã duyệt') return { text: `Đã duyệt — chờ ${submitLabel(doctype.value).toLowerCase().replace(/\bncc\b/g, "NCC")}`, cls: 'sc-badge-info' }
-  if (usesApproval.value && doc.value.approval_status === 'Từ chối') return { text: 'Bị từ chối', cls: 'sc-badge-critical' }
+  if (usesApproval.value && doc.value.approval_status === 'Từ chối')  // UX-R10-G3-12: trả lại người lập ≠ bị bác
+    return wasReturned(doc.value) ? { text: 'Đã trả lại để sửa', cls: 'sc-badge-warning' } : { text: 'Bị từ chối', cls: 'sc-badge-critical' }
   // Chứng từ duyệt theo trạng thái riêng (vd dự trù khoa "Đã gửi phòng VT") — hiện trạng thái thay cho "Nháp"
   if (!usesApproval.value && doc.value.status && !['Nháp', 'Draft'].includes(doc.value.status))
     return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-info' }
@@ -531,6 +535,7 @@ const approvalLocked = computed(() => isApprovalLocked(doc.value))
 const BACKDATE_DOCTYPES = ['SC Purchase Receipt', 'SC Stock Entry', 'SC Stock Reconciliation', 'SC Patient Dispensing', 'SC Disposal Request', 'SC Payment Entry']
 const bdStatus = ref(null)
 const bdPending = computed(() => !!bdStatus.value?.pending && !bdStatus.value?.is_ktt)
+const apprInfo = ref(null)  // UX-R10-G3-06: trạng thái khối Phê duyệt (để không trùng nút "Rút lại để sửa")
 async function withdrawBackdate() {
   if (!(await askConfirm({ title: `Rút lại ${doc.value.name}?`, message: 'Rút lại yêu cầu Kế toán trưởng ghi sổ lùi ngày để sửa chứng từ. Sửa xong bấm Ghi sổ để chuyển Kế toán trưởng lại.', confirmText: 'Rút lại' }))) return
   saving.value = true
@@ -908,6 +913,8 @@ function displayField(value, key, type = null) {
   if (key === 'fiscal_year') return String(value)
   if (key === 'supplier' && doc.value?.supplier_name && doc.value.supplier_name !== value) return `${doc.value.supplier_name} (${value})`  // UX-S03
   if (NUMERIC_KEYS.has(key)) return fmtQty(value)
+  // UX-R10-G2-03: cột số lượng (book_qty của bảng Tồn sổ đợt kiểm kê…) không có kiểu trong schema — 1 là "1", không phải "Có"
+  if (typeof value === 'number' && /qty|quantity|_count$|_pct$/.test(key)) return fmtQty(value)
   if (value === 1) return 'Có'
   if (value === 0) return ''
   if (typeof value === 'number') return fmtQty(value)  // U-05: 96 chứ không 96.0
@@ -1014,7 +1021,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           <!-- UX-R8-G3-05: đã chuyển KTT ghi sổ lùi ngày — không còn nút Ghi sổ cho người lập -->
           <template v-if="bdPending">
             <span class="sc-badge sc-badge-warning self-center" :title="bdStatus?.requested_by ? `Chuyển bởi ${bdStatus.requested_by}` : ''">Chờ KTT ghi sổ lùi ngày</span>
-            <button v-if="bdStatus?.can_withdraw" @click="withdrawBackdate" :disabled="saving" class="sc-btn-secondary text-sm">
+            <!-- UX-R10-G3-06: khối Phê duyệt đã có "Rút lại để sửa" (approval.withdraw cũng đóng yêu cầu ghi lùi) → không hiện nút thứ hai -->
+            <button v-if="bdStatus?.can_withdraw && !(apprInfo?.enabled && apprInfo?.can_withdraw && !apprInfo?.can_approve)" @click="withdrawBackdate" :disabled="saving" class="sc-btn-secondary text-sm">
               <Icon name="refresh-ccw" :size="14" /> Rút lại để sửa
             </button>
           </template>
@@ -1051,7 +1059,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
 
     <!-- F03: khối Phê duyệt dùng chung -->
     <ApprovalCard v-if="usesApproval && !isNew && doc?.name && !(doctype === 'SC Stock Count Campaign' && doc.status === 'Đã hủy')" :doctype="doctype" :name="doc.name"
-      :reload-key="doc.modified" :dirty="dirty" @changed="load" />
+      :reload-key="doc.modified" :dirty="dirty" @changed="load" @info="v => apprInfo = v" />
 
     <!-- Mã vạch quét được — SC Batch / Bin Location -->
     <BarcodeDisplay v-if="barcodeInfo" :value="barcodeInfo.value"

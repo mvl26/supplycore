@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { statusLabel } from '../modules'
 import Icon from './Icon.vue'
+import DateInput from './DateInput.vue'
 
 const props = defineProps({
   modelValue: [String, Number, Boolean, Date],
@@ -63,6 +64,11 @@ function update(v) {
           class="w-4 h-4 text-sc-royal rounded" />
         <span class="text-sm">{{ label }}</span>
       </label>
+      <!-- UX-R10-G1-05: ô ngày của hộp hành động dùng ô dd/mm/yyyy của app (không dùng ô date gốc theo ngôn ngữ trình duyệt) -->
+      <DateInput v-else-if="type === 'date' || type === 'datetime'"
+        :model-value="modelValue ? String(modelValue) : ''" :with-time="type === 'datetime'" :readonly="readonly"
+        :required="required" :aria-label="label || undefined"
+        @update:model-value="v => update(v)" />
       <input v-else
         :id="inputId" :type="type" :value="modelValue ?? ''" :readonly="readonly"
         :placeholder="placeholder"

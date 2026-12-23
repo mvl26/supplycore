@@ -4,6 +4,7 @@ Mọi link là URL tương đối mở được trong giao diện SupplyCore (/s
 """
 
 import os
+import re
 from urllib.parse import quote, urlencode
 
 import frappe
@@ -50,6 +51,22 @@ def list_link(doctype):
 def new_link(doctype):
     e = kb.ui_map().get("doctypes", {}).get(doctype) or {}
     return _route(e["new_route"]) if e.get("new_route") else None
+
+
+# UX-R10-G4-04: chuẩn hóa link Markdown trong câu trả lời — URL trong <...> (có dấu cách) → mã hóa %20;
+# ngoặc vuông trong chữ link ("Găng tay [A]") → ngoặc tròn, để khung trợ lý nhận ra link
+_MD_LINK = re.compile(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]\((?:<([^<>\n]+)>|([^()\s]+))\)")
+
+
+def normalize_md_links(text):
+    if not text or "](" not in text:
+        return text
+
+    def fix(m):
+        label = m.group(1).replace("[", "(").replace("]", ")")
+        url = quote(m.group(2).strip(), safe="/?&=%#:;,+@!$*~-._") if m.group(2) else m.group(3)
+        return f"[{label}]({url})"
+    return _MD_LINK.sub(fix, text)
 
 
 def md(text, url):

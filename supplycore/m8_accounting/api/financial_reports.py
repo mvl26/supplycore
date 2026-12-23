@@ -302,7 +302,22 @@ def period_cost_report(from_date: str, to_date: str,
     # UX-V50-03: tiêu đề và các dòng cùng cơ sở tiền hàng chưa VAT; VAT và tổng gồm VAT ghi riêng
     net = sum(flt(r.subtotal) for r in breakdown)
     if item_group or warehouse:  # UX-V31-D20-03: tổng = các dòng đã lọc + VAT của các dòng đó
-        total = net + sum(flt(r.vat) for r in breakdown)
+        # UX-R10-G3-05 / D20-03: VAT làm tròn tới đồng theo TỪNG hóa đơn (round_vnd); hóa đơn lọt trọn vào bộ lọc thì
+        # dùng đúng VAT đã ghi sổ của hóa đơn — không cộng VAT lẻ từng dòng (22.837.409,299)
+        from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import round_vnd
+        vat_total = 0
+        for r in frappe.db.sql(f"""
+                SELECT pi.name, MAX(CASE WHEN COALESCE(pi.is_debit_note, 0) = 1 OR COALESCE(pi.is_credit_note, 0) = 1 THEN -1 ELSE 1 END) sgn,
+                       MAX(pi.subtotal) pi_sub, MAX(pi.vat_amount) pi_vat, SUM(ABS(pii.amount)) amt,
+                       SUM(ABS(pii.amount) * {_line_vat} / 100) vat
+                FROM `tabSC PI Item` pii
+                JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
+                JOIN `tabSC Item` i ON i.name = pii.item
+                WHERE {' AND '.join(where)}
+                GROUP BY pi.name""", params, as_dict=True):
+            whole = abs(flt(r.amt) - abs(flt(r.pi_sub))) < 0.5
+            vat_total += r.sgn * (abs(flt(r.pi_vat)) if whole else round_vnd(r.vat))
+        total = net + vat_total
     for r in breakdown:
         r.pop("vat", None)
     return {

@@ -7,7 +7,7 @@ class QCChecklistTemplate(Document):
 
     def validate(self):
         if self.is_default_for_group and not self.item_group:
-            frappe.throw(_("Phải chọn Item Group nếu đặt 'Mặc định cho nhóm'"))
+            frappe.throw(_("Phải chọn Nhóm vật tư nếu đặt 'Mặc định cho nhóm'"))
         # Chỉ 1 template default mỗi item_group
         if self.is_default_for_group and self.item_group:
             existing = frappe.db.get_value(

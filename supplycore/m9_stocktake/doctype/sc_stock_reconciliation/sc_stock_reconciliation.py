@@ -503,8 +503,23 @@ def review_approvers(doc):
     """Thủ kho / người khác lập → Trưởng phòng VT; Trưởng phòng lập → Kế toán. Bỏ người lập, chỉ người đọc được phiếu."""
     owner_roles = set(frappe.get_roles(doc.owner)) if doc.owner else set()
     role = _ACCOUNTANT if _MANAGER in owner_roles else _MANAGER
+    pool = _role_users(role)
+    if role == _MANAGER and doc.get("warehouse"):
+        # HDND-D-15 (UX-R10-G2-07): Trưởng phòng / Quản lý phụ trách kho của phiếu (phạm vi kho — managers_of), không gửi
+        # mọi Quản lý; chưa ai được giao kho này thì như cũ (mọi Quản lý đọc được phiếu)
+        from supplycore.utils.batch_status import managers_of
+        scoped = [u for u in managers_of(doc.warehouse, scoped_first=True) if u]
+        narrowed = [u for u in pool if u in set(scoped) and u != doc.owner]
+        if narrowed:
+            out = _readers(doc, narrowed)
+            if out:
+                return out
+    return _readers(doc, pool)
+
+
+def _readers(doc, users):
     out = []
-    for u in _role_users(role):
+    for u in users:
         if u == doc.owner:
             continue
         try:

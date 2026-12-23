@@ -50,15 +50,15 @@ class SCApprovalDelegation(Document):
             return
         label = lambda dt: (REGISTRY.get(dt) or {}).get("label") or _(dt)
         cannot = [dt for dt in doctypes if not frappe.has_permission(dt, "read", user=self.delegate)]
-        if len(cannot) == len(doctypes):
-            frappe.throw(_("{0} không có vai trò duyệt phù hợp ({1}) và không được xem loại chứng từ nào cần duyệt "
-                           "theo vai này ({2}). Chọn người có vai trò duyệt tương ứng (vd Trưởng phòng VT, Phó Giám đốc).").format(
-                get_fullname(self.delegate), ", ".join(role_label(r) for r in sorted(scope)),
-                ", ".join(label(dt) for dt in doctypes[:8]) + ("…" if len(doctypes) > 8 else "")),
-                title=_("Người nhận ủy quyền không có vai trò duyệt"))
+        # UX-R10-G4-10 / HDND-A-03: thiếu quyền xem BẤT KỲ loại chứng từ nào vai được ủy quyền duyệt → chặn (trước chỉ chặn
+        # khi không xem được loại nào — người nhận đọc được 1/16 loại vẫn lưu được), nêu rõ các loại thiếu
         if cannot:
-            frappe.msgprint(_("{0} không được xem: {1} — các chứng từ này người nhận ủy quyền không duyệt thay được.").format(
-                get_fullname(self.delegate), ", ".join(label(dt) for dt in cannot)), indicator="orange", alert=True)
+            names = ", ".join(label(dt) for dt in cannot[:10]) + (_(" và {0} loại khác").format(len(cannot) - 10) if len(cannot) > 10 else "")
+            frappe.throw(_("{0} không có vai trò duyệt phù hợp ({1}) và không được xem {2}/{3} loại chứng từ cần duyệt theo vai này: "
+                           "{4}. Chọn người có cùng vai trò duyệt (vd Trưởng phòng VT, Phó Giám đốc) hoặc giới hạn ủy quyền theo "
+                           "vai mà người nhận xem được đủ chứng từ.").format(
+                get_fullname(self.delegate), ", ".join(role_label(r) for r in sorted(scope)), len(cannot), len(doctypes), names),
+                title=_("Người nhận ủy quyền không có vai trò duyệt"))
 
 
     def after_insert(self):

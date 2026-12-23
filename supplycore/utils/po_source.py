@@ -222,7 +222,7 @@ def validate_po(doc, method=None):
         if r.sc_source_type == CONTRACT and r.sc_fc_item:
             row = fc_row(r.sc_fc_item)
             if row.supplier != doc.supplier:  # BR04 / BR07
-                frappe.throw(_("Dòng {0}: NCC của hợp đồng {1} là {2}, khác NCC của PO").format(r.idx, row.contract_number, row.supplier))
+                frappe.throw(_("Dòng {0}: NCC của hợp đồng {1} là {2}, khác NCC của đơn mua").format(r.idx, row.contract_number, row.supplier))
             if row.docstatus != 1 or row.status != "Active" or not (getdate(row.valid_from) <= on <= getdate(row.valid_to)):
                 frappe.throw(_("Dòng {0}: hợp đồng {1} không còn hiệu lực (F17-E2)").format(r.idx, row.contract_number))
             by_fc.setdefault(r.sc_fc_item, []).append(r)
@@ -354,7 +354,7 @@ def before_submit_po(doc, method=None):
             r.idx, r.item, (head_why or _("không tìm thấy dòng hợp đồng còn hiệu lực, còn số lượng"))
             if r.sc_source_type == CONTRACT else r.sc_source_type) for r in bad)
             + ". <br>" + _("Chọn hợp đồng / báo giá cho dòng, hoặc đổi nguồn sang \"Khẩn cấp\" kèm lý do."),  # UX-V39-08
-            title=_("Dòng PO thiếu nguồn (F17-BR01)"))
+            title=_("Dòng đơn mua thiếu nguồn (F17-BR01)"))
 
 
 def on_po_change(doc, method=None):
@@ -550,9 +550,9 @@ def daily_check():
         for u in managers[:10]:
             frappe.get_doc({"doctype": "SC Alert", "alert_type": "po_emergency_unsourced", "severity": "Warning",
                             "alert_date": now(), "reference_doctype": "SC Purchase Order", "reference_name": po.name,
-                            "assigned_to": u, "title": _("PO khẩn cấp {0} quá {1} ngày chưa gắn hợp đồng / báo giá").format(
+                            "assigned_to": u, "title": _("Đơn mua khẩn cấp {0} quá {1} ngày chưa gắn hợp đồng / báo giá").format(
                                 po.name, EMERGENCY_DAYS),
-                            "message": _("Ngày PO {0}, NCC {1}. Gắn nguồn cho các dòng Khẩn cấp.").format(
+                            "message": _("Ngày đơn mua {0}, NCC {1}. Gắn nguồn cho các dòng Khẩn cấp.").format(
                                 getdate(po.transaction_date).strftime("%d/%m/%Y"), po.supplier)}).insert(ignore_permissions=True)
             created += 1
     created += contract_low_alerts()

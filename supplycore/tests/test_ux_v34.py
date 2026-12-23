@@ -1025,7 +1025,7 @@ class TestUxV68(FrappeTestCase):
         from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import usable_qty_at
         row = frappe.db.sql("""select sle.item, sle.warehouse, sum(sle.qty_change) q from `tabSC Stock Ledger Entry` sle
                                join `tabSC Batch` b on b.name = sle.batch
-                               where sle.is_cancelled = 0 and (b.blocked = 1 or b.qc_status not in ('Accepted','Pass','Partial Pass'))
+                               where sle.is_cancelled = 0 and (b.blocked = 1 or ifnull(b.qc_status, '') not in ('', 'Accepted', 'Conditional', 'Pass', 'Partial Pass'))  -- R9-G2-01: lô Có điều kiện dùng được
                                group by sle.item, sle.warehouse, sle.batch having q > 0 limit 1""", as_dict=True)
         if not row:
             self.skipTest("không có lô biệt trữ")

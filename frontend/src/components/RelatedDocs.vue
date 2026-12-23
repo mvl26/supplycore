@@ -86,6 +86,8 @@ function fmt(value, key) {
   if (/total|value|amount|cost|balance|pays/.test(key) && typeof value === 'number') {
     return fmtVND(value)
   }
+  // UX-R10-G2-03: chỉ cột đánh dấu (is_/has_/…) mới hiện "Có"; số khác (SL, số dòng…) hiện số
+  if (typeof value === 'number' && !/^(is|has|allow|needs|enabled|disabled|blocked)(_|$)/.test(key)) return fmtNumber(value)
   if (value === 1) return 'Có'
   if (value === 0) return '—'
   return value

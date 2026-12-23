@@ -344,6 +344,22 @@ def check_doc_qty_max(doc):
             _check(r, _("Dòng {0}: ").format(r.idx))
 
 
+def check_qty_max_any(doc, method=None):
+    """UX-R10-G2-05: hook validate chung ("*") — mọi chứng từ / danh mục của SupplyCore (định mức tủ trực, kế hoạch,
+    hợp đồng, tủ trực…) có ô SL (Float/Int tên chứa "qty") đều chặn quá 1.000.000.000 bằng câu tiếng Việt,
+    không để MySQL báo "Out of range value" (HTTP 500)."""
+    meta = doc.meta
+    if meta.istable or getattr(meta, "custom", 0):
+        return
+    try:
+        app = frappe.local.module_app.get(frappe.scrub(meta.module or ""))
+    except Exception:
+        app = None
+    if app != "supplycore":
+        return
+    check_doc_qty_max(doc)
+
+
 @frappe.whitelist(methods=["POST"])
 def record_count(sheet, row, qty, round=1, damaged_qty=None):
     """(3)(4) Ghi số đếm. Lần 1 chênh quá ngưỡng → Đếm lại, giao người khác (AC02); lần 2 phải người khác (BR02)."""

@@ -281,7 +281,7 @@ class SCPurchaseOrder(Document):
                     "của HĐ khung ({2})."
                 ).format(item_code, qty, remaining), title="SC-E029 FC_QTY_EXCEEDED")
         if flt(self.grand_total) > flt(fc.remaining_value):
-            frappe.throw(_("Tổng PO ({0}) vượt hạn mức HĐK còn lại ({1})").format(
+            frappe.throw(_("Tổng đơn mua ({0}) vượt giá trị còn lại của hợp đồng khung ({1})").format(
                 frappe.format(self.grand_total, {"fieldtype": "Currency"}),
                 frappe.format(fc.remaining_value, {"fieldtype": "Currency"})),
                 title="SC-E002 FC_EXCEEDED")
@@ -376,7 +376,7 @@ class SCPurchaseOrder(Document):
         self.has_price_variance = 1 if has_any else 0
         if has_any and self.docstatus == 0:
             frappe.msgprint(
-                _("⚠ Một số item có giá lệch FC > 1% — cần xem xét"),
+                _("Một số dòng có đơn giá lệch giá hợp đồng khung quá 1% — cần xem xét"),  # UX-R10-G1-04
                 indicator="orange", alert=True,
             )
 
@@ -482,12 +482,12 @@ def build_pr_from_po(po_name: str):
     po = frappe.get_doc("SC Purchase Order", po_name)
     po.check_permission("read")
     if po.docstatus != 1:
-        frappe.throw(_("PO chưa submit"), title="SC-E-PO")
+        frappe.throw(_("Đơn mua chưa được duyệt — chưa lập phiếu nhập được"), title=_("Đơn mua chưa duyệt"))  # UX-R10-G1-04
     if po.status == "Received":
         frappe.throw(_("Đơn mua {0} đã nhận đủ — không lập phiếu nhập mới").format(po.name),
                       title="SC-E-PO-RECEIVED")
     if po.status == "Cancelled":
-        frappe.throw(_("PO {0} đã Cancelled").format(po.name), title="SC-E-PO")
+        frappe.throw(_("Đơn mua {0} đã hủy — không lập phiếu nhập").format(po.name), title=_("Đơn mua đã hủy"))  # UX-R10-G1-04
 
     pending = []
     for poi in po.items:

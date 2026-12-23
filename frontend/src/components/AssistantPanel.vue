@@ -99,7 +99,9 @@ function linkHtml(label, rawUrl) {
 }
 function inline(s) {
   const keep = []
-  s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+  // UX-R10-G4-04: nhận cả [chữ](<url có dấu cách>) (chuỗi đã escape: &lt;…&gt;) và chữ link có ngoặc vuông lồng một cấp
+  s = s.replace(/\[((?:[^[\]\n]|\[[^[\]\n]*\])+)\]\((?:&lt;((?:(?!&gt;)[^\n])+)&gt;|([^)\s]+))\)/g, (m, label, angled, plain) => {
+    const url = angled ? encodeURI(unesc(angled).trim()).replace(/%25([0-9A-Fa-f]{2})/g, '%$1').replace(/[()]/g, c => (c === '(' ? '%28' : '%29')) : plain
     const a = linkHtml(label, url)
     if (!a) return m
     keep.push(a)

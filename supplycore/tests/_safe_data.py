@@ -50,3 +50,40 @@ def legal_items(n, filters=None):
             if len(out) == n:
                 break
     return out
+
+
+def urgent_po_item():
+    """Vật tư lập được đơn mua khẩn từ cảnh báo tồn thấp (SC Alert.action_create_purchase_order): có NCC (mặc định /
+    hợp đồng còn khối lượng), hợp lệ pháp lý, kho nhận suy ra được, dòng hợp đồng sẽ gắn (nếu có) còn đủ khối lượng cho
+    SL tồn an toàn × 2 và không thuộc hợp đồng của người thử nghiệm. Chỉ đọc dữ liệu."""
+    from supplycore.m11_dashboard.doctype.sc_alert.sc_alert import SCAlert
+    from supplycore.utils.po_dispatch import _suggest
+    from supplycore.utils.po_source import fc_row, ordered_elsewhere, suggest_fc_item
+    from supplycore.utils.supplier_onboarding import supplier_block_reason
+
+    rows = frappe.db.sql("""SELECT DISTINCT i.item, it.default_supplier, it.safety_stock
+        FROM `tabSC Purchase Order Item` i JOIN `tabSC Purchase Order` po ON po.name = i.parent AND po.docstatus = 1
+        JOIN `tabSC Item` it ON it.name = i.item AND it.disabled = 0 AND IFNULL(it.is_discontinued, 0) = 0
+        ORDER BY i.item LIMIT 300""")
+    for item, sup, ss in rows:
+        need = max(flt(ss) * 2, 1)
+        fc = None
+        if not sup:
+            sup, fc = _suggest(item, need)
+        if not sup or supplier_block_reason(sup, item) or not item_legal_ok(item):
+            continue
+        try:
+            SCAlert._receiving_warehouse(item)
+        except Exception:
+            continue
+        fci = SCAlert._urgent_fc_row(item, sup, need, fc) or suggest_fc_item(item, sup, getdate(nowdate()))
+        if fci:
+            row = fc_row(fci)
+            if not row or (row.contract_number or "").startswith(TESTER_PREFIX):
+                continue
+            done, opt_used = ordered_elsewhere(fci)
+            if flt(row.contract_qty) - (done - opt_used) < need:
+                continue
+        frappe.clear_messages()
+        return item
+    return None

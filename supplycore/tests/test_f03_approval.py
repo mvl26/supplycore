@@ -216,8 +216,12 @@ class TestF03Approval(FrappeTestCase):
         po = self._po(self.threshold * 0.8)
         eng.start(po)
         self.assertFalse(eng.check_can_approve(self._reload(po), DELEGATE)[0])
-        frappe.get_doc({"doctype": "SC Approval Delegation", "delegator": MANAGER, "delegate": DELEGATE,
-                        "from_date": today(), "to_date": add_days(today(), 3), "role": eng.MANAGER}).insert()
+        # UX-R10-G4-10: kiểm người nhận (phải xem được đủ loại chứng từ) có test riêng — ở đây chỉ thử bộ máy duyệt thay
+        from unittest import mock
+        from supplycore.supplycore.doctype.sc_approval_delegation.sc_approval_delegation import SCApprovalDelegation
+        with mock.patch.object(SCApprovalDelegation, "_check_delegate"):
+            frappe.get_doc({"doctype": "SC Approval Delegation", "delegator": MANAGER, "delegate": DELEGATE,
+                            "from_date": today(), "to_date": add_days(today(), 3), "role": eng.MANAGER}).insert()
         ok, behalf, _r = eng.check_can_approve(self._reload(po), DELEGATE)
         self.assertTrue(ok, _r)
         self.assertEqual(behalf, MANAGER)

@@ -188,7 +188,7 @@ def daily_check():
         title = _("GPNK {0} của {1} {2}").format(
             r.import_license_no, r.item_name, _("đã hết hạn") if left < 0 else _("còn {0} ngày").format(left))
         created += _alert("import_license_expiring", "Critical" if left < 0 else "Warning", title,
-                          _("Hạn giấy phép nhập khẩu {0}. Quá hạn thì không lập được PO mới.").format(
+                          _("Hạn giấy phép nhập khẩu {0}. Quá hạn thì không lập được đơn mua mới.").format(
                               frappe.utils.formatdate(r.import_license_expiry, "dd/MM/yyyy")),
                           r.name, due=r.import_license_expiry)
     # E1/E2 + BR03: số lưu hành không còn hiệu lực

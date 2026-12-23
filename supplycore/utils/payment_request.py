@@ -259,7 +259,7 @@ def _validate_invoices(doc):
                 r.amount_to_pay = new_amt
         cred = flt(r.get("sc_credit_applied"))
         if flt(r.amount_to_pay) < 0 or (flt(r.amount_to_pay) <= 0 and cred <= 0.5):
-            frappe.throw(_("Hóa đơn {0}: số đề nghị trả phải > 0").format(r.purchase_invoice))
+            frappe.throw(_("Hóa đơn {0}: số đề nghị trả phải lớn hơn 0").format(r.purchase_invoice))
         if doc.docstatus == 0 and flt(r.amount_to_pay) + cred > flt(r.outstanding) + 0.5:  # BR01
             frappe.throw(_("Dòng {0} – hóa đơn {1}: đề nghị {2} vượt số còn nợ {3}").format(
                 r.idx, r.invoice_no or r.purchase_invoice, _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR01"))
@@ -583,7 +583,8 @@ def dn_origin(dn):
         from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import _orig_invoice_of, return_source_receipt
         ret = frappe.get_doc("SC Purchase Receipt", pr)
         src = return_source_receipt(ret) if ret.get("is_return") else pr
-        orig = _orig_invoice_of(src)
+        # UX-R10-G3-02: phiếu nhập có nhiều hóa đơn → hóa đơn có dòng đúng vật tư / lô của hàng trả
+        orig = _orig_invoice_of(src, [(r.item, r.get("batch_no")) for r in ret.items] if ret.get("is_return") else None)
         fc = _pi_contract(orig.name) if orig else None
         if not fc and src:
             fc = frappe.db.sql("""SELECT poi.sc_framework_contract FROM `tabSC Purchase Receipt Item` pri

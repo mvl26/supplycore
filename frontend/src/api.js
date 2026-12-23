@@ -135,6 +135,10 @@ const ERROR_MAP = [
     msg: 'Đã xảy ra lỗi hệ thống. Vui lòng liên hệ quản trị viên.' },
 ]
 
+// UX-R10-G3-13: tên quyền Frappe (tiếng Anh / bản dịch máy) → động từ nghiệp vụ
+const PERM_VERB = { create: 'lập', 'tạo': 'lập', write: 'sửa', 'ghi': 'sửa', submit: 'ghi sổ', 'gửi': 'ghi sổ', cancel: 'hủy', 'hủy': 'hủy',
+  delete: 'xóa', 'xóa': 'xóa', read: 'xem', 'đọc': 'xem', amend: 'sửa đổi', 'sửa đổi': 'sửa đổi' }
+
 export function friendlyError(rawMsg) {
   if (!rawMsg) return rawMsg
   let txt = decodeEntities(String(rawMsg))  // UX-R8-G2-05
@@ -159,6 +163,12 @@ export function friendlyError(rawMsg) {
     (_m, f) => `${fieldLabel(f.trim()) || f.trim()} không sửa được sau khi ghi sổ.`)
   txt = txt.replace(/\s*Không được phép thay đổi (.+?) sau khi (?:gửi|nộp|duyệt)(?: từ .+? thành [^\n<]+)?\.?/gi,
     (_m, f) => `${f.trim()} không sửa được sau khi ghi sổ.`)
+  // UX-R10-G3-13: "You need the 'cancel' permission on SC Purchase Invoice X to perform this action." (và bản dịch máy
+  // "Bạn cần có quyền 'hủy' trên …") → câu tiếng Việt nêu đúng thao tác và loại chứng từ
+  txt = txt.replace(/(?:You need the|Bạn cần có quyền) '([^']+)'(?: permission)? (?:on|trên) ((?:SC |Framework |Procurement )?[A-Z][A-Za-z -]*?[A-Za-z])\s*([\w.\-/]*\d[\w.\-/]*)?\s*(?:to perform this action|để thực hiện hành động này)\.?/g,
+    (_m, p, dt, n) => `Vai trò của anh/chị không được ${PERM_VERB[p.trim().toLowerCase()] || 'thực hiện thao tác này với'} ${doctypeLabel(dt.trim())}${n ? ' ' + n : ''} — nhờ người có thẩm quyền thực hiện, hoặc quản trị cấp quyền nếu đây là việc của anh/chị.`)
+  txt = txt.replace(/(?:Insufficient Permission for|No permission for|Not permitted:?\s*insufficient permission for) ((?:SC |Framework |Procurement )?[A-Z][A-Za-z -]*[A-Za-z])/g,
+    (_m, dt) => `Vai trò của anh/chị không có quyền với ${doctypeLabel(dt.trim())} — nhờ người có thẩm quyền thực hiện`)
   // UX-V37-06: lỗi quyền Frappe tiếng Anh → tiếng Việt
   txt = txt.replace(/User \S+ does not have doctype access via role permission for document ([A-Za-z][A-Za-z -]*[A-Za-z])/g,
     (_m, dt) => `Tài khoản của anh/chị không có quyền xem ${doctypeLabel(dt.trim())} — trang này không thuộc phạm vi vai trò.`)
@@ -220,9 +230,12 @@ function parseFrappeError(body) {
   // Chỉ cắt prefix khi khớp đúng dạng class path — tránh nuốt mất message
   // không có dấu ':' (vd "Tick FEFO Override + ghi lý do") hoặc message
   // chứa dấu ':' của riêng nó.
+  // UX-R10-G3-13: lỗi quyền Frappe "trần" (exception chỉ có tên lớp) — nội dung nằm ở _error_message
+  // ("Bạn cần có quyền 'tạo' trên Framework Contract…") → dùng nó thay câu chung
   if (body.exception) {
     const ex = String(body.exception).trim()
     const m = ex.match(/^([\w.]+(?:Error|Exception)):\s*([\s\S]+)$/)
+    if (!m && body._error_message) return friendlyError(String(body._error_message).replace(/<[^>]+>/g, '').trim())
     const txt = (m ? m[2] : ex).trim()
     if (txt) return friendlyError(txt)
   }

@@ -156,6 +156,7 @@ export const WORKSPACES = [
     desc: 'Hoá đơn mua, phiếu chi, sổ cái, công nợ nhà cung cấp.',
     items: [
       { dt: 'SC Purchase Invoice' }, { dt: 'SC E-Invoice Inbox' }, { dt: 'SC Supplier Item Alias' }, { dt: 'SC Payment Request' }, { dt: 'SC Payment Entry' }, { dt: 'SC Supplier Reconciliation' },
+      { dt: 'SC Period Closing' },  // UX-R10-G3-08: kế toán trưởng khóa / mở lại kỳ
       { dt: 'SC GL Entry' }, { dt: 'SC GL Account' }, { dt: 'SC Journal Export' }, { dt: 'SC Account Mapping' },
     ],
     tools: [{ to: '/einvoice', label: 'Nhận hóa đơn điện tử XML', icon: 'upload', needDt: 'SC E-Invoice Inbox' },

@@ -96,7 +96,7 @@ class ReleaseOrder(Document):
         self.total_amount = sum(flt(r.amount) for r in self.items)
         # Submit time phải có giá trị > 0
         if self.docstatus == 1 and flt(self.total_amount) <= 0:
-            frappe.throw(_("RO không có vật tư nào có SL > 0 — không thể submit"))
+            frappe.throw(_("Lệnh xuất hàng chưa có vật tư nào có SL lớn hơn 0 — chưa trình được"))
         # Cảnh báo nếu vượt remaining_value của FC
         fc_remaining = frappe.db.get_value("Framework Contract", self.framework_contract, "remaining_value") or 0
         if flt(self.total_amount) > flt(fc_remaining):
@@ -117,9 +117,9 @@ class ReleaseOrder(Document):
     def make_purchase_order(self):
         """Tạo PO ERPNext từ RO này (chỉ khi RO đã Approved)."""
         if self.status != "Approved":
-            frappe.throw(_("Chỉ tạo PO khi RO ở trạng thái Approved"))
+            frappe.throw(_("Chỉ lập đơn mua khi lệnh xuất hàng đã duyệt"))
         if self.purchase_order:
-            frappe.throw(_("RO này đã tạo PO {0}").format(self.purchase_order))
+            frappe.throw(_("Lệnh xuất hàng này đã lập đơn mua {0}").format(self.purchase_order))
 
         # Lấy default warehouse từ SupplyCore Settings, fallback first non-group warehouse
         default_wh = None

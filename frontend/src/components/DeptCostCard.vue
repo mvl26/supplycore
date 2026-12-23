@@ -2,7 +2,7 @@
 // F32 — Thẻ dashboard: chi phí vật tư tháng này so ngân sách (Trưởng khoa thấy khoa mình).
 import { ref, onMounted } from 'vue'
 import { call } from '../api'
-import { fmtNumber } from '../utils'
+import { fmtNumber, fmtPct } from '../utils'  // UX-R10-G4-09
 
 const data = ref(null)
 onMounted(async () => {
@@ -22,12 +22,12 @@ const tone = (p) => (p == null ? 'bg-teal-700' : p >= 100 ? 'bg-red-600' : p >= 
     <div class="space-y-2.5">
       <div v-for="r in data.rows" :key="r.department" class="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-3 text-sm">
         <span class="truncate" :title="r.department">{{ r.department }}</span>
-        <div class="relative h-2.5 rounded bg-slate-100" :title="r.budget ? `${r.pct}% ngân sách` : 'Chưa đặt ngân sách'">
+        <div class="relative h-2.5 rounded bg-slate-100" :title="r.budget ? `${fmtPct(r.pct, 2)} ngân sách` : 'Chưa đặt ngân sách'">
           <div class="absolute inset-y-0 left-0 rounded" :class="tone(r.pct)"
             :style="{ width: `${r.budget ? Math.min(100, r.pct) : Math.min(100, (r.value / data.rows[0].value) * 100)}%` }"></div>
         </div>
         <span class="font-mono text-xs text-right w-44">
-          {{ short(r.value) }}<template v-if="r.budget"> / {{ short(r.budget) }} · <b :class="r.pct >= 100 ? 'text-red-700' : r.pct >= 90 ? 'text-amber-700' : ''">{{ r.pct }}%</b></template>
+          {{ short(r.value) }}<template v-if="r.budget"> / {{ short(r.budget) }} · <b :class="r.pct >= 100 ? 'text-red-700' : r.pct >= 90 ? 'text-amber-700' : ''">{{ fmtPct(r.pct, 2) }}</b></template>
           <span v-else class="text-sc-text-muted"> · chưa đặt NS</span>
         </span>
       </div>

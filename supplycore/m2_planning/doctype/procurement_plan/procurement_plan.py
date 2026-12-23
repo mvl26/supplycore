@@ -96,7 +96,7 @@ class ProcurementPlan(Document):
         total = flt(self.total_estimated_cost)
         if total > budget and self.budget_acknowledged and not (self.get("budget_override_reason") or "").strip():
             # UX-D5-04: vượt ngân sách không chỉ tích ô — phải ghi lý do để người duyệt (F03) xem
-            frappe.throw(_("Kế hoạch vượt ngân sách ({0} > {1}) — nhập Lý do vượt ngân sách.").format(
+            frappe.throw(_("Kế hoạch vượt ngân sách ({0}, ngân sách {1}) — nhập Lý do vượt ngân sách.").format(
                 frappe.format(total, {"fieldtype": "Currency"}), frappe.format(budget, {"fieldtype": "Currency"})),
                 title=_("Thiếu lý do vượt ngân sách"))
         if total > budget and not self.budget_acknowledged:

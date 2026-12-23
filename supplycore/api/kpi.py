@@ -22,6 +22,15 @@ from frappe.utils import flt, today, add_days, add_months, getdate, now
 CACHE_TTL = 300  # 5 minutes
 VALID_PERIODS = {"today", "this_week", "this_month", "this_quarter", "this_year"}
 
+# UX-R10-G4-02: nhãn tiếng Việt (như thẻ Tổng quan) cho bản PDF tổng quan
+KPI_LABELS = {
+    "stock_value": "Giá trị tồn kho (VND)", "monthly_cost": "Chi phí mua kỳ này (VND)", "ap_outstanding": "Công nợ NCC (VND)",
+    "pending_pos": "Đơn mua đang chờ", "expiring_soon": "Lô hết hạn trong 30 ngày", "low_stock_items": "Vật tư dưới tồn an toàn",
+    "contract_expiring_30d": "Hợp đồng hết hạn trong 30 ngày", "po_overdue_count": "PO quá hạn giao",
+}
+PERIOD_LABELS = {"today": "Hôm nay", "this_week": "Tuần này", "this_month": "Tháng này", "this_quarter": "Quý này",
+                 "this_year": "Năm nay"}
+
 ROLE_WIDGETS = {
     "SupplyCore Executive": [
         "stock_value", "monthly_cost", "ap_outstanding", "pending_pos",
@@ -155,6 +164,11 @@ def get_executive_dashboard(period: str = "this_month",
         out.pop("low_stock_item_codes", None)
     if not ({"SupplyCore Executive", "SupplyCore Manager"} & roles):
         out["top_items"] = []
+        out["top_items_visible"] = False  # UX-R10-G4-08: giao diện ẩn khung Top 10 (không hiện "Chưa có dữ liệu")
+    # UX-R10-G4-08: thẻ "Lô hết hạn 30 ngày" mở Báo cáo kho (cần quyền Sổ kho) — vai không đọc được Sổ kho thì không hiện thẻ
+    if "expiring_soon" in out["kpis"] and not frappe.has_permission("SC Stock Ledger Entry", "read"):
+        out["kpis"].pop("expiring_soon", None)
+        out["drill_down"].pop("expiring_soon", None)
     return out
 
 
@@ -420,12 +434,20 @@ def get_monthly_cost_trend(months: int = 12) -> list:
                COUNT(*) AS invoice_count
         FROM `tabSC Purchase Invoice`
         WHERE docstatus = 1
-          AND invoice_date >= DATE_SUB(CURDATE(), INTERVAL %s MONTH)
+          AND invoice_date >= %s
         GROUP BY DATE_FORMAT(invoice_date, '%%Y-%%m')
         ORDER BY month ASC
-    """, months, as_dict=True)
-    return [{"month": r["month"], "cost": flt(r["cost"]),
-              "invoice_count": int(r["invoice_count"])} for r in rows]
+    """, getdate(add_months(today(), -(months - 1))).replace(day=1), as_dict=True)
+    # UX-R10-G4-09: đủ các tháng trong cửa sổ (tháng không phát sinh = 0) — biểu đồ "12 tháng" không chỉ còn vài mốc
+    got = {r["month"]: r for r in rows}
+    first = getdate(add_months(today(), -(months - 1))).replace(day=1)
+    keys, d = [], first
+    while d <= getdate(today()):
+        keys.append(d.strftime("%Y-%m"))
+        d = getdate(add_months(d, 1))
+    keys = (keys + sorted(k for k in got if k not in keys)) if got else []
+    return [{"month": k, "cost": flt(got[k]["cost"]) if k in got else 0.0,
+             "invoice_count": int(got[k]["invoice_count"]) if k in got else 0} for k in keys]
 
 
 # -----------------------------------------------------------------------
@@ -482,11 +504,18 @@ def get_dashboard_snapshot_pdf_data(period: str = "this_month",
     full = get_executive_dashboard(period=period, warehouse=warehouse,
                                      force_refresh=1)
     trend = get_monthly_cost_trend(months=12)
+    # UX-R10-G4-02: nhãn tiếng Việt, kỳ "Năm nay (01/01/2026 – 23/12/2026)", giờ dd/mm/yyyy HH:mm, họ tên người tạo
+    from frappe.utils import format_datetime, now_datetime
+    from supplycore.utils.printing import fmt_date as vn_date
+    p = full["period"]
     return {
         "title": "SupplyCore — Tổng quan",
-        "generated_at": now(),
+        "generated_at": format_datetime(now_datetime(), "dd/MM/yyyy HH:mm"),
         "generated_by": frappe.session.user,
-        "period": full["period"],
+        "generated_by_name": frappe.utils.get_fullname(frappe.session.user),
+        "period": {"code": p.get("label"), "label": PERIOD_LABELS.get(p.get("label"), p.get("label")),
+                   "from": vn_date(p.get("from")), "to": vn_date(p.get("to"))},
+        "kpi_labels": {k: KPI_LABELS.get(k, k) for k in full["kpis"]},
         "filters": full["filters"],
         "kpis": full["kpis"],
         "top_items": full["top_items"],

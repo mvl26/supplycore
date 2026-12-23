@@ -203,6 +203,13 @@ class SCAlert(Document):
         item_code = self.reference_name
         # UX-R5-G4-02: trường đúng là default_supplier (preferred_supplier không tồn tại → lỗi SQL); không lấy bừa NCC bất kỳ
         supplier = frappe.db.get_value("SC Item", item_code, "default_supplier") if item_code else None
+        # UX-R10-FIX: như màn Gộp đặt hàng (po_dispatch._suggest) — chọn hợp đồng CÒN ĐỦ khối lượng cho SL cần đặt, không gắn
+        # hợp đồng hết / gần hết khối lượng khi vật tư còn hợp đồng khác (trước: NCC theo HĐ hết hạn muộn nhất, bỏ qua SL còn)
+        need = self._urgent_qty(item_code)
+        fc = None
+        if not supplier and item_code:
+            from supplycore.utils.po_dispatch import _suggest
+            supplier, fc = _suggest(item_code, need)
         if not supplier and item_code:  # NCC của hợp đồng khung đang hiệu lực có vật tư, rồi NCC đơn mua gần nhất
             from supplycore.utils.contract_rows import match_sql  # F39: mã cỡ của dòng hợp đồng
             r = frappe.db.sql(f"""SELECT fc.supplier FROM `tabFramework Contract` fc JOIN `tabFC Item` i ON i.parent = fc.name
@@ -230,6 +237,7 @@ class SCAlert(Document):
                 "rate": 0,
                 "warehouse": mr.warehouse,
                 "schedule_date": r.schedule_date or add_days(today(), 7),
+                "sc_fc_item": self._urgent_fc_row(r.item, supplier, flt(r.qty), fc),  # UX-R10-FIX
             })
         po.remarks = f"Tự lập từ cảnh báo {self.name}: đơn mua khẩn từ yêu cầu mua {mr.name}"
         po.material_request = mr.name  # UX-R6-R6-G4-02: gắn yêu cầu mua vào đơn mua khẩn
@@ -274,7 +282,7 @@ class SCAlert(Document):
             frappe.throw(_("Action chỉ áp dụng cho expiring_batch"))
         if self.resolved:
             frappe.throw(_("Cảnh báo đã được xử lý"))
-        remark = f"Đã đánh dấu ưu tiên cấp phát batch {self.reference_name}"
+        remark = f"Đã đánh dấu ưu tiên cấp phát lô {self.reference_name}"  # UX-R10-G4-06
         if note:
             remark += f": {note}"
         new_remarks = (self.remarks or "") + f"\n[{now()}] {remark}"
@@ -418,6 +426,28 @@ class SCAlert(Document):
         # UX-R5-G4-02: chỉ gắn yêu cầu mua, KHÔNG đóng cảnh báo — còn bấm "Tạo PO khẩn" được; đóng khi lập đơn mua
         self.db_set({"action_taken": 1, "action_doctype": "SC Material Request", "action_name": mr_name})
         return mr_name
+
+    def _urgent_qty(self, item_code):
+        """UX-R10-FIX: SL đơn mua khẩn sẽ đặt — theo yêu cầu mua đã lập từ cảnh báo, chưa có thì như _make_mr (tồn an toàn × 2)."""
+        if not item_code:
+            return 0
+        if self.action_doctype == "SC Material Request" and self.action_name:
+            q = frappe.db.sql("""SELECT SUM(qty) FROM `tabSC Material Request Item` WHERE parent = %s AND item = %s""",
+                              (self.action_name, item_code))[0][0]
+            if q:
+                return flt(q)
+        return max(flt(frappe.db.get_value("SC Item", item_code, "safety_stock")) * 2, 1)
+
+    @staticmethod
+    def _urgent_fc_row(item, supplier, qty, fc=None):
+        """UX-R10-FIX: dòng hợp đồng cho dòng đơn mua khẩn: hợp đồng đã chọn (còn khối lượng) → hợp đồng của NCC còn đủ
+        khối lượng, hết hạn sớm hơn trước (F17 luồng chính). Không có thì để prepare_po tự gợi ý như đơn mua thường."""
+        from supplycore.utils.contract_rows import contract_rows_for_item
+        rows = [c for c in contract_rows_for_item(item, supplier=supplier, order_by="fc.valid_to ASC, fc.name ASC, fi.idx ASC")
+                if flt(c.remaining_qty) > 0] if item and supplier else []
+        pick = next((c for c in rows if c.fc == fc), None) if fc else None
+        pick = pick or next((c for c in rows if flt(c.remaining_qty) >= flt(qty)), None)
+        return pick.fc_item if pick else None
 
     def _make_mr(self, warehouse=None):
         """Lập SC Material Request nháp cho vật tư của cảnh báo tồn thấp (qty = tồn an toàn × 2)."""

@@ -564,9 +564,12 @@ def daily_check():
     return n
 
 
-def managers_of(*warehouses):
+def managers_of(*warehouses, scoped_first=False):
     """HDND-C-04: Quản lý (SupplyCore Manager) phụ trách các kho (theo phạm vi kho — utils/scope, xét cả kho chính của
-    kho tạm); không ai có phạm vi thì mọi Quản lý. Không còn ai → [None] (cảnh báo chưa giao)."""
+    kho tạm); không ai có phạm vi thì mọi Quản lý. Không còn ai → [None] (cảnh báo chưa giao).
+
+    HDND-D-15 (UX-R10-G2-07): scoped_first=True → có Quản lý được GIAO phạm vi chứa kho này thì chỉ gửi những người đó
+    (không gửi cả Quản lý chưa gán phạm vi kho — quyền "mọi kho"); không ai được giao thì như trên."""
     from supplycore.utils.scope import allowed_warehouses
     from supplycore.utils.urgent_request import MANAGER_ROLES, _users_with_roles
     cands = set()
@@ -574,7 +577,7 @@ def managers_of(*warehouses):
         if w:
             cands |= {w, main_store(w)} - {None}
     users = _users_with_roles(MANAGER_ROLES)
-    out = []
+    out, scoped = [], []
     for u in users:
         try:
             allowed = allowed_warehouses(u)
@@ -582,4 +585,8 @@ def managers_of(*warehouses):
             allowed = None
         if allowed is None or not cands or cands & set(allowed):
             out.append(u)
+            if allowed is not None and cands and cands & set(allowed):
+                scoped.append(u)
+    if scoped_first and scoped:
+        return scoped[:30]
     return (out or users)[:30] or [None]

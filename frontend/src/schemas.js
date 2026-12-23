@@ -7,6 +7,10 @@
 const ITEM_TYPES = ['VTYT tiêu hao', 'Hóa chất IVD', 'Hóa chất khử khuẩn', 'Hóa chất thí nghiệm', 'Vật tư khác']
 const REGULATED = "eval:['VTYT tiêu hao','Hóa chất IVD'].includes(doc.item_type)"
 
+// UX-R10-G3-04: VAT hóa đơn tính theo dòng (KCT / KKKNT = 0), làm tròn từng dòng như máy chủ (_line_vat_totals)
+const lineVat = (d) => (d.items || []).reduce((s, r) => s + (['KCT', 'KKKNT'].includes(r.vat_category) ? 0
+  : Math.round(Number(r.qty || 0) * Number(r.rate || 0) * Number(r.vat_rate || 0) / 100)), 0)
+
 export const FORM_SCHEMAS = {
   // ============================================================
   // M0 Master Data
@@ -2184,11 +2188,18 @@ export const FORM_SCHEMAS = {
         { name: 'vat_category', label: 'Loại thuế suất đặc biệt', type: 'Select',
           options: [{ value: '', label: '—' }, { value: 'KCT', label: 'KCT — không chịu thuế GTGT' }, { value: 'KKKNT', label: 'KKKNT — không kê khai, tính nộp thuế' }],
           hint: 'Chọn khi hóa đơn ghi KCT / KKKNT; thuế suất tự về 0' },
+        // UX-R10-G1-02: dòng hợp đồng chưa có thuế suất — 0% là mặc định khi tạo từ phiếu nhập, nên 0% phải xác nhận
+        { name: 'sc_vat_zero_confirmed', label: 'Xác nhận thuế suất 0% theo hóa đơn NCC', type: 'Check',
+          dependsOn: 'eval:Number(doc.vat_rate || 0) == 0 && !doc.vat_category && !!doc.purchase_order',
+          hint: 'Tích khi hóa đơn NCC ghi thuế suất 0% cho dòng hợp đồng chưa có thuế suất' },
         { name: 'subtotal', label: 'Tiền hàng', type: 'Currency', readonly: true, sumOf: { table: 'items', field: 'qty', mul: 'rate' } },
+        // UX-R10-G3-04: hóa đơn nhiều thuế suất — VAT = tổng VAT từng dòng (cột "Thuế suất dòng" trong bảng chi tiết)
+        { name: 'sc_vat_by_line', label: 'Thuế suất theo từng dòng', type: 'Check', readonly: true, dependsOn: 'sc_vat_by_line',
+          hint: 'Hóa đơn nhiều thuế suất — chọn thuế suất / loại thuế ở từng dòng trong bảng Chi tiết' },
         { name: 'vat_amount', label: 'Tiền thuế GTGT', type: 'Currency', readonly: true,
-          calc: (d) => Number(d.subtotal || 0) * Number(d.vat_rate || 0) / 100 },
+          calc: (d) => d.sc_vat_by_line ? lineVat(d) : Number(d.subtotal || 0) * Number(d.vat_rate || 0) / 100 },
         { name: 'grand_total', label: 'Tổng thanh toán', type: 'Currency', readonly: true,
-          calc: (d) => Number(d.subtotal || 0) + Number(d.subtotal || 0) * Number(d.vat_rate || 0) / 100 },
+          calc: (d) => Number(d.subtotal || 0) + (d.sc_vat_by_line ? lineVat(d) : Number(d.subtotal || 0) * Number(d.vat_rate || 0) / 100) },
         { name: 'three_way_match_status', label: 'Đối chiếu ba chiều', type: 'Data', readonly: true },
         // UX-V27-04: ô được nhắc khi hóa đơn lệch đơn mua / phiếu nhập
         // UX-V31-07: hiện ngay khi hóa đơn gắn đơn mua (lệch hay không chỉ biết sau khi Lưu)
@@ -2214,6 +2225,11 @@ export const FORM_SCHEMAS = {
         { name: 'rate', label: 'Đơn giá', type: 'Currency', required: true, width: '18%' },
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', width: '15%' },
         { name: 'batch_no', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '12%' },
+        // UX-R10-G3-04: hóa đơn tính VAT theo dòng → hiện / cho sửa thuế suất và loại thuế của từng dòng
+        { name: 'vat_rate', label: 'Thuế suất dòng (%)', type: 'Select', width: '10%', showWhen: (d) => !!d.sc_vat_by_line,
+          options: [{ value: '0', label: '0%' }, { value: '5', label: '5%' }, { value: '8', label: '8%' }, { value: '10', label: '10%' }] },
+        { name: 'vat_category', label: 'Loại thuế dòng', type: 'Select', width: '10%', showWhen: (d) => !!d.sc_vat_by_line,
+          options: [{ value: '', label: '—' }, { value: 'KCT', label: 'KCT' }, { value: 'KKKNT', label: 'KKKNT' }] },
         // UX-R3-G3-01: trường thật của dòng hóa đơn là pr_item_ref (trước ghi nhầm purchase_receipt_item nên không lưu được);
         // điền bởi "Lấy từ Phiếu nhập" / nút "Lập hóa đơn bổ sung"
         { name: 'pr_item_ref', label: 'Tham chiếu dòng phiếu nhập', type: 'Data', width: '15%', readonly: true },

@@ -122,7 +122,8 @@ export const ACTIONS = {
     // UX-RT-G4 D10-09: từ chối hóa đơn điện tử (sai / giả / không thuộc bệnh viện) — API reject có sẵn
     { apiMethod: 'supplycore.utils.einvoice.reject', apiNameArg: 'name', label: 'Từ chối hóa đơn', icon: 'x-circle', variant: 'danger',
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],
-      when: (d) => ['Mới', 'Chênh lệch', 'Đã khớp', 'Đã tạo hóa đơn'].includes(d.status) && !d.__islocal,  // UX-R2-G4-04
+      // UX-R10-G3-07: đã tạo hóa đơn mua → không từ chối từ đây (xử lý trên hóa đơn mua)
+      when: (d) => ['Mới', 'Chênh lệch', 'Đã khớp'].includes(d.status) && !d.__islocal,  // UX-R2-G4-04
       args: [{ key: 'reason', label: 'Lý do từ chối', type: 'textarea', required: true }] },
   ],
   // === F29: bù tủ trực ===

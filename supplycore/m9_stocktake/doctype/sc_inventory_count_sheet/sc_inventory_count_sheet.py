@@ -39,7 +39,8 @@ class SCInventoryCountSheet(Document):
         # UX-R5-G2-03: che cả khi đọc qua REST / frappe.client.get (đều đi qua as_dict), không chỉ onload của giao diện
         d = super().as_dict(*args, **kwargs)
         # UX-R9-G2-08: cột "Vị trí" của bảng nhập đếm — mã ô đang giữ lô (chỉ mã, không số lượng)
-        if self.docstatus == 0 and self.warehouse and d.get("items") and not kwargs.get("no_child_table_fields"):
+        # UX-R10-G2-06: cả sau Hoàn tất (CSV / bảng phiếu đã chốt vẫn có cột vị trí kệ)
+        if self.docstatus < 2 and self.warehouse and d.get("items") and not kwargs.get("no_child_table_fields"):
             try:
                 from supplycore.utils.stock_count import lot_bin_codes
                 codes = lot_bin_codes(self.warehouse, list({r.get("item") for r in d["items"] if r.get("item")}))

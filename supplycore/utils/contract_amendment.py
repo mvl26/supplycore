@@ -34,10 +34,13 @@ def vat_on(fc_item, on_date=None):
 # Giá theo ngày (BR04, AC01)
 # ---------------------------------------------------------------------------
 def rate_on(fc_item, on_date=None):
-    """Đơn giá dòng hợp đồng tại ngày: dòng lịch sử có valid_from ≤ ngày ≤ valid_to; không có lịch sử → unit_price."""
+    """Đơn giá dòng hợp đồng tại ngày: dòng lịch sử có valid_from ≤ ngày ≤ valid_to; không có lịch sử → unit_price.
+    Nhiều dòng cùng phủ ngày (phụ lục đổi giá hiệu lực đúng ngày bắt đầu giá cũ) → dòng bắt đầu muộn nhất / lập sau
+    cùng thắng: ngày hiệu lực ≤ ngày đơn → giá mới (so sánh bao gồm)."""
     on_date = getdate(on_date or nowdate())
+    # UX-R10-G1-01: duyệt từ dòng mới nhất — giá cũ bị thay cùng ngày hiệu lực không còn thắng giá phụ lục
     rows = frappe.db.sql("""SELECT rate, valid_from, valid_to FROM `tabSC Contract Rate History`
-        WHERE fc_item = %s ORDER BY valid_from""", fc_item, as_dict=True)
+        WHERE fc_item = %s ORDER BY valid_from DESC, idx DESC, creation DESC""", fc_item, as_dict=True)
     for r in rows:
         if getdate(r.valid_from) <= on_date and (not r.valid_to or on_date <= getdate(r.valid_to)):
             return flt(r.rate)
@@ -111,7 +114,7 @@ def load_lines(doc):
 def validate(doc):
     fc = frappe.get_doc("Framework Contract", doc.framework_contract)
     if fc.docstatus != 1:
-        frappe.throw(_("Chỉ lập phụ lục cho hợp đồng đã ký (submit)"))
+        frappe.throw(_("Chỉ lập phụ lục cho hợp đồng đã ký"))
     if fc.status == "Liquidated":
         frappe.throw(_("Hợp đồng đã thanh lý"))
     if fc.contract_date and getdate(doc.effective_date) < getdate(fc.contract_date):  # BR02
@@ -176,7 +179,7 @@ def _validate_line(doc, fc, r, l):
                          title=_("Thuế suất không hợp lệ"))
     elif t == "Đổi giá":
         if flt(l.new_value) <= 0:
-            frappe.throw(_("Dòng {0}: đơn giá mới phải > 0").format(l.idx))
+            frappe.throw(_("Dòng {0}: đơn giá mới phải lớn hơn 0").format(l.idx))
         if flt(l.new_value) > old and fc.contract_type in FIXED:  # E2
             frappe.throw(_("Dòng {0}: hợp đồng {1} không tăng giá").format(l.idx, fc.contract_type), title=_("F16-E2"))
         if flt(l.new_value) > old and not fc.contract_type:
@@ -430,9 +433,10 @@ def _notify_buyers(doc, msg):
 
 def daily_sync():
     """Đơn giá hiện hành trên dòng hợp đồng = giá lịch sử tại hôm nay (phụ lục có hiệu lực tương lai)."""
-    for h in frappe.db.sql("""SELECT fc_item, rate FROM `tabSC Contract Rate History` WHERE valid_from = %s""", today(), as_dict=True):
+    for h in frappe.db.sql("""SELECT DISTINCT fc_item FROM `tabSC Contract Rate History` WHERE valid_from = %s""", today(), as_dict=True):
+        rate = rate_on(h.fc_item, today())  # UX-R10-G1-01: nhiều dòng cùng ngày → giá phụ lục mới nhất
         qty = flt(frappe.db.get_value("FC Item", h.fc_item, "contract_qty"))
-        frappe.db.set_value("FC Item", h.fc_item, {"unit_price": h.rate, "total_amount": qty * flt(h.rate)}, update_modified=False)
+        frappe.db.set_value("FC Item", h.fc_item, {"unit_price": rate, "total_amount": qty * flt(rate)}, update_modified=False)
     # HT-24: phụ lục đổi thuế suất có hiệu lực hôm nay → cập nhật thuế suất dòng hợp đồng
     if frappe.db.table_exists("SC Contract Amendment Line"):
         for l in frappe.db.sql("""SELECT l.fc_item, l.new_value FROM `tabSC Contract Amendment Line` l

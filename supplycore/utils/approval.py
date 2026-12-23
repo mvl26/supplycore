@@ -1150,6 +1150,16 @@ def summary(doc, user=None) -> dict:
             _r, steps = _plan(doc, rule=find_rule(doc))
         except Exception:
             steps = []
+    # UX-R10-G3-11: chứng từ tự báo luồng duyệt chưa xác định (vd hóa đơn chưa chọn thuế suất → tạm "Lệch") — không hiện bậc tạm
+    preview_pending = None
+    _pp = getattr(doc, "approval_preview_pending", None)
+    if status in (DRAFT, REJECTED) and doc.docstatus == 0 and callable(_pp):
+        try:
+            preview_pending = _pp()
+        except Exception:
+            preview_pending = None
+        if preview_pending:
+            steps = []
     step = current_step(doc)
     # UX-V10-01: chứng từ đã duyệt mà chưa ghi sổ được → người lập / người duyệt trả về để sửa hoặc hủy
     can_return = (status == APPROVED and doc.docstatus == 0 and not c.get("post_submit")
@@ -1163,6 +1173,10 @@ def summary(doc, user=None) -> dict:
         "warnings": approval_warnings(doc), "can_return": bool(can_return), "can_withdraw": bool(can_withdraw),
         "enabled": True, "label": c.get("label"), "status": status, "current_step": cint(doc.get("current_step")),
         "docstatus": doc.docstatus,  # UX-V64-08
+        "preview_pending": preview_pending,  # UX-R10-G3-11
+        # UX-R10-G3-12: "Từ chối" do người duyệt / KTT trả lại người lập (dòng nhật ký cuối "Trả lại") → nhãn "Đã trả lại"
+        "returned": bool(status == REJECTED and (doc.get("approval_log") or [])
+                         and doc.get("approval_log")[-1].action == LOG_RESET),
         "rule": doc.get("approval_rule") if steps else None, "steps": steps,  # UX-V27-07: không ghi quy tắc khi không bậc nào áp dụng "post_submit": bool(c.get("post_submit")),
         "auto_submit": bool(c.get("auto_submit")), "step_started_at": doc.get("step_started_at"),
         "can_submit_for_approval": bool(can_submit), "can_approve": bool(can_approve),

@@ -345,7 +345,11 @@ class SCPurchaseReceipt(Document):
                 self.db_set("return_status", "Pending Supplier Response")
             self._send_return_notification()
             # Auto-tạo Debit Note (skip nếu đã có)
-            if not self.debit_note:
+            # UX-R10-G2-04: trả NCC từ lệnh thu hồi khi phiếu nhập gốc chưa có hóa đơn → chưa có công nợ để ghi giảm:
+            # báo đúng lý do và giao việc cho kế toán lập giấy báo nợ khi nhận hóa đơn (không trừ SL hội đồng không chấp nhận)
+            if not self.debit_note and _recall_return_unbilled(self):
+                pass
+            elif not self.debit_note:
                 try:
                     self.flags.auto_debit = True
                     self.make_debit_note()
@@ -499,7 +503,7 @@ class SCPurchaseReceipt(Document):
         if not self.flags.get("auto_debit"):
             need_create("SC Purchase Invoice", _("giấy báo nợ"))
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
+            frappe.throw(_("Phiếu trả hàng phải được ghi sổ trước"))
         if not self.is_return:
             frappe.throw(_("Chỉ phiếu trả hàng mới lập được giấy báo nợ"))
         if self.debit_note and frappe.db.get_value("SC Purchase Invoice", self.debit_note, "docstatus") != 2:
@@ -518,15 +522,15 @@ class SCPurchaseReceipt(Document):
         pi.return_against_pr = self.name
         # UX-V55-02: theo hóa đơn gốc của phiếu nhập bị trả — cùng thuế suất và đơn giá chưa VAT
         src_pr = return_source_receipt(self)  # HDND-C-08: phiếu trả từ lệnh thu hồi (không ghi phiếu gốc) → suy theo lô
-        orig = _orig_invoice_of(src_pr)  # UX-R9-G3-02: cả hóa đơn gộp nhiều phiếu nhập (HĐĐT)
-        orig_rate = {}
-        if orig:
-            pi.vat_rate = orig.vat_rate
-            for x in frappe.get_all("SC PI Item", filters={"parent": orig.name}, fields=["item", "rate"]):
-                orig_rate.setdefault(x.item, flt(x.rate))
+        # UX-R10-G3-02: hóa đơn gốc tìm theo DÒNG (dòng hóa đơn trỏ dòng phiếu nhập / vật tư + lô), không lấy hóa đơn đầu
+        # tiên gắn phiếu nhập — một phiếu nhập có thể nằm trên nhiều hóa đơn (HĐĐT gộp / tách theo thuế suất)
+        lines = _billed_lines(src_pr)
+        orig = bool(lines)
+        origs = []
         # UX-V82-01: chỉ ghi giảm công nợ phần hàng trả ĐÃ lên hóa đơn (theo lô); hàng hội đồng không chấp nhận
-        # chưa tính tiền thì không sinh giấy báo nợ. Đơn giá / thuế suất theo hóa đơn gốc.
+        # chưa tính tiền thì không sinh giấy báo nợ. Đơn giá / thuế suất theo dòng hóa đơn gốc.
         billed, debited = _billed_by_batch(src_pr, exclude_return=self.name)
+        prior_ret = _returned_by_batch(src_pr, exclude_return=self.name) if orig else {}
         skipped = []
         for r in self.items:
             qty = flt(r.qty)
@@ -534,6 +538,13 @@ class SCPurchaseReceipt(Document):
                 key = (r.item, r.batch_no) if (r.item, r.batch_no) in billed else \
                     next((k for k in ((r.item, None), (r.item, "")) if k in billed), (r.item, r.batch_no))  # hóa đơn nhập tay không ghi lô
                 left = max(billed.get(key, 0) - debited.get(key, 0) - (debited.get((r.item, r.batch_no), 0) if key != (r.item, r.batch_no) else 0), 0)
+                # UX-R10-G3-03: hàng hội đồng không chấp nhận (chưa từng lên hóa đơn) trả trước — không ghi giảm công nợ;
+                # phiếu trả trước đó không sinh giấy báo nợ đã dùng phần này
+                rej = _rejected_qty(src_pr, r.item, r.batch_no) if src_pr else 0
+                if rej:
+                    used = max(prior_ret.get((r.item, r.batch_no), 0) - debited.get((r.item, r.batch_no), 0), 0)
+                    free = max(rej - used, 0)
+                    left = min(left, max(qty - free, 0))
                 if qty > left:
                     skipped.append(f"{r.batch_no}: {qty - left:g}")
                     qty = left
@@ -544,7 +555,11 @@ class SCPurchaseReceipt(Document):
                     qty = max(qty - rej, 0)
             if qty <= 0:
                 continue
-            rate = orig_rate.get(r.item, flt(r.rate))
+            src = _pick_orig_line(lines, r.item, r.batch_no)  # UX-R10-G3-02
+            rate = flt(src.rate) if src else flt(r.rate)
+            vat = _orig_line_vat(src) if src else None
+            if src and src.pi not in origs:
+                origs.append(src.pi)
             # HDND-XS-10: phiếu trả nhiều dòng cùng lô (thu hồi từ nhiều kho 705 / 559 / 60) → một dòng giấy báo nợ theo
             # dòng hóa đơn gốc (vật tư, lô, ĐVT, đơn giá); làm tròn một lần trên tổng SL, không cộng dồn làm tròn từng dòng kho
             same = next((x for x in pi.items if x.item == r.item and (x.batch_no or "") == (r.batch_no or "")
@@ -556,9 +571,10 @@ class SCPurchaseReceipt(Document):
             pi.append("items", {
                 "item": r.item, "qty": qty, "uom": r.uom, "batch_no": r.batch_no,
                 "rate": rate, "amount": qty * rate,
+                **({"vat_rate": vat[0], "vat_category": vat[1]} if vat else {}),
             })
         if orig:
-            _copy_line_vat(pi, orig.name)  # UX-R9-G3-02: thuế suất theo dòng gốc
+            _apply_orig_vat(pi)  # UX-R10-G3-02: thuế suất theo dòng hóa đơn gốc của từng dòng
         if not pi.items:
             msg = _("Không lập giấy báo nợ: hàng trả chưa được tính tiền trên hóa đơn (hàng hội đồng không chấp nhận) — không có công nợ để ghi giảm.")
             if self.flags.get("auto_debit"):
@@ -569,8 +585,8 @@ class SCPurchaseReceipt(Document):
         pi.remarks = _("Giấy báo nợ cho phiếu trả {0} — {1}").format(self.name, self.return_reason or "")
         if skipped:
             pi.remarks += " " + _("Không ghi giảm phần chưa tính tiền: {0}.").format("; ".join(skipped))
-        if orig:  # UX-V83: tham chiếu hóa đơn gốc
-            pi.remarks += " " + _("Hóa đơn gốc: {0}.").format(orig.name)
+        if origs:  # UX-V83: tham chiếu hóa đơn gốc (UX-R10-G3-02: theo dòng — có thể nhiều hóa đơn)
+            pi.remarks += " " + _("Hóa đơn gốc: {0}.").format(", ".join(origs))
         pi.flags.ignore_permissions = True
         pi.insert()
         self.db_set("debit_note", pi.name)
@@ -597,14 +613,14 @@ class SCPurchaseReceipt(Document):
                            "Hủy giấy báo nợ trước nếu NCC hoàn tiền thay vì trừ nợ.").format(self.name, self.debit_note),
                          title=_("Đã có giấy báo nợ"))
         if self.docstatus != 1:
-            frappe.throw(_("SC-E-RETURN-NOT-SUBMITTED: Return PR phải submitted"))
+            frappe.throw(_("Phiếu trả hàng phải được ghi sổ trước"))
         if not self.is_return:
             frappe.throw(_("Chỉ phiếu trả hàng mới lập được giấy báo có"))
         if self.credit_note and frappe.db.get_value("SC Purchase Invoice", self.credit_note, "docstatus") != 2:
             frappe.throw(_("Phiếu trả đã có giấy báo có {0}").format(self.credit_note))
         # UX-V96-05: hàng trả chưa từng được tính tiền (phiếu nhập gốc chưa có hóa đơn) → không có gì để NCC hoàn
-        if self.return_against and not frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": self.return_against, "docstatus": 1,
-                                                                                "is_debit_note": 0, "is_credit_note": 0}):
+        # UX-R10-G3-02: "đã có hóa đơn" xét theo dòng hóa đơn (HĐĐT gộp nhiều phiếu nhập chỉ ghi phiếu đầu ở đầu phiếu)
+        if self.return_against and not _billed_lines(self.return_against):
             frappe.throw(_("Phiếu nhập gốc {0} chưa có hóa đơn mua — hàng trả chưa được tính tiền nên không ghi nhận NCC hoàn tiền.").format(
                 self.return_against), title=_("Chưa có hóa đơn gốc"))
         pi = frappe.new_doc("SC Purchase Invoice")
@@ -616,22 +632,24 @@ class SCPurchaseReceipt(Document):
         pi.is_credit_note = 1
         pi.return_against_pr = self.name
         # UX-RT-G3 D8-02: đơn giá / thuế suất theo hóa đơn gốc (như giấy báo nợ), không theo phiếu nhập
-        orig = _orig_invoice_of(return_source_receipt(self))  # UX-R9-G3-02 / HDND-C-08
-        orig_rate = {}
-        if orig:
-            pi.vat_rate = orig.vat_rate
-            for x in frappe.get_all("SC PI Item", filters={"parent": orig.name}, fields=["item", "rate"]):
-                orig_rate.setdefault(x.item, flt(x.rate))
+        # UX-R10-G3-02: hóa đơn gốc theo dòng (vật tư + lô) — UX-R9-G3-02 / HDND-C-08
+        lines = _billed_lines(return_source_receipt(self))
+        origs = []
         for r in self.items:
-            rate = orig_rate.get(r.item, flt(r.rate))
+            src = _pick_orig_line(lines, r.item, r.get("batch_no"))
+            rate = flt(src.rate) if src else flt(r.rate)
+            vat = _orig_line_vat(src) if src else None
+            if src and src.pi not in origs:
+                origs.append(src.pi)
             pi.append("items", {
                 "item": r.item, "qty": flt(r.qty), "uom": r.uom, "batch_no": r.get("batch_no"),
                 "rate": rate, "amount": flt(r.qty) * rate,
+                **({"vat_rate": vat[0], "vat_category": vat[1]} if vat else {}),
             })
-        if orig:
-            _copy_line_vat(pi, orig.name)  # UX-R9-G3-02
+        if lines:
+            _apply_orig_vat(pi)
         pi.remarks = _("Giấy báo có (NCC hoàn tiền) cho phiếu trả {0}").format(self.name) + \
-            (" " + _("Hóa đơn gốc: {0}.").format(orig.name) if orig else "")
+            (" " + _("Hóa đơn gốc: {0}.").format(", ".join(origs)) if origs else "")
         pi.flags.ignore_permissions = True
         pi.insert()
         self.db_set("credit_note", pi.name)
@@ -641,7 +659,7 @@ class SCPurchaseReceipt(Document):
     @frappe.whitelist()
     def link_replacement(self, replacement_pr_name: str):
         if self.docstatus != 1:
-            frappe.throw(_("Return PR phải submitted"))
+            frappe.throw(_("Phiếu trả hàng phải được ghi sổ trước"))
         if not self.is_return:
             frappe.throw(_("Chỉ phiếu trả hàng mới gắn được phiếu đổi hàng"))
         rep = frappe.get_doc("SC Purchase Receipt", replacement_pr_name)
@@ -711,7 +729,7 @@ class SCPurchaseReceipt(Document):
         from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
         need_create("SC Quality Inspection", _("phiếu kiểm tra chất lượng"))
         if self.docstatus != 1:
-            frappe.throw(_("PR phải submitted để tạo QI"))
+            frappe.throw(_("Phiếu nhập phải được ghi sổ trước khi lập phiếu kiểm định"))
         self._auto_create_qi()
         # Trả danh sách QI vừa tạo
         qis = frappe.get_all("SC Quality Inspection",
@@ -736,11 +754,11 @@ class SCPurchaseReceipt(Document):
     def create_backorder(self):
         """UC-09 bước 8: tạo Draft PR mới cho phần còn thiếu."""
         if self.docstatus != 1:
-            frappe.throw(_("PR phải submitted để tạo backorder"))
+            frappe.throw(_("Phiếu nhập phải được ghi sổ trước khi lập phiếu giao bù"))
         if self.is_return:
             frappe.throw(_("Phiếu trả không tạo backorder"))
         if not self.purchase_order:
-            frappe.throw(_("PR không có PO — không thể tạo backorder"))
+            frappe.throw(_("Phiếu nhập không gắn đơn mua — không lập phiếu giao bù được"))
 
         short_rows = []
         for r in self.items:
@@ -754,7 +772,7 @@ class SCPurchaseReceipt(Document):
                     "po_qty": po_qty - recv_qty,  # backorder's po_qty = remaining
                 })
         if not short_rows:
-            frappe.throw(_("SC-E-BACKORDER-NOTHING: Không có item nào nhận thiếu trên PR này"))
+            frappe.throw(_("Không có vật tư nào nhận thiếu trên phiếu nhập này"))
 
         bo = frappe.new_doc("SC Purchase Receipt")
         bo.supplier = self.supplier
@@ -993,15 +1011,75 @@ def _find_checklist_template(item_code):
     return rows[0][0] if rows else None
 
 
+def _billed_lines(pr_name):
+    """UX-R10-G3-02: dòng hóa đơn mua đã ghi sổ (không kể giấy báo nợ / có) của phiếu nhập — dòng trỏ tới dòng phiếu nhập
+    (pr_item_ref, kể cả hóa đơn HĐĐT gộp mà đầu phiếu ghi phiếu nhập khác) và dòng không tham chiếu của hóa đơn cũ gắn
+    phiếu nhập ở đầu phiếu. Kèm đơn giá, thuế suất / loại thuế áp cho dòng."""
+    if not pr_name:
+        return []
+    return frappe.db.sql("""SELECT pi.name AS pi, pii.item, pii.batch_no, pii.qty, pii.rate,
+            CASE WHEN COALESCE(pi.sc_vat_by_line, 0) = 1 THEN IFNULL(pii.vat_rate, 0) ELSE IFNULL(pi.vat_rate, 0) END AS vat_rate,
+            CASE WHEN COALESCE(pi.sc_vat_by_line, 0) = 1 THEN pii.vat_category ELSE pi.vat_category END AS vat_category
+        FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
+        LEFT JOIN `tabSC Purchase Receipt Item` pri ON pri.name = pii.pr_item_ref
+        WHERE pi.docstatus = 1 AND COALESCE(pi.is_debit_note, 0) = 0 AND COALESCE(pi.is_credit_note, 0) = 0
+          AND (pri.parent = %(pr)s OR (IFNULL(pii.pr_item_ref, '') = '' AND pi.purchase_receipt = %(pr)s))
+        ORDER BY pi.creation, pi.name, pii.idx""", {"pr": pr_name}, as_dict=True)
+
+
+def _pick_orig_line(lines, item, batch=None):
+    """UX-R10-G3-02: dòng hóa đơn gốc của một dòng hàng trả — cùng vật tư + lô; hóa đơn không ghi lô thì cùng vật tư."""
+    same = [l for l in lines if l.item == item]
+    return (next((l for l in same if (l.batch_no or "") == (batch or "")), None)
+            or next((l for l in same if not l.batch_no), None)
+            or (same[0] if same else None))
+
+
+def _orig_line_vat(line):
+    """UX-R10-G3-02: (thuế suất, loại thuế) của dòng hóa đơn gốc. Hóa đơn cũ mang thuế suất bình quân lẻ (HĐĐT nhiều thuế
+    suất trước khi có VAT theo dòng) → lấy theo dòng HĐĐT gốc (invoice_line_vat)."""
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import invoice_line_vat
+    if line.vat_category in ("KCT", "KKKNT"):
+        return 0.0, line.vat_category
+    if flt(line.vat_rate) in (0, 5, 8, 10):
+        return flt(line.vat_rate), line.vat_category or None
+    cache = frappe.flags.setdefault("sc_inv_line_vat", {})
+    if line.pi not in cache:
+        cache[line.pi] = invoice_line_vat(line.pi)
+    return cache[line.pi].get(line.item) or cache[line.pi].get("__header__") or (flt(line.vat_rate), None)
+
+
+def _apply_orig_vat(pi):
+    """UX-R10-G3-02: giấy báo nợ / có — một thuế suất thì ghi đầu phiếu; nhiều thuế suất thì tính VAT theo dòng."""
+    vats = {(flt(r.get("vat_rate")), r.get("vat_category") or None) for r in pi.items}
+    if len(vats) == 1:
+        pi.vat_rate, pi.vat_category = vats.pop()
+        pi.sc_vat_by_line = 0
+    elif vats:
+        pi.sc_vat_by_line = 1
+
+
+def _returned_by_batch(orig_pr, exclude_return=None):
+    """UX-R10-G3-03: SL đã trả NCC (phiếu trả đã ghi sổ, khác phiếu này) theo (vật tư, lô) của phiếu nhập gốc."""
+    out = {}
+    if not orig_pr:
+        return out
+    for r in frappe.db.sql("""SELECT i.item, i.batch_no, SUM(ABS(i.qty)) q FROM `tabSC Purchase Receipt Item` i
+            JOIN `tabSC Purchase Receipt` ret ON ret.name = i.parent
+            WHERE ret.return_against = %s AND ret.name != %s AND ret.docstatus = 1 AND ret.is_return = 1
+            GROUP BY i.item, i.batch_no""", (orig_pr, exclude_return or ""), as_dict=True):
+        out[(r.item, r.batch_no)] = flt(r.q)
+    return out
+
+
 def _billed_by_batch(orig_pr, exclude_return=None):
-    """UX-V82-01: (số đã tính tiền, số đã ghi giảm) theo (vật tư, lô) của phiếu nhập gốc."""
+    """UX-V82-01: (số đã tính tiền, số đã ghi giảm) theo (vật tư, lô) của phiếu nhập gốc.
+    UX-R10-G3-02: "đã tính tiền" theo dòng hóa đơn (_billed_lines), không chỉ hóa đơn ghi phiếu nhập ở đầu phiếu."""
     billed, debited = {}, {}
     if not orig_pr:
         return billed, debited
-    for r in frappe.db.sql("""SELECT i.item, i.batch_no, SUM(i.qty) q FROM `tabSC PI Item` i JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
-            WHERE p.purchase_receipt = %s AND p.docstatus = 1 AND IFNULL(p.is_debit_note, 0) = 0 GROUP BY i.item, i.batch_no""",
-                           orig_pr, as_dict=True):
-        billed[(r.item, r.batch_no)] = flt(r.q)
+    for r in _billed_lines(orig_pr):
+        billed[(r.item, r.batch_no)] = billed.get((r.item, r.batch_no), 0) + flt(r.qty)
     for r in frappe.db.sql("""SELECT i.item, i.batch_no, SUM(i.qty) q FROM `tabSC PI Item` i JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
             JOIN `tabSC Purchase Receipt` ret ON ret.name = p.purchase_receipt
             WHERE ret.return_against = %s AND ret.name != %s AND p.docstatus < 2 AND IFNULL(p.is_debit_note, 0) = 1
@@ -1052,11 +1130,18 @@ def _vnd(v):
     return fmt_money(flt(v), precision=0)
 
 
-def _orig_invoice_of(pr_name):
+def _orig_invoice_of(pr_name, items=None):
     """UX-R9-G3-02: hóa đơn mua gốc (đã ghi sổ) của phiếu nhập — theo đầu phiếu, không có thì theo dòng hóa đơn trỏ tới
-    dòng phiếu nhập (pr_item_ref — hóa đơn HĐĐT gộp nhiều phiếu nhập chỉ ghi phiếu nhập đầu ở đầu phiếu)."""
+    dòng phiếu nhập (pr_item_ref — hóa đơn HĐĐT gộp nhiều phiếu nhập chỉ ghi phiếu nhập đầu ở đầu phiếu).
+    UX-R10-G3-02: items = [(vật tư, lô)] của phiếu trả → hóa đơn có dòng đúng vật tư / lô đó (phiếu nhập nhiều hóa đơn)."""
     if not pr_name:
         return None
+    if items:
+        lines = _billed_lines(pr_name)
+        for it, b in items:
+            src = _pick_orig_line(lines, it, b)
+            if src:
+                return frappe.db.get_value("SC Purchase Invoice", src.pi, ["name", "vat_rate"], as_dict=True)
     flt_ = {"docstatus": 1, "is_debit_note": 0, "is_credit_note": 0}
     orig = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": pr_name, **flt_}, ["name", "vat_rate"], as_dict=True)
     if orig:
@@ -1131,3 +1216,35 @@ def return_source_receipt(ret):
     srcs.discard(None)
     return srcs.pop() if len(srcs) == 1 else None
 
+
+def _recall_return_unbilled(ret) -> bool:
+    """UX-R10-G2-04: phiếu trả lập từ lệnh thu hồi, phiếu nhập gốc của lô chưa có hóa đơn → không tự lập giấy báo nợ.
+
+    Báo người dùng đúng lý do (hàng thu hồi, chưa có hóa đơn) và giao việc (ToDo) cho kế toán: khi nhận hóa đơn của NCC,
+    mở phiếu trả và bấm "Lập giấy báo nợ NCC". Trả True khi đã xử lý theo nhánh này."""
+    rcl = frappe.db.get_value("SC Recall Notice", {"return_pr": ret.name}, "name")
+    if not rcl and not (ret.get("return_reason") or "").startswith("Thu hồi "):
+        return False
+    src = return_source_receipt(ret)
+    if src and _billed_lines(src):
+        return False
+    rcl = rcl or (ret.return_reason or "")[len("Thu hồi "):].split(":")[0].strip()
+    msg = _("Chưa lập giấy báo nợ: phiếu trả {0} là hàng thu hồi{1}, phiếu nhập gốc {2} chưa có hóa đơn của nhà cung cấp — "
+            "chưa có công nợ để ghi giảm. Khi nhận hóa đơn, Kế toán mở phiếu trả này và bấm \"Lập giấy báo nợ NCC\".").format(
+        ret.name, _(" (lệnh {0})").format(rcl) if rcl else "", src or _("(chưa xác định)"))
+    try:
+        ret.add_comment("Comment", msg)
+    except Exception:
+        pass
+    users = frappe.db.sql_list("""SELECT DISTINCT u.name FROM `tabUser` u JOIN `tabHas Role` hr ON hr.parent = u.name
+        WHERE u.enabled = 1 AND hr.role IN ('SupplyCore Accountant', 'SupplyCore Chief Accountant')
+          AND u.name NOT IN ('Administrator', 'Guest')""")
+    for u in users:
+        if frappe.db.exists("ToDo", {"reference_type": ret.doctype, "reference_name": ret.name, "allocated_to": u,
+                                     "status": "Open"}):
+            continue
+        frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": ret.doctype, "reference_name": ret.name,
+                        "description": msg, "priority": "Medium", "assigned_by": frappe.session.user,
+                        "date": frappe.utils.today()}).insert(ignore_permissions=True)
+    frappe.msgprint(msg, title=_("Chưa cần giấy báo nợ"), indicator="blue")
+    return True

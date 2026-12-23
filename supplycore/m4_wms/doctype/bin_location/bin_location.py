@@ -63,6 +63,9 @@ class BinLocation(Document):
         self.db_set("occupancy_pct", pct)
         self.db_set("status", st)
         self.db_set("last_recomputed_at", now())
+        from supplycore.utils.guards import stock_hidden  # UX-R10-G2-02: người đếm mù / ngoài phạm vi / tích hợp
+        if frappe.session.user != "Administrator" and stock_hidden(self.warehouse):
+            return {"current_qty": None, "occupancy_pct": None, "status": None, "hidden": 1}
         return {"current_qty": qty, "occupancy_pct": pct, "status": st}
 
     @frappe.whitelist()
@@ -84,6 +87,9 @@ class BinLocation(Document):
     @frappe.whitelist()
     def get_current_inventory(self):
         """Trả về items hiện ở bin này — UX-R8-G2-01: cùng cách tính tồn ô (bin_group_qty), không cộng thô sổ kho."""
+        from supplycore.utils.guards import stock_hidden  # UX-R10-G2-02: gọi qua run_doc_method cũng qua hàng rào chung
+        if frappe.session.user != "Administrator" and stock_hidden(self.warehouse):
+            return []
         out = []
         for (item, batch), q in sorted(bin_group_qty(self.name).items()):
             out.append(frappe._dict(item=item, item_name=frappe.get_cached_value("SC Item", item, "item_name"),
@@ -171,11 +177,71 @@ def lot_bin_splits(items=None, warehouse=None, batch=None, bin_location=None, as
         g["stock"] += flt(r.q)
         if r.bin:
             g["placed"][r.bin] = flt(r.q)
+    # UX-R10-G2-01: ô còn hàng tính theo diễn biến sổ kho theo thời gian, không cộng dồn mọi lần xếp
+    live = _replay_bins([k for k, g in groups.items() if g["placed"]], conds, params)
     out = {}
     for key, g in groups.items():
-        bins = _split_lot(g["stock"], g["placed"], _whole_uom(key[0]))
+        placed = live.get(key, g["placed"]) if g["placed"] else {}
+        bins = _split_lot(g["stock"], placed, _whole_uom(key[0]))
         out[key] = {"stock": flt(g["stock"], 6), "bins": bins, "raw": g["placed"],
                     "unplaced": max(flt(g["stock"] - sum(bins.values()), 6), 0.0)}
+    return out
+
+
+def _replay_bins(keys, conds, params) -> dict:
+    """UX-R10-G2-01: SL còn ở từng ô của mỗi (vật tư, kho, lô) theo thứ tự sổ kho.
+
+    Lô nhập lại sau khi tồn cũ đã xuất hết: các dòng nhập cũ vẫn mang ô cũ (A-02-01 8, B-01-01 4) trong khi
+    dòng xuất không ghi ô → cộng thô theo ô rồi chia tỷ lệ sẽ dẫn người lấy hàng tới ô đã trống.
+    Duyệt sổ theo thời gian: nhập có ô → thêm vào ô; xuất ghi ô → trừ ô đó; xuất không ghi ô → trừ phần chưa
+    xếp ô trước, rồi trừ các lần xếp cũ nhất trước (FIFO). Ô về 0 thì bỏ. Trả {key: {bin: SL > 0}}.
+    """
+    if not keys:
+        return {}
+    keyset = set(keys)
+    c = list(conds) + ["sle.item IN %(_rb_items)s", "sle.warehouse IN %(_rb_whs)s"]
+    p = dict(params, _rb_items=tuple({k[0] for k in keys}), _rb_whs=tuple({k[1] for k in keys}))
+    rows = frappe.db.sql(f"""SELECT sle.item, sle.warehouse, IFNULL(sle.batch, '') AS batch,
+            IFNULL(sle.bin_location, '') AS bin, sle.qty_change AS q
+        FROM `tabSC Stock Ledger Entry` sle WHERE {' AND '.join(c)}
+        ORDER BY sle.posting_date, sle.posting_time, sle.creation, sle.name""", p, as_dict=True)
+    state = {}  # key -> {"unplaced": float, "layers": [[bin, qty], ...] theo thứ tự nhập}
+    for r in rows:
+        key = (r.item, r.warehouse, r.batch)
+        if key not in keyset:
+            continue
+        st = state.setdefault(key, {"unplaced": 0.0, "layers": []})
+        q = flt(r.q)
+        if q > 0:
+            if r.bin:
+                st["layers"].append([r.bin, q])
+            else:
+                st["unplaced"] += q
+            continue
+        need = -q
+        if r.bin:  # xuất / điều chỉnh ghi đúng ô → trừ ô đó (lần xếp cũ trước)
+            for lay in st["layers"]:
+                if need <= 1e-9:
+                    break
+                if lay[0] == r.bin and lay[1] > 1e-9:
+                    take = min(lay[1], need); lay[1] -= take; need -= take
+        else:  # xuất không ghi ô → hàng chưa xếp kệ trước
+            take = min(max(st["unplaced"], 0.0), need)
+            st["unplaced"] -= take; need -= take
+        for lay in st["layers"]:  # còn thiếu → trừ các lần xếp cũ nhất
+            if need <= 1e-9:
+                break
+            if lay[1] > 1e-9:
+                take = min(lay[1], need); lay[1] -= take; need -= take
+        if need > 1e-9:
+            st["unplaced"] -= need  # xuất vượt tồn → âm ở phần chưa xếp ô
+    out = {}
+    for key, st in state.items():
+        bins = {}
+        for b, q in st["layers"]:
+            if q > 1e-9:
+                bins[b] = bins.get(b, 0.0) + q
+        out[key] = {b: flt(q, 6) for b, q in bins.items()}
     return out
 
 

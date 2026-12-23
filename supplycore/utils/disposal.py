@@ -296,6 +296,8 @@ def suggestions(warehouse=None):
             OR w.sc_warehouse_role = 'Chờ hủy' OR (b.sc_batch_status = 'Chờ hủy' AND b.blocked = 1))
         {cond}{warehouse_condition('sle.warehouse')}
         GROUP BY sle.item, sle.batch, sle.warehouse HAVING qty > 0 ORDER BY b.expiry_date""", params, as_dict=True)
+    from supplycore.utils.guards import stock_visible_rows  # UX-R10-G2-02: tích hợp 403, kho đang đếm mù không lộ SL
+    rows = stock_visible_rows(rows)
     open_rows = set(frappe.db.sql("""SELECT CONCAT(i.batch_no, '|', d.warehouse) FROM `tabSC Disposal Request Item` i
         JOIN `tabSC Disposal Request` d ON d.name = i.parent WHERE d.docstatus = 0""", pluck=True))
     for r in rows:

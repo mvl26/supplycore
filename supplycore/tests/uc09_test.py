@@ -309,7 +309,7 @@ def test_full_receipt_no_backorder():
         except frappe.ValidationError as e:
             msg = str(e)
             frappe.db.rollback()
-            if "SC-E-BACKORDER-NOTHING" in msg:
+            if "SC-E-BACKORDER-NOTHING" in msg or "nhận thiếu" in msg:  # UX-R10-G1-04
                 return {"pass": True, "msg": f"OK: {msg[:120]}"}
             return {"pass": False, "msg": f"Wrong error: {msg[:120]}"}
     except Exception as e:

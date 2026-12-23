@@ -41,7 +41,7 @@ def validate_plan(doc):
     pk = _packages(doc.name) if not doc.is_new() else []
     doc.packages_value = sum(flt(p.package_value) for p in pk if p.status != CANCELLED)
     if flt(doc.total_value) <= 0:
-        frappe.throw(_("Tổng giá trị kế hoạch phải > 0"))
+        frappe.throw(_("Tổng giá trị kế hoạch phải lớn hơn 0"))
     if doc.packages_value > flt(doc.total_value) + 0.5:  # BR01
         frappe.throw(_("Tổng giá các gói ({0}) vượt giá trị kế hoạch ({1})").format(_m(doc.packages_value), _m(doc.total_value)),  # UX-R3-G1-06
                      title=_("F14-BR01"))
@@ -170,7 +170,7 @@ def validate_package(doc):
             frappe.throw(_("Trùng số phần {0}").format(l.lot_no))
         seen.add(l.lot_no)
         if flt(l.qty) <= 0:
-            frappe.throw(_("Phần {0}: số lượng phải > 0").format(l.lot_no))
+            frappe.throw(_("Phần {0}: số lượng phải lớn hơn 0").format(l.lot_no))
         l.est_amount = flt(l.qty) * flt(l.est_rate)
         if l.item and not l.uom:
             l.uom = frappe.get_cached_value("SC Item", l.item, "uom")

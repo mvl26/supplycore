@@ -64,9 +64,10 @@ class TestUserDocR8G2(FrappeTestCase):
         # tồn ô: số nguyên, tổng = tồn lô 5
         q1, q2 = bin_qty(b1), bin_qty(b2)
         self.assertEqual(q1 + q2, 5)
-        self.assertEqual((q1, q2), (2, 3))
+        # UX-R10-G2-01: xuất không ghi ô trừ hàng chưa xếp (5,5) rồi lần xếp cũ nhất (ô 1: 7, ô 2: 2,5) — không chia tỷ lệ
+        self.assertEqual((q1, q2), (0, 5))
         inv = get_bin_inventory(b2)
-        self.assertEqual([flt(r.net_qty) for r in inv], [3])
+        self.assertEqual([flt(r.net_qty) for r in inv], [5])
         # FEFO: không hứa quá tồn lô, ô hiện mã ô (không phải SC-BIN-…)
         g = fefo_pick_guide(item, wh, 12)
         self.assertFalse(g["is_sufficient"])
@@ -79,15 +80,15 @@ class TestUserDocR8G2(FrappeTestCase):
         rows = [r for r in stock_balance(item=item, warehouse=wh) if r.get("batch") == batch]
         self.assertEqual(flt(rows[0]["qty"]), 5)
         self.assertNotIn("(7", rows[0]["bins"])
-        self.assertIn("(3)", rows[0]["bins"])
+        self.assertIn("(5)", rows[0]["bins"])
         # Tra cứu nhanh: không có dòng "chưa xếp ô" âm, tổng = 5
         qs = get_stock_balance(item=item, warehouse=wh)
         self.assertFalse([r for r in qs if flt(r.qty) < 0])
         self.assertAlmostEqual(sum(flt(r.qty) for r in qs), 5)
         self.assertAlmostEqual(sum(flt(r.value) for r in qs), 5000, places=2)
         qp = query_stock_position(item=item, warehouse=wh)
-        self.assertEqual(sorted(flt(r.qty) for r in qp), [2, 3])
-        self.assertEqual([flt(r.qty) for r in query_stock_position(item=item, bin_location=b2)], [3])
+        self.assertEqual(sorted(flt(r.qty) for r in qp), [5])
+        self.assertEqual([flt(r.qty) for r in query_stock_position(item=item, bin_location=b2)], [5])
 
     # R7-G2-03 phần còn: người đếm lần 2 không đọc số đếm lần 1 qua frappe.client.get_list / get_value
     def test_02_blind_first_count_not_via_client_api(self):

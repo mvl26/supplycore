@@ -109,7 +109,7 @@ class SCDispensingRequest(Document):
                     "cần {2}, còn {3} (không tính lô chờ kiểm nhập, không đạt hoặc bị khóa). "
                     "Giảm số lượng hoặc chọn kho khác."
                 ).format(frappe.db.get_value("SC Item", item, "item_name") or item, self.from_warehouse, _n(need), _n(avail)),
-                    title="SC-E010 NEGATIVE_STOCK")
+                    title=_("Không đủ tồn kho (Mã: SC-E010)"))  # UX-R10-G2-08
 
     def on_submit(self):
         self.db_set("status", "Approved")
@@ -267,7 +267,7 @@ class SCDispensingRequest(Document):
         valid = self._remaining_rows(issued)
         if not valid:
             frappe.throw(_("Không còn số lượng nào cần cấp (đã xuất đủ số duyệt)") if issued else
-                         _("Không có item nào có approved_qty > 0"))
+                         _("Không có vật tư nào có số lượng duyệt lớn hơn 0"))
 
         # UC-21 ngoại lệ: block khi tồn dùng được của kho không đủ phần còn lại
         check = self.check_stock_match_for_dr(_needs=valid)
@@ -333,7 +333,7 @@ class SCDispensingRequest(Document):
         """UC-21 step 3: auto-fill batch theo FEFO + adjust approved_qty."""
         from supplycore.api.fefo import get_suggested_batches
         if self.docstatus != 0:
-            frappe.throw(_("Chỉ auto-pick khi DR ở Draft"))
+            frappe.throw(_("Chỉ tự chọn lô khi phiếu lĩnh còn nháp"))
         if not self.from_warehouse:
             frappe.throw(_("Chọn from_warehouse trước"))
 

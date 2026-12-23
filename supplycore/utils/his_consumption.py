@@ -183,8 +183,9 @@ def consumption_cancel(records=None, source=None, token=None):
     return {"ok": True, "results": out}
 
 
-def ingest(src, rec):
-    """Một bản ghi: trùng → trả kết quả cũ (E3); mới → tạo, ánh xạ, trừ kho."""
+def ingest(src, rec, allowed_whs=None):
+    """Một bản ghi: trùng → trả kết quả cũ (E3); mới → tạo, ánh xạ, trừ kho.
+    allowed_whs: list kho được phép (nhập tệp bởi vai vận hành có phạm vi); None = không giới hạn (API / HIS_ADMIN)."""
     rid = str(_pick(rec, "his_record_id") or "").strip()
     if not rid:
         return {"his_record_id": None, "status": "INVALID", "message": _("Thiếu his_record_id")}
@@ -210,6 +211,11 @@ def ingest(src, rec):
     _old = _too_old(_when)  # UX-V31-D17-03
     if _old:
         return {"his_record_id": rid, "status": "INVALID", "message": _old}
+    if allowed_whs is not None:  # UX-R10-G4-01: người nhập tệp chỉ trừ kho trong phạm vi được giao
+        _wh = map_warehouse(str(_pick(rec, "his_warehouse") or "").strip())
+        if _wh and _wh not in allowed_whs:
+            return {"his_record_id": rid, "status": "INVALID",
+                    "message": _("Kho {0} ngoài phạm vi được giao — không nhập dòng này").format(_wh)}
     doc = frappe.get_doc({
         "doctype": VOUCHER, "his_source": src.name, "his_record_id": rid, "encounter_id": enc[:140],
         "consumed_on": get_datetime(_pick(rec, "consumed_on") or now_datetime()), "qty": qty,
@@ -484,7 +490,10 @@ def import_file(file_url, source):
     if pii:
         frappe.throw(_("File có cột nhận dạng người bệnh ({0}) — bỏ các cột này trước khi nhập").format(", ".join(pii)),
                      title=_("F31-BR01"))
-    res = [ingest(src, r) for r in recs]
+    # UX-R10-G4-01: vai vận hành (không thuộc HIS_ADMIN) chỉ nhập dòng có kho trong phạm vi của mình
+    from supplycore.utils.scope import allowed_warehouses
+    whs = None if admin else allowed_warehouses()
+    res = [ingest(src, r, allowed_whs=whs) for r in recs]
     summary = {}
     for r in res:
         k = "Trùng" if r.get("duplicate") else r["status"]
@@ -523,8 +532,14 @@ def queue(status=None):
     rows = (frappe.get_all if admin else frappe.get_list)(VOUCHER, filters=filters, fields=["name", "his_source", "his_record_id", "encounter_id", "consumed_on", "warehouse",
                                                              "his_warehouse", "item", "his_item_code", "qty", "status", "error_message"],
                           order_by="consumed_on desc", limit=500)
-    stats = dict(frappe.db.sql(f"""SELECT status, COUNT(*) FROM `tab{VOUCHER}` WHERE DATE(consumed_on) >= %s GROUP BY status""",
-                               add_days(nowdate(), -30)))
+    if admin:
+        stats = dict(frappe.db.sql(f"""SELECT status, COUNT(*) FROM `tab{VOUCHER}` WHERE DATE(consumed_on) >= %s GROUP BY status""",
+                                   add_days(nowdate(), -30)))
+    else:  # UX-R10-G4-01: thống kê theo phạm vi kho / khoa của người xem (cùng quyền như danh sách)
+        stats = {}
+        for st in frappe.get_list(VOUCHER, filters={"consumed_on": [">=", add_days(nowdate(), -30)]}, pluck="status",
+                                  limit_page_length=0):
+            stats[st] = stats.get(st, 0) + 1
     return {"rows": rows, "stats": stats}
 
 

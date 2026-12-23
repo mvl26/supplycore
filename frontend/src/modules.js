@@ -872,8 +872,8 @@ DT['SC Disposal Request'] = {
 }
 Object.assign(STATUS_BADGE, { 'Chờ trả NCC': 'sc-badge-warning', 'Đã trả NCC': 'sc-badge-success', 'Chờ thẩm định': 'sc-badge-warning', 'Chờ phê duyệt': 'sc-badge-warning', 'Đã hủy': 'sc-badge-neutral',
   'Hủy chứng từ': 'sc-badge-neutral' })
-DT['SC Period Closing'] = {
-  module: 'm4', label: 'Khóa kỳ kho', icon: 'shield',
+DT['SC Period Closing'] = {  // UX-R10-G3-08: khóa kỳ toàn viện (kế toán trưởng) — không phải "Khóa kỳ kho" của Quản lý kho
+  module: 'm8', label: 'Khóa kỳ', icon: 'shield',
   listColumns: [
     { key: 'name', label: 'Mã', mono: true },
     { key: 'period_type', label: 'Loại kỳ' },

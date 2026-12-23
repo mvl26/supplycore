@@ -107,7 +107,7 @@ class SCBatch(Document):
         self.is_short_expiry = 1 if days < min_shelf_life_days() else 0
         if self.is_short_expiry and self.is_new():
             frappe.msgprint(
-                _("⚠ Hạn dùng còn {0} ngày (<{1} tháng) — cần Trưởng phòng VT xác nhận").format(days, min_shelf_life_months()),
+                _("⚠ Hạn dùng còn {0} ngày (dưới {1} tháng) — cần Trưởng phòng VT xác nhận").format(days, min_shelf_life_months()),
                 indicator="red", alert=True,
             )
 

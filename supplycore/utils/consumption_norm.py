@@ -41,7 +41,7 @@ def validate_norm(doc):
             frappe.throw(_("Dòng {0}: trùng vật tư / nhóm hàng").format(r.idx))
         seen.add(key)
         if flt(r.qty_per_service) <= 0:
-            frappe.throw(_("Dòng {0}: số lượng / ca phải > 0").format(r.idx))
+            frappe.throw(_("Dòng {0}: số lượng / ca phải lớn hơn 0").format(r.idx))
         if r.item and not r.uom:
             r.uom = frappe.db.get_value("SC Item", r.item, "uom")
     if flt(doc.tolerance_pct) < 0:

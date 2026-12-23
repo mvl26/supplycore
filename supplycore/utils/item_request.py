@@ -94,7 +94,7 @@ def validate(doc):
         if doc.request_type == "Ngừng sử dụng" and disc:
             frappe.throw(_("Mã {0} đã ngừng sử dụng").format(doc.ref_item))
     if doc.request_type == "Mã mới" and (doc.est_annual_qty or 0) <= 0:
-        frappe.throw(_("Dự kiến số lượng/năm phải > 0"))
+        frappe.throw(_("Dự kiến số lượng/năm phải lớn hơn 0"))
     if doc.docstatus == 0:
         doc.set("duplicate_check", [])
         if doc.request_type == "Mã mới":

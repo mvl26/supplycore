@@ -73,9 +73,24 @@ function downloadCsv() {
   const keys = ['item', 'item_name', 'batch', 'bin_codes', 'uom', 'system_qty', 'actual_qty', 'difference', 'variance_pct']  // UX-R9-G2-08: mã ô
   // UX-R7-G2-06: tiêu đề cột tiếng Việt (trước đây là tên trường tiếng Anh)
   const heads = ['Mã vật tư', 'Tên vật tư', 'Lô', 'Vị trí kệ', 'ĐVT', 'SL sổ sách', 'SL thực tế', 'Chênh lệch', '% chênh lệch']
+  // UX-R10-G2-06: "SL thực tế" = số chốt cuối (lần 3 > lần 2 > lần 1, như tổng quan và phiếu điều chỉnh);
+  // chênh lệch / % tính lại từ số chốt, % làm tròn 2 số kiểu Việt (-9,09)
+  const finalOf = (x) => Number(x.final_qty) || Number(x.third_count_qty) ||
+    ((x.counted_by_2 || Number(x.recount_actual_qty)) && Number(x.recount_actual_qty)) || Number(x.actual_qty || 0)
+  const viNum = (n, d) => Number(n).toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false })
+  const out = (r) => {
+    const counted = Number(r.is_counted) === 1 || Number(r.third_count_qty) || Number(r.recount_actual_qty) || Number(r.actual_qty)
+    const sysKnown = r.system_qty != null && !blind.value
+    const a = counted ? finalOf(r) : null
+    const s = Number(r.system_qty || 0)
+    const diff = (a != null && sysKnown) ? a - s : null
+    const pct = diff == null ? null : (s > 0 ? diff / s * 100 : (diff ? (diff > 0 ? 100 : -100) : 0))
+    return { ...r, actual_qty: a == null ? null : viNum(a, 3), difference: diff == null ? null : viNum(diff, 3),
+             system_qty: sysKnown ? viNum(s, 3) : null, variance_pct: pct == null ? null : viNum(Math.round(pct * 100) / 100, 2) }
+  }
   const csv = [
     heads.join(','),
-    ...rows.map(r => keys.map(k => {
+    ...rows.map(out).map(r => keys.map(k => {
       const v = r[k]
       if (v == null) return ''
       const s = String(csvSafe(v)).replace(/"/g, '""')  // UX-V31-D19-01

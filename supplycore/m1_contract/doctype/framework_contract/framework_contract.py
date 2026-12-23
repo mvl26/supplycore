@@ -322,7 +322,7 @@ class FrameworkContract(Document):
         from supplycore.utils import approval
 
         if (frappe.db.get_value("Framework Contract", self.name, "docstatus") or 0) != 0:
-            frappe.throw(_("Chỉ submit review khi FC đang Draft (docstatus=0)"), title="SC-E-FC-STAGE")
+            frappe.throw(_("Chỉ trình xem xét khi hợp đồng còn nháp"), title="SC-E-FC-STAGE")
         status = approval.start(self)
         return {"stage": self.approval_stage, "approval_status": status}
 
@@ -360,7 +360,7 @@ class FrameworkContract(Document):
         Validate: new_valid_to > valid_to + chưa hết hạn quá 90 ngày.
         """
         if self.docstatus != 1:
-            frappe.throw(_("Chỉ gia hạn FC đã submit"), title="SC-E-FC-STAGE")
+            frappe.throw(_("Chỉ gia hạn hợp đồng đã ký"), title="SC-E-FC-STAGE")
         if self.status == "Terminated":
             frappe.throw(_("HĐ đã thanh lý — không thể gia hạn"), title="SC-E-FC-TERMINATED")
         if not reason or not reason.strip():
@@ -368,12 +368,11 @@ class FrameworkContract(Document):
         if not new_valid_to:
             frappe.throw(_("Bắt buộc nhập ngày hết hạn mới"), title="SC-E-FC-RENEWAL")
 
-        # Ngoại lệ: hết hạn quá 90 ngày → không gia hạn retroactively
+        # Ngoại lệ: hết hạn quá 90 ngày → không gia hạn lùi (UX-R10-G1-04)
         days_expired = date_diff(today(), self.valid_to)
         if days_expired > 90:
             frappe.throw(
-                _("HĐ đã hết hạn quá 90 ngày ({0} ngày) — không thể gia hạn retroactively. "
-                  "Vui lòng tạo FC mới.").format(days_expired),
+                _("Hợp đồng đã hết hạn quá 90 ngày ({0} ngày) — không gia hạn lùi được, lập hợp đồng mới.").format(days_expired),
                 title="SC-E-FC-EXPIRED-90D")
 
         if any(r.approval_status == "Pending" for r in (self.renewal_history or [])):  # UX-D6-07
@@ -487,7 +486,7 @@ class FrameworkContract(Document):
         """
         _require_role("SupplyCore Manager")
         if self.docstatus != 1:
-            frappe.throw(_("Chỉ thanh lý FC đã submit"), title="SC-E-FC-STAGE")
+            frappe.throw(_("Chỉ thanh lý hợp đồng đã ký"), title="SC-E-FC-STAGE")
         if self.status == "Terminated":
             frappe.throw(_("HĐ đã thanh lý"), title="SC-E-FC-TERMINATED")
         if not reason or not reason.strip():
@@ -552,7 +551,7 @@ class FrameworkContract(Document):
             frappe.throw(_("Vai trò của anh/chị không được lập yêu cầu mua — đề nghị Trưởng phòng VT / thủ kho / khoa lập."),
                          frappe.PermissionError, title=_("Không có quyền"))
         if self.docstatus != 1 or self.status != "Active":
-            frappe.throw(_("Chỉ tạo MR từ HĐ Active (hiện: {0})").format(self.status),
+            frappe.throw(_("Chỉ lập đề nghị mua từ hợp đồng đang hiệu lực (hiện: {0})").format(self.status),
                           title="SC-E-FC-MR-NOT-ACTIVE")
 
         if isinstance(items, str):
@@ -562,7 +561,7 @@ class FrameworkContract(Document):
             items = [{"item_code": r.item_code, "qty": flt(r.remaining_qty)}
                       for r in self.items if flt(r.remaining_qty) > 0]
         if not items:
-            frappe.throw(_("Không có item nào còn remaining_qty > 0"))
+            frappe.throw(_("Không còn vật tư nào còn số lượng hợp đồng chưa mua"))
 
         if not warehouse:
             warehouse = frappe.db.get_single_value("SupplyCore Settings", "default_warehouse")

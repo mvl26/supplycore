@@ -77,11 +77,11 @@ class TestUxR5G4(FrappeTestCase):
 
     # R5-G4-02: Tạo PO khẩn khi chưa có yêu cầu mua → tự lập yêu cầu mua + đơn mua; "Tạo MR" không đóng cảnh báo
     def test_r5g4_02_urgent_po_flow(self):
-        item = frappe.db.sql("""SELECT i.item FROM `tabSC Purchase Order Item` i JOIN `tabSC Purchase Order` po ON po.name = i.parent
-            JOIN `tabSC Item` it ON it.name = i.item AND it.disabled = 0 WHERE po.docstatus = 1 LIMIT 1""")
-        item = item[0][0] if item else None
+        from supplycore.tests._safe_data import urgent_po_item
+        # không phụ thuộc dữ liệu tester: vật tư có NCC + hợp đồng (nếu gắn) còn đủ khối lượng, hợp lệ pháp lý
+        item = urgent_po_item()
         if not item:
-            self.skipTest("thiếu vật tư có NCC ưu tiên")
+            self.skipTest("thiếu vật tư đặt được đơn mua khẩn")
         a = _alert("low_stock", "SC Item", item)
         r = a.action_create_purchase_order()
         self.assertTrue(frappe.db.exists("SC Purchase Order", r["po"]))
@@ -94,6 +94,23 @@ class TestUxR5G4(FrappeTestCase):
         self.assertEqual((st.resolved, st.action_doctype, st.action_name), (0, "SC Material Request", mr))
         r2 = frappe.get_doc("SC Alert", b.name).action_create_purchase_order()
         self.assertIn(mr, frappe.db.get_value("SC Purchase Order", r2["po"], "remarks"))
+
+    # UX-R10-FIX: PO khẩn gắn hợp đồng còn ĐỦ khối lượng (không gắn hợp đồng gần hết khi NCC còn hợp đồng khác)
+    def test_r10_urgent_po_prefers_contract_with_qty(self):
+        from unittest.mock import patch
+        from frappe import _dict
+        from supplycore.m11_dashboard.doctype.sc_alert.sc_alert import SCAlert
+        rows = [_dict(fc="FC-A", fc_item="ROW-A", remaining_qty=2, valid_to="2027-01-01"),     # hết hạn sớm nhưng chỉ còn 2
+                _dict(fc="FC-0", fc_item="ROW-0", remaining_qty=0, valid_to="2027-02-01"),     # đã hết khối lượng
+                _dict(fc="FC-B", fc_item="ROW-B", remaining_qty=500, valid_to="2027-06-01"),
+                _dict(fc="FC-C", fc_item="ROW-C", remaining_qty=9000, valid_to="2027-12-01")]
+        with patch("supplycore.utils.contract_rows.contract_rows_for_item", return_value=rows):
+            self.assertEqual(SCAlert._urgent_fc_row("X", "SUP", 240), "ROW-B")   # đủ SL, hết hạn sớm hơn trước
+            self.assertEqual(SCAlert._urgent_fc_row("X", "SUP", 1), "ROW-A")     # HĐ hết hạn sớm đủ SL → vẫn ưu tiên
+            self.assertEqual(SCAlert._urgent_fc_row("X", "SUP", 240, "FC-C"), "ROW-C")  # hợp đồng đã chọn (còn SL)
+            self.assertEqual(SCAlert._urgent_fc_row("X", "SUP", 240, "FC-0"), "ROW-B")  # HĐ đã chọn hết SL → bỏ
+            self.assertIsNone(SCAlert._urgent_fc_row("X", "SUP", 10 ** 6))      # không HĐ nào đủ → để prepare_po gợi ý
+            self.assertIsNone(SCAlert._urgent_fc_row("X", None, 1))
 
     # R5-G4-03: nút cảnh báo lọc theo loại cảnh báo do hệ thống sinh
     def test_r5g4_03_alert_buttons_use_real_types(self):

@@ -88,7 +88,7 @@ def validate(doc):
         if r.item and not r.uom:
             r.uom = frappe.get_cached_value("SC Item", r.item, "uom")
         if flt(r.qty) <= 0:
-            frappe.throw(_("Dòng {0}: SL trúng phải > 0").format(r.idx))
+            frappe.throw(_("Dòng {0}: SL trúng phải lớn hơn 0").format(r.idx))
         if pkg and flt(r.qty) > flt(r.lot_qty) + 1e-9:
             frappe.throw(_("Dòng {0}: SL trúng vượt SL phần lô ({1:g})").format(r.idx, flt(r.lot_qty)))
         r.amount = flt(r.qty) * flt(r.rate)

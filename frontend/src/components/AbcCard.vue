@@ -2,7 +2,7 @@
 // F38 — Thẻ dashboard cho GĐ: phân tích ABC-VEN đã chốt gần nhất.
 import { ref, onMounted } from 'vue'
 import { call } from '../api'
-import { fmtNumber, fmtDate } from '../utils'
+import { fmtNumber, fmtDate, fmtPct } from '../utils'  // UX-R10-G4-09
 
 const data = ref(null)
 onMounted(async () => {
@@ -20,11 +20,11 @@ const short = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toLocaleString('vi-VN', 
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
       <div><div class="text-xs text-sc-text-muted">Tổng giá trị ({{ data.basis.toLowerCase() }})</div><div class="text-lg font-semibold">{{ short(data.total_value) }}</div></div>
-      <div><div class="text-xs text-sc-text-muted">Nhóm A</div><div class="text-lg font-semibold">{{ data.count_a }} mã · {{ data.a_pct }}%</div></div>
+      <div><div class="text-xs text-sc-text-muted">Nhóm A</div><div class="text-lg font-semibold">{{ data.count_a }} mã · {{ fmtPct(data.a_pct, 2) }}</div></div>
       <div><div class="text-xs text-sc-text-muted">AN — giá trị lớn, không thiết yếu</div>
         <div class="text-lg font-semibold" :class="data.an.count ? 'text-amber-700' : ''">{{ data.an.count || 0 }} mã · {{ short(data.an.value || 0) }}</div></div>
       <div><div class="text-xs text-sc-text-muted">Không phát sinh / chưa VEN</div>
-        <div class="text-lg font-semibold">{{ data.unused_count }} mã · {{ data.unclassified_ven_pct }}%</div></div>
+        <div class="text-lg font-semibold">{{ data.unused_count }} mã · {{ fmtPct(data.unclassified_ven_pct, 2) }}</div></div>
     </div>
   </div>
 </template>

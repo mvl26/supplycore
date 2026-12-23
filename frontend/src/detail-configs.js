@@ -48,11 +48,22 @@ function approvalStatus(d, opts = {}) {
   return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
 }
 
+// UX-R10-G3-12: "Từ chối" do người duyệt / KTT TRẢ LẠI người lập sửa (dòng nhật ký cuối là "Trả lại") — ghi
+// "Đã trả lại để sửa", không ghi "Bị từ chối" như bị bác hẳn
+export function wasReturned(d) {
+  const log = d?.approval_log
+  return Array.isArray(log) && log.length > 0 && log[log.length - 1].action === 'Trả lại'
+}
+function rejectedBadge(d) {
+  return wasReturned(d) ? { label: 'Đã trả lại để sửa', cls: 'sc-badge-warning', icon: 'rotate-cw' }
+    : { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+}
+
 // UX-V27-07: nhãn cho chứng từ chưa ghi sổ theo bước duyệt
 function approvalDraft(d) {
   if (d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
   if (d.approval_status === 'Đã duyệt') return { label: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info', icon: 'check' }
-  if (d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+  if (d.approval_status === 'Từ chối') return rejectedBadge(d)
   return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
 }
 
@@ -61,7 +72,7 @@ function statusByField(d, map) {
   if (d.docstatus === 0 && ['Draft', 'Nháp', ''].includes(d.status || '')) {
     if (d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
     if (d.approval_status === 'Đã duyệt') return { label: 'Đã duyệt — chờ ghi sổ', cls: 'sc-badge-info', icon: 'check' }
-    if (d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+    if (d.approval_status === 'Từ chối') return rejectedBadge(d)
   }
   const v = d.status || ''
   return map[v] || { label: v || '—', cls: 'sc-badge-neutral', icon: 'circle' }
@@ -101,7 +112,7 @@ export const DETAIL_CONFIGS = {
       // UX-V10-02: một tên cho bước sau duyệt — "Phát hành đơn"
       if (d.approval_status === 'Đã duyệt') return { label: 'Đã duyệt — chờ phát hành đơn', cls: 'sc-badge-info', icon: 'check' }
       if (d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
-      if (d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+      if (d.approval_status === 'Từ chối') return rejectedBadge(d)
       return approvalStatus(d)
     },
     tiles: [
@@ -543,7 +554,7 @@ export const DETAIL_CONFIGS = {
       if (d.docstatus === 2) return { label: 'Đã hủy', cls: 'sc-badge-neutral', icon: 'x-circle' }
       // UX-V24-03: nháp đang trong quy trình duyệt — không ghi "Bản nháp"
       if (d.docstatus === 0 && d.approval_status === 'Chờ duyệt') return { label: 'Chờ duyệt', cls: 'sc-badge-warning', icon: 'clock' }
-      if (d.docstatus === 0 && d.approval_status === 'Từ chối') return { label: 'Bị từ chối', cls: 'sc-badge-critical', icon: 'x-circle' }
+      if (d.docstatus === 0 && d.approval_status === 'Từ chối') return rejectedBadge(d)
       return statusByField(d, {
         'Draft': { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' },
         'Approved': { label: 'Đã duyệt', cls: 'sc-badge-info', icon: 'check' },

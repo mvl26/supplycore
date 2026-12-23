@@ -30,7 +30,7 @@ class SCMaterialRequest(Document):
         total = 0
         for r in self.items:
             if flt(r.qty) <= 0:
-                frappe.throw(_("SC-E-QTY: Số lượng phải > 0 (item {0})").format(r.item))
+                frappe.throw(_("Số lượng phải lớn hơn 0 (vật tư {0})").format(r.item))
             if flt(r.estimated_unit_cost) < 0:  # UX-M23-L2
                 frappe.throw(_("Dòng {0} ({1}): đơn giá ước tính không được âm").format(r.idx, r.item_name or r.item),
                              title=_("Đơn giá không hợp lệ"))
@@ -159,7 +159,7 @@ class SCMaterialRequest(Document):
         from supplycore.utils import approval
 
         if self.docstatus != 1:
-            frappe.throw(_("Phải submit trước khi duyệt"))
+            frappe.throw(_("Phải trình đề nghị mua trước khi duyệt"))
         status = approval.approve(self, comment)
         return {"status": self.status, "approval_status": status}
 
@@ -170,7 +170,7 @@ class SCMaterialRequest(Document):
         if not reason or not str(reason).strip():
             frappe.throw(_("SC-E-REJECT-REASON: Phải nhập lý do từ chối"))
         if self.docstatus != 1:
-            frappe.throw(_("Phải submit trước khi reject"))
+            frappe.throw(_("Phải trình đề nghị mua trước khi từ chối"))
         approval.reject(self, reason)
         return {"status": self.status, "approval_status": self.approval_status}
 

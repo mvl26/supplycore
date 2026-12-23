@@ -109,11 +109,13 @@ def calculate_cost(items, bhyt_card: str = None, patient: str = None) -> dict:
                 rate = min(rate, flt(patient_rate))
             ceiling = flt(cfg.get("ceiling_price")) if cfg.get("ceiling_price") else None
             cap_unit = unit_cost
-            if ceiling and unit_cost > ceiling:
+            if ceiling and ceiling > 0 and unit_cost > ceiling:  # UX-R10-G1-09: trần ≤ 0 không hợp lệ — không áp
                 cap_unit = ceiling
                 ceiling_overage = qty * (unit_cost - ceiling)
-            bhyt_eligible = qty * cap_unit
-            bhyt_amount = bhyt_eligible * rate / 100.0
+            ceiling_overage = min(max(ceiling_overage, 0), max(flt(cost), 0))
+            rate = min(max(rate, 0), 100)
+            bhyt_eligible = qty * max(cap_unit, 0)
+            bhyt_amount = min(max(bhyt_eligible * rate / 100.0, 0), max(flt(cost), 0))
 
         patient_pays = cost - bhyt_amount
 

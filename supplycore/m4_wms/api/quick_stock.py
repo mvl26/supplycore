@@ -258,6 +258,10 @@ def _by_bin(rows, bin_location=None, as_of=None):
 @frappe.whitelist()
 def get_bin_history(bin_location: str, limit: int = 20) -> list:
     """UC-14 bước 4: 20 SLE gần nhất tại bin (newest first)."""
+    from supplycore.utils.guards import stock_hidden  # UX-R10-G2-02: hàng rào chung cho API trả tồn / ô kệ
+    wh = frappe.db.get_value("Bin Location", bin_location, "warehouse")
+    if not wh or stock_hidden(wh):
+        return []
     return frappe.db.sql("""
         SELECT sle.posting_date, sle.posting_time,
                sle.item, i.item_name,

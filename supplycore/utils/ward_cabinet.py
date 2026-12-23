@@ -48,7 +48,7 @@ def validate_par(doc):
             frappe.throw(_("Vật tư {0} lặp lại").format(r.item))
         seen.add(r.item)
         if flt(r.par_qty) <= 0:
-            frappe.throw(_("Dòng {0}: cơ số phải > 0").format(r.idx))
+            frappe.throw(_("Dòng {0}: cơ số phải lớn hơn 0").format(r.idx))
         if not flt(r.max_qty):
             r.max_qty = r.par_qty
         if flt(r.min_qty) < 0 or flt(r.min_qty) > flt(r.par_qty) or flt(r.par_qty) > flt(r.max_qty):

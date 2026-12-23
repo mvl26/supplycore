@@ -116,7 +116,7 @@ def get_audit_trail(item: str, warehouse: str = None,
     from supplycore.utils.guards import require as _guard, STOCK_REVIEW as _G
     _guard(_G, _("nhật ký truy xuất"))  # UX-D11-03
     if not frappe.db.exists("SC Item", item):
-        frappe.throw(_("Item {0} không tồn tại").format(item))
+        frappe.throw(_("Vật tư {0} không tồn tại").format(item))
 
     sql = """
         SELECT sle.posting_date, sle.posting_time, sle.voucher_type, sle.voucher_no,

@@ -95,7 +95,7 @@ def validate_against_contract(doc, method=None):
                 received_pct = flt(row.qty) / flt(po_qty)
                 if received_pct > 1.05:
                     frappe.throw(
-                        _("Item {0}: SL nhận {1} > PO {2} quá 5%").format(
+                        _("Vật tư {0}: SL nhận {1} vượt SL đơn mua {2} quá 5%").format(
                             row.item_code, row.qty, po_qty),
                         title="SC-E009 PR_OVERAGE")
 
@@ -110,7 +110,7 @@ def validate_against_contract(doc, method=None):
                                  title="SC-E003 EXPIRY_TOO_CLOSE")
                 if days_to_expiry < min_shelf_life:
                     frappe.msgprint(
-                        _("Vật tư {0} lô {1}: hạn dùng còn {2} ngày (< ngưỡng {3}). Cần xác nhận.").format(
+                        _("Vật tư {0} lô {1}: hạn dùng còn {2} ngày (dưới ngưỡng {3}). Cần xác nhận.").format(
                             row.item_code, row.batch_no, days_to_expiry, min_shelf_life),
                         indicator="orange", alert=True)
 

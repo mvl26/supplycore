@@ -18,7 +18,7 @@ const props = defineProps({
   reloadKey: { type: [String, Number], default: '' },
   dirty: { type: Boolean, default: false },   // UX-V50-02: biểu mẫu còn thay đổi chưa lưu
 })
-const emit = defineEmits(['changed'])
+const emit = defineEmits(['changed', 'info'])
 const toast = useToastStore()
 const router = useRouter()
 
@@ -29,6 +29,7 @@ const comment = ref('')
 
 async function load() {
   try { info.value = await api.info(props.doctype, props.name) } catch { info.value = null }
+  emit('info', info.value)  // UX-R10-G3-06
 }
 watch(() => [props.doctype, props.name, props.reloadKey], load, { immediate: true })
 
@@ -64,6 +65,7 @@ async function run(fn, okMsg) {
   busy.value = true
   try {
     info.value = await fn()
+    emit('info', info.value)  // UX-R10-G3-06
     // UX-D15-03: duyệt xong nhưng ghi sổ không được — chứng từ quay về Chờ duyệt, báo lỗi thay vì "Đã duyệt"
     // UX-R4-G4-07: dùng đúng câu máy chủ (một lần, cùng đuôi gợi ý) — máy chủ đã bỏ thông báo trùng
     if (info.value?.post_error) toast.error(info.value.post_error_text || `Chưa ghi sổ được: ${info.value.post_error}. Sửa lỗi rồi duyệt lại.`)
@@ -127,7 +129,8 @@ const lastLogs = computed(() => {
       <h3><Icon name="approve" :size="18" /> Phê duyệt</h3>
       <!-- UX-V64-08: chứng từ đã hủy — không hiện "Đã duyệt" như còn hiệu lực -->
       <span v-if="info.docstatus === 2" class="sc-pill">Đã duyệt — chứng từ đã hủy</span>
-      <span v-else class="sc-pill" :class="STATUS_CLASS[info.status]">{{ info.status }}</span>
+      <!-- UX-R10-G3-12: trả lại người lập sửa → "Đã trả lại" (không "Từ chối" như bị bác hẳn) -->
+      <span v-else class="sc-pill" :class="info.returned ? 'o' : STATUS_CLASS[info.status]">{{ info.returned ? 'Đã trả lại' : info.status }}</span>
       <span v-if="info.rule" class="muted">Quy tắc: {{ info.rule }}</span>
       <div class="acts">
         <button v-if="info.can_submit_for_approval" class="sc-btn-primary text-sm" :disabled="busy" @click="submitForApproval">
@@ -169,6 +172,8 @@ const lastLogs = computed(() => {
         </div>
       </li>
     </ol>
+    <!-- UX-R10-G3-11: luồng duyệt chưa xác định được (vd hóa đơn chưa chọn thuế suất) — không hiện bậc tạm -->
+    <p v-else-if="info.preview_pending" class="muted">{{ info.preview_pending }}</p>
     <p v-else-if="info.status === 'Nháp'" class="muted">Không có quy tắc duyệt áp dụng — chứng từ được duyệt ngay khi trình.</p>
     <p v-if="(info.status === 'Nháp' || (['SC Dispensing Request', 'SC Transfer Request'].includes(doctype) && info.status === 'Chờ duyệt')) && info.auto_submit && info.steps?.length" class="muted small"><!-- UX-V88-06 -->
       <!-- UX-V87-04: yêu cầu cấp phát / chuyển kho — duyệt xong chưa trừ kho -->

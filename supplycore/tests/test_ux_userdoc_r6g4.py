@@ -50,11 +50,11 @@ class TestUxR6G4(FrappeTestCase):
 
     # R6-G4-02: PO khẩn — kho nhận thật, gắn MR, MR không bị gộp lại, không toast "Thiếu đơn giá"
     def test_r6g4_02_urgent_po_warehouse_and_link(self):
-        item = frappe.db.sql("""SELECT i.item FROM `tabSC Purchase Order Item` i JOIN `tabSC Purchase Order` po ON po.name = i.parent
-            JOIN `tabSC Item` it ON it.name = i.item AND it.disabled = 0 WHERE po.docstatus = 1 LIMIT 1""")
+        from supplycore.tests._safe_data import urgent_po_item
+        # không phụ thuộc dữ liệu tester: vật tư có NCC + hợp đồng (nếu gắn) còn đủ khối lượng, hợp lệ pháp lý
+        item = urgent_po_item()
         if not item:
-            self.skipTest("thiếu vật tư có đơn mua")
-        item = item[0][0]
+            self.skipTest("thiếu vật tư đặt được đơn mua khẩn")
         a = _alert("low_stock", "SC Item", item)
         r = a.action_create_purchase_order()
         po = frappe.get_doc("SC Purchase Order", r["po"])

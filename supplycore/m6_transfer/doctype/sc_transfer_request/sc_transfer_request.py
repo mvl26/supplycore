@@ -173,7 +173,7 @@ class SCTransferRequest(Document):
 
         valid_items = [r for r in self.items if flt(r.approved_qty) > 0]
         if not valid_items:
-            frappe.throw(_("Không có item nào có approved_qty > 0"))
+            frappe.throw(_("Không có vật tư nào có số lượng duyệt lớn hơn 0"))
 
         from supplycore.api.fefo import auto_pick_fefo
 
@@ -209,7 +209,7 @@ class SCTransferRequest(Document):
             # UX-V31-Q13 (BUG-D7-02, BA 22/12): không chuyển tồn cũ "không lô" nguyên trạng — Trưởng phòng VT gán lô trước
             loose = _batchless_stock(row.item, self.from_warehouse) if shortfall > 0 else 0
             if shortfall > 0 and loose > 0:
-                frappe.throw(_("Item {0}: kho nguồn còn {1:g} tồn cũ chưa gắn lô — Trưởng phòng VT gán lô cho phần này "
+                frappe.throw(_("Vật tư {0}: kho nguồn còn {1:g} tồn cũ chưa gắn lô — Trưởng phòng VT gán lô cho phần này "
                                "(phiếu điều chỉnh tồn) rồi lập lại phiếu chuyển.").format(row.item, loose), title=_("Thiếu lô"))
             if shortfall > 0:
                 frappe.throw(_(
