@@ -226,7 +226,8 @@ def confirm_putaway(item_code: str, warehouse: str, qty: float,
     assign_bin([{"sle_name": n, "bin_location": bin_location} for n in picked])
     res = {"bin_location": bin_location, "stock_ledger_entries": picked, "qty": total, "status": "Placed",
            "message": _("Đã xếp {0} dòng sổ kho (SL {1}) lên vị trí {2}").format(
-               len(picked), f"{total:g}", frappe.db.get_value("Bin Location", bin_location, "bin_code") or bin_location)}
+               len(picked), __import__("supplycore.utils.printing", fromlist=["fmt_qty"]).fmt_qty(total),  # UX-R8-G2-07: 2,5
+               frappe.db.get_value("Bin Location", bin_location, "bin_code") or bin_location)}
     if key:
         frappe.cache().set_value(key, res, expires_in_sec=86400)
     return res
@@ -255,6 +256,10 @@ def _split_sle(sle_name: str, qty: float) -> str:
         "balance_qty": flt(src.balance_qty) - qty,
         "stock_value": (flt(src.balance_qty) - qty) * flt(src.valuation_rate),
     }, update_modified=False)
+    # UX-R8-G3-04: tách nhiều lần → số dư lũy kế lưu ở các dòng tách sai (mỗi dòng mang số dư của dòng gốc lúc đó).
+    # Tính lại lũy kế cho đúng (vật tư, kho, lô) theo thứ tự sổ (ngày, giờ, lúc tạo, tên).
+    from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import _repost_balances
+    _repost_balances(src.item, src.warehouse, src.batch or "")
     return new.name
 
 

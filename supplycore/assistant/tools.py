@@ -30,7 +30,8 @@ TOOLS = [
         "name": "ui_screen",
         "description": "Xem đúng một màn hình như người dùng thấy: tên màn hình, menu, cột danh sách, các ô nhập (nhãn tiếng Việt, lựa chọn, ô bắt buộc), "
                        "bảng dòng, nút thao tác và quyền theo vai. BẮT BUỘC gọi trước khi hướng dẫn thao tác trên một màn hình hoặc "
-                       "trước khi kết luận màn hình đang thiếu gì. Nhận tên tiếng Việt (vd 'Yêu cầu chuyển kho') hoặc tên DocType.",
+                       "trước khi kết luận màn hình đang thiếu gì. Nhận tên tiếng Việt (vd 'Yêu cầu chuyển kho') hoặc tên DocType; "
+                       "cũng nhận tên màn hình công cụ (vd 'Lịch thanh toán', 'Tồn kho', 'Chờ tôi duyệt') và trả link màn hình đó.",
         "input_schema": {"type": "object", "properties": {
             "screen": {"type": "string", "description": "Tên màn hình, ví dụ 'Phiếu nhập kho', 'Yêu cầu chuyển kho'"}},
             "required": ["screen"], "additionalProperties": False},
@@ -189,6 +190,15 @@ def resolve_screen(screen):
     return min(wider)[1] if wider else None
 
 
+def tool_screen_text(e):
+    """UX-R8-G4-04: mô tả màn hình công cụ (trang chức năng của giao diện, không phải danh sách chứng từ) kèm link."""
+    names = f" (còn gọi: {', '.join(e['aliases'])})" if e["aliases"] else ""
+    menu = f" trong menu {e['menu']}" if e.get("menu") else ""
+    return (f"Màn hình công cụ \"{e['label']}\"{names}{menu}. Đây là trang chức năng của giao diện SupplyCore, "
+            f"không phải danh sách chứng từ. Link màn hình: {links.md(e['label'], e['link'])} "
+            "(luôn đưa link này khi nhắc tới màn hình; vai không được dùng màn hình sẽ thấy trang \"Không có quyền\").")
+
+
 def _vi_values(d):
     """Giá trị tiếng Anh (trạng thái, vai trò) → nhãn tiếng Việt như trên giao diện; thêm tên NCC cạnh mã."""
     st = kb.ui_map().get("status_labels", {})
@@ -231,18 +241,36 @@ def run_read_tool(name, inp, conversation=None):
         out = []
         for h in hits:  # UX-R6-AL: mỗi đoạn kèm link mở tài liệu / màn hình nguồn
             link = links.kb_doc_link(h["source"], h["heading"])
+            if h["source"] == kb.SYS_SOURCE and h["heading"] == "Menu chính":  # UX-R8-G4-04: link các màn hình công cụ
+                h = {**h, "text": h["text"] + "\nLink màn hình công cụ: " + "; ".join(
+                    links.md(e["label"], e["link"]) for e in links.tool_screens())}
             out.append(f"[Nguồn: {_source_name(h['source'])}{' › ' + h['heading'] if h['heading'] else ''}]"
                        + (f"\nlink: {link}" if link else "") + f"\n{h['text']}")
         return "\n\n---\n\n".join(out)
     if name == "ui_screen":
-        dt = resolve_screen(inp.get("screen") or "")
+        screen = inp.get("screen") or ""
+        dt = resolve_screen(screen)
+        # UX-R8-G4-04: màn hình công cụ (Lịch thanh toán, Tồn kho…) — tên khớp đúng màn hình công cụ mà không khớp đúng
+        # nhãn chứng từ, hoặc không thấy chứng từ nào → trả mô tả + link trang công cụ
+        tool = links.find_tool_screen(screen, exact_only=True)
+        dt_exact = dt and (dt == screen or kb.norm(kb.ui_map().get("doctypes", {}).get(dt, {}).get("label", "")) == kb.norm(screen).strip())
+        if not dt or (tool and not dt_exact):
+            tool = tool or links.find_tool_screen(screen)
+            if tool:
+                return tool_screen_text(tool)
         if not dt:
             names = ", ".join(sorted(e["label"] for e in kb.ui_map().get("doctypes", {}).values()))
-            return f"Không có màn hình tên \"{inp.get('screen')}\". Các màn hình hiện có: {names}"
+            tools_ = ", ".join(e["label"] for e in links.tool_screens())
+            return (f"Không có màn hình tên \"{screen}\". Các màn hình chứng từ / danh mục: {names}. "
+                    f"Các màn hình công cụ: {tools_}")
         label = kb.ui_map().get("doctypes", {}).get(dt, {}).get("label") or dt
         extra = [f"Link màn hình danh sách: {links.md(label, links.list_link(dt))}"]  # UX-R6-AL
         if links.new_link(dt) and frappe.has_permission(dt, "create"):
             extra.append(f"Link tạo mới: {links.md('Tạo ' + label, links.new_link(dt))}")
+        menu = kb.menu_of(label)
+        rel = [e for e in links.tool_screens() if menu and e["menu"] == menu]
+        if rel:  # UX-R8-G4-04: màn hình công cụ cùng menu, kèm link
+            extra.append("Màn hình công cụ cùng menu: " + "; ".join(links.md(e["label"], e["link"]) for e in rel))
         return kb.screen_text(dt) + "\n" + "\n".join(extra) + "\n" + my_rights(dt)
     if name == "my_pending_approvals":
         from supplycore.api.approval import my_pending

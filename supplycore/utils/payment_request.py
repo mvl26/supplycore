@@ -479,19 +479,14 @@ def schedule(supplier=None, until=None):
         FROM `tabSC Purchase Invoice` pi JOIN `tabSC Supplier` s ON s.name = pi.supplier
         WHERE pi.docstatus = 1 AND pi.outstanding_amount > 0.5{cond}
           AND COALESCE(pi.is_credit_note, 0) = 0 AND COALESCE(pi.is_debit_note, 0) = 0
-        ORDER BY pi.due_date, pi.supplier""", args, as_dict=True)  # UX-R3-G3-03: giấy báo có (cả bản ghi cũ) không phải khoản phải trả
-    credit = supplier_credits([r.supplier for r in rows])
+        ORDER BY pi.due_date, pi.supplier, pi.invoice_date, pi.name""", args, as_dict=True)
+    # UX-R3-G3-03: giấy báo có (cả bản ghi cũ) không phải khoản phải trả
+    # UX-R8-G3-02: thứ tự ổn định (hạn, NCC, ngày HĐ, số) — màn lịch và create_request phân bổ giấy báo nợ giống hệt nhau
     for r in rows:
         r.requested = requested_open(r.name)
         r.available = max(0, flt(r.outstanding_amount) - r.requested)
-        # UX-V52-05: giấy báo nợ (trả hàng) chưa cấn trừ của NCC → giảm số còn đề nghị được, hóa đơn đến hạn trước trừ trước
-        c = credit.get(r.supplier)
-        if c and c["left"] > 0.5 and r.available > 0:
-            take = min(c["left"], r.available)
-            r.available -= take
-            c["left"] -= take
-            r.credit_applied = take
-            r.credit_notes = c["names"]
+    allocate_debit_notes(rows)
+    for r in rows:
         r.open_requests = open_request_names(r.name) if r.requested else []
         r.blockers = blockers(r.name)
         if not (cint(r.has_bank) and cint(r.has_bank_name)):
@@ -501,13 +496,30 @@ def schedule(supplier=None, until=None):
     return rows
 
 
+def allocate_debit_notes(rows):
+    """UX-V52-05 / UX-R8-G3-02: giấy báo nợ (trả hàng) chưa cấn trừ của NCC → giảm số còn đề nghị được (r.available),
+    hóa đơn đến hạn trước trừ trước. rows phải đã sắp theo (due_date, supplier, invoice_date, name) — một hàm duy nhất
+    cho cả màn lịch và create_request để số đề nghị = số "Còn đề nghị được" đang hiện."""
+    credit = supplier_credits([r.supplier for r in rows])
+    for r in rows:
+        c = credit.get(r.supplier)
+        if c and c["left"] > 0.5 and flt(r.available) > 0:
+            take = min(c["left"], flt(r.available))
+            r.available = flt(r.available) - take
+            c["left"] -= take
+            r.credit_applied = take
+            r.credit_notes = c["names"]
+    return rows
+
+
 def supplier_credits(suppliers):
     """Giấy báo nợ đã ghi sổ còn số âm (chưa cấn trừ) theo NCC."""
     out = {}
     if not suppliers:
         return out
     for d in frappe.db.sql("""SELECT supplier, name, -outstanding_amount amt FROM `tabSC Purchase Invoice`
-            WHERE docstatus = 1 AND COALESCE(is_debit_note, 0) = 1 AND outstanding_amount < -0.5 AND supplier IN %s""",
+            WHERE docstatus = 1 AND COALESCE(is_debit_note, 0) = 1 AND outstanding_amount < -0.5 AND supplier IN %s
+            ORDER BY invoice_date, name""",
                            (tuple(set(suppliers)),), as_dict=True):
         c = out.setdefault(d.supplier, {"left": 0.0, "names": []})
         c["left"] += flt(d.amt)
@@ -524,7 +536,7 @@ def create_request(supplier, invoices, funding_source=None):
     # UX-R3-G4-03: khóa các hóa đơn trước khi tính phần còn đề nghị được — 3 request cùng lúc chỉ ra 1 đề nghị
     for i in sorted(set(invs)):
         frappe.db.sql("SELECT name FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", i)
-    _avail = {r.name: r.available for r in schedule(supplier)}  # UX-V52-05: đã trừ giấy báo nợ
+    _avail = {r.name: r.available for r in schedule(supplier)}  # UX-V52-05 / UX-R8-G3-02: cùng phân bổ giấy báo nợ với màn lịch
     for i in invs:
         other = frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay - i.paid_amount), 0) FROM `tabSC Payment Request Invoice` i
             JOIN `tabSC Payment Request` r ON r.name = i.parent WHERE i.purchase_invoice = %s AND r.docstatus < 2

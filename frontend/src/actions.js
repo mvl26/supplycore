@@ -589,7 +589,8 @@ export const ACTIONS = {
       when: (d) => d.docstatus === 0 && d.count_sheet && !['Rejected', 'Review Requested'].includes(d.status) },  // UX-V69-02, UX-R7-G2-04
     { method: 'reject', label: 'Trưởng phòng VT từ chối', icon: 'x', variant: 'danger',
       roles: ['SupplyCore Manager', 'System Manager'],
-      when: (d) => d.docstatus === 0 && d.status !== 'Rejected',
+      // UX-R8-G2-07: người lập không tự từ chối phiếu của mình (rút lại để sửa) — chỉ người duyệt khác người lập
+      when: (d, me) => d.docstatus === 0 && d.status !== 'Rejected' && (me !== d.owner || me === 'Administrator'),
       args: [{ key: 'reason', label: 'Lý do', type: 'textarea', required: true }] },
     // UX-V17-03: biên bản đối soát in qua nút In (PF-24), nút cũ chỉ trả dữ liệu nên không mở gì
     // UX-V31-Q2: KTT xử lý hàng thiếu treo 1381 → Nợ 632 / 811 / 1388 / Có 1381

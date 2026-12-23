@@ -82,12 +82,13 @@ class SCInvestigationReport(Document):
     # ==================================================================
     @frappe.whitelist()
     def run_audit_trail(self, limit=500):
-        from supplycore.m10_traceability.api.investigation import get_audit_trail
-        return get_audit_trail(
+        from supplycore.m10_traceability.api.investigation import get_audit_trail, format_audit_rows
+        # UX-R8-G2-06: hộp kết quả — ngày dd/mm/yyyy, giờ HH:mm:ss, loại chứng từ tiếng Việt, họ tên người dùng
+        return format_audit_rows(get_audit_trail(
             item=self.item, warehouse=self.warehouse,
             start_date=self.period_start, end_date=self.period_end,
             user=self.filter_user, limit=limit,
-        )
+        ))
 
     # ==================================================================
     # UC-31 step 4: so sánh

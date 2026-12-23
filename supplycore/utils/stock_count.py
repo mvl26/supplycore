@@ -73,10 +73,12 @@ def ics_item_query(user=None, doctype=None):
     user = user or frappe.session.user
     if user == "Administrator" or MANAGER_ROLES & set(frappe.get_roles(user)):
         return ""
-    u = frappe.db.escape(user)
-    return ("NOT (IFNULL(`tabSC ICS Item`.counted_by_1, '') = {u} AND IFNULL(`tabSC ICS Item`.counted_by_2, '') != {u}"
+    # UX-R8-G2-03 (R7-G2-03): mở rộng — dòng đã có số đếm lần 1 (của chính mình chưa đếm lại, hoặc của NGƯỜI KHÁC)
+    # trong phiếu đang đếm mù → không đọc qua get_list / get_value / reportview (lộ actual_qty lần 1 cho người đếm lần 2).
+    # Đọc phiếu qua frappe.client.get vẫn được — as_dict của phiếu đã che số lần 1 (actual_qty_hidden).
+    return ("NOT (IFNULL(`tabSC ICS Item`.counted_by_1, '') != ''"
             " AND `tabSC ICS Item`.parent IN (SELECT s.name FROM `tabSC Inventory Count Sheet` s"
-            " WHERE IFNULL(s.blind_active, 0) = 1 AND s.docstatus = 0))").format(u=u)
+            " WHERE IFNULL(s.blind_active, 0) = 1 AND s.docstatus = 0))")
 
 
 def assert_not_blind(warehouse, user=None):
@@ -276,11 +278,35 @@ def _parse_count_qty(qty):
 MAX_COUNT_QTY = 1e9  # UX-R7-G2-02: giới hạn trên của số đếm (mã vạch 13 số quét nhầm vào ô SL → 500 cột tràn)
 
 
-def _check_count_max(v, label=None):
+def _check_count_max(v, label=None, title=None):
     """UX-R7-G2-02: số đếm quá lớn → câu báo tiếng Việt thay vì lỗi tràn cột (500)."""
     if abs(flt(v)) > MAX_COUNT_QTY:
         frappe.throw(_("{0} quá lớn ({1}) — tối đa 1.000.000.000. Kiểm tra lại, có thể đã quét nhầm mã vạch vào ô số lượng.").format(
-            label or _("Số đếm"), frappe.utils.escape_html(f"{v:.15g}")[:40]), title=_("Số đếm không hợp lệ"))
+            label or _("Số đếm"), frappe.utils.escape_html(f"{v:.15g}")[:40]), title=title or _("Số đếm không hợp lệ"))
+
+
+def check_doc_qty_max(doc):
+    """UX-R8-G2-03: SL quá lớn (quét nhầm mã vạch vào ô số lượng, nhập Excel sai) ở phiếu kho / điều chỉnh tồn / nhận hàng /
+    yêu cầu / chuyển kho / PO → câu báo tiếng Việt (cùng giới hạn phiếu đếm), không lỗi tràn cột 500.
+    Kiểm mọi ô số (Float) có "qty" trong tên ở phiếu và các bảng con."""
+    def _check(d, prefix):
+        for df in d.meta.get("fields", {"fieldtype": ["in", ("Float", "Int")]}):
+            if "qty" not in df.fieldname:
+                continue
+            v = d.get(df.fieldname)
+            if v in (None, ""):
+                continue
+            try:
+                fv = float(v)
+            except (TypeError, ValueError):
+                continue
+            if fv != fv or abs(fv) > MAX_COUNT_QTY:  # NaN / vô cực / quá lớn
+                _check_count_max(fv if fv == fv else float("inf"), prefix + _(df.label or df.fieldname),
+                                 title=_("Số lượng không hợp lệ"))
+    _check(doc, "")
+    for tf in doc.meta.get_table_fields():
+        for r in doc.get(tf.fieldname) or []:
+            _check(r, _("Dòng {0}: ").format(r.idx))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -590,6 +616,7 @@ def set_damaged(sheet, row, damaged_qty):
     d = flt(damaged_qty)
     counted = flt(r.recount_actual_qty) if r.counted_by_2 else flt(r.actual_qty)
     if d < 0 or d > counted + 1e-9:
-        frappe.throw(_("SL hỏng phải từ 0 đến SL đếm ({0:g})").format(counted))
+        from supplycore.utils.printing import fmt_qty
+        frappe.throw(_("SL hỏng phải từ 0 đến SL đếm ({0})").format(fmt_qty(counted)))  # UX-R8-G2-07: 1,5
     r.db_set("damaged_qty", d, update_modified=False)
     return {"damaged_qty": d}

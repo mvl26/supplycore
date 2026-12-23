@@ -7,7 +7,9 @@ from frappe.utils import now_datetime
 
 def _check(doctype, name):
     if not frappe.has_permission(doctype, "read", doc=name):
-        frappe.throw(_("Không có quyền đọc {0} {1}").format(doctype, name), frappe.PermissionError)
+        # UX-R8-G4-05: tên loại chứng từ tiếng Việt (nhãn ui_map / bản dịch), không lộ tên DocType tiếng Anh
+        from supplycore.utils.scope import _dt_label
+        frappe.throw(_("Không có quyền xem {0} {1}").format(_dt_label(doctype), name), frappe.PermissionError)
 
 
 def _default_format(doctype, name, names):

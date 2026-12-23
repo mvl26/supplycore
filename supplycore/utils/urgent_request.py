@@ -23,6 +23,10 @@ SPEC = {
 }
 
 
+# UX-R8-G1-02: nhãn tiếng Việt của trạng thái "đã xử lý" trong ghi chú tự đóng cảnh báo
+DONE_LABEL = {"Issued": "Đã cấp đủ", "Dispensed": "Đã cấp cho người bệnh", "Received": "Đã nhận", "Cancelled": "Đã hủy"}
+
+
 def is_urgent(doc) -> bool:
     spec = SPEC.get(doc.doctype)
     return bool(spec and doc.get(spec[0]) == spec[1])
@@ -112,7 +116,7 @@ def resolve_done_alerts(doctype=None, name=None):
         if ds == 2 or st in spec[4]:
             frappe.db.set_value("SC Alert", a.name, {
                 "resolved": 1, "resolved_at": now_datetime(), "resolved_by": "Administrator", "action_taken": 1 if ds != 2 else 0,
-                "remarks": _("Tự đóng: {0} {1} đã xử lý ({2})").format(spec[3], a.reference_name, _("đã hủy") if ds == 2 else st)},
+                "remarks": _("Tự đóng: {0} {1} đã xử lý ({2})").format(spec[3], a.reference_name, _("Đã hủy") if ds == 2 else _(DONE_LABEL.get(st, st)))},  # UX-R8-G1-02
                 update_modified=False)
             n += 1
     return n

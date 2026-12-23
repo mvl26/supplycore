@@ -82,6 +82,7 @@
   "abc_threshold_a",
   "abc_threshold_b",
   "einvoice_service_groups",
+  "service_expense_account",
   "tab_dispensing",
   "section_dispensing",
   "ward_cabinet_deduct_mode",
@@ -794,6 +795,13 @@
    "label": "Nhóm hàng dịch vụ không cần phiếu nhận (mỗi dòng một nhóm)"
   },
   {
+   "fieldname": "service_expense_account",
+   "fieldtype": "Link",
+   "label": "TK chi phí hóa đơn dịch vụ không qua kho",
+   "options": "SC GL Account",
+   "description": "Ghi Nợ khi ghi sổ hóa đơn dịch vụ / vật tư không qua kho. Trống = 642 (tạm, chờ BA chốt tài khoản) — UX-R8-G3-01"
+  },
+  {
    "fieldname": "payment_export_columns",
    "fieldtype": "Small Text",
    "label": "Cột file ủy nhiệm chi (mỗi dòng: Tiêu đề=trường)",
@@ -873,7 +881,7 @@
   }
  ],
  "issingle": 1,
- "modified": "2026-12-16 13:00:00.000000",
+ "modified": "2026-12-23 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SupplyCore Settings",

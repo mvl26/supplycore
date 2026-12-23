@@ -12,7 +12,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, formatdate
 
 from supplycore.utils.scope import has_warehouse_link, scope_missing, warehouse_condition
 from supplycore.utils.labels import wh_label  # UX-R2-G2-01
@@ -790,14 +790,14 @@ def stock_balance(item=None, warehouse=None, batch=None, item_group=None):
                 r["available"] = 1
     # UX-V17-02: vị trí (kệ) đang cất theo lô-kho
     if rows:
+        # UX-R8-G2-01: cùng cách tính tồn ô (lot_bin_splits) — không cộng thô sổ kho theo ô (xuất không ghi ô)
+        from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
+        from supplycore.utils.printing import fmt_qty  # 7,5 — dấu phẩy thập phân (R8-G2-07)
         bins = {}
-        for it, wh, bt, code, q in frappe.db.sql("""
-                SELECT sle.item, sle.warehouse, IFNULL(sle.batch, ''), IFNULL(bl.bin_code, sle.bin_location), SUM(sle.qty_change) q
-                FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
-                WHERE sle.is_cancelled = 0 AND IFNULL(sle.bin_location, '') != '' AND sle.item IN %(items)s
-                GROUP BY sle.item, sle.warehouse, sle.batch, sle.bin_location HAVING q > 0""",
-                {"items": tuple({r["item"] for r in rows})}):
-            bins.setdefault((it, wh, bt), []).append(f"{code} ({flt(q):g})")
+        for key, g in lot_bin_splits(items=list({r["item"] for r in rows})).items():
+            for b, q in sorted(g["bins"].items(), key=lambda x: x[0]):
+                code = frappe.get_cached_value("Bin Location", b, "bin_code") or b
+                bins.setdefault(key, []).append(f"{code} ({fmt_qty(q)})")
         for r in rows:
             # UX-V59-10: dòng không còn số lượng / xuất không ghi lô — không hiện vị trí
             r["bins"] = "" if flt(r.get("qty")) <= 1e-6 else ", ".join(bins.get((r["item"], r["warehouse"], r.get("batch") or ""), []))
@@ -906,12 +906,17 @@ def fefo_pick_guide(item, warehouse, qty_needed):
     Sort batches by expiry_date ASC (first-expired-first-out).
     Skip blocked batches. Skip batches HD đã hết.
     """
+    from supplycore.utils.guards import technical_only
+    if technical_only():  # UX-R8-G2-04: như stock_balance — tài khoản tích hợp không xem tồn kho
+        frappe.throw(_("Tài khoản tích hợp không xem tồn kho"), frappe.PermissionError)
+    from supplycore.utils.printing import fmt_qty
     qty_needed = flt(qty_needed)
     if qty_needed <= 0:
-        return {"error": "qty_needed phải > 0", "picks": [], "total_picked": 0}
+        return {"error": _("Số lượng cần lấy phải lớn hơn 0"), "picks": [], "total_picked": 0}
 
+    # UX-R8-G2-01: tồn theo LÔ ở kho (không cộng thô theo ô — xuất không ghi ô); ô lấy từ lot_bin_splits
     rows = frappe.db.sql("""
-        SELECT sle.batch, sle.bin_location,
+        SELECT sle.batch,
                COALESCE(SUM(sle.qty_change), 0) AS qty,
                b.expiry_date, b.qc_status, b.blocked,
                DATEDIFF(b.expiry_date, CURDATE()) AS days_left
@@ -922,42 +927,55 @@ def fefo_pick_guide(item, warehouse, qty_needed):
           AND COALESCE(b.blocked, 0) = 0
           AND b.qc_status = 'Accepted'
           AND (b.expiry_date IS NULL OR b.expiry_date >= CURDATE())
-        GROUP BY sle.batch, sle.bin_location, b.expiry_date, b.qc_status, b.blocked
+        GROUP BY sle.batch, b.expiry_date, b.qc_status, b.blocked
         HAVING qty > 0
         ORDER BY b.expiry_date ASC, sle.batch
     """, (warehouse, item), as_dict=True)
+    from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
+    splits = lot_bin_splits(items=[item], warehouse=warehouse) if rows else {}
 
     picks = []
     remaining = qty_needed
     for r in rows:
-        if remaining <= 0:
+        if remaining <= 1e-9:
             break
-        pick_qty = min(flt(r["qty"]), remaining)
-        picks.append({
-            "batch": r["batch"],
-            "bin_location": r["bin_location"] or "(chưa xếp bin)",
-            "expiry_date": str(r["expiry_date"]) if r["expiry_date"] else None,
-            "days_left": int(r["days_left"]) if r["days_left"] is not None else None,
-            "available": flt(r["qty"]),
-            "pick_qty": pick_qty,
-            "qc_status": r["qc_status"],
-            "instruction": (f"Lấy {pick_qty:.0f} từ lô {r['batch']} "
-                            f"tại {r['bin_location'] or '(chưa có bin)'} "
-                            f"(HD {r['expiry_date']}, còn {r['days_left']} ngày)"),
-        })
-        remaining -= pick_qty
+        g = splits.get((item, warehouse, r["batch"])) or {"bins": {}, "unplaced": flt(r["qty"])}
+        # hàng chưa xếp ô lấy trước (cùng quy tắc tồn ô), rồi tới từng ô
+        places = ([("", g["unplaced"])] if g["unplaced"] > 1e-9 else []) + sorted(g["bins"].items())
+        for b, avail in places:
+            if remaining <= 1e-9:
+                break
+            pick_qty = min(flt(avail), remaining)
+            code = (frappe.get_cached_value("Bin Location", b, "bin_code") or b) if b else _("(chưa xếp ô)")
+            exp = formatdate(r["expiry_date"], "dd/MM/yyyy") if r["expiry_date"] else ""
+            picks.append({
+                "batch": r["batch"],
+                "bin_location": code,
+                "bin": b or None,
+                "expiry_date": str(r["expiry_date"]) if r["expiry_date"] else None,
+                "days_left": int(r["days_left"]) if r["days_left"] is not None else None,
+                "available": flt(avail),
+                "lot_qty": flt(r["qty"]),
+                "pick_qty": pick_qty,
+                "qc_status": r["qc_status"],
+                "instruction": _("Lấy {0} từ lô {1} tại {2} (HD {3}, còn {4} ngày)").format(
+                    fmt_qty(pick_qty), r["batch"], code, exp, r["days_left"]),
+            })
+            remaining -= pick_qty
 
+    remaining = max(flt(remaining, 6), 0.0)
     total_picked = qty_needed - remaining
+    n_lots = len({p["batch"] for p in picks})
     return {
         "item": item, "warehouse": warehouse,
         "qty_needed": qty_needed,
         "total_picked": total_picked,
-        "shortage": max(0, remaining),
-        "is_sufficient": remaining <= 0.01,
+        "shortage": remaining,
+        "is_sufficient": remaining <= 1e-6,
         "picks": picks,
-        "summary": (f"Đủ {total_picked:.0f} / {qty_needed:.0f} qua {len(picks)} lô"
-                     if remaining <= 0.01
-                     else f"⚠ THIẾU {remaining:.0f}: chỉ có {total_picked:.0f} / {qty_needed:.0f}"),
+        "summary": (_("Đủ {0} / {1} qua {2} lô").format(fmt_qty(total_picked), fmt_qty(qty_needed), n_lots)
+                    if remaining <= 1e-6
+                    else _("⚠ THIẾU {0}: chỉ có {1} / {2}").format(fmt_qty(remaining), fmt_qty(total_picked), fmt_qty(qty_needed))),
     }
 
 

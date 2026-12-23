@@ -85,6 +85,7 @@ function quickFullDestroy(row) {
 }
 
 async function doQuickUpdate(row, payload, successMsg) {
+  if (saving.value) return  // UX-R8-G2-07: bấm lặp khi đang lưu → không gửi / báo hai lần
   saving.value = true
   try {
     await runDocMethod(props.doctype, props.doc.name, 'update_recovery', {
@@ -100,7 +101,7 @@ async function doQuickUpdate(row, payload, successMsg) {
 }
 
 async function saveRecovery() {
-  if (!editing.value) return
+  if (!editing.value || saving.value) return  // UX-R8-G2-07: không lưu / báo "Đã cập nhật" hai lần
   const row = editing.value
   const qtyDis = Number(row.qty_dispensed || 0)
   const totalAct = Number(form.value.recovered_qty || 0) + Number(form.value.destroyed_qty || 0)

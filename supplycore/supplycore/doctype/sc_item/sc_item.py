@@ -83,9 +83,9 @@ class SCItem(Document):
         if max_s > 0 and not (safety <= reorder <= max_s):
             frappe.throw(_(
                 "SC-E-MIN-MAX: Phải thỏa Tồn kho an toàn ({0}) ≤ Mức tái đặt hàng ({1}) ≤ Tồn kho tối đa ({2})"
-            ).format(safety, reorder, max_s))
+            ).format(_q(safety), _q(reorder), _q(max_s)))  # UX-R8-G2-07: số kiểu Việt (5, 2,5)
         if max_s <= 0 and reorder > 0 and safety > reorder:  # UX-D5-10: không có tồn tối đa vẫn kiểm an toàn ≤ tái đặt hàng
-            frappe.throw(_("SC-E-MIN-MAX: Tồn kho an toàn ({0}) phải ≤ Mức tái đặt hàng ({1})").format(safety, reorder))
+            frappe.throw(_("SC-E-MIN-MAX: Tồn kho an toàn ({0}) phải ≤ Mức tái đặt hàng ({1})").format(_q(safety), _q(reorder)))
 
     def _validate_lead_time(self):
         """UC-05 / UX-V31-Q7 (BUG-D5-10, BA 22/12): lead time phải > 0 — chặn khi tạo mới hoặc khi sửa trường lead time.
@@ -125,5 +125,11 @@ class SCItem(Document):
             max_s = row.max_stock or 0
             if max_s > 0 and not (safety <= reorder <= max_s):
                 frappe.throw(_(
-                    "SC-E-MIN-MAX: Row kho {0} — Safety ({1}) ≤ Reorder ({2}) ≤ Max ({3})"
-                ).format(row.warehouse, safety, reorder, max_s))
+                    "SC-E-MIN-MAX: {0} — phải thỏa Tồn kho an toàn ({1}) ≤ Mức tái đặt hàng ({2}) ≤ Tồn kho tối đa ({3})"
+                ).format(row.warehouse, _q(safety), _q(reorder), _q(max_s)))  # UX-R8-G2-07
+
+
+def _q(v):
+    """UX-R8-G2-07: số trong câu báo theo kiểu Việt (5 thay vì 5.0, 2,5 thay vì 2.5)."""
+    from supplycore.utils.printing import fmt_qty
+    return fmt_qty(v)

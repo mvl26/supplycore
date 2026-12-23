@@ -74,50 +74,142 @@ class BinLocation(Document):
 
     @frappe.whitelist()
     def get_current_inventory(self):
-        """Trả về items hiện ở bin này từ SC SLE (recompute kèm)."""
-        return frappe.db.sql("""
-            SELECT sle.item, i.item_name, sle.batch,
-                   SUM(sle.qty_change) AS net_qty
-            FROM `tabSC Stock Ledger Entry` sle
-            JOIN `tabSC Item` i ON i.name = sle.item
-            WHERE sle.bin_location = %s AND sle.is_cancelled = 0
-            GROUP BY sle.item, sle.batch
-            HAVING net_qty > 0
-            ORDER BY sle.item
-        """, self.name, as_dict=True)
+        """Trả về items hiện ở bin này — UX-R8-G2-01: cùng cách tính tồn ô (bin_group_qty), không cộng thô sổ kho."""
+        out = []
+        for (item, batch), q in sorted(bin_group_qty(self.name).items()):
+            out.append(frappe._dict(item=item, item_name=frappe.get_cached_value("SC Item", item, "item_name"),
+                                    batch=batch or None, net_qty=q))
+        return out
 
 
 # ---------------------------------------------------------------------------
 # UX-R7-G2-01: SL đang nằm ở ô kệ
 # ---------------------------------------------------------------------------
+def _whole_uom(item: str) -> bool:
+    """UX-R8-G2-01: ĐVT của vật tư phải là số nguyên (Cái, Đôi, Chai…)."""
+    uom = frappe.get_cached_value("SC Item", item, "uom") if item else None
+    return bool(uom and frappe.get_cached_value("SC UOM", uom, "must_be_whole_number"))
+
+
+def _split_lot(stock: float, placed: dict, whole: bool) -> dict:
+    """UX-R8-G2-01: chia tồn còn lại `stock` của một (vật tư, kho, lô) cho các ô {bin: SL đã xếp}.
+
+    Tổng các ô không vượt tồn lô. Hàng chưa xếp kệ coi như được lấy trước; tổng đã xếp vượt tồn thì
+    chia tồn theo tỷ lệ SL đã xếp — ĐVT nguyên thì làm tròn số nguyên (phần dư lớn nhất), không ra 2,414.
+    """
+    placed = {b: flt(q) for b, q in placed.items() if flt(q) > 1e-9}
+    stock = max(flt(stock), 0.0)
+    total = sum(placed.values())
+    if not placed or stock <= 1e-9:
+        return {}
+    if total <= stock + 1e-9:
+        return {b: flt(q, 3) for b, q in placed.items()}
+    shares = {b: q * stock / total for b, q in placed.items()}
+    if not whole:
+        return {b: flt(v, 3) for b, v in shares.items() if flt(v, 3) > 0}
+    import math
+    units = int(math.floor(stock + 1e-9))
+    base = {b: min(int(math.floor(v + 1e-9)), int(math.floor(placed[b] + 1e-9))) for b, v in shares.items()}
+    left = units - sum(base.values())
+    for b in sorted(shares, key=lambda k: (-(shares[k] - base[k]), k)):
+        if left <= 0:
+            break
+        if base[b] + 1 <= placed[b] + 1e-9:
+            base[b] += 1
+            left -= 1
+    return {b: float(v) for b, v in base.items() if v > 0}
+
+
+def lot_bin_splits(items=None, warehouse=None, batch=None, bin_location=None, as_of=None) -> dict:
+    """UX-R8-G2-01: nguồn chung cho mọi màn theo ô kệ (tồn ô, FEFO, Tồn kho, tra cứu nhanh).
+
+    Trả {(item, warehouse, batch): {"stock": tồn lô ở kho, "bins": {bin_location: SL đang ở ô},
+    "unplaced": phần chưa xếp ô (≥ 0)}} — batch '' cho dòng không lô.
+    """
+    conds, params = ["sle.is_cancelled = 0"], {}
+    if items is not None:
+        items = [i for i in ([items] if isinstance(items, str) else items) if i]
+        if not items:
+            return {}
+        conds.append("sle.item IN %(items)s"); params["items"] = tuple(items)
+    if warehouse:
+        conds.append("sle.warehouse = %(wh)s"); params["wh"] = warehouse
+    if batch is not None:
+        conds.append("IFNULL(sle.batch, '') = %(bt)s"); params["bt"] = batch or ""
+    if bin_location:  # chỉ các (vật tư, kho, lô) từng xếp vào ô này
+        conds.append("""(sle.item, sle.warehouse, IFNULL(sle.batch, '')) IN (SELECT x.item, x.warehouse, IFNULL(x.batch, '')
+            FROM `tabSC Stock Ledger Entry` x WHERE x.bin_location = %(bin)s AND x.is_cancelled = 0)""")
+        params["bin"] = bin_location
+    if as_of:
+        conds.append("sle.posting_date <= %(asof)s"); params["asof"] = as_of
+    rows = frappe.db.sql(f"""SELECT sle.item, sle.warehouse, IFNULL(sle.batch, '') AS batch,
+            IFNULL(sle.bin_location, '') AS bin, SUM(sle.qty_change) AS q
+        FROM `tabSC Stock Ledger Entry` sle WHERE {' AND '.join(conds)}
+        GROUP BY sle.item, sle.warehouse, IFNULL(sle.batch, ''), IFNULL(sle.bin_location, '')""", params, as_dict=True)
+    groups = {}
+    for r in rows:
+        g = groups.setdefault((r.item, r.warehouse, r.batch), {"stock": 0.0, "placed": {}})
+        g["stock"] += flt(r.q)
+        if r.bin:
+            g["placed"][r.bin] = flt(r.q)
+    out = {}
+    for key, g in groups.items():
+        bins = _split_lot(g["stock"], g["placed"], _whole_uom(key[0]))
+        out[key] = {"stock": flt(g["stock"], 6), "bins": bins, "raw": g["placed"],
+                    "unplaced": max(flt(g["stock"] - sum(bins.values()), 6), 0.0)}
+    return out
+
+
+def expand_lot_rows(rows, splits, bin_location=None, include_unplaced=True):
+    """UX-R8-G2-01: tách các dòng tồn theo (item, warehouse, batch) thành dòng theo ô kệ đúng tồn ô.
+
+    Mỗi dòng ra có bin_location / bin_code / qty (và value chia theo tỷ lệ SL nếu dòng có value).
+    Phần chưa xếp ô → dòng bin_location None; tồn âm giữ nguyên ở dòng chưa xếp ô.
+    """
+    out = []
+    for r in rows:
+        stock = flt(r.get("qty"))
+        g = splits.get((r.get("item"), r.get("warehouse"), r.get("batch") or "")) or {"bins": {}, "unplaced": max(stock, 0.0)}
+        parts = sorted(g["bins"].items())
+        unplaced = g["unplaced"] if stock > 1e-9 else stock
+        if include_unplaced and abs(unplaced) > 1e-9:
+            # tồn âm (xuất ghi ô vượt tồn) → hiện ở ô bị xuất âm nhiều nhất, không có thì dòng chưa xếp ô
+            neg_bin = None
+            if unplaced < 0:
+                raw = {b: q for b, q in (g.get("raw") or {}).items() if q < -1e-9}
+                neg_bin = min(raw, key=raw.get) if raw else None
+            parts = [(neg_bin, unplaced)] + parts
+        for b, q in parts:
+            if bin_location and b != bin_location:
+                continue
+            x = dict(r)
+            x["bin_location"] = b
+            x["bin_code"] = (frappe.get_cached_value("Bin Location", b, "bin_code") or b) if b else ""
+            x["qty"] = flt(q, 6)
+            if "value" in r:
+                x["value"] = flt(r.get("value")) * flt(q) / stock if abs(stock) > 1e-9 else flt(r.get("value"))
+            if "is_negative" in r:
+                x["is_negative"] = 1 if flt(q) < 0 else 0
+            out.append(frappe._dict(x))
+    return out
+
+
 def bin_group_qty(bin_location: str) -> dict:
     """SL của từng (vật tư, lô) đang ở ô kệ — {(item, batch): qty}.
 
     Dòng sổ kho xuất / chuyển thường không ghi ô kệ (xuất theo lô, FEFO) nên Σ qty_change tại ô
     không giảm khi xuất. Quy tắc: tổng SL đã xếp ở các ô của một (vật tư, lô) trong kho không
     vượt tồn còn lại của (vật tư, lô) đó ở kho — vượt thì chia lại tồn còn lại theo tỷ lệ SL đã xếp
-    (hàng chưa xếp kệ coi như được lấy trước, rồi tới hàng trên kệ).
+    (hàng chưa xếp kệ coi như được lấy trước, rồi tới hàng trên kệ). UX-R8-G2-01: ĐVT nguyên → số nguyên.
     """
     wh = frappe.db.get_value("Bin Location", bin_location, "warehouse")
     if not wh:
         return {}
-    here = frappe.db.sql("""SELECT item, IFNULL(batch, '') AS batch, SUM(qty_change) AS q
-        FROM `tabSC Stock Ledger Entry` WHERE bin_location = %s AND is_cancelled = 0
-        GROUP BY item, IFNULL(batch, '')""", bin_location, as_dict=True)
     out = {}
-    for g in here:
-        placed = flt(g.q)
-        if placed <= 1e-9:
-            continue
-        stock, placed_all = frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0),
-                COALESCE(SUM(CASE WHEN IFNULL(bin_location, '') != '' THEN qty_change ELSE 0 END), 0)
-            FROM `tabSC Stock Ledger Entry`
-            WHERE item = %s AND warehouse = %s AND IFNULL(batch, '') = %s AND is_cancelled = 0""",
-            (g.item, wh, g.batch))[0]
-        stock, placed_all = max(flt(stock), 0.0), flt(placed_all)
-        q = placed if placed_all <= stock + 1e-9 else (placed * stock / placed_all if placed_all > 1e-9 else 0.0)
-        if q > 1e-9:
-            out[(g.item, g.batch)] = flt(q, 3)
+    for (it, _wh, bt), g in lot_bin_splits(warehouse=wh, bin_location=bin_location).items():
+        q = g["bins"].get(bin_location)
+        if q and q > 1e-9:
+            out[(it, bt)] = q
     return out
 
 

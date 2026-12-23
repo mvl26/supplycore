@@ -56,6 +56,61 @@ def get_audit_trail(item=None, warehouse=None, start_date=None, end_date=None,
     return rows
 
 
+_CANCEL_REASON_FIELDS = ("cancel_reason", "cancellation_reason", "reason_for_cancel")
+
+
+def _has_cancel_reason(voucher_type, voucher_no, cache):
+    """UX-R8-G2-07: chứng từ đã hủy có ghi lý do (comment "Lý do hủy: …" khi hủy qua giao diện / API, hoặc ô lý do hủy)."""
+    if not (voucher_type and voucher_no):
+        return False
+    key = (voucher_type, voucher_no)
+    if key not in cache:
+        ok = bool(frappe.db.sql("""SELECT 1 FROM `tabComment` WHERE reference_doctype = %s AND reference_name = %s
+            AND comment_type IN ('Comment', 'Info', 'Cancelled') AND content LIKE %s LIMIT 1""",
+            (voucher_type, voucher_no, "%" + _("Lý do hủy") + "%")))
+        if not ok and frappe.db.exists("DocType", voucher_type):
+            meta = frappe.get_meta(voucher_type)
+            for f in _CANCEL_REASON_FIELDS:
+                if meta.has_field(f) and (frappe.db.get_value(voucher_type, voucher_no, f) or "").strip():
+                    ok = True
+                    break
+        cache[key] = ok
+    return cache[key]
+
+
+def format_audit_rows(rows):
+    """UX-R8-G2-06: định dạng nhật ký cho người đọc — ngày dd/mm/yyyy, giờ HH:mm:ss (không micro giây),
+    thời điểm tạo / sửa dd/mm/yyyy HH:mm, tên loại chứng từ tiếng Việt, người tạo / sửa hiện họ tên."""
+    from frappe.utils import format_datetime, formatdate, get_datetime, get_fullname, get_time
+    names = {}
+
+    def _who(u):
+        if not u:
+            return u
+        if u not in names:
+            names[u] = get_fullname(u) or u
+        return names[u]
+
+    for r in rows:
+        if r.get("posting_date"):
+            r["posting_date"] = formatdate(r["posting_date"], "dd/MM/yyyy")
+        if r.get("posting_time"):
+            try:
+                r["posting_time"] = get_time(r["posting_time"]).strftime("%H:%M:%S")
+            except Exception:
+                r["posting_time"] = str(r["posting_time"]).split(".")[0]
+        for f in ("creation", "modified"):
+            if r.get(f):
+                r[f] = format_datetime(get_datetime(r[f]), "dd/MM/yyyy HH:mm")
+        if r.get("voucher_type"):
+            r["voucher_type"] = _(r["voucher_type"])
+        r["creator"] = _who(r.get("creator"))
+        r["modified_by"] = _who(r.get("modified_by"))
+        if "is_cancelled" in r:
+            r["is_cancelled"] = _("Đã hủy") if r["is_cancelled"] else ""
+    return rows
+
+
 def _lookup_ip_for_user_near_time(user, ts):
     """Best-effort: tìm Activity Log Login gần thời điểm SLE created."""
     if not user or not ts or user in ("Administrator", "Guest"):
@@ -114,6 +169,7 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
     findings = []
     user_neg_count = {}
 
+    reasons = {}
     for r in rows:
         qty = flt(r.get("qty_change"))
         is_cancelled = int(r.get("is_cancelled") or 0)
@@ -156,7 +212,8 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
                 pass
 
         # 3. Cancelled Without Reason
-        if is_cancelled and not (r.get("remarks") or "").strip():
+        # UX-R8-G2-07: lý do hủy ghi ở comment "Lý do hủy: …" của chứng từ (cancel_doc) / ô lý do hủy — không chỉ remarks dòng sổ
+        if is_cancelled and not (r.get("remarks") or "").strip() and not _has_cancel_reason(r.get("voucher_type"), r.get("voucher_no"), reasons):
             findings.append({
                 **base,
                 "finding_type": "Cancelled Without Reason",
@@ -285,6 +342,15 @@ def _detect_balance_mismatch(item, warehouse, start_date, end_date):
 
     mismatches = []
     running = {}
+    if start_date:  # UX-R8-G2-02: số dư đầu kỳ — balance_qty là lũy kế từ đầu, không tính lại từ 0 tại ngày bắt đầu
+        oconds = ["item = %(item)s", "is_cancelled = 0", "posting_date < %(start)s"]
+        if warehouse:
+            oconds.append("warehouse = %(wh)s")
+        for wh, bt, q in frappe.db.sql(f"""SELECT warehouse, COALESCE(batch, ''), SUM(qty_change)
+                FROM `tabSC Stock Ledger Entry` WHERE {' AND '.join(oconds)}
+                GROUP BY warehouse, COALESCE(batch, '')""", params):
+            running[(wh, bt)] = flt(q)
+    from supplycore.utils.printing import fmt_qty
     for r in rows:
         key = (r["warehouse"], r["batch"] or "")
         running[key] = running.get(key, 0) + flt(r["qty_change"])
@@ -300,8 +366,9 @@ def _detect_balance_mismatch(item, warehouse, start_date, end_date):
                 "user_suspected": r["owner"],
                 "qty_change": flt(r["qty_change"]),
                 "balance_after": recorded,
-                "evidence": f"expected balance={expected:.2f} ≠ recorded={recorded:.2f} "
-                             f"@ SLE {r['name']}",
+                # UX-R8-G2-02: câu bằng chứng tiếng Việt
+                "evidence": _("Số dư ghi {0} ≠ số dư tính lại {1} (dòng sổ kho {2})").format(
+                    fmt_qty(recorded), fmt_qty(expected), r["name"]),
             })
     return mismatches
 

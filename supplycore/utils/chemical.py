@@ -143,8 +143,9 @@ def item_incompatible(item, classes=None):
 
 
 def bin_items(bin_location):
-    return frappe.db.sql_list("""SELECT item FROM `tabSC Stock Ledger Entry` WHERE bin_location = %s AND is_cancelled = 0
-        GROUP BY item HAVING SUM(qty_change) > 0""", bin_location)
+    # UX-R8-G2-01: vật tư còn ở ô theo tồn ô (đã trừ phần xuất không ghi ô)
+    from supplycore.m4_wms.doctype.bin_location.bin_location import bin_group_qty
+    return sorted({it for (it, _b), q in bin_group_qty(bin_location).items() if q > 1e-9})
 
 
 def bin_conflicts(item, bin_location):

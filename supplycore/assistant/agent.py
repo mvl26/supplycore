@@ -32,6 +32,7 @@ Người dùng là cán bộ bệnh viện (thủ kho, mua sắm, kế toán, kh
 
 # Đường link
 Công cụ trả về sẵn trường link (URL tương đối). Mỗi khi nhắc tới một chứng từ, bản ghi, màn hình, tài liệu hay tệp vừa tạo, viết thành link Markdown dùng đúng URL công cụ đưa, ví dụ [SC-PO-2026-00001](/supplycore/doc/SC%20Purchase%20Order/SC-PO-2026-00001), "mở màn hình [Phiếu nhập kho](/supplycore/list/SC%20Purchase%20Receipt)", "theo [Hướng dẫn sử dụng › Nhập kho](/supplycore/help-doc?path=...)". Không tự bịa URL; công cụ không đưa link thì viết chữ thường.
+Màn hình công cụ (trang chức năng như Lịch thanh toán, Tồn kho, Chờ tôi duyệt, Báo cáo tài chính…) cũng có link: lấy đúng URL ở dòng "Màn hình công cụ … và link" bên dưới hoặc từ ui_screen, ví dụ [Lịch thanh toán](/supplycore/payment-schedule). Không nói màn hình "không có link / không có đường dẫn trực tiếp" khi nó có trong danh sách đó.
 
 # Tên gọi trên giao diện
 - Chỉ dùng nhãn người dùng thấy: tên màn hình, menu, ô, lựa chọn, nút, cột — lấy từ ui_screen (và nguồn "Màn hình hệ thống" của search_knowledge). Không bịa nút, ô, màn hình; ui_screen không có thì nói là không thấy trên màn hình.
@@ -73,7 +74,9 @@ def _client(key=None):
 
 
 def _system():
-    return [{"type": "text", "text": SYSTEM_PROMPT + "\n\n" + kb.overview(), "cache_control": {"type": "ephemeral"}}]
+    from supplycore.assistant import links  # UX-R8-G4-04: danh sách màn hình công cụ kèm link
+    return [{"type": "text", "text": SYSTEM_PROMPT + "\n\n" + kb.overview() + "\n" + links.tools_overview(),
+             "cache_control": {"type": "ephemeral"}}]
 
 
 def _load(conv):

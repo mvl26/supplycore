@@ -325,9 +325,11 @@ class SCRecallNotice(Document):
         if self.docstatus != 1:
             frappe.throw(_("Lệnh thu hồi chưa ban hành — ban hành rồi mới lập phiếu trả NCC"))
         if self.return_pr:
-            frappe.throw(_("Đã có Return PR {0}").format(self.return_pr))
+            frappe.throw(_("Lệnh thu hồi đã có phiếu trả NCC {0}").format(self.return_pr))  # UX-R8-G2-07
         if not self.supplier:
-            frappe.throw(_("SC-E-RCL-NO-SUPPLIER: Batch không có supplier — không thể trả NCC"))
+            # UX-R8-G2-07: câu tiếng Việt (giữ mã lỗi để tra cứu)
+            frappe.throw(_("SC-E-RCL-NO-SUPPLIER: Lô {0} chưa có nhà cung cấp — không lập phiếu trả NCC được. "
+                           "Ghi nhà cung cấp cho lệnh thu hồi (hoặc cho lô) rồi thử lại.").format(self.batch_no or ""))
         rows = [r for r in self.affected_items
                 if r.location_type == "Warehouse" and flt(r.recovered_qty) > 0]
         if not rows:

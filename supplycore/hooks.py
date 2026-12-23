@@ -162,6 +162,13 @@ for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", 
     for _e in ("validate", "before_cancel"):
         _cur = _ev.get(_e)
         _ev[_e] = ["supplycore.utils.period_lock.check_doc"] + ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur]))
+# UX-R8-G3-05: chứng từ đã chuyển KTT ghi sổ lùi ngày → khóa nội dung / xóa nháp (trừ KTT) cho tới khi người lập "Rút lại"
+for _dt in ("SC Purchase Receipt", "SC Stock Entry", "SC Stock Reconciliation", "SC Patient Dispensing",
+            "SC Disposal Request", "SC Payment Entry"):
+    _ev = doc_events.setdefault(_dt, {})
+    for _e, _fn in (("validate", "lock_while_pending"), ("on_trash", "block_trash_while_pending")):
+        _cur = _ev.get(_e)
+        _ev[_e] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + ["supplycore.utils.backdate_post." + _fn]
 # UX-V20-04 (V10-07): hủy chứng từ thì đóng cảnh báo đang mở của chứng từ đó
 for _ev_name in ("on_cancel",):
     _cur = doc_events.setdefault("*", {}).get(_ev_name)

@@ -104,7 +104,10 @@ def kb_doc_link(source, heading=None):
     if source == kb.SYS_SOURCE:
         from supplycore.assistant.tools import resolve_screen
         dt = resolve_screen(heading or "") if heading else None
-        return list_link(dt) if dt else None
+        if dt:
+            return list_link(dt)
+        e = find_tool_screen(heading, exact_only=True) if heading else None  # UX-R8-G4-04
+        return e["link"] if e else None
     if source == kb.RULES_SOURCE or source == kb.TEST_DOC:
         return None
     if not resolve_doc(source):
@@ -113,3 +116,112 @@ def kb_doc_link(source, heading=None):
     if heading and heading != os.path.basename(source):
         q["h"] = heading
     return f"{SPA}/help-doc?{urlencode(q, quote_via=quote)}"
+
+
+# ---------------------------------------------------------------------------
+# UX-R8-G4-04: màn hình công cụ (trang SPA không phải danh sách chứng từ) — ui_map.menus[].tools + trang chung của router
+# ---------------------------------------------------------------------------
+# Trang có trong frontend/src/router.js nhưng không nằm trong menus[].tools của ui_map, và tên gọi khác (meta.title) của trang công cụ
+EXTRA_SCREENS = [
+    ("Chờ tôi duyệt", "/approvals", None),
+    ("Tổng quan", "/dashboard", None),
+    ("Cảnh báo", "/alerts", "Báo cáo & cảnh báo"),
+    ("Báo cáo kho", "/stock-reports", "Kho"),
+    ("Phiếu xếp hàng", "/putaway", "Nhận hàng & chứng từ"),
+    ("Hóa đơn điện tử đầu vào", "/einvoice", "Thanh toán & công nợ"),
+    ("Hồ sơ NCC", "/supplier-docs", "Nhà cung cấp"),
+    ("Đánh giá nhà cung cấp", "/supplier-scorecards", "Nhà cung cấp"),
+    ("So sánh giá trúng thầu", "/award-prices", "Đấu thầu & HĐ khung"),
+    ("Tiêu hao thực so với định mức", "/norm-report", "Dự trù & gọi hàng"),
+    ("Tiêu hao từ HIS", "/his-consumption", "Cấp phát & tiêu hao"),
+    ("Chờ kiểm nhập", "/inspection-pending", "Nhận hàng & chứng từ"),
+    ("Sổ theo dõi hóa chất", "/chemical-register", "Kho"),
+    ("Ánh xạ tài khoản kế toán", "/account-mapping", "Thanh toán & công nợ"),
+    ("Báo cáo tài chính", "/financial-reports", "Thanh toán & công nợ"),
+    ("Hủy vật tư", "/disposal", "Kho"),
+    ("Cấu hình hệ thống", "/settings", None),
+    ("Người dùng & Phân quyền", "/users", None),
+]
+
+
+def tool_link(route):
+    """Route SPA ("/payment-schedule", "/financial-reports?tab=bhyt") → URL /supplycore/..."""
+    if not route:
+        return None
+    path, _, qs = route.partition("?")
+    url = SPA + "/".join(quote(p, safe="") for p in path.split("/"))
+    return url + ("?" + qs if qs else "")
+
+
+def tool_screens():
+    """Danh sách màn hình công cụ: [{label, route, link, menu, aliases}] (một route một mục, tên khác gộp vào aliases)."""
+    out, by_route = [], {}
+    for m in kb.ui_map().get("menus") or []:
+        for t in m.get("tools") or []:
+            r = t.get("route")
+            if not r or not t.get("label"):
+                continue
+            if r in by_route:
+                by_route[r]["aliases"].append(t["label"])
+                continue
+            e = {"label": t["label"], "route": r, "link": tool_link(r), "menu": m.get("menu"), "aliases": []}
+            by_route[r] = e
+            out.append(e)
+    for label, r, menu in EXTRA_SCREENS:
+        if r in by_route:
+            if label not in by_route[r]["aliases"] and label != by_route[r]["label"]:
+                by_route[r]["aliases"].append(label)
+            continue
+        e = {"label": label, "route": r, "link": tool_link(r), "menu": menu, "aliases": []}
+        by_route[r] = e
+        out.append(e)
+    return out
+
+
+def _names(e):
+    return [e["label"], *e["aliases"]]
+
+
+def _clean(s):
+    import re
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", kb.norm(s or ""))).strip()
+
+
+def find_tool_screen(name, exact_only=False):
+    """Tên màn hình công cụ (tiếng Việt, gần đúng) → mục tool_screens() hoặc None.
+    Cũng nhận route ("/payment-schedule", "payment-schedule")."""
+    raw = (name or "").strip()
+    if not raw:
+        return None
+    tools = tool_screens()
+    r = raw.replace(SPA, "", 1) if raw.startswith(SPA + "/") else raw
+    r = r if r.startswith("/") else "/" + r
+    for e in tools:
+        if e["route"] == r or e["route"].split("?")[0] == r:
+            return e
+    q = _clean(raw)
+    if not q:
+        return None
+    for e in tools:
+        if any(_clean(n) == q for n in _names(e)):
+            return e
+    if exact_only:
+        return None
+    # tên màn hình nằm trong câu ("mở lịch thanh toán của tháng") → lấy tên dài nhất; hoặc câu là một phần tên
+    inside = [(len(_clean(n)), i) for i, e in enumerate(tools) for n in _names(e) if len(_clean(n)) >= 4 and f" {_clean(n)} " in f" {q} "]
+    if inside:
+        return tools[max(inside)[1]]
+    wider = [(len(_clean(n)), i) for i, e in enumerate(tools) for n in _names(e) if len(q) >= 4 and q in _clean(n)]
+    return tools[min(wider)[1]] if wider else None
+
+
+def screen_link(name):
+    """Link Markdown tới màn hình công cụ theo tên; không có thì None."""
+    e = find_tool_screen(name)
+    return md(e["label"], e["link"]) if e else None
+
+
+def tools_overview():
+    """Dòng tóm tắt đưa vào lời nhắc hệ thống: tên màn hình công cụ → URL (ổn định để cache)."""
+    return "Màn hình công cụ (trang chức năng, không phải danh sách chứng từ) và link: " + "; ".join(
+        f"{e['label']}" + (f" / {' / '.join(e['aliases'])}" if e["aliases"] else "") + f" = {e['link']}" for e in tool_screens())

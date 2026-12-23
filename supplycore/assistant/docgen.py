@@ -7,48 +7,125 @@ from xml.sax.saxutils import escape
 
 _LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 _BOLD = re.compile(r"\*\*([^*]+)\*\*")
+# UX-R8-G4-03: định dạng trong dòng — link, ***đậm nghiêng***, **đậm**, __đậm__, *nghiêng*, _nghiêng_, `mã`, ~~gạch~~, <https://…>
+_INLINE = re.compile(
+    r"\[(?P<lt>[^\]]+)\]\((?P<lu>[^)\s]+)(?:\s+\"[^\"]*\")?\)"
+    r"|<(?P<au>https?://[^>\s]+)>"
+    r"|\*\*\*(?P<bi>[^*]+?)\*\*\*"
+    r"|\*\*(?P<b>[^*]+?)\*\*"
+    r"|(?<![\w])__(?P<b2>[^_]+?)__(?![\w])"
+    r"|(?<![\w*])\*(?P<i>[^*\s](?:[^*]*?[^*\s])?)\*(?![\w*])"
+    r"|(?<![\w])_(?P<i2>[^_\s](?:[^_]*?[^_\s])?)_(?![\w])"
+    r"|`(?P<c>[^`]+)`"
+    r"|~~(?P<s>[^~]+)~~")
 
 
-def _runs(text, base_url=""):
-    """Một dòng Markdown → các <w:r>: **đậm**, [chữ](link) → chữ (link đầy đủ trong ngoặc)."""
-    def link_sub(m):
-        url = m.group(2)
-        if url.startswith("/") and base_url:
-            url = base_url.rstrip("/") + url
-        return f"{m.group(1)} ({url})"
-    text = _LINK.sub(link_sub, text)
-    out, pos = [], 0
-    for m in _BOLD.finditer(text):
-        if m.start() > pos:
-            out.append((text[pos:m.start()], False))
-        out.append((m.group(1), True))
+class _Ctx:
+    """Thu thập quan hệ hyperlink của document.xml (rId2…; rId1 là styles)."""
+
+    def __init__(self, base_url=""):
+        self.base_url = base_url
+        self.links = []
+
+    def rel(self, url):
+        if url not in self.links:
+            self.links.append(url)
+        return f"rId{self.links.index(url) + 2}"
+
+
+def _abs(url, base_url):
+    if url.startswith("/") and base_url:
+        return base_url.rstrip("/") + url
+    return url
+
+
+def _r(t, b=False, i=False, code=False, strike=False, link=False):
+    if not t:
+        return ""
+    rpr = ("<w:b/>" if b else "") + ("<w:i/>" if i else "") + ("<w:strike/>" if strike else "")
+    if code:
+        rpr = '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>' + rpr + '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>'
+    if link:
+        rpr += '<w:color w:val="0563C1"/><w:u w:val="single"/>'
+    rpr = f"<w:rPr>{rpr}</w:rPr>" if rpr else ""
+    return f'<w:r>{rpr}<w:t xml:space="preserve">{escape(t)}</w:t></w:r>'
+
+
+def _runs(text, base_url="", italic=False, ctx=None):
+    """Một dòng Markdown → các <w:r>. Link [chữ](url) → chữ (url đầy đủ), bấm được (w:hyperlink) khi có ctx."""
+    if ctx is None:
+        ctx = _Ctx(base_url)
+    base_url = base_url or ctx.base_url
+    xml, pos = "", 0
+    for m in _INLINE.finditer(text):
+        xml += _r(text[pos:m.start()], i=italic)
         pos = m.end()
-    if pos < len(text):
-        out.append((text[pos:], False))
-    xml = ""
-    for t, b in out:
-        t = t.replace("`", "")
-        rpr = "<w:rPr><w:b/></w:rPr>" if b else ""
-        xml += f'<w:r>{rpr}<w:t xml:space="preserve">{escape(t)}</w:t></w:r>'
+        g = m.groupdict()
+        if g["lt"] is not None or g["au"] is not None:
+            label = g["lt"] if g["lt"] is not None else g["au"]
+            url = _abs(g["lu"] or g["au"], base_url)
+            label = re.sub(r"[*_`]{1,3}([^*_`]+)[*_`]{1,3}", r"\1", label)
+            shown = label if label == url else f"{label} ({url})"
+            if re.match(r"^(https?://|mailto:)", url):
+                xml += f'<w:hyperlink r:id="{ctx.rel(url)}">{_r(shown, i=italic, link=True)}</w:hyperlink>'
+            else:
+                xml += _r(shown, i=italic)
+        elif g["bi"] is not None:
+            xml += _r(g["bi"], b=True, i=True)
+        elif g["b"] is not None or g["b2"] is not None:
+            xml += _r(g["b"] if g["b"] is not None else g["b2"], b=True, i=italic)
+        elif g["i"] is not None or g["i2"] is not None:
+            xml += _r(g["i"] if g["i"] is not None else g["i2"], i=True)
+        elif g["c"] is not None:
+            xml += _r(g["c"], code=True, i=italic)
+        elif g["s"] is not None:
+            xml += _r(g["s"], strike=True, i=italic)
+    xml += _r(text[pos:], i=italic)
     return xml
 
 
-def _p(text, size=None, bold=False, indent=None, base_url=""):
-    ppr = f'<w:pPr><w:ind w:left="{indent}"/></w:pPr>' if indent else ""
-    if size or bold:
+def _p(text, size=None, bold=False, indent=None, base_url="", italic=False, quote=False, hanging=None, ctx=None,
+       code=False):
+    ppr = ""
+    if indent or hanging:
+        ppr += f'<w:ind w:left="{indent or 0}"' + (f' w:hanging="{hanging}"' if hanging else "") + "/>"
+    if quote:  # UX-R8-G4-03: đoạn trích dẫn — viền trái xám, thụt lề, chữ nghiêng
+        ppr = ('<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="A6A6A6"/></w:pBdr>'
+               '<w:shd w:val="clear" w:color="auto" w:fill="F7F7F7"/>' + ppr)
+    ppr = f"<w:pPr>{ppr}</w:pPr>" if ppr else ""
+    if code:
+        body = _r(text, code=True)
+    elif size or bold:
         rpr = ("<w:b/>" if bold else "") + (f'<w:sz w:val="{size}"/>' if size else "")
-        plain = _LINK.sub(lambda m: m.group(1), text).replace("**", "")
+        plain = _INLINE.sub(lambda m: next(v for k, v in m.groupdict().items() if v is not None and k != "lu"), text)
         body = f'<w:r><w:rPr>{rpr}</w:rPr><w:t xml:space="preserve">{escape(plain)}</w:t></w:r>'
     else:
-        body = _runs(text, base_url)
+        body = _runs(text, base_url, italic=italic or quote, ctx=ctx)
     return f"<w:p>{ppr}{body}</w:p>"
 
 
-def _table(rows, base_url=""):
-    cells = lambda r: "".join(f'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>{_p(c.strip(), base_url=base_url)}</w:tc>' for c in r)
+def _cells(line):
+    """Dòng bảng Markdown → các ô (cho phép thiếu | đầu/cuối, \\| là ký tự |)."""
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|") and not line.endswith("\\|"):
+        line = line[:-1]
+    return [c.replace("\\|", "|").strip() for c in re.split(r"(?<!\\)\|", line)]
+
+
+def _table(rows, base_url="", ctx=None, header=False):
+    # UX-R8-G4-03: dòng tiêu đề bảng in đậm, có nền; số ô các dòng bằng nhau
+    width = max(len(r) for r in rows)
+
+    def cell(c, head):
+        body = _p(f"**{c}**" if head and c and "**" not in c else c, base_url=base_url, ctx=ctx)
+        shd = '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>' if head else ""
+        return f'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>{shd}</w:tcPr>{body}</w:tc>'
     border = "".join(f'<w:{s} w:val="single" w:sz="4" w:space="0" w:color="999999"/>' for s in ("top", "left", "bottom", "right", "insideH", "insideV"))
     return (f'<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>{border}</w:tblBorders></w:tblPr>'
-            + "".join(f"<w:tr>{cells(r)}</w:tr>" for r in rows) + "</w:tbl>")
+            + "".join("<w:tr>" + "".join(cell(c, header and n == 0) for c in (r + [""] * (width - len(r)))) + "</w:tr>"
+                      for n, r in enumerate(rows)) + "</w:tbl>")
 
 
 def strip_leading_title(title, text):
@@ -65,34 +142,82 @@ def strip_leading_title(title, text):
     return text
 
 
+_TBL_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
+
+
+def _level(spaces):
+    return min(len(spaces.replace("\t", "    ")) // 2, 4)
+
+
 def markdown_to_docx(title, text, base_url=""):
     body, table = [], []
     text = strip_leading_title(title, text)  # UX-R7-G4-06
+    ctx = _Ctx(base_url)
+    state = {"header": False, "code": False}
 
     def flush():
         if table:
-            body.append(_table(table, base_url))
+            body.append(_table(table, base_url, ctx, header=state["header"]))
             table.clear()
+        state["header"] = False
     body.append(_p(title, size=36, bold=True))
-    for raw in (text or "").splitlines():
+    lines = (text or "").splitlines()
+    for n, raw in enumerate(lines):
         line = raw.rstrip()
-        if re.match(r"^\|.*\|$", line):
-            if not re.match(r"^\|[\s:|-]+\|$", line):
-                table.append(line[1:-1].split("|"))
+        # khối mã ``` … ``` → chữ đơn cách, giữ nguyên ký tự
+        if re.match(r"^\s*(```|~~~)", line):
+            flush()
+            state["code"] = not state["code"]
+            continue
+        if state["code"]:
+            body.append(_p(line, code=True, indent=360))
+            continue
+        # bảng: dòng có | (có dòng phân cách --- ngay sau dòng đầu thì dòng đầu là tiêu đề)
+        is_sep = bool(_TBL_SEP.match(line)) and "|" in line
+        nxt = lines[n + 1].rstrip() if n + 1 < len(lines) else ""
+        if is_sep and table:
+            if len(table) == 1:
+                state["header"] = True
+            continue
+        if "|" in line and (line.lstrip().startswith("|") or table or (_TBL_SEP.match(nxt) and "|" in nxt)):
+            table.append(_cells(line))
             continue
         flush()
-        m = re.match(r"^(#{1,4})\s+(.*)", line)
+        quote = 0
+        m = re.match(r"^\s{0,3}((?:>\s?)+)(.*)", line)
+        if m:  # UX-R8-G4-03: trích dẫn "> …" (lồng "> >") → đoạn thụt lề, nghiêng, viền trái
+            quote = m.group(1).count(">")
+            line = m.group(2)
+        qind = 567 * quote
+        if not line.strip():
+            if not quote:
+                body.append("<w:p/>")
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*#*$", line)
         if m:
             body.append(_p(m.group(2), size={1: 32, 2: 28, 3: 26}.get(len(m.group(1)), 24), bold=True))
-        elif re.match(r"^\s*[-*•]\s+", line):
-            body.append(_p("• " + re.sub(r"^\s*[-*•]\s+", "", line), indent=360, base_url=base_url))
-        elif re.match(r"^\s*\d+[.)]\s+", line):
-            body.append(_p(line.strip(), indent=360, base_url=base_url))
-        else:
-            body.append(_p(line, base_url=base_url))
+            continue
+        if re.match(r"^\s*([-*_])(\s*\1){2,}\s*$", line):  # đường kẻ ngang --- / *** / ___
+            body.append('<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="A6A6A6"/></w:pBdr></w:pPr></w:p>')
+            continue
+        m = re.match(r"^(\s*)[-*+•]\s+(?:\[( |x|X)\]\s+)?(.*)", line)
+        if m:  # danh sách gạch đầu dòng, lồng theo số dấu cách; ô đánh dấu [ ] / [x]
+            lv = _level(m.group(1))
+            mark = ("☑ " if m.group(2) in ("x", "X") else "☐ ") if m.group(2) is not None else ("• ", "◦ ", "▪ ")[lv % 3]
+            body.append(_p(mark + m.group(3), indent=qind + 360 * (lv + 1), hanging=240, base_url=base_url, quote=bool(quote), ctx=ctx))
+            continue
+        m = re.match(r"^(\s*)(\d+|[a-zA-Z])([.)])\s+(.*)", line)
+        if m and (m.group(2).isdigit() or len(m.group(1)) >= 2):
+            lv = _level(m.group(1))
+            body.append(_p(f"{m.group(2)}{m.group(3)} {m.group(4)}", indent=qind + 360 * (lv + 1), hanging=300,
+                           base_url=base_url, quote=bool(quote), ctx=ctx))
+            continue
+        line = re.sub(r"(\s{2,}|\\)$", "", line)  # ngắt dòng cứng của Markdown
+        body.append(_p(line, base_url=base_url, indent=qind or None, quote=bool(quote), ctx=ctx))
     flush()
     document = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+                ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'
                 + "".join(body) + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
                 '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1418" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>'
                 "</w:body></w:document>")
@@ -115,7 +240,9 @@ def markdown_to_docx(title, text, base_url=""):
         "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-            "</Relationships>",
+            + "".join(f'<Relationship Id="rId{i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"'
+                      f' Target="{escape(u, {chr(34): "&quot;"})}" TargetMode="External"/>' for i, u in enumerate(ctx.links))
+            + "</Relationships>",
         "word/document.xml": document,
         "word/styles.xml": styles,
     }

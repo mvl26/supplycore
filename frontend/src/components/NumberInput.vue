@@ -25,9 +25,26 @@ function onFocus() {
   const v = props.modelValue
   raw.value = v === '' || v == null ? '' : String(v).replace('.', ',')
 }
+// UX-R8-G2-07: số kiểu Việt — "," là thập phân; "." nhóm 3 chữ số ("1.000", "12.500.000") là ngăn nghìn,
+// còn lại ("2.5" dán từ nơi khác) là thập phân; có cả hai dấu thì dấu đứng sau là thập phân (cùng quy tắc ô tiền)
+function parseVnNumber(txt) {
+  let s = String(txt).replace(/\s/g, '')
+  const neg = s.startsWith('-')
+  s = s.replace(/[^\d.,]/g, '')
+  if (!s) return neg ? '-' : ''
+  if (s.includes('.') && s.includes(',')) {
+    const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','
+    s = s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')
+  } else if (s.includes(',')) {
+    s = s.replace(/,(?=.*,)/g, '').replace(',', '.')
+  } else if (s.includes('.')) {
+    s = /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s.replace(/\.(?=.*\.)/g, '')
+  }
+  return (neg ? '-' : '') + s
+}
 function onInput(e) {
   raw.value = e.target.value
-  const s = raw.value.replace(/\s/g, '').replace(/\./g, '').replace(',', '.')
+  const s = parseVnNumber(raw.value)
   if (s === '' || s === '-') { emit('update:modelValue', null); return }
   const n = props.integer ? parseInt(s, 10) : Number(s)
   if (!isNaN(n)) emit('update:modelValue', n)

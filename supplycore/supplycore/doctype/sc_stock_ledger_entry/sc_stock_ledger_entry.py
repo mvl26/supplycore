@@ -189,6 +189,12 @@ def _ts(d, t):
 def repost_balances(item=None, warehouse=None):
     """UX-D7-04: tính lại số dư lũy kế (balance_qty, stock_value) theo thứ tự (ngày, giờ, lúc tạo) — chỉ quản trị."""
     frappe.only_for("System Manager")
+    return _repost_balances(item, warehouse)
+
+
+def _repost_balances(item=None, warehouse=None, batch=None):
+    """UX-R8-G3-04: phần tính lại không kiểm quyền — gọi nội bộ (vd. sau khi tách dòng xếp kệ), giới hạn theo
+    vật tư / kho / lô (batch="" = dòng không lô)."""
     from frappe.utils import flt
     cond, params = "", []
     if item:
@@ -197,6 +203,9 @@ def repost_balances(item=None, warehouse=None):
     if warehouse:
         cond += " AND warehouse = %s"
         params.append(warehouse)
+    if batch is not None:
+        cond += " AND COALESCE(batch, '') = %s"
+        params.append(batch or "")
     rows = frappe.db.sql(f"""SELECT name, item, warehouse, COALESCE(batch, '') b, qty_change, valuation_rate, balance_qty
         FROM `tabSC Stock Ledger Entry` WHERE is_cancelled = 0 {cond}
         ORDER BY item, warehouse, b, posting_date, posting_time, creation, name""", tuple(params), as_dict=True)  # UX-R7-G3-05

@@ -555,6 +555,17 @@ class SCPurchaseInvoice(Document):
     # ------------------------------------------------------------------
     # GL Entry posting (VAS pattern)
     # ------------------------------------------------------------------
+    def _service_expense_account(self):
+        """UX-R8-G3-01: TK chi phí cho hóa đơn dịch vụ không qua kho (không phiếu nhập; đánh dấu dịch vụ, hoặc mọi dòng
+        là vật tư không quản lý kho). Trả None với hóa đơn hàng hóa (ghi 152 như cũ)."""
+        from supplycore.utils.einvoice import service_invoice_goods
+        if self.get("purchase_receipt") or self.get("is_debit_note") or self.get("is_credit_note"):
+            return None
+        if not any(r.get("item") for r in self.items) or service_invoice_goods(self):
+            return None
+        code = frappe.db.get_single_value("SupplyCore Settings", "service_expense_account") or "642"  # tạm, chờ BA chốt
+        return _resolve_account(code)
+
     def _post_gl_entries(self):
         """
           Dr 152  Hàng tồn kho       subtotal
@@ -588,10 +599,17 @@ class SCPurchaseInvoice(Document):
             SCGLEntry.post_journal(entries=entries, voucher_type="SC Purchase Invoice", voucher_no=self.name,
                                    posting_date=self.invoice_date)
             return
-        entries = [
-            {"account": acc_inventory, "debit": flt(self.subtotal),
-             "remarks": f"PI {self.name} — hàng tồn kho"},
-        ]
+        # UX-R8-G3-01: hóa đơn dịch vụ / vật tư không qua kho không ghi Nợ 152 — ghi Nợ TK chi phí cấu hình
+        # (SupplyCore Settings › TK chi phí hóa đơn dịch vụ; trống = 642 — tạm, chờ BA chốt tài khoản)
+        acc_expense = self._service_expense_account()
+        if acc_expense:
+            entries = [{"account": acc_expense, "debit": flt(self.subtotal),
+                        "remarks": f"PI {self.name} — chi phí dịch vụ / vật tư không qua kho"}]
+        else:
+            entries = [
+                {"account": acc_inventory, "debit": flt(self.subtotal),
+                 "remarks": f"PI {self.name} — hàng tồn kho"},
+            ]
         if flt(self.vat_amount) > 0 and acc_vat:
             entries.append({"account": acc_vat, "debit": flt(self.vat_amount),
                              "remarks": f"PI {self.name} — VAT khấu trừ"})

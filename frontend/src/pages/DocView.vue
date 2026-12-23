@@ -130,9 +130,15 @@ async function load(opts) {
         batchItemName.value = r?.item_name || ''
       } catch (e) {}
     }
+    // UX-R8-G3-05: chứng từ đã chuyển KTT ghi sổ lùi ngày → khóa sửa (trừ KTT), ẩn nút Ghi sổ, cho người lập "Rút lại"
+    bdStatus.value = null
+    if (doc.value?.docstatus === 0 && BACKDATE_DOCTYPES.includes(doctype.value)) {
+      try { bdStatus.value = await call('supplycore.utils.backdate_post.backdate_status', { doctype: doctype.value, name: name.value }) } catch (e) {}
+    }
     // Auto-edit khi draft → user khỏi phải bấm "Sửa"
     // Trừ khi đã duyệt 3-tier (approval_stage=Approved) → khoá sửa
     editing.value = doc.value.docstatus === 0
+      && !bdPending.value
       && !isApprovalLocked(doc.value)
       && (!lockedForReviewer(doc.value) || !!postApprovalFields.value)
       && !!schema.value
@@ -467,10 +473,9 @@ function lockedForReviewer(d) {
   }
   // UX-R7-G2-04: phiếu điều chỉnh tồn đã gửi duyệt — người lập / người khác chỉ xem (server khóa dòng); người duyệt
   // vẫn mở form để ghi chú điều tra rồi ghi sổ
-  if (doctype.value === 'SC Stock Reconciliation' && d.status === 'Review Requested' && (d.docstatus ?? 0) === 0) {
-    const rs = (auth.user?.roles || []).map(x => x.role || x)
-    if (!['SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'].some(r => rs.includes(r))) return true
-  }
+  // UX-R8-G2-07: khóa với MỌI người (kể cả người duyệt) — người duyệt khác người lập chỉ sửa ghi chú điều tra (srReviewFields)
+  if (doctype.value === 'SC Stock Reconciliation' && d.status === 'Review Requested' && (d.docstatus ?? 0) === 0
+      && auth.user?.name !== 'Administrator') return true
   // UX-V48-06: đợt / phiếu kiểm kê đã hủy — chỉ xem
   if (['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype.value) && ['Đã hủy', 'Cancelled'].includes(d.status)) return true
   if (!APPROVAL_DOCTYPES.includes(doctype.value)) return false
@@ -491,8 +496,21 @@ function peDeleteOk(d) {
 const POST_APPROVAL_FIELDS = {
   'SC Disposal Request': ['council', 'disposal_date', 'disposal_location', 'waste_manifest_no', 'council_minutes', 'onsite_permit', 'disposal_vendor'],
 }
+// UX-R8-G2-07: phiếu điều chỉnh tồn đã gửi duyệt — người duyệt (khác người lập, vai duyệt) chỉ ghi chú điều tra; người lập chỉ xem
+const SR_REVIEWER_ROLES = ['SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager']
+const srReviewer = computed(() => {
+  const d = doc.value
+  if (!d || doctype.value !== 'SC Stock Reconciliation' || d.status !== 'Review Requested' || (d.docstatus ?? 0) !== 0) return false
+  const me = auth.user?.name
+  const rs = (auth.user?.roles || []).map(x => x.role || x)
+  return me !== d.owner && SR_REVIEWER_ROLES.some(r => rs.includes(r))
+})
+// UX-R8-G2-07: người lập phiếu điều chỉnh tồn không tự ghi sổ (luật tách quyền Q5, server cũng chặn) → không hiện nút Ghi sổ
+const srOwnPost = computed(() => doctype.value === 'SC Stock Reconciliation' && !!doc.value
+  && doc.value.owner === auth.user?.name && auth.user?.name !== 'Administrator')
 const postApprovalFields = computed(() => {
   const d = doc.value
+  if (srReviewer.value && can('write')) return ['investigation_notes']
   if (!d || d.docstatus !== 0 || d.approval_status !== 'Đã duyệt' || !can('write')) return null
   return POST_APPROVAL_FIELDS[doctype.value] || null
 })
@@ -502,6 +520,19 @@ function isApprovalLocked(d) {
   return false
 }
 const approvalLocked = computed(() => isApprovalLocked(doc.value))
+// UX-R8-G3-05: trạng thái "Chờ KTT ghi sổ lùi ngày" (backdate_status) — chỉ khóa với người không phải KTT
+const BACKDATE_DOCTYPES = ['SC Purchase Receipt', 'SC Stock Entry', 'SC Stock Reconciliation', 'SC Patient Dispensing', 'SC Disposal Request', 'SC Payment Entry']
+const bdStatus = ref(null)
+const bdPending = computed(() => !!bdStatus.value?.pending && !bdStatus.value?.is_ktt)
+async function withdrawBackdate() {
+  if (!(await askConfirm({ title: `Rút lại ${doc.value.name}?`, message: 'Rút lại yêu cầu Kế toán trưởng ghi sổ lùi ngày để sửa chứng từ. Sửa xong bấm Ghi sổ để chuyển Kế toán trưởng lại.', confirmText: 'Rút lại' }))) return
+  saving.value = true
+  try {
+    await call('supplycore.utils.backdate_post.withdraw_backdate_request', { doctype: doctype.value, name: name.value })
+    toast.success(`Đã rút lại yêu cầu ghi sổ lùi ngày ${doc.value.name}`)
+    await load()
+  } catch (e) { toast.error(e.message) } finally { saving.value = false }
+}
 // UX-V84-02: phiếu KCS đã kết luận (hoặc đã có biên bản ký) → chỉ đọc, ẩn Lưu / Xóa
 const qiLocked = computed(() => doctype.value === 'SC Quality Inspection' && !!doc.value &&
   ['Accepted', 'Rejected', 'Conditional'].includes(savedQiStatus.value) && !isNew.value)
@@ -961,24 +992,31 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
           </button>
           <button v-if="can('write') || isNew" @click="load" class="sc-btn-secondary text-sm"><Icon name="refresh-ccw" :size="14" /> Hoàn tác</button>  <!-- UX-V44-10 -->
           <!-- U-07: luôn giữ nút (mờ khi còn thay đổi chưa lưu) để thanh nút không đổi chiều cao -->
-          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && !(['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype) && ['Đã hủy', 'Cancelled'].includes(doc.status)) && !(doctype === 'SC Inventory Count Sheet' && doc.campaign) && !(doctype === 'SC Stock Reconciliation' && doc.status === 'Rejected') && !(doctype === 'SC Receiving Inspection Record' && doc.status === 'Nháp') && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
+          <button v-if="doc.docstatus === 0 && can('submit') && isSubmittable(doctype) && !NO_MANUAL_SUBMIT.includes(doctype) && !(['SC Stock Count Campaign', 'SC Inventory Count Sheet'].includes(doctype) && ['Đã hủy', 'Cancelled'].includes(doc.status)) && !(doctype === 'SC Inventory Count Sheet' && doc.campaign) && !(doctype === 'SC Stock Reconciliation' && doc.status === 'Rejected') && !srOwnPost && !(doctype === 'SC Receiving Inspection Record' && doc.status === 'Nháp') && (!usesApproval || doc.approval_status === 'Đã duyệt')" @click="doSubmit"
             :disabled="saving || dirty" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             :title="dirty ? 'Lưu thay đổi trước' : (NO_CANCEL.includes(doctype) ? 'Ghi sổ xong không sửa, không hủy được.' : 'Chứng từ có hiệu lực ngay; sau đó không sửa được, muốn đổi phải Hủy chứng từ.')">
             <Icon name="check" :size="14" /> {{ doc.is_return && doctype === 'SC Purchase Receipt' ? 'Ghi xuất trả NCC' : submitLabel(doctype) }}
           </button>
-          <button v-if="!qiLocked && can('write') && !(doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected')" @click="save" :disabled="saving" class="sc-btn-primary text-sm"><!-- UX-V70-13 -->
+          <button v-if="!qiLocked && can('write') && !(doctype === 'SC Stock Reconciliation' && doc?.status === 'Rejected') && !(srReviewer && !doc.requires_investigation)" @click="save" :disabled="saving" class="sc-btn-primary text-sm"><!-- UX-V70-13 -->
             <template v-if="saving">Đang lưu...</template>
             <template v-else><Icon name="save" :size="14" /> Lưu</template>
           </button>
         </template>
         <template v-else>
+          <!-- UX-R8-G3-05: đã chuyển KTT ghi sổ lùi ngày — không còn nút Ghi sổ cho người lập -->
+          <template v-if="bdPending">
+            <span class="sc-badge sc-badge-warning self-center" :title="bdStatus?.requested_by ? `Chuyển bởi ${bdStatus.requested_by}` : ''">Chờ KTT ghi sổ lùi ngày</span>
+            <button v-if="bdStatus?.can_withdraw" @click="withdrawBackdate" :disabled="saving" class="sc-btn-secondary text-sm">
+              <Icon name="refresh-ccw" :size="14" /> Rút lại để sửa
+            </button>
+          </template>
           <!-- UX-V34-01: đã duyệt (không tự ghi sổ) — người có quyền ghi sổ bấm ở đây -->
-          <button v-if="!approvalLocked && doc.docstatus === 0 && usesApproval && doc.approval_status === 'Đã duyệt' && can('submit') && isSubmittable(doctype)" @click="doSubmit"
+          <button v-if="!bdPending && !approvalLocked && doc.docstatus === 0 && usesApproval && doc.approval_status === 'Đã duyệt' && can('submit') && isSubmittable(doctype)" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             <Icon name="check" :size="14" /> {{ submitLabel(doctype) }}
           </button>
           <!-- Đã duyệt 3-tier nhưng chưa Submit → cho Submit kích hoạt -->
-          <button v-if="approvalLocked && can('submit')" @click="doSubmit"
+          <button v-if="!bdPending && approvalLocked && can('submit')" @click="doSubmit"
             :disabled="saving" class="bg-sc-success hover:bg-green-700 text-white px-4 py-2 rounded-md font-medium text-sm">
             <template v-if="saving">Đang gửi...</template>
             <template v-else><Icon name="upload" :size="14" /> {{ usesApproval ? submitLabel(doctype) : 'Kích hoạt' }}</template>

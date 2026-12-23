@@ -855,6 +855,12 @@ def _withdraw_submitted(doc, user):
 def _owner_cannot_write(doc) -> bool:
     """UX-V36-05: chứng từ hệ thống tự sinh dưới tên người không có quyền sửa loại này (vd giấy báo nợ sinh khi thủ kho
     ghi sổ phiếu trả NCC) — người có quyền sửa (kế toán) được trình / sửa thay."""
+    # UX-R8-G3-06: hóa đơn mua sinh khi KTT "Ghi nhận có duyệt KTT" HĐĐT mà vẫn đứng tên KTT (không có Kế toán tải HĐĐT)
+    # → Kế toán trình thay, KTT không tự lập tự duyệt
+    if (doc.doctype == "SC Purchase Invoice" and doc.get("sc_einvoice") and doc.get("sc_match_status") == "Ghi nhận có duyệt KTT"
+            and doc.owner and "SupplyCore Chief Accountant" in frappe.get_roles(doc.owner)
+            and frappe.session.user != doc.owner):
+        return True
     try:
         return bool(doc.owner) and doc.owner != "Administrator" and not frappe.has_permission(doc.doctype, "write", user=doc.owner)
     except Exception:

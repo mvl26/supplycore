@@ -119,7 +119,7 @@
    "fieldname": "required_by",
    "fieldtype": "Date",
    "label": "Ngày cần hàng",
-   "description": "Sẽ truyền sang Material Request"
+   "description": "Sẽ chuyển sang Đề nghị mua"
   },
   {
    "fieldname": "section_items",
@@ -370,7 +370,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 14:00:00.000000",
+ "modified": "2026-12-23 16:30:00.000000",
  "module": "M2 Planning",
  "name": "Procurement Plan",
  "search_fields": "warehouse,period_type,status",

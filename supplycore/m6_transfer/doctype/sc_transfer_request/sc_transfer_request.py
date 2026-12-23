@@ -19,6 +19,8 @@ class SCTransferRequest(Document):
         _urgent_on_update(self)  # UX-V31-D22-03: báo thủ kho ngay khi có yêu cầu khẩn
 
     def validate(self):
+        from supplycore.utils.stock_count import check_doc_qty_max
+        check_doc_qty_max(self)  # UX-R8-G2-03: SL quá lớn → câu tiếng Việt, không lỗi tràn cột 500
         self._guard_import_source()  # UX-V31-D22-01
         from supplycore.utils.urgent_request import validate as _urgent_validate
         _urgent_validate(self)  # UX-V31-D22-03: cờ khẩn + lý do khẩn

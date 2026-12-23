@@ -173,6 +173,7 @@ def get_stock_balance(item: str = None, item_group: str = None,
       item, item_name, item_group, uom, warehouse, bin_location, bin_code,
       batch, batch_id, expiry_date, qc_status, qty, avg_rate, value, is_negative
     """
+    _no_integration()  # UX-R8-G2-04
     where = ["sle.is_cancelled = 0"]
     params = {"lim": int(limit)}
     if item:
@@ -181,8 +182,10 @@ def get_stock_balance(item: str = None, item_group: str = None,
         where.append("i.item_group = %(ig)s"); params["ig"] = item_group
     if warehouse:
         where.append("sle.warehouse = %(wh)s"); params["wh"] = warehouse
-    if bin_location:
-        where.append("sle.bin_location = %(bin)s"); params["bin"] = bin_location
+    if bin_location:  # UX-R8-G2-01: các lô từng xếp vào ô này — SL ở ô tính theo tồn ô (bên dưới)
+        where.append("""(sle.item, sle.warehouse, IFNULL(sle.batch, '')) IN (SELECT x.item, x.warehouse, IFNULL(x.batch, '')
+            FROM `tabSC Stock Ledger Entry` x WHERE x.bin_location = %(bin)s AND x.is_cancelled = 0)""")
+        params["bin"] = bin_location
     if batch:
         where.append("sle.batch = %(batch)s"); params["batch"] = batch
     if expiry_from:
@@ -201,10 +204,11 @@ def get_stock_balance(item: str = None, item_group: str = None,
     if blind:  # UX-D4-12: không lộ tồn sổ của kho đang đếm mù
         where.append("sle.warehouse NOT IN ({0})".format(", ".join(frappe.db.escape(w) for w in blind)))
 
+    # UX-R8-G2-01: tồn theo (vật tư, kho, lô) rồi chia theo ô bằng cùng cách tính tồn ô (lot_bin_splits) —
+    # không cộng thô sổ kho theo ô (xuất không ghi ô → ô không giảm, dòng "chưa xếp ô" âm)
     sql = f"""
         SELECT sle.item, i.item_name, i.item_group, i.uom,
-               sle.warehouse, sle.bin_location,
-               COALESCE(bl.bin_code, '') AS bin_code,
+               sle.warehouse,
                sle.batch,
                COALESCE(b.batch_id, '') AS batch_id,
                b.expiry_date, COALESCE(b.qc_status, '') AS qc_status,
@@ -214,16 +218,36 @@ def get_stock_balance(item: str = None, item_group: str = None,
                CASE WHEN SUM(sle.qty_change) < 0 THEN 1 ELSE 0 END AS is_negative
         FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Item` i ON i.name = sle.item
-        LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
         LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         WHERE {' AND '.join(where)}
-        GROUP BY sle.item, sle.warehouse, sle.bin_location, sle.batch
-        HAVING qty != 0
-        ORDER BY i.item_name, sle.warehouse, bin_code, expiry_date
+        GROUP BY sle.item, sle.warehouse, sle.batch
+        HAVING ABS(qty) > 0.000001
+        ORDER BY i.item_name, sle.warehouse, expiry_date
         LIMIT %(lim)s
     """
+    rows = frappe.db.sql(sql, params, as_dict=True)
+    rows = _by_bin(rows, bin_location, as_of_date)[:int(limit)]
     from supplycore.utils.stock_reports import value_negative
-    return value_negative(frappe.db.sql(sql, params, as_dict=True))  # UX-D5-13
+    return value_negative(rows)  # UX-D5-13
+
+
+def _no_integration():
+    """UX-R8-G2-04: tài khoản tích hợp (chỉ vai SupplyCore Integration) không xem tồn — như stock_balance."""
+    from supplycore.utils.guards import technical_only
+    if technical_only():
+        frappe.throw(frappe._("Tài khoản tích hợp không xem tồn kho"), frappe.PermissionError)
+
+
+def _by_bin(rows, bin_location=None, as_of=None):
+    """UX-R8-G2-01: tách dòng tồn lô thành dòng theo ô (tồn ô đúng), sắp theo vật tư, kho, ô, HSD."""
+    if not rows:
+        return []
+    from supplycore.m4_wms.doctype.bin_location.bin_location import expand_lot_rows, lot_bin_splits
+    splits = lot_bin_splits(items=list({r.item for r in rows}), as_of=as_of)
+    out = expand_lot_rows(rows, splits, bin_location=bin_location)
+    out.sort(key=lambda r: (r.get("item_name") or "", r.get("warehouse") or "", r.get("bin_code") or "",
+                            str(r.get("expiry_date") or "")))
+    return out
 
 
 @frappe.whitelist()
@@ -295,14 +319,17 @@ def query_stock_position(item: str = None, warehouse: str = None,
       item, item_name, uom, warehouse, bin_location, bin_code,
       batch, batch_id, expiry_date, qc_status, qty
     """
+    _no_integration()  # UX-R8-G2-04
     where = ["sle.is_cancelled = 0"]
     params = {"lim": int(limit)}
     if item:
         where.append("sle.item = %(item)s"); params["item"] = item
     if warehouse:
         where.append("sle.warehouse = %(warehouse)s"); params["warehouse"] = warehouse
-    if bin_location:
-        where.append("sle.bin_location = %(bin)s"); params["bin"] = bin_location
+    if bin_location:  # UX-R8-G2-01
+        where.append("""(sle.item, sle.warehouse, IFNULL(sle.batch, '')) IN (SELECT x.item, x.warehouse, IFNULL(x.batch, '')
+            FROM `tabSC Stock Ledger Entry` x WHERE x.bin_location = %(bin)s AND x.is_cancelled = 0)""")
+        params["bin"] = bin_location
     if batch:
         where.append("sle.batch = %(batch)s"); params["batch"] = batch
     # UX-D4-12: phạm vi kho + không lộ tồn sổ kho đang đếm mù
@@ -314,8 +341,7 @@ def query_stock_position(item: str = None, warehouse: str = None,
 
     sql = f"""
         SELECT sle.item, i.item_name, i.uom,
-               sle.warehouse, sle.bin_location,
-               COALESCE(bl.bin_code, '') AS bin_code,
+               sle.warehouse,
                sle.batch,
                COALESCE(b.batch_id, '') AS batch_id,
                b.expiry_date,
@@ -323,12 +349,12 @@ def query_stock_position(item: str = None, warehouse: str = None,
                SUM(sle.qty_change) AS qty
         FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Item` i ON i.name = sle.item
-        LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
         LEFT JOIN `tabSC Batch` b ON b.name = sle.batch
         WHERE {' AND '.join(where)}
-        GROUP BY sle.item, sle.warehouse, sle.bin_location, sle.batch
+        GROUP BY sle.item, sle.warehouse, sle.batch
         HAVING qty > 0
-        ORDER BY i.item_name, sle.warehouse, bin_code, expiry_date
+        ORDER BY i.item_name, sle.warehouse, expiry_date
         LIMIT %(lim)s
     """
-    return frappe.db.sql(sql, params, as_dict=True)
+    # UX-R8-G2-01: SL theo ô = tồn ô (lot_bin_splits), không cộng thô sổ kho theo ô
+    return [r for r in _by_bin(frappe.db.sql(sql, params, as_dict=True), bin_location) if flt(r.qty) > 1e-9][:int(limit)]

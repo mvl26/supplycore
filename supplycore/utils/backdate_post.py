@@ -84,10 +84,103 @@ def request_backdate_post(doctype, name, note=None):
         frappe.throw(_("{0} {1} không còn ở trạng thái nháp").format(_label(doctype), name))
     if not backdate_exceeded(doc):
         frappe.throw(_("{0} {1} không lùi ngày quá giới hạn — ghi sổ bình thường.").format(_label(doctype), name))
+    if is_pending(doctype, name):  # UX-R8-G3-05: đã chuyển rồi — không giao trùng, không ghi bình luận lặp
+        return {"assigned": 0, "already": True}
     n = assign_ktt(doc, note)
     doc.add_comment("Info", _("Chuyển Kế toán trưởng ghi sổ lùi ngày{0}").format(
         (": " + frappe.utils.escape_html(note.strip()[:300])) if (note or "").strip() else ""))
     return {"assigned": n}
+
+
+def is_pending(doctype, name):
+    """UX-R8-G3-05: chứng từ đang có việc "[Ghi sổ lùi ngày]" mở (của bất kỳ KTT nào)."""
+    if not name:
+        return False
+    return bool(frappe.db.exists("ToDo", {"reference_type": doctype, "reference_name": name, "status": "Open",
+                                          "description": ["like", f"%{MARK}%"]}))
+
+
+def _withdrawable(doctype):
+    """Chứng từ qua luồng duyệt (vd phiếu chi Đã duyệt) không rút lại ở đây — nội dung đã khóa theo luồng duyệt."""
+    from supplycore.utils import approval as eng
+    return not (eng.is_registered(doctype) and not eng.cfg(doctype).get("post_submit"))
+
+
+def _content_sig(doc):
+    """Nội dung KTT xem trong bản xem chỉ đọc: ngày chứng từ, các trường đầu phiếu, dòng chi tiết."""
+    out = [str(doc.get(DOC_DATES[doc.doctype][0]) or "")]
+    for f in PREVIEW_HEADER:
+        if doc.meta.has_field(f) and f not in ("total_qty", "total_value", "total_amount", "grand_total", "paid_amount",
+                                               "total_cost", "total_difference_value"):
+            out.append(doc.get(f) or None)
+    for tdf in doc.meta.get_table_fields():
+        if tdf.fieldname in PREVIEW_SKIP_TABLES:
+            continue
+        cmeta = frappe.get_meta(tdf.options)
+        cols = [f for f in PREVIEW_ROW if cmeta.has_field(f)]
+        for r in doc.get(tdf.fieldname) or []:
+            out.append(tuple(str(r.get(f)) if r.get(f) not in (None, "") else None for f in cols))
+    return out
+
+
+def lock_while_pending(doc, method=None):
+    """UX-R8-G3-05 (validate): đã chuyển KTT ghi sổ lùi ngày → khóa nội dung (giống phiếu điều chỉnh tồn "Đã gửi duyệt"),
+    trừ KTT. Người lập muốn sửa: "Rút lại" (withdraw_backdate_request)."""
+    if doc.is_new() or doc.docstatus != 0 or doc.flags.allow_backdate_pending_edit or _is_ktt():
+        return
+    if not is_pending(doc.doctype, doc.name):
+        return
+    before = doc.get_doc_before_save()
+    if before and _content_sig(before) != _content_sig(doc):
+        frappe.throw(_("{0} {1} đang chờ Kế toán trưởng ghi sổ lùi ngày — nội dung đã khóa. Bấm \"Rút lại\" để sửa "
+                       "(sửa xong chuyển Kế toán trưởng lại).").format(_label(doc.doctype), doc.name),
+                     title=_("Chờ KTT ghi sổ lùi ngày"))
+
+
+def block_trash_while_pending(doc, method=None):
+    """UX-R8-G3-05 (on_trash): không xóa nháp đang chờ KTT ghi sổ lùi ngày (trừ KTT) — rút lại trước."""
+    if doc.docstatus == 0 and not _is_ktt() and is_pending(doc.doctype, doc.name):
+        frappe.throw(_("{0} {1} đang chờ Kế toán trưởng ghi sổ lùi ngày — bấm \"Rút lại\" trước khi xóa.").format(
+            _label(doc.doctype), doc.name), title=_("Chờ KTT ghi sổ lùi ngày"))
+
+
+@frappe.whitelist()
+def backdate_status(doctype, name):
+    """UX-R8-G3-05: trạng thái "Chờ KTT ghi sổ lùi ngày" cho màn chứng từ (ẩn nút Ghi sổ, hiện nhãn / nút Rút lại)."""
+    if doctype not in DOC_DATES or doctype in BACKDATE_EXEMPT_DOCTYPES or not frappe.db.exists(doctype, name):
+        return {"pending": False}
+    if not frappe.has_permission(doctype, "read", doc=name) and not _is_ktt():
+        return {"pending": False}
+    if frappe.db.get_value(doctype, name, "docstatus") != 0 or not is_pending(doctype, name):
+        return {"pending": False}
+    t = frappe.get_all("ToDo", filters={"reference_type": doctype, "reference_name": name, "status": "Open",
+                                        "description": ["like", f"%{MARK}%"]},
+                       fields=["assigned_by", "creation"], order_by="creation asc", limit_page_length=1)
+    ktt = _is_ktt()
+    can_w = (not ktt and _withdrawable(doctype)
+             and bool(frappe.has_permission(doctype, "write", doc=name) or frappe.has_permission(doctype, "submit", doc=name)))
+    return {"pending": True, "is_ktt": ktt, "can_withdraw": can_w,
+            "requested_by": frappe.utils.get_fullname(t[0].assigned_by) if t and t[0].assigned_by else None,
+            "requested_at": t[0].creation if t else None}
+
+
+@frappe.whitelist(methods=["POST"])
+def withdraw_backdate_request(doctype, name):
+    """UX-R8-G3-05: người lập rút lại yêu cầu KTT ghi sổ lùi ngày để sửa — đóng việc của KTT, mở khóa nội dung."""
+    _check_doctype(doctype)
+    doc = frappe.get_doc(doctype, name)
+    if not (frappe.has_permission(doctype, "write", doc=doc) or frappe.has_permission(doctype, "submit", doc=doc)):
+        frappe.throw(_("Không có quyền với {0} {1}").format(_label(doctype), name), frappe.PermissionError)
+    if doc.docstatus != 0:
+        frappe.throw(_("{0} {1} không còn ở trạng thái nháp").format(_label(doctype), name))
+    if not _withdrawable(doctype):
+        frappe.throw(_("{0} {1} đã duyệt theo luồng duyệt — không rút lại ở đây; nhờ Kế toán trưởng ghi sổ hoặc từ chối.").format(
+            _label(doctype), name))
+    if not is_pending(doctype, name):
+        frappe.throw(_("{0} {1} không có yêu cầu ghi sổ lùi ngày đang chờ").format(_label(doctype), name))
+    _close_todos(doctype, name)
+    doc.add_comment("Info", _("Rút lại yêu cầu Kế toán trưởng ghi sổ lùi ngày để sửa"))
+    return {"withdrawn": True}
 
 
 @frappe.whitelist()
@@ -150,6 +243,18 @@ PREVIEW_ROW = ("item", "item_name", "purchase_invoice", "batch", "batch_no", "uo
                "difference", "rate", "valuation_rate", "unit_cost", "amount", "total_cost", "amount_change",
                "allocated_amount", "warehouse", "source_warehouse", "source_bin", "target_bin", "expiry_date")
 PREVIEW_SKIP_TABLES = {"approval_log", "receipt_docs", "docs_checklist"}
+# UX-R8-G3-03: nhãn cột / giá trị Select tiếng Việt như form Vue (meta còn vài nhãn tiếng Anh, giá trị Select lưu tiếng Anh)
+PREVIEW_LABELS = {"uom": "ĐVT", "source_bin": "Ô nguồn", "target_bin": "Ô đích", "purchase_invoice": "Hóa đơn",
+                  "difference": "Chênh lệch SL", "amount_change": "Chênh lệch giá trị",
+                  "total_difference_value": "Tổng chênh lệch giá trị", "entry_type": "Loại giao dịch",
+                  "payment_method": "Phương thức"}
+PREVIEW_VALUES = {"Material Receipt": "Nhập kho", "Material Issue": "Xuất kho", "Material Transfer": "Chuyển kho",
+                  "Manufacture": "Sản xuất", "Repack": "Đóng gói lại", "Bank Transfer": "Chuyển khoản",
+                  "Cash": "Tiền mặt", "Check": "Séc", "Cheque": "Séc", "Credit Card": "Thẻ tín dụng", "Other": "Khác"}
+
+
+def _plabel(df):
+    return PREVIEW_LABELS.get(df.fieldname) or _(df.label)
 
 
 @frappe.whitelist()
@@ -170,6 +275,8 @@ def backdate_preview(doctype, name):
         v = d.get(df.fieldname)
         if v in (None, ""):
             return None
+        if df.fieldtype == "Select":
+            return PREVIEW_VALUES.get(v) or _(v)
         if df.fieldtype == "Link" and df.options:
             title = frappe.get_meta(df.options).get_title_field()
             if title and title != "name":
@@ -184,7 +291,7 @@ def backdate_preview(doctype, name):
         if df and not df.hidden:
             v = _val(doc, df)
             if v not in (None, "", 0):
-                header.append({"label": _(df.label), "value": v, "fieldtype": df.fieldtype})
+                header.append({"label": _plabel(df), "value": v, "fieldtype": df.fieldtype})
     tables = []
     for tdf in doc.meta.get_table_fields():
         if tdf.fieldname in PREVIEW_SKIP_TABLES or tdf.hidden:
@@ -194,9 +301,10 @@ def backdate_preview(doctype, name):
             continue
         cmeta = frappe.get_meta(tdf.options)
         cols = [cmeta.get_field(f) for f in PREVIEW_ROW if cmeta.get_field(f) and not cmeta.get_field(f).hidden]
-        tables.append({"label": _(tdf.label), "columns": [{"fieldname": c.fieldname, "label": _(c.label), "fieldtype": c.fieldtype}
+        tables.append({"label": _(tdf.label), "columns": [{"fieldname": c.fieldname, "label": _plabel(c), "fieldtype": c.fieldtype}
                                                           for c in cols],
-                       "rows": [{c.fieldname: r.get(c.fieldname) for c in cols} for r in rows[:300]],
+                       "rows": [{c.fieldname: _val(r, c) if c.fieldtype == "Select" else r.get(c.fieldname) for c in cols}
+                                for r in rows[:300]],
                        "more": max(0, len(rows) - 300)})
     info = backdate_exceeded(doc)
     return {"doctype": doctype, "name": name, "label": _label(doctype), "header": header, "tables": tables,

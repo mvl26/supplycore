@@ -9,6 +9,8 @@ from frappe.utils import flt
 class SCStockReconciliation(Document):
 
     def validate(self):
+        from supplycore.utils.stock_count import check_doc_qty_max
+        check_doc_qty_max(self)  # UX-R8-G2-03: SL quá lớn → câu tiếng Việt, không lỗi tràn cột 500
         self._auto_fill_system_qty()
         self._compute_per_row()
         self._compute_totals()
@@ -39,7 +41,9 @@ class SCStockReconciliation(Document):
             return
 
         def sig(d):
+            # UX-R8-G2-07: cả "Diễn giải" (remarks) — trước đây sửa được qua set_value khi đang khóa
             return ([(d.get(f) or None) for f in ("warehouse", "count_sheet")] + [str(d.get("posting_date") or "")]
+                    + [(d.get("remarks") or "").strip()]
                     + [(r.item, r.batch or None, flt(r.actual_qty), r.reason or None, r.bin_location or None,
                         flt(r.valuation_rate), (r.remarks or "").strip()) for r in d.items])
         if sig(self) != sig(before):

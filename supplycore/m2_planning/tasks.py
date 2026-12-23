@@ -75,55 +75,20 @@ def _find_reorder_candidates() -> list:
     """Return list of dicts: item, item_name, warehouse, current_qty, reorder_level,
     suggested_qty (= standard_order_qty or max-current or reorder*2-current).
     """
-    from supplycore.m2_planning.reorder import get_reorder_thresholds
+    from supplycore.m2_planning.reorder import get_reorder_thresholds, purchase_warehouses, reorder_items_for_warehouse
 
-    # Strategy: enumerate (item, warehouse) pairs có thể có reorder.
-    # Item-level: items có reorder_level > 0, scan tất cả warehouse có SLE.
-    # Per-warehouse: items có SC Item Reorder row với reorder_level > 0.
-
+    # UX-R8-G1-03: quét mọi cặp (vật tư, kho mua hàng) có mức tái đặt hàng — cấp vật tư hoặc thiết lập riêng của kho —
+    # kể cả kho chưa từng có dòng sổ kho của vật tư (tồn 0). Cùng tập vật tư với "Nạp theo mức tái đặt hàng" của
+    # Kế hoạch mua sắm (reorder_items_for_warehouse) và cùng cách tính ngưỡng / hàng đang về (_candidate).
+    # Trước đây ngưỡng cấp vật tư chỉ quét các kho đã có SLE → kho mua chưa nhập lần nào không bao giờ được gợi ý.
     candidates = []
-
-    # Per-warehouse rows
-    wh_rows = frappe.db.sql("""
-        SELECT r.parent AS item, i.item_name, r.warehouse, r.reorder_level
-        FROM `tabSC Item Reorder` r
-        JOIN `tabSC Item` i ON i.name = r.parent
-        WHERE i.disabled = 0 AND i.is_stock_item = 1 AND i.is_purchase_item = 1
-          AND r.parenttype = 'SC Item' AND COALESCE(r.reorder_level, 0) > 0
-    """, as_dict=True)
-    for r in wh_rows:
-        th = get_reorder_thresholds(r.item, r.warehouse)
-        c = _candidate(r.item, r.item_name, r.warehouse, th)
-        if c:
-            candidates.append(c)
-
-    # Item-level (items không có per-WH override nhưng có reorder_level>0)
-    # Scan tất cả warehouse có SLE cho item đó.
-    item_rows = frappe.db.sql("""
-        SELECT i.name AS item, i.item_name, i.reorder_level
-        FROM `tabSC Item` i
-        WHERE i.disabled = 0 AND i.is_stock_item = 1 AND i.is_purchase_item = 1
-          AND COALESCE(i.reorder_level, 0) > 0
-          AND NOT EXISTS (
-              SELECT 1 FROM `tabSC Item Reorder` r
-              WHERE r.parent = i.name AND r.parenttype = 'SC Item'
-                AND COALESCE(r.reorder_level, 0) > 0
-          )
-    """, as_dict=True)
-    for r in item_rows:
-        warehouses = frappe.db.sql_list("""
-            SELECT DISTINCT warehouse FROM `tabSC Stock Ledger Entry`
-            WHERE item = %s AND is_cancelled = 0
-        """, r.item) or []
-        for wh in warehouses:
-            th = get_reorder_thresholds(r.item, wh)
-            c = _candidate(r.item, r.item_name, wh, th)
+    for wh in purchase_warehouses():
+        for r in reorder_items_for_warehouse(wh):
+            th = get_reorder_thresholds(r.item_code, wh)
+            c = _candidate(r.item_code, r.item_name, wh, th)
             if c:
                 candidates.append(c)
-
-    from supplycore.m2_planning.reorder import is_purchase_warehouse  # UX-R6-G1-03
-    ok_wh = {}
-    return [c for c in candidates if ok_wh.setdefault(c["warehouse"], is_purchase_warehouse(c["warehouse"]))]
+    return candidates
 
 
 def _candidate(item, item_name, warehouse, th):

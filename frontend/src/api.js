@@ -1,7 +1,7 @@
 // Frappe REST API client — standalone SupplyCore
 
 import { isNative, getServerUrl, getToken, clearToken } from './platform'
-import { doctypeLabel, humanizeDoctypes, vnNumbers, stripBaCodes, fieldLabel } from './i18n'
+import { doctypeLabel, humanizeDoctypes, vnNumbers, stripBaCodes, fieldLabel, decodeEntities } from './i18n'
 
 const getCsrf = () => {
   if (typeof window === 'undefined') return null
@@ -137,7 +137,7 @@ const ERROR_MAP = [
 
 export function friendlyError(rawMsg) {
   if (!rawMsg) return rawMsg
-  let txt = String(rawMsg)
+  let txt = decodeEntities(String(rawMsg))  // UX-R8-G2-05
   // UX-P06: câu báo phạm vi đã đủ ý — giữ nguyên, không thay bằng câu "không có quyền" chung chung
   if (/ngoài phạm vi|Không tìm thấy chứng từ/.test(txt)) return vnNumbers(humanizeDoctypes(txt))
   // UX-R07: câu liên kết của Frappe bằng tiếng Anh → tiếng Việt, giữ số chứng từ

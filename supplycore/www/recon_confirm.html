@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="wrap">
-{% macro money(v) %}{{ "{:,.0f}".format(v).replace(",", ".") }} đ{% endmacro %}
+{% macro money(v) %}{{ "{:,.0f}".format(v).replace(",", ".") }} ₫{% endmacro %}{# UX-R8-G1-04 #}
 {% if error %}
   <div class="card err"><h1>Không mở được biên bản</h1><p>{{ error }}</p></div>
 {% else %}

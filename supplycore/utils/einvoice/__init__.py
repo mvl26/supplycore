@@ -401,10 +401,35 @@ def make_pi(doc, force=False, note=None):
     if force:  # UX-D10-06: ghi nhận chênh lệch có duyệt KTT → giữ thanh toán đến khi KTT gỡ
         pi.db_set({"payment_hold": 1, "sc_einvoice_ack_by": frappe.session.user,  # UX-V31-Q11
                    "sc_einvoice_ack_on": frappe.utils.now_datetime()})
+        # UX-R8-G3-06: KTT chỉ ghi nhận chênh lệch; người lập (trình duyệt) hóa đơn mua là Kế toán đã tải / nhận HĐĐT —
+        # tránh KTT vừa lập vừa duyệt. Không có Kế toán phù hợp (HĐĐT nhận qua hộp thư, hoặc KTT tự tải) → giữ KTT là
+        # người lập, Kế toán vẫn trình thay được (approval._owner_cannot_write).
+        prep = _einvoice_preparer(doc)
+        if prep:
+            pi.db_set("owner", prep, update_modified=False)
+            pi.add_comment("Info", _("Kế toán trưởng {0} ghi nhận chênh lệch HĐĐT {1}; người lập hóa đơn mua: {2} (người tải HĐĐT) — "
+                                     "Kế toán kiểm tra rồi trình duyệt.").format(
+                frappe.utils.get_fullname(frappe.session.user), doc.name, frappe.utils.get_fullname(prep)))
     doc.db_set({"purchase_invoice": pi.name, "status": DONE})
     doc.purchase_invoice, doc.status = pi.name, DONE
     _tick_receipt_docs(doc, prs)
     return pi.name
+
+
+KTT_ROLES = {"SupplyCore Chief Accountant", "System Manager"}
+
+
+def _einvoice_preparer(doc):
+    """UX-R8-G3-06: Kế toán đã tải / nhận HĐĐT (owner của hộp thư HĐĐT) — có quyền sửa hóa đơn mua, không phải KTT."""
+    u = doc.get("owner")
+    if not u or u in ("Administrator", "Guest", frappe.session.user) or not frappe.db.get_value("User", u, "enabled"):
+        return None
+    if KTT_ROLES & set(frappe.get_roles(u)):
+        return None
+    try:
+        return u if frappe.has_permission("SC Purchase Invoice", "write", user=u) else None
+    except Exception:
+        return None
 
 
 def _tick_receipt_docs(doc, prs):

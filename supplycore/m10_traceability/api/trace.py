@@ -127,12 +127,15 @@ def get_batch_trace(batch_no: str) -> dict:
     """, batch_no, as_dict=True)
     by_wh = [{"warehouse": r["warehouse"], "qty": flt(r["qty"])} for r in by_wh_raw]
     # UX-V17-02: vị trí đang cất lô trong từng kho
-    for w in by_wh:
-        w["bins"] = [{"bin": b[0], "bin_code": b[1], "qty": flt(b[2])} for b in frappe.db.sql("""
-            SELECT sle.bin_location, bl.bin_code, SUM(sle.qty_change) q FROM `tabSC Stock Ledger Entry` sle
-            LEFT JOIN `tabBin Location` bl ON bl.name = sle.bin_location
-            WHERE sle.batch = %s AND sle.warehouse = %s AND sle.is_cancelled = 0 AND IFNULL(sle.bin_location, '') != ''
-            GROUP BY sle.bin_location HAVING q > 0""", (batch_no, w["warehouse"]))]
+    # UX-R8-G2-01: SL ở ô theo cùng cách tính tồn ô (lot_bin_splits) — không cộng thô sổ kho theo ô
+    if by_wh:
+        from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
+        _item = frappe.db.get_value("SC Batch", batch_no, "item")
+        _sp = lot_bin_splits(items=[_item], batch=batch_no) if _item else {}
+        for w in by_wh:
+            g = _sp.get((_item, w["warehouse"], batch_no)) or {"bins": {}}
+            w["bins"] = [{"bin": b, "bin_code": frappe.get_cached_value("Bin Location", b, "bin_code") or b, "qty": q}
+                         for b, q in sorted(g["bins"].items())]
     # UX-R2-G2-04 / D4-12: kho đang đếm mù — người không phải quản lý không thấy SL tồn sổ của kho đó
     from supplycore.utils.stock_count import blind_warehouses_for
     blind = set(blind_warehouses_for())

@@ -35,7 +35,7 @@
   <div class="card">
     <h1>Đơn đặt hàng {{ po.name }}</h1>
     <div class="muted">{{ po.company or "Bệnh viện" }} gửi {{ po.supplier_name }} · ngày đặt {{ po.transaction_date }} ·
-      tổng {{ "{:,.0f}".format(po.grand_total).replace(",", ".") }} đ</div>
+      tổng {{ "{:,.0f}".format(po.grand_total).replace(",", ".") }} ₫</div>{# UX-R8-G1-04 #}
     {% if po.ack and po.ack != "Chưa phản hồi" %}<p><span class="badge">Đã phản hồi: {{ po.ack }}</span> — gửi lại để cập nhật.</p>{% endif %}
   </div>
   <form id="f" class="card">

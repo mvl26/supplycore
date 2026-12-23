@@ -161,6 +161,10 @@ const FIELD_STATUS_LABEL = {
     ven_no_contract: 'Thuốc/VT thiết yếu chưa có HĐ', registration_revoked: 'Số đăng ký bị thu hồi', forecast_overdue: 'Dự trù quá hạn',
     chem_threshold: 'Vượt ngưỡng tồn hóa chất', chem_incident: 'Sự cố hóa chất', cabinet_over_par: 'Tủ trực vượt cơ số',
     approval_overdue: 'Quá hạn duyệt',
+    // UX-R8-G4-02: các loại cảnh báo do scheduler / nghiệp vụ sinh còn hiện mã kỹ thuật
+    supplier_doc_expiry: 'Giấy tờ NCC sắp / đã hết hạn', urgent_request_sla: 'Yêu cầu khẩn quá hạn xử lý',
+    sds_outdated: 'SDS hóa chất đã cũ', registration_revoked_po: 'Đơn mua có số đăng ký bị thu hồi',
+    forecast_due_soon: 'Dự trù sắp đến hạn',
   },
   // UX-R2-G2-06: nguyên nhân chênh lệch kiểm kê — giá trị tiếng Anh cũ hiển thị tiếng Việt
   reason: { Theft: 'Thất thoát', Damage: 'Hư hỏng', 'System Error': 'Lỗi hệ thống', 'Counting Error': 'Đếm sai',

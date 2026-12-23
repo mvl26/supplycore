@@ -128,6 +128,8 @@ class SCStockEntry(Document):
 
 
     def validate(self):
+        from supplycore.utils.stock_count import check_doc_qty_max
+        check_doc_qty_max(self)  # UX-R8-G2-03: SL quá lớn → câu tiếng Việt, không lỗi tràn cột 500
         self._validate_warehouses()
         self._validate_items_and_compute()
         self._validate_bin_consistency()
@@ -329,7 +331,7 @@ class SCStockEntry(Document):
                 row.valuation_rate = _source_valuation(row.item, self.from_warehouse, row.batch) or flt(row.valuation_rate)
             if self.entry_type == "Material Receipt" and flt(row.valuation_rate) <= 0 \
                     and getattr(frappe.local, "request", None):
-                frappe.throw(_("Dòng {0} ({1}): nhập đơn giá nhập kho (> 0) — giá trị tồn và giá xuất về sau tính theo đơn giá này.")
+                frappe.throw(_("Dòng {0} ({1}): nhập đơn giá nhập kho (lớn hơn 0) — giá trị tồn và giá xuất về sau tính theo đơn giá này.")
                              .format(row.idx, row.item), title=_("Thiếu đơn giá"))
             row.amount = _sq(row) * flt(row.valuation_rate)  # F08-BR03: đơn giá theo ĐVT gốc
             total_qty += _sq(row)

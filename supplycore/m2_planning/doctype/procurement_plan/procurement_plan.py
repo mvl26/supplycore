@@ -204,24 +204,8 @@ class ProcurementPlan(Document):
         if not self.warehouse:
             frappe.throw(_("Chọn kho trước khi nạp vật tư"))
 
-        candidates = frappe.db.sql("""
-            SELECT i.name AS item_code, i.item_name, i.uom AS stock_uom,
-                   COALESCE(i.lead_time_days, 30) AS lead_time_days
-            FROM `tabSC Item` i
-            WHERE i.disabled = 0
-              AND i.is_stock_item = 1
-              AND i.is_purchase_item = 1
-              AND (
-                  i.reorder_level > 0
-                  OR EXISTS (
-                      SELECT 1 FROM `tabSC Item Reorder` r
-                      WHERE r.parent = i.name AND r.parenttype = 'SC Item'
-                        AND r.warehouse = %(warehouse)s AND r.reorder_level > 0
-                  )
-              )
-            ORDER BY i.item_code
-            LIMIT 500
-        """, {"warehouse": self.warehouse}, as_dict=True)
+        from supplycore.m2_planning.reorder import reorder_items_for_warehouse  # UX-R8-G1-03: chung với job đặt hàng
+        candidates = reorder_items_for_warehouse(self.warehouse, limit=500)
         issue = purchase_warehouse_issue(self.warehouse)  # UX-R6-G1-03: kho biệt trữ / chờ… / kho khoa không nạp theo ngưỡng mua
         if issue:
             frappe.throw(issue, title=_("Kho không lập kế hoạch mua"))

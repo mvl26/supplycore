@@ -21,6 +21,8 @@ class SCDispensingRequest(Document):
         _urgent_on_update(self)  # UX-V31-D22-03: báo thủ kho ngay khi có yêu cầu khẩn
 
     def validate(self):
+        from supplycore.utils.stock_count import check_doc_qty_max
+        check_doc_qty_max(self)  # UX-R8-G2-03: SL quá lớn → câu tiếng Việt, không lỗi tràn cột 500
         # F31-BR01
         from supplycore.utils.urgent_request import validate as _urgent_validate
         _urgent_validate(self)  # UX-V31-D22-03: cờ khẩn + lý do khẩn / UX-B02: chỉ lưu mã lượt khám, không lưu thông tin nhận dạng người bệnh
@@ -256,58 +258,71 @@ class SCDispensingRequest(Document):
         if draft:
             return {"stock_entry": draft}
 
-        # UC-21 ngoại lệ: block khi tồn hệ thống ≠ thực
-        check = self.check_stock_match_for_dr()
-        if check["mismatches"]:
-            details = ", ".join(  # UX-V99-01: nói rõ thiếu bao nhiêu và lô nào đang âm
-                f"{m['item']}: duyệt {m['approved_qty']:g}, kho còn {m['actual_qty']:g}"
-                + (f"; lô âm: {', '.join(m['negative_batches'][:3])}" if m.get('negative_batches') else "")
-                for m in check["mismatches"][:3]
-            )
-            frappe.throw(_(
-                "SC-E-DR-STOCK-MISMATCH: Tồn kho hệ thống không đủ ({0}). "
-                "Thủ kho kiểm đếm thực tế; nếu lệch, Trưởng phòng VT lập Phiếu kiểm kê / điều chỉnh tồn cho lô âm rồi lập lại phiếu xuất."
-            ).format(details))
-
-        # UX-V31-Q4: phần còn lại = duyệt − đã xuất (phân bổ theo thứ tự dòng cho cùng vật tư)
-        left_by_item = {}
-        for r in self.items:
-            left_by_item[r.item] = left_by_item.get(r.item, 0) + flt(r.approved_qty)
-        for it, q in issued.items():
-            left_by_item[it] = left_by_item.get(it, 0) - q
-        valid = []
-        for r in self.items:
-            q = min(flt(r.approved_qty), max(left_by_item.get(r.item, 0), 0))
-            if q > 0:
-                left_by_item[r.item] -= q
-                valid.append((r, q))
+        # UX-R8-G1-01: tính phần còn lại TRƯỚC rồi mới kiểm tồn — lần cấp 2+ chỉ kiểm phần chưa xuất của các dòng
+        # chưa đủ (dòng đã cấp đủ bỏ qua), và kiểm theo mọi lô dùng được của kho chứ không chỉ lô đã ghim.
+        valid = self._remaining_rows(issued)
         if not valid:
             frappe.throw(_("Không còn số lượng nào cần cấp (đã xuất đủ số duyệt)") if issued else
                          _("Không có item nào có approved_qty > 0"))
 
-        from supplycore.api.fefo import get_suggested_batches
+        # UC-21 ngoại lệ: block khi tồn dùng được của kho không đủ phần còn lại
+        check = self.check_stock_match_for_dr(_needs=valid)
+        if check["mismatches"]:
+            details = "; ".join(  # UX-V99-01: nói rõ thiếu bao nhiêu và lô nào đang âm
+                _("{0}: cần cấp thêm {1}, kho còn {2} dùng được").format(m["item"], _n(m["need_qty"]), _n(m["actual_qty"]))
+                + (_("; lô âm: {0}").format(", ".join(m["negative_batches"][:3])) if m.get("negative_batches") else "")
+                for m in check["mismatches"][:3]
+            )
+            neg = any(m.get("negative_batches") for m in check["mismatches"])
+            frappe.throw(_("SC-E-DR-STOCK-MISMATCH: {0} không đủ tồn dùng được để cấp phần còn lại ({1}). {2}").format(
+                self.from_warehouse, details,
+                _("Có lô âm trên sổ — thủ kho kiểm đếm thực tế; nếu lệch, Trưởng phòng VT lập Phiếu kiểm kê / điều chỉnh tồn "
+                  "cho lô âm rồi lập lại phiếu xuất.") if neg else
+                _("Chờ nhập thêm hàng (hoặc chuyển kho) rồi lập phiếu xuất cho phần còn lại.")),
+                title=_("Không đủ tồn"))
 
         se = frappe.new_doc("SC Stock Entry")
         se.entry_type = "Material Issue"
         se.posting_date = today()
         se.from_warehouse = self.from_warehouse
         se.purpose = f"Dispensing Request {self.name}"
+        used, notes = {}, []
         for row, qty in valid:
             base = {"item": row.item, "uom": row.uom, "valuation_rate": _last_purchase_rate(row.item)}
-            if row.batch:
-                se.append("items", dict(base, qty=qty, batch=row.batch))
-                continue
-            # UX-V20-03: điền sẵn lô theo hạn dùng (FEFO), tách dòng khi một lô không đủ
-            picks = [b for b in get_suggested_batches(row.item, self.from_warehouse, qty)["batches"]
-                     if flt(b.get("suggested_qty")) > 0]
-            if not picks:
-                se.append("items", dict(base, qty=qty))
-                continue
-            for b in picks:
-                se.append("items", dict(base, qty=flt(b["suggested_qty"]), batch=b["batch_no"]))
+            # UX-V20-03 / UX-R8-G1-01: lô đã ghim lấy trước; lô ghim không đủ → bổ sung lô khác theo hạn dùng (FEFO)
+            picks, rest = _allocate_lots(row.item, self.from_warehouse, qty, row.batch, used)
+            if row.batch and (not picks or picks[0][0] != row.batch or picks[0][1] < qty):
+                got = picks[0][1] if picks and picks[0][0] == row.batch else 0
+                others = [f"{b} ({_n(q)})" for b, q in picks if b != row.batch]
+                notes.append(_("Dòng {0} ({1}): lô đã duyệt {2} chỉ còn {3} — đã đề xuất thêm lô {4} theo hạn dùng; "
+                               "có thể chọn lại lô trên phiếu xuất trước khi ghi sổ.").format(
+                    row.idx, row.item_name or row.item, row.batch, _n(got), ", ".join(others) or "—"))
+            for b, q in picks:
+                se.append("items", dict(base, qty=q, batch=b))
+            if rest > 1e-9:
+                se.append("items", dict(base, qty=rest))
         se.flags.ignore_permissions = True
         se.insert()
-        return {"stock_entry": se.name}
+        if notes:
+            frappe.msgprint("<br>".join(notes), title=_("Đã đổi / bổ sung lô"), indicator="orange")
+        return {"stock_entry": se.name, "lot_notes": notes}
+
+    def _remaining_rows(self, issued=None):
+        """UX-V31-Q4 / UX-R8-G1-01: [(dòng, SL còn phải cấp)] — duyệt − đã xuất, phân bổ theo thứ tự dòng cho cùng vật tư."""
+        if issued is None:
+            issued = dr_issued_by_item(self.name) if self.name and not self.is_new() else {}
+        left_by_item = {}
+        for r in self.items:
+            left_by_item[r.item] = left_by_item.get(r.item, 0) + flt(r.approved_qty)
+        for it, q in issued.items():
+            left_by_item[it] = left_by_item.get(it, 0) - q
+        out = []
+        for r in self.items:
+            q = min(flt(r.approved_qty), max(left_by_item.get(r.item, 0), 0))
+            if q > 0:
+                left_by_item[r.item] -= q
+                out.append((r, q))
+        return out
 
     @frappe.whitelist()
     def auto_pick_fefo_for_dr(self):
@@ -340,39 +355,52 @@ class SCDispensingRequest(Document):
         return {"picked": picked, "rows": len(self.items)}
 
     @frappe.whitelist()
-    def check_stock_match_for_dr(self):
-        """UC-21 ngoại lệ: phát hiện tồn hệ thống ≠ thực tế."""
-        mismatches = []
-        for r in self.items:
-            if not (r.item and self.from_warehouse):
-                continue
-            if flt(r.approved_qty) <= 0:
-                continue
-            params = {"item": r.item, "wh": self.from_warehouse}
-            cond = ""
-            if r.batch:
-                cond = "AND batch = %(batch)s"
-                params["batch"] = r.batch
-            # UX-V99-01: tính theo từng lô — lô âm (dữ liệu sai) không được trừ vào lô còn hàng; trước đây cộng gộp cả mã
-            # nên kho còn 858 dùng được vẫn bị chặn "deficit".
-            rows = frappe.db.sql(f"""
+    def check_stock_match_for_dr(self, _needs=None):
+        """UC-21 ngoại lệ: phát hiện tồn hệ thống không đủ để cấp.
+        UX-R8-G1-01: chỉ kiểm phần CÒN LẠI (duyệt − đã xuất) của các dòng chưa cấp đủ, và theo toàn kho
+        (mọi lô dùng được, còn hạn — FEFO), không chỉ lô đã ghim; lô ghim thiếu thì báo kèm lô thay thế."""
+        if isinstance(_needs, str):  # gọi qua HTTP không truyền danh sách dòng
+            _needs = None
+        needs = _needs if _needs is not None else self._remaining_rows()
+        demand = {}
+        for r, q in needs:
+            if r.item and self.from_warehouse and flt(q) > 0:
+                demand.setdefault(r.item, {"rows": [], "need": 0})
+                demand[r.item]["rows"].append(r)
+                demand[r.item]["need"] += flt(q)
+        mismatches, lot_short = [], []
+        for item, d in demand.items():
+            lots, loose = _usable_lots(item, self.from_warehouse)
+            # UX-V99-01: tính theo từng lô — lô âm (dữ liệu sai) không được trừ vào lô còn hàng
+            rows = frappe.db.sql("""
                 SELECT IFNULL(batch, '') AS batch, SUM(qty_change) AS qty
                 FROM `tabSC Stock Ledger Entry`
                 WHERE item = %(item)s AND warehouse = %(wh)s AND is_cancelled = 0
-                  {cond}
                 GROUP BY IFNULL(batch, '')
-            """, params, as_dict=True)
-            actual = sum(flt(x.qty) for x in rows if flt(x.qty) > 0)
+            """, {"item": item, "wh": self.from_warehouse}, as_dict=True)
             negative = [f"{x.batch or _('không lô')} ({flt(x.qty):g})" for x in rows if flt(x.qty) < 0]
-            if flt(r.approved_qty) > actual:
+            actual = flt(sum(q for _b, q in lots) + loose)
+            ledger = sum(flt(x.qty) for x in rows if flt(x.qty) > 0)  # tồn sổ dương (kể cả lô chưa dùng được) — để đối chiếu
+            first = d["rows"][0]
+            if d["need"] > actual + 1e-9:
                 mismatches.append({
-                    "row_idx": r.idx, "item": r.item, "batch": r.batch,
-                    "approved_qty": flt(r.approved_qty),
+                    "row_idx": first.idx, "item": item, "batch": first.batch,
+                    "approved_qty": sum(flt(r.approved_qty) for r in d["rows"]),
+                    "need_qty": d["need"],
                     "actual_qty": actual,
-                    "deficit": flt(r.approved_qty) - actual,
+                    "ledger_qty": ledger,
+                    "deficit": d["need"] - actual,
                     "negative_batches": negative,
                 })
-        return {"mismatches": mismatches, "ok": len(mismatches) == 0}
+                continue
+            by_lot = dict(lots)
+            for r in d["rows"]:
+                need_r = sum(flt(q) for rr, q in needs if rr is r)
+                if r.batch and flt(by_lot.get(r.batch)) + 1e-9 < need_r:
+                    lot_short.append({"row_idx": r.idx, "item": item, "batch": r.batch,
+                                      "batch_qty": flt(by_lot.get(r.batch)), "need_qty": need_r,
+                                      "alternatives": [b for b, _q in lots if b != r.batch][:3]})
+        return {"mismatches": mismatches, "ok": len(mismatches) == 0, "lot_short": lot_short}
 
     @frappe.whitelist()
     def get_dispensing_slip_data(self):
@@ -537,6 +565,53 @@ def _last_purchase_rate(item_code) -> float:
         ORDER BY po.transaction_date DESC LIMIT 1
     """, item_code)
     return flt(rate[0][0]) if rate else 0
+
+
+def _usable_lots(item, warehouse):
+    """UX-R8-G1-01: ([(lô, SL dương)] theo hạn dùng sớm nhất — chỉ lô dùng được tại kho, còn hạn; SL hàng không lô
+    (chỉ tính cho vật tư không quản lý lô)). Cùng định nghĩa "dùng được" với usable_qty_at / FEFO."""
+    rows = frappe.db.sql("""SELECT IFNULL(s.batch, '') batch, SUM(s.qty_change) q, b.expiry_date, b.creation bc
+        FROM `tabSC Stock Ledger Entry` s LEFT JOIN `tabSC Batch` b ON b.name = s.batch
+        WHERE s.item = %s AND s.warehouse = %s AND s.is_cancelled = 0
+        GROUP BY IFNULL(s.batch, ''), b.expiry_date, b.creation""", (item, warehouse), as_dict=True)
+    from frappe.utils import getdate
+    t = getdate(today())
+    loose = 0
+    lots = []
+    for r in rows:
+        if flt(r.q) <= 0:
+            continue
+        if not r.batch:
+            loose += flt(r.q)
+            continue
+        if r.expiry_date and getdate(r.expiry_date) < t:
+            continue
+        if batch_usable(r.batch, warehouse):
+            lots.append(r)
+    if frappe.get_cached_value("SC Item", item, "has_batch_no"):
+        loose = 0
+    lots.sort(key=lambda r: (str(r.expiry_date or "9999-12-31"), str(r.bc or "")))
+    return [(r.batch, flt(r.q)) for r in lots], flt(loose)
+
+
+def _allocate_lots(item, warehouse, qty, prefer=None, used=None):
+    """UX-R8-G1-01: chia qty vào lô ghim (nếu còn dùng được) rồi các lô khác theo FEFO; trả ([(lô, SL)], SL còn thiếu lô).
+    `used` cộng dồn SL đã chia trong cùng phiếu để hai dòng không lấy trùng một phần tồn."""
+    used = used if used is not None else {}
+    lots, _loose = _usable_lots(item, warehouse)
+    if prefer:
+        lots = sorted(lots, key=lambda x: 0 if x[0] == prefer else 1)
+    out, left = [], flt(qty)
+    for b, q in lots:
+        if left <= 1e-9:
+            break
+        avail = q - used.get(b, 0)
+        take = min(left, avail)
+        if take > 1e-9:
+            out.append((b, take))
+            used[b] = used.get(b, 0) + take
+            left -= take
+    return out, left  # phần còn lại: hàng không lô (vật tư không quản lý lô)
 
 
 def usable_qty_at(item, warehouse):

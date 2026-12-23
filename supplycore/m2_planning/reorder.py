@@ -119,3 +119,36 @@ def _wh_label(warehouse: str) -> str:
 def is_purchase_warehouse(warehouse: str) -> bool:
     """UX-R6-G1-03."""
     return purchase_warehouse_issue(warehouse) is None
+
+
+def purchase_warehouses() -> list:
+    """UX-R8-G1-03: các kho mua hàng hợp lệ (kho tổng / kho con / trung chuyển, vai trò Bình thường, không phải kho khoa)."""
+    names = frappe.get_all("SC Warehouse", filters={"disabled": 0, "is_group": 0,
+                                                    "warehouse_type": ["in", list(PURCHASE_WH_TYPES)]}, pluck="name")
+    return [w for w in names if is_purchase_warehouse(w)]
+
+
+def reorder_items_for_warehouse(warehouse: str, limit: int = None) -> list:
+    """UX-R8-G1-03: vật tư có mức tái đặt hàng áp dụng cho kho — ngưỡng cấp vật tư hoặc dòng thiết lập riêng của kho,
+    KHÔNG cần đã có dòng sổ kho. Dùng chung cho "Nạp theo mức tái đặt hàng" (Kế hoạch mua sắm) và job check_reorder_levels
+    để hai nơi gợi ý cùng một tập (vật tư, kho)."""
+    return frappe.db.sql("""
+        SELECT i.name AS item_code, i.item_name, i.uom AS stock_uom,
+               COALESCE(i.lead_time_days, 30) AS lead_time_days
+        FROM `tabSC Item` i
+        WHERE i.disabled = 0
+          AND i.is_stock_item = 1
+          AND i.is_purchase_item = 1
+          AND (
+              -- ngưỡng cấp vật tư chỉ áp cho kho mặc định của vật tư hoặc kho đã từng có phát sinh vật tư đó,
+              -- tránh sinh đề nghị mua ở mọi kho mua hàng (kể cả Kho Trung chuyển)
+              (i.reorder_level > 0 AND (i.default_warehouse = %(warehouse)s OR EXISTS (
+                  SELECT 1 FROM `tabSC Stock Ledger Entry` s WHERE s.item = i.name AND s.warehouse = %(warehouse)s LIMIT 1)))
+              OR EXISTS (
+                  SELECT 1 FROM `tabSC Item Reorder` r
+                  WHERE r.parent = i.name AND r.parenttype = 'SC Item'
+                    AND r.warehouse = %(warehouse)s AND r.reorder_level > 0
+              )
+          )
+        ORDER BY i.item_code
+    """ + (" LIMIT %d" % int(limit) if limit else ""), {"warehouse": warehouse}, as_dict=True)

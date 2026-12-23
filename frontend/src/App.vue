@@ -1,5 +1,5 @@
 <script setup>
-import { vnNumbers, humanizeDoctypes } from './i18n'
+import { vnNumbers, humanizeDoctypes, decodeEntities } from './i18n'
 import { onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppShell from './components/AppShell.vue'
@@ -25,9 +25,9 @@ window.addEventListener('sc:server-messages', (e) => {
   for (const id of _srvToasts) toast.dismiss(id)
   _srvToasts.clear()
   for (const m of e.detail || []) {
-    const text = vnNumbers(humanizeDoctypes(String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')))
+    const text = vnNumbers(humanizeDoctypes(decodeEntities(String(m.message).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''))))  // UX-R8-G2-05
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean)
-    const title = m.title && !['Message', 'Tin nhắn', 'Thông báo'].includes(m.title) ? humanizeDoctypes(m.title) : ''  // UX-R3-G2-13: tiêu đề mặc định msgprint (vi: "Tin nhắn") không hiện
+    const title = m.title && !['Message', 'Tin nhắn', 'Thông báo'].includes(m.title) ? humanizeDoctypes(decodeEntities(m.title)) : ''  // UX-R3-G2-13: tiêu đề mặc định msgprint (vi: "Tin nhắn") không hiện
     _srvToasts.add(toast.push(title || lines[0], ['orange', 'red', 'yellow'].includes(m.indicator) ? 'warning' : 'info',
       8000, title ? lines : (lines.length > 1 ? lines.slice(1) : null)))
   }

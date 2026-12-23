@@ -118,7 +118,7 @@
   {
    "fieldname": "auto_generated",
    "fieldtype": "Check",
-   "label": "Auto-generated",
+   "label": "Tự sinh theo ngưỡng",
    "default": "0"
   },
   {
@@ -326,7 +326,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-23 16:30:00.000000",
  "module": "Supplycore",
  "name": "SC Material Request",
  "sort_field": "modified",

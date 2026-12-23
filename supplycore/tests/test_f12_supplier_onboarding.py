@@ -93,7 +93,8 @@ class TestF12SupplierOnboarding(FrappeTestCase):
         # UX-V29-03: vật tư trong hợp đồng của chính NCC được miễn — dùng vật tư ngoài hợp đồng
         contracted = frappe.db.sql_list("""SELECT fi.item_code FROM `tabFC Item` fi JOIN `tabFramework Contract` fc
             ON fc.name = fi.parent WHERE fc.supplier = %s AND fc.docstatus = 1""", po.supplier)
-        po.items[0].item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not in", contracted or [""]]})
+        po.items[0].item = frappe.db.get_value("SC Item", {"disabled": 0, "is_stock_item": 1, "item_group": ["is", "set"],
+                                                            "name": ["not in", contracted or [""]]})
         po.framework_contract = None
         po.items[0].sc_framework_contract = None
         other = frappe.db.get_value("SC Item Group", {"is_group": 0, "name": ["!=", frappe.get_cached_value(

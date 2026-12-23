@@ -48,6 +48,8 @@ class SCPurchaseOrder(Document):
 
 
     def validate(self):
+        from supplycore.utils.stock_count import check_doc_qty_max
+        check_doc_qty_max(self)  # UX-R8-G2-03: SL quá lớn → câu tiếng Việt, không lỗi tràn cột 500
         if self.is_new() or self.docstatus == 0:
             from supplycore.utils.guards import protect_system_fields
             protect_system_fields(self, PO_ACK_SYSTEM_FIELDS)  # UX-V31-D17-02: bản sao / sửa đổi không mang token cũ

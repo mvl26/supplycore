@@ -198,6 +198,18 @@ export function humanizeDoctypes(txt) {
   return stripBaCodes(out)
 }
 
+// UX-R8-G2-05: Frappe v16 escape câu báo (">" → "&gt;") — câu hiện bằng {{ }} (văn bản) nên giải mã lại thực thể HTML
+const _ENT = { '&gt;': '>', '&lt;': '<', '&amp;': '&', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&#34;': '"', '&nbsp;': ' ' }
+export function decodeEntities(txt) {
+  if (!txt) return txt
+  // hai lượt: "&amp;gt;" (escape hai lần) → "&gt;" → ">"
+  let s = String(txt)
+  for (let i = 0; i < 2 && /&(?:gt|lt|amp|quot|nbsp|#39|#x27|#34);/.test(s); i++) {
+    s = s.replace(/&(?:gt|lt|amp|quot|nbsp|#39|#x27|#34);/g, (m) => _ENT[m])
+  }
+  return s
+}
+
 // UX-V14-09: mã mục tài liệu BA (F30, F17-BR03, AC02…) không hiện cho người dùng — "(F14)" bỏ hẳn, ", F30)" bỏ phần mã
 const _BA = '(?:F|BR|AC|UC)\\d{2}(?:-[A-Z]*\\d+)?'
 const _BA_PAREN = new RegExp(`\\s*\\(\\s*${_BA}(?:\\s*[,/]\\s*${_BA})*\\s*\\)`, 'g')

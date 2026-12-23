@@ -12,6 +12,9 @@ const loading = ref(false)
 const box = ref(null)
 
 function norm(s) { return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim() }
+// UX-R8-G4-01: so khớp gần đúng — bỏ dấu câu / ký hiệu (&, ·, -, #), giữ chữ và số; slug dạng "3-8-4-trang-thai"
+function loose(s) { return norm(s).replace(/&amp;|&/g, ' va ').replace(/[^a-z0-9.]+/g, ' ').replace(/\s+/g, ' ').replace(/\.(?=\s|$)/g, '').trim() }
+function slug(s) { return loose(s).replace(/[.\s]+/g, '-') }
 
 async function load() {
   const path = route.query.path
@@ -21,18 +24,42 @@ async function load() {
   try {
     doc.value = await call('supplycore.api.assistant.kb_doc', { path })
     setPageTitle(doc.value.title)
-    await nextTick()
-    jump()
   } catch (e) { err.value = friendlyError(e.message) } finally { loading.value = false }
+  // UX-R8-G4-01: <article ref="box"> chỉ render sau khi loading=false → chờ DOM rồi mới cuộn
+  if (doc.value) { await nextTick(); requestAnimationFrame(() => jump()) }
 }
-// cuộn tới mục (tiêu đề hoặc đoạn) khớp tham số h
-function jump() {
-  const h = norm(route.query.h)
-  if (!h || !box.value) return
+// cuộn tới mục (tiêu đề hoặc đoạn) khớp tham số h — theo văn bản, slug, hoặc số mục ("3.8.4")
+function findTarget(raw) {
+  const h = loose(raw)
+  if (!h || !box.value) return null
+  const hs = slug(raw)
   const els = [...box.value.querySelectorAll('h1,h2,h3,h4,h5,h6')]
-  const el = els.find(x => norm(x.textContent) === h) || els.find(x => norm(x.textContent).includes(h))
-    || [...box.value.querySelectorAll('p,li')].find(x => norm(x.textContent).startsWith(h))
-  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('sc-hd-hit') }
+  const byId = els.find(x => x.id && (x.id === raw || slug(x.id) === hs))
+  if (byId) return byId
+  const exact = els.find(x => loose(x.textContent) === h || slug(x.textContent) === hs)
+  if (exact) return exact
+  const part = els.find(x => loose(x.textContent).includes(h)) || els.find(x => { const t = loose(x.textContent); return t.length > 3 && h.includes(t) })
+  if (part) return part
+  const num = (h.match(/^\d+(?:\.\d+)+/) || [])[0]  // chỉ số mục: "3.8.4 Trạng thái…" → tiêu đề bắt đầu "3.8.4 "
+  if (num) {
+    const n = els.find(x => loose(x.textContent).split(' ')[0] === num)
+    if (n) return n
+  }
+  return [...box.value.querySelectorAll('p,li')].find(x => loose(x.textContent).startsWith(h)) || null
+}
+function jump() {
+  const el = findTarget(route.query.h)
+  if (!el) return
+  box.value.querySelectorAll('.sc-hd-hit').forEach(x => x.classList.remove('sc-hd-hit'))
+  el.classList.add('sc-hd-hit')
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // ảnh trong tài liệu tải xong làm lệch vị trí → cuộn lại khi ảnh phía trên mục tải xong
+  const imgs = [...box.value.querySelectorAll('img')].filter(i => !i.complete)
+  if (imgs.length) {
+    let t = null
+    const again = () => { clearTimeout(t); t = setTimeout(() => el.scrollIntoView({ block: 'start' }), 150) }
+    imgs.forEach(i => { i.addEventListener('load', again, { once: true }); i.addEventListener('error', again, { once: true }) })
+  }
 }
 watch(() => [route.query.path, route.query.h], load, { immediate: true })
 </script>
