@@ -24,18 +24,12 @@ class TestUserDocD21to23(FrappeTestCase):
 
     # ---------------- Đợt 21 ----------------
     def test_d21_02_putaway_has_rate_and_dedup(self):
-        from supplycore.api.wms import confirm_putaway, _putaway_rate
+        # UX-R6-G2-03: xếp kệ PDA không lập phiếu nhập — kiểm _putaway_rate còn dùng được; chống trùng xem test_ux_userdoc_r6g2
+        from supplycore.api.wms import _putaway_rate
         x = _item_wh_with_rate()
         if not x:
             self.skipTest("không có dòng sổ kho có đơn giá")
         self.assertGreater(_putaway_rate(x.item, x.batch), 0)
-        sess = "QA-D21-02-" + frappe.generate_hash(length=6)
-        r1 = confirm_putaway(x.item, x.warehouse, 1, batch_no=x.batch, pda_session=sess)
-        se = frappe.get_doc("SC Stock Entry", r1["stock_entry"])
-        self.assertGreater(flt(se.items[0].valuation_rate), 0)
-        r2 = confirm_putaway(x.item, x.warehouse, 1, batch_no=x.batch, pda_session=sess)
-        self.assertEqual(r2["stock_entry"], r1["stock_entry"])
-        self.assertTrue(r2.get("duplicate"))
 
     def test_d21_02_putaway_role_guard(self):
         from supplycore.api.wms import confirm_putaway

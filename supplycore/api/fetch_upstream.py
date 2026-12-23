@@ -118,14 +118,15 @@ MAPPINGS: dict[tuple[str, str], dict] = {
         },
         "items": {
             "source_child_field": "items",
-            "row_filter": lambda r: flt(r.get("qty")) - flt(r.get("received_qty") or 0) > 0,
+            # UX-R6-G1-02: trừ cả phần đã đóng (NCC không giao)
+            "row_filter": lambda r: flt(r.get("qty")) - flt(r.get("received_qty") or 0) - flt(r.get("sc_closed_qty") or 0) > 1e-9,
             "row_map": {
                 "item": "item",
                 "uom": "uom",
                 "rate": "rate",
                 "warehouse": "warehouse",
             },
-            "qty_logic": lambda r: flt(r.get("qty")) - flt(r.get("received_qty") or 0),
+            "qty_logic": lambda r: flt(r.get("qty")) - flt(r.get("received_qty") or 0) - flt(r.get("sc_closed_qty") or 0),
             "qty_target": "qty",
         },
     },

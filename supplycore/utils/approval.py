@@ -562,8 +562,13 @@ def approval_warnings(doc):
         c = frappe.get_all("Comment", filters={"reference_doctype": doc.doctype, "reference_name": doc.name,
                                                "comment_type": "Comment", "content": ["like", POST_FAIL + "%"]},
                            fields=["content", "creation"], order_by="creation desc", limit=1)
+        # UX-R6-R6-G3-05: chỉ lấy lần ghi sổ hỏng của vòng duyệt hiện tại (sau lần Trình duyệt / Trả lại gần nhất)
+        _cyc = [frappe.utils.get_datetime(r.at) for r in (doc.get("approval_log") or [])
+                if r.action in (LOG_SUBMIT, LOG_RESET) and r.get("at")]
+        _cyc_start = max(_cyc) if _cyc else None
         if c and doc.get("step_started_at") and frappe.utils.get_datetime(c[0].creation) >= \
-                frappe.utils.add_to_date(frappe.utils.get_datetime(doc.step_started_at), seconds=-5):
+                frappe.utils.add_to_date(frappe.utils.get_datetime(doc.step_started_at), seconds=-5) \
+                and (not _cyc_start or frappe.utils.get_datetime(c[0].creation) >= _cyc_start):
             out.append(frappe.utils.strip_html(c[0].content))
     if doc.get("approval_status") == APPROVED and doc.name:
         c = frappe.get_all("Comment", filters={"reference_doctype": doc.doctype, "reference_name": doc.name,
@@ -623,6 +628,8 @@ def _finish(doc):
         return True
     fresh = frappe.get_doc(doc.doctype, doc.name)
     fresh.flags.ignore_permissions = True
+    if frappe.local.flags.get("sc_backdate_reason"):  # UX-R6-R6-G3-01: KTT duyệt bậc cuối kèm lý do ghi lùi ngày
+        fresh.flags.sc_backdate_reason = frappe.local.flags.sc_backdate_reason
     frappe.db.savepoint("f03_autosubmit")
     try:
         fresh.submit()
@@ -630,6 +637,22 @@ def _finish(doc):
     except Exception as e:
         frappe.db.rollback(save_point="f03_autosubmit")
         frappe.clear_last_message()
+        from supplycore.utils.period_lock import BackdateLimitError
+        if isinstance(e, BackdateLimitError):
+            # UX-R6-R6-G3-01 (Q12): các bậc duyệt vẫn có hiệu lực; chỉ việc ghi sổ lùi ngày cần Kế toán trưởng + lý do →
+            # giữ "Đã duyệt", giao việc cho KTT thay vì quay về Chờ duyệt / Nháp (kẹt)
+            from supplycore.utils.backdate_post import assign_ktt
+            assign_ktt(doc)
+            try:
+                doc.add_comment("Comment", _("Đã duyệt — ngày chứng từ lùi quá giới hạn, đã chuyển Kế toán trưởng ghi sổ (nhập lý do ghi lùi ngày)."))
+            except Exception:
+                pass
+            frappe.msgprint(_("Đã duyệt. Ngày chứng từ lùi quá giới hạn ghi sổ — đã chuyển Kế toán trưởng ghi sổ kèm lý do "
+                              "(màn Chờ tôi duyệt → \"Chờ Kế toán trưởng ghi sổ lùi ngày\")."),
+                            title=_("Chờ Kế toán trưởng ghi sổ"), indicator="orange")
+            frappe.local.flags.sc_backdate_handoff = True
+            _notify_owner(doc, APPROVED)
+            return True
         msg = frappe.utils.strip_html(str(e))[:300].rstrip(". ")
         _revert_failed_post(doc, msg)
         return False
@@ -930,10 +953,10 @@ def before_submit(doc, method=None):
             _sync_legacy(doc, persist=False, approved_role=step.role)
             _resolve_overdue(doc)
             return
-        frappe.throw(_("{0} {1} chưa được duyệt (đang chờ bậc {2} – {3}). Không submit được.").format(
+        frappe.throw(_("{0} {1} chưa được duyệt (đang chờ bậc {2} – {3}). Chưa ghi sổ được.").format(
             doc_label(doc.doctype), doc.name, step.step_no if step else "?", role_label(step.role) if step else ""),
             title=_("Chưa duyệt"))
-    frappe.throw(_("{0} {1} cần duyệt trước khi submit. Bấm \"Trình duyệt\".").format(
+    frappe.throw(_("{0} {1} cần duyệt trước khi ghi sổ. Bấm \"Trình duyệt\".").format(  # UX-R6-G2-08
         doc_label(doc.doctype), doc.name), title=_("Chưa duyệt"))
 
 

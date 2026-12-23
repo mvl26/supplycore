@@ -1,5 +1,5 @@
 <script setup>
-import { csvSafe } from '../utils.js'
+import { csvSafe, fmtShort as _fmtShort } from '../utils.js'
 import { roleLabel } from '../i18n'
 import { groupWarehouses } from '../utils'
 import { ref, onMounted, computed } from 'vue'
@@ -157,13 +157,8 @@ const fmtVND = (v) => new Intl.NumberFormat('vi-VN', {
   style: 'currency', currency: 'VND', maximumFractionDigits: 0,
 }).format(Number(v) || 0)
 
-const fmtShort = (v) => {
-  const n = Number(v) || 0
-  if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + ' tỷ'
-  if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1) + ' tr'
-  if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + 'k'
-  return n.toLocaleString('vi-VN')
-}
+// UX-R6-R6-G4-06: dùng hàm rút gọn chung (dấu phẩy thập phân kiểu Việt: 144,4 tr) thay bản riêng dùng toFixed
+const fmtShort = _fmtShort
 
 const chartData = computed(() => ({
   labels: trend.value.map(r => r.month),

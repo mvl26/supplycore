@@ -14,6 +14,14 @@ function recordClashNote(d) {
 // UX-R5-G3-02: biên bản đối chiếu đã chuyển KTT (đang chờ duyệt / đã duyệt) — ẩn các nút sửa số liệu
 const _reconInApproval = (d) => ["Chờ duyệt", "Đã duyệt"].includes(d.approval_status)
 
+import { useAuthStore } from './stores/auth'
+// UX-R6-R6-G3-09: lựa chọn chỉ dành cho Kế toán trưởng (Administrator / System Manager vẫn thấy)
+function _isKTT() {
+  const u = useAuthStore().user || {}
+  const roles = (u.roles || []).map(r => r.role || r)
+  return u.name === 'Administrator' || roles.includes('SupplyCore Chief Accountant') || roles.includes('System Manager')
+}
+
 export const ACTIONS = {
   // === F38: phân tích ABC ===
   'SC ABC Analysis': [
@@ -73,7 +81,8 @@ export const ACTIONS = {
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'] },  // UX-R2-G4-04
     { method: 'apply_decision', label: 'Xử lý chênh lệch', icon: 'edit', variant: 'secondary', when: (d) => d.status === 'Chênh lệch',
       roles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Manager', 'System Manager'],
-      args: [{ key: 'decision', label: 'Cách xử lý', type: 'select', options: ['Yêu cầu NCC điều chỉnh', 'Ghi nhận có duyệt KTT'], required: true },
+      args: [{ key: 'decision', label: 'Cách xử lý', type: 'select', options: () => (_isKTT() ? ['Yêu cầu NCC điều chỉnh', 'Ghi nhận có duyệt KTT'] : ['Yêu cầu NCC điều chỉnh']), required: true,
+               hint: 'Ghi nhận có duyệt KTT: chỉ Kế toán trưởng' },  // UX-R6-R6-G3-09
              { key: 'note', label: 'Ghi chú (bắt buộc)', type: 'textarea', required: true }] },
     // UX-RT-G4 D10-09: từ chối hóa đơn điện tử (sai / giả / không thuộc bệnh viện) — API reject có sẵn
     { apiMethod: 'supplycore.utils.einvoice.reject', apiNameArg: 'name', label: 'Từ chối hóa đơn', icon: 'x-circle', variant: 'danger',
@@ -122,6 +131,7 @@ export const ACTIONS = {
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
       when: (d) => d.docstatus === 0 && !d.__islocal && (!d.approval_status || ['Nháp', 'Từ chối'].includes(d.approval_status)) },
     { method: 'auto_load_reorder_items', label: 'Nạp theo mức tái đặt hàng', icon: 'rotate-cw', variant: 'secondary',
+      successMsg: (r) => r?.message || `Đã nạp ${r?.items_loaded ?? 0} vật tư`,  // UX-R6-G1-05: nạp 0 dòng thì nêu lý do
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
       when: (d) => d.docstatus === 0 && !d.__islocal && (!d.approval_status || ['Nháp', 'Từ chối'].includes(d.approval_status)) },
     { method: 'make_material_request', label: 'Tạo đề nghị mua', icon: 'file-text', variant: 'primary',
@@ -561,6 +571,12 @@ export const ACTIONS = {
 
   // === M9 Stock Reconciliation — UC-19, UC-28 ===
   'SC Stock Reconciliation': [
+    // UX-R6-G2-06 (Q5): người lập gửi phiếu cho Trưởng phòng VT (TP lập → Kế toán) — hiện ở "Chờ tôi duyệt" của người duyệt
+    { method: 'request_review', label: 'Trình duyệt', icon: 'send', variant: 'primary',
+      when: (d, me) => d.docstatus === 0 && d.status !== 'Rejected' && d.name && !d.__islocal
+        && (me === d.owner || me === 'Administrator'),
+      args: [{ key: 'note', label: 'Ghi chú cho người duyệt (không bắt buộc)', type: 'textarea' }],
+      successMsg: (r) => r?.message || 'Đã gửi duyệt' },
     // UX-V68-01: chỉ người có quyền sửa tải lại; chỉ Trưởng phòng / quản trị từ chối
     { method: 'load_from_count_sheet', label: 'Tải từ phiếu kiểm', icon: 'download', variant: 'secondary',
       roles: ['SupplyCore Manager', 'System Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant'],
@@ -611,7 +627,7 @@ export const ACTIONS = {
 
   // === M10 Investigation Report — UC-31 ===
   'SC Investigation Report': [
-    { method: 'run_audit_trail',     label: 'Chạy Audit Trail',     icon: 'search', variant: 'primary',
+    { method: 'run_audit_trail',     label: 'Rà soát nhật ký thay đổi',  icon: 'search', variant: 'primary',
       when: () => true },
     { method: 'compare_stock',       label: 'So sánh tồn kho',      icon: 'git-compare', variant: 'primary',
       when: (d) => d.docstatus === 0 },
@@ -636,7 +652,7 @@ export const ACTIONS = {
   // === M11 Alert — UC-34 ===
   'SC Alert': [
     { method: 'mark_resolved', label: 'Đánh dấu xử lý', icon: 'check', variant: 'success',
-      when: (d) => !d.resolved,
+      when: (d) => !d.resolved && d.sc_can_act !== 0,  // UX-R6-R6-G4-06: máy chủ báo vai không thao tác được → ẩn
       args: [
         { key: 'action', label: 'Hành động', type: 'select',
           options: [{ value: 'Acknowledged', label: 'Đã ghi nhận' }, { value: 'Acted Upon', label: 'Đã xử lý' },
@@ -645,17 +661,20 @@ export const ACTIONS = {
         { key: 'remarks', label: 'Ghi chú (bắt buộc khi Bỏ qua)', type: 'textarea' },
       ]},
     { method: 'snooze_alert', label: 'Tạm ẩn', icon: 'alarm-clock', variant: 'secondary',
-      when: (d) => !d.resolved,
+      when: (d) => !d.resolved && d.sc_can_act !== 0,  // UX-R6-R6-G4-06: máy chủ báo vai không thao tác được → ẩn
       args: [
         { key: 'hours',  label: 'Số giờ', type: 'number', required: true, default: 4 },
         { key: 'reason', label: 'Lý do',  type: 'textarea', required: true },  // UX-D5-09
       ]},
     { method: 'assign_alert', label: 'Phân công', icon: 'user', variant: 'secondary',
-      when: (d) => !d.resolved,
+      when: (d) => !d.resolved && d.sc_can_act !== 0,  // UX-R6-R6-G4-06: máy chủ báo vai không thao tác được → ẩn
       args: [
         { key: 'user', label: 'Email user', type: 'text', required: true },
         { key: 'note', label: 'Ghi chú',    type: 'textarea' },
-      ]},
+      ],
+      // UX-R6-R6-G4-05: giao xong mà người giao không còn quyền xem → về danh sách, không tải lại cảnh báo (tránh lỗi quyền)
+      successMsg: (r) => `Đã giao cho ${r?.assigned_to_name || r?.assigned_to || 'người được chọn'}`,
+      leaveTo: (r) => (r && r.can_read === 0 ? '/list/SC%20Alert' : null) },
 
     // === UC-34 step 4: Hành động nghiệp vụ theo loại alert ===
     // Low stock → tạo PO khẩn

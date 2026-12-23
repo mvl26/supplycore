@@ -15,7 +15,12 @@ PAYMENT = {"SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore E
 def require(roles, what=None):
     if frappe.session.user == "Administrator" or set(frappe.get_roles()) & set(roles):
         return
-    frappe.throw(_("Vai trò của bạn không được xem {0}").format(what or _("dữ liệu này")), frappe.PermissionError)
+    # UX-R6-G2-08: "what" có thể là hành động (xác nhận xếp kệ, đối soát…) — không ghép cứng chữ "xem"
+    w = (what or _("xem dữ liệu này")).strip()
+    if not w.startswith(("xem ", "lập ", "sửa ", "xác nhận", "xếp ", "đối soát", "nhập ", "lấy ", "duyệt", "ghi ", "gán ", "in ",
+                         "tải ", "hủy ", "chạy ", "gửi ", "xuất ", "tạo ", "khóa ", "mở ")):
+        w = _("xem {0}").format(w)
+    frappe.throw(_("Vai trò của bạn không được {0}").format(w), frappe.PermissionError)
 
 
 _OP_EXTRA = {"Warehouse Officer", "QC Officer", "Pharmacy Officer", "Purchase Officer", "Department Requester", "System Manager"}

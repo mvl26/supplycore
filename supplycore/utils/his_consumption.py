@@ -56,13 +56,26 @@ PII_PATTERNS = ("patient", "benhnhan", "hoten", "fullname", "firstname", "lastna
 _PII_SAFE = {"bhytpaid", "bhytamount", "tienbhyt", "encounterid", "malk", "maluotkham", "visitid"}
 
 
+# UX-R6-R6-G4-04: khóa PHÂN LOẠI người bệnh (loai_benh_nhan, patient_type, doi_tuong_benh_nhan, nhom_benh_nhan…) không phải
+# thông tin nhận dạng — chỉ bị chặn khi ngoài cụm chung "patient / benhnhan" còn chứa cụm nhận dạng (họ tên, CCCD, ngày sinh, thẻ…)
+_CLASS_MARKERS = ("loai", "phanloai", "type", "doituong", "nhom", "class", "category", "kind", "group", "tuyen")
+_GENERIC_PATTERNS = ("patient", "benhnhan")
+
+
 def _is_pii_key(k):
     n = _norm_key(k)
     if n in PII_KEYS:
         return True
     if n in _PII_SAFE:
         return False
-    return any(p in n for p in PII_PATTERNS)
+    hits = [p for p in PII_PATTERNS if p in n]
+    if hits and any(m in n for m in _CLASS_MARKERS):
+        rest = n
+        for g in _GENERIC_PATTERNS:
+            rest = rest.replace(g, " ")
+        if not any(p in rest for p in PII_PATTERNS if p not in _GENERIC_PATTERNS) and "name" not in rest:
+            return False
+    return bool(hits)
 
 
 def pii_keys_in(obj, path=""):

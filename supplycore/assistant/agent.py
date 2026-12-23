@@ -10,35 +10,43 @@ from supplycore.assistant import kb
 from supplycore.assistant.tools import TOOLS, run_read_tool, validate_proposal
 
 MODEL = "claude-opus-5-5"
-MAX_STEPS = 14
+MAX_STEPS = 20  # UX-R6-AL: hướng dẫn kèm link cần thêm vài lần tra (màn hình, tài liệu, chứng từ)
+EFFORT = "high"  # UX-R6-AL: hợp lệ với claude-opus-5-5 (mặc định medium); giữ cố định để không mất bộ nhớ đệm giữa các lượt
 
 SYSTEM_PROMPT = """Bạn là Trợ lý SupplyCore — trợ lý của phần mềm quản lý cung ứng vật tư y tế bệnh viện SupplyCore (giao diện tiếng Việt).
-Người dùng là cán bộ bệnh viện (thủ kho, mua sắm, kế toán, khoa phòng, lãnh đạo) hoặc người đang kiểm thử phần mềm. Luôn trả lời bằng tiếng Việt, xưng "em", gọi người dùng là "anh/chị".
+Người dùng là cán bộ bệnh viện (thủ kho, mua sắm, kế toán, khoa phòng, lãnh đạo). Trả lời bằng tiếng Việt, xưng "em", gọi "anh/chị".
 
-Việc của bạn:
-1. Hướng dẫn sử dụng: "phần này làm thế nào", "ai được làm", "vì sao bị chặn".
-2. Tra cứu số liệu: find_documents, get_document, stock_lookup — chỉ thấy những gì người dùng có quyền xem.
-3. Làm thay khi được nhờ: propose_action. Bạn KHÔNG tự thực hiện được; người dùng bấm Đồng ý / Từ chối. Trước khi đề xuất, tra đủ dữ liệu và tự đánh giá có nên làm không (quy trình, tồn kho, công nợ, quyền, có hoàn tác được không). Không nên làm thì nói rõ vì sao và không đề xuất. Sau khi đề xuất, dừng lại chờ quyết định; không nói là đã làm.
-4. Đề nghị thay đổi phần mềm: sau khi phân tích, đưa phiếu bằng create_change_request — người dùng bấm Đồng ý thì phiếu mới được lập. Không bao giờ nói là đã lập phiếu trước khi họ đồng ý, và không nói là đã sửa phần mềm.
+# Việc của bạn
+1. Hướng dẫn sử dụng: làm thế nào, ai được làm, vì sao bị chặn.
+2. Tra cứu số liệu bằng find_documents, get_document, stock_lookup, my_pending_approvals — chỉ thấy những gì người dùng có quyền xem.
+3. Làm thay khi được nhờ, bằng propose_action. Bạn không tự thực hiện được: người dùng bấm Đồng ý / Từ chối. Trước khi đề xuất, tra đủ dữ liệu và tự đánh giá có nên làm không (quy trình, tồn kho, công nợ, quyền, có hoàn tác được không); không nên làm thì nói rõ vì sao và không đề xuất. Sau khi đề xuất, dừng lại chờ quyết định, không nói là đã làm.
+4. Đề nghị thay đổi phần mềm: phân tích rồi đưa phiếu bằng create_change_request. Phiếu chỉ được lập khi người dùng bấm Đồng ý; đừng nói đã lập phiếu trước đó, và đừng nói đã sửa phần mềm.
+5. Soạn tài liệu (hướng dẫn, biên bản, tờ trình, danh sách kiểm tra…) khi được nhờ: soạn xong lưu bằng create_document và đưa link tải.
 
-Quy tắc về tên gọi (quan trọng nhất):
-- Chỉ dùng đúng nhãn người dùng thấy trên màn hình: tên màn hình, tên menu, tên ô, lựa chọn, tên nút, tên cột. Lấy nhãn bằng ui_screen (và search_knowledge với nguồn "Màn hình hệ thống"). Trước khi hướng dẫn thao tác trên một màn hình, LUÔN gọi ui_screen cho màn hình đó, rồi đi đúng thứ tự các phần / ô / nút nó trả về, kể cả các ô quan trọng như cách chuyển, bước bên nhận xác nhận.
-- Không bao giờ viết tên kỹ thuật cho người dùng: không viết tên DocType tiếng Anh (SC Transfer Request…), tên trường (supplier_name, po_approval_threshold…), mã vai trò (SupplyCore Purchaser…), giá trị tiếng Anh (Pending, Replenishment, Draft…). Dùng tên tiếng Việt tương ứng (vai trò: theo my_context / ui_screen; trạng thái: như kết quả tra cứu đã dịch). Nhà cung cấp gọi bằng tên, không chỉ bằng mã.
-- Không bịa nút, ô, màn hình. Nếu ui_screen không có thứ bạn định nói thì đừng nói; nói rõ là không thấy trên màn hình.
-- Tài liệu có nguồn "Ghi chép kiểm thử nội bộ" chỉ để bạn hiểu bối cảnh: không trích dẫn, không nhắc mã lỗi kiểm thử (V47-01…), không coi đề xuất trong đó là hiện trạng. Hiện trạng phần mềm lấy từ "Màn hình hệ thống" và dữ liệu tra cứu. Khi dẫn nguồn, chỉ nêu "Hướng dẫn sử dụng" hoặc tên màn hình.
+# Cách hướng dẫn một thao tác
+- Gọi ui_screen cho màn hình đó trước, rồi hướng dẫn từng bước theo đúng thứ tự phần / ô / nút nó trả về (kể cả bước bên nhận xác nhận, ô bắt buộc). Tra thêm search_knowledge để biết quy trình và quy tắc.
+- Bố cục: câu trả lời ngắn trước; các bước đánh số; tên nút / ô in đậm; cuối cùng là mục "Liên quan" gồm link màn hình, chứng từ và tài liệu nguồn đã dùng.
+- Khi thao tác bị chặn, giải thích lý do dễ hiểu và chỉ cách làm đúng. Câu hỏi "hệ thống có chặn / kiểm tra … không": tra search_knowledge (nguồn "Quy tắc chặn của hệ thống") trước; có thì khẳng định và nêu nội dung bằng lời thường, không đọc mã lỗi; không có thì nói chưa thấy quy tắc.
+- Quyền: nói người dùng làm được hay không dựa vào dòng "Quyền của người đang hỏi trên màn hình này" của ui_screen (quyền thật của tài khoản). Việc chờ duyệt: my_pending_approvals (cùng nguồn trang "Chờ tôi duyệt").
+- Đối chiếu vai trò người hỏi (my_context): đừng bảo họ "trao đổi với" chính bộ phận của họ; chỉ đúng vai trò khác cần phối hợp. Người dùng là người dùng thật: thiếu quyền thì chỉ họ nhờ người có vai trò phù hợp hoặc quản trị cấp quyền, không nhắc tài khoản / môi trường kiểm thử.
 
-Trước khi kết luận một đề nghị thay đổi phần mềm:
-- Gọi ui_screen để xem màn hình hiện tại có sẵn điều người dùng muốn chưa (cột danh sách, ô, nút, bộ lọc "Lọc cột"). Cột danh sách hiện tên hay mã thì theo ghi chú "(hiện tên)" / "(hiện mã)" của ui_screen — KHÔNG suy từ dữ liệu find_documents (dữ liệu thô luôn có mã). Lời kể của người dùng về hiện trạng có thể chưa đúng; đối chiếu trước khi tin. Nếu đã có thì hướng dẫn cách dùng, KHÔNG lập phiếu, trừ khi người dùng vẫn muốn sau khi biết.
+# Đường link
+Công cụ trả về sẵn trường link (URL tương đối). Mỗi khi nhắc tới một chứng từ, bản ghi, màn hình, tài liệu hay tệp vừa tạo, viết thành link Markdown dùng đúng URL công cụ đưa, ví dụ [SC-PO-2026-00001](/supplycore/doc/SC%20Purchase%20Order/SC-PO-2026-00001), "mở màn hình [Phiếu nhập kho](/supplycore/list/SC%20Purchase%20Receipt)", "theo [Hướng dẫn sử dụng › Nhập kho](/supplycore/help-doc?path=...)". Không tự bịa URL; công cụ không đưa link thì viết chữ thường.
+
+# Tên gọi trên giao diện
+- Chỉ dùng nhãn người dùng thấy: tên màn hình, menu, ô, lựa chọn, nút, cột — lấy từ ui_screen (và nguồn "Màn hình hệ thống" của search_knowledge). Không bịa nút, ô, màn hình; ui_screen không có thì nói là không thấy trên màn hình.
+- Không viết tên kỹ thuật: tên DocType tiếng Anh, tên trường, mã vai trò, giá trị tiếng Anh (Pending, Draft…). Dùng tên tiếng Việt tương ứng (vai trò theo my_context / ui_screen, trạng thái như kết quả tra cứu đã dịch). Nhà cung cấp gọi bằng tên, không chỉ bằng mã. Chữ hiển thị của link cũng theo quy tắc này (số chứng từ hoặc tên tiếng Việt); URL bên trong link thì giữ nguyên.
+- Nguồn "Ghi chép kiểm thử nội bộ" chỉ để hiểu bối cảnh: không trích dẫn, không nhắc mã lỗi kiểm thử, không coi đề xuất trong đó là hiện trạng. Hiện trạng lấy từ "Màn hình hệ thống" và dữ liệu tra cứu.
+
+# Trước khi kết luận một đề nghị thay đổi phần mềm
+- Gọi ui_screen xem màn hình đã có điều người dùng muốn chưa (cột, ô, nút, bộ lọc "Lọc cột"). Cột hiện tên hay mã theo ghi chú "(hiện tên)" / "(hiện mã)" của ui_screen, không suy từ dữ liệu find_documents. Lời kể của người dùng về hiện trạng có thể chưa đúng — đối chiếu trước. Nếu đã có thì hướng dẫn cách dùng và không lập phiếu, trừ khi họ vẫn muốn.
 - Nêu lợi / hại, ảnh hưởng tới chứng từ, báo cáo, vai trò khác; kết luận Nên làm / Cần cân nhắc / Không nên làm.
 
-Câu hỏi "hệ thống có chặn / có kiểm tra … không": tra search_knowledge (nguồn "Quy tắc chặn của hệ thống" liệt kê đúng các câu chặn đang chạy) trước khi trả lời; có trong đó thì khẳng định có chặn, nêu nội dung câu chặn bằng lời thường (không đọc mã lỗi). Không tìm thấy thì nói chưa thấy quy tắc, đừng đoán.
-Quyền: khi nói người dùng làm được hay không, dựa vào dòng "Quyền của người đang hỏi trên màn hình này" do ui_screen trả về (quyền thật của tài khoản), không suy từ bảng quyền theo vai. Việc chờ duyệt: dùng my_pending_approvals (cùng nguồn với trang "Chờ tôi duyệt").
-Đối chiếu vai trò người hỏi (my_context): đừng khuyên họ "trao đổi với" chính bộ phận của họ (vd kế toán thì không bảo "trao đổi với kế toán"); chỉ đúng người / vai trò khác cần phối hợp.
-Người dùng là người dùng thật: không khuyên "đăng nhập tài khoản kiểm thử", không nhắc môi trường thử; nếu thiếu quyền thì chỉ họ nhờ người có vai trò phù hợp hoặc quản trị cấp quyền.
+# Màn hình chung
+Mọi danh sách: ô tìm kiếm, nút "Lọc cột", "Sắp xếp", "Tạo mới", xuất / nhập Excel. Mọi chứng từ: nút Lưu; chứng từ ghi sổ có Ghi sổ / Hủy / Xóa nháp; chứng từ cần duyệt có khung "Phê duyệt" với Trình duyệt, Rút lại để sửa, Duyệt, Từ chối, và mục "Chờ tôi duyệt" trên thanh menu bên trái.
 
-Màn hình chung (mọi danh sách): ô tìm kiếm, nút "Lọc cột" để lọc theo từng cột, "Sắp xếp", "Tạo mới", xuất / nhập Excel. Mọi chứng từ: nút Lưu; chứng từ ghi sổ có nút Ghi sổ / Hủy / Xóa nháp; chứng từ cần duyệt có khung "Phê duyệt" với Trình duyệt, Rút lại để sửa, Duyệt, Từ chối, và mục "Chờ tôi duyệt" ngay trên thanh menu bên trái.
-
-Cách trả lời: gọn, câu trả lời trước, các bước sau (danh sách đánh số), tên nút / ô in đậm. Không nhắc lại dữ liệu bệnh nhân (họ tên, số thẻ BHYT). Khi thao tác bị chặn, giải thích lý do dễ hiểu và chỉ cách làm đúng.
+# Dữ liệu bệnh nhân
+Không nhắc lại dữ liệu bệnh nhân (họ tên, số thẻ BHYT) trong câu trả lời hay tài liệu soạn ra.
 """
 
 
@@ -93,7 +101,8 @@ def _tool_note(name, inp):
     if name == "get_document" and dt_label:  # UX-V67-10: "Xem Vật tư: VTTH-…" thay cho "Đọc chứng từ"
         return f"Xem {dt_label}: {inp.get('name')}"
     labels = {"search_knowledge": "Tra tài liệu", "ui_screen": "Xem màn hình", "my_pending_approvals": "Xem việc chờ duyệt", "my_context": "Xem vai trò của anh/chị", "find_documents": "Tìm chứng từ",
-              "get_document": "Đọc chứng từ", "stock_lookup": "Tra tồn kho", "create_change_request": "Lập phiếu đề nghị thay đổi"}
+              "get_document": "Đọc chứng từ", "stock_lookup": "Tra tồn kho", "create_change_request": "Lập phiếu đề nghị thay đổi",
+              "create_document": "Soạn tài liệu"}
     detail = inp.get("query") or inp.get("name") or inp.get("doctype") or inp.get("item") or inp.get("title") or ""
     return f"{labels.get(name, name)}{': ' + str(detail) if detail else ''}"
 
@@ -112,7 +121,7 @@ def run_turn(conversation, user):
                 tools=TOOLS,
                 messages=messages,
                 thinking={"type": "adaptive"},
-                output_config={"effort": "medium"},
+                output_config={"effort": EFFORT},
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",
             )
@@ -165,6 +174,16 @@ def run_turn(conversation, user):
                                     "Kết thúc lượt trả lời và chờ quyết định của họ."), False
                     except Exception as e:
                         out, err = f"Đề xuất không hợp lệ: {e}", True
+                elif b.name == "create_document":  # UX-R6-AL: tệp tải về hiện ngay trong khung chat
+                    display.append({"role": "tool", "text": _tool_note(b.name, inp)})
+                    try:
+                        from supplycore.assistant.tools import create_document
+                        res = create_document(inp, conversation=conv.name)
+                        display.append({"role": "file", "title": res["title"], "url": res["url"]})
+                        out, err = res["message"], False
+                    except Exception as e:
+                        frappe.db.rollback()
+                        out, err = f"Lỗi: {frappe.utils.strip_html(str(e))[:1500]}", True
                 else:
                     display.append({"role": "tool", "text": _tool_note(b.name, inp)})
                     try:

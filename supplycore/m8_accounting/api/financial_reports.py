@@ -206,8 +206,10 @@ def ap_aging_report(supplier: str = None, as_of_date: str = None,
 
     # UX-V31-D20-02: hóa đơn trả thừa (còn lại âm) không ghi âm vào nhóm tuổi nợ — đưa sang "Ứng trước / chưa phân bổ"
     for r in rows:
-        if not r.get("is_advance") and not r.get("is_debit_note") and flt(r["outstanding_amount"]) < -0.5:
-            r["bucket"], r["is_advance"], r["description"] = "unapplied", 1, _("Trả thừa hóa đơn {0}").format(r["name"])
+        if not r.get("is_advance") and flt(r["outstanding_amount"]) < -0.5:
+            # UX-R6-R6-G3-07: giấy báo nợ / có chưa cấn trừ cũng không tính tuổi — nhóm tuổi nợ không còn số âm
+            desc = _("Giấy báo nợ / có chưa cấn trừ {0}") if r.get("is_debit_note") else _("Trả thừa hóa đơn {0}")
+            r["bucket"], r["is_advance"], r["description"] = "unapplied", 1, desc.format(r["name"])
     buckets = {"current": 0, "0_30": 0, "31_60": 0, "61_90": 0, "over_90": 0, "unapplied": 0}
     for r in rows:
         if r.get("bucket") == "unapplied":

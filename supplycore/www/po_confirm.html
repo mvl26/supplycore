@@ -78,7 +78,13 @@
       }
       msg.scrollIntoView({ behavior: 'smooth' })
     }
-    f.addEventListener('submit', e => { e.preventDefault(); send(false) })
+    f.addEventListener('submit', e => {
+      e.preventDefault()
+      // UX-R6-G1-04: có dòng SL xác nhận 0 → hỏi lại trước khi gửi (link chỉ dùng một lần)
+      const zero = [...f.querySelectorAll('[data-row]')].filter(el => !(parseFloat(el.querySelector('[name=q]').value) > 0)).length
+      if (zero && !confirm(zero + ' dòng có SL xác nhận bằng 0 — các dòng này sẽ được coi là KHÔNG giao. Gửi xác nhận?')) return
+      send(false)
+    })
     document.getElementById('rej').addEventListener('click', () => { if (confirm('Từ chối toàn bộ đơn hàng?')) send(true) })
   })()
   </script>

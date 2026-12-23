@@ -175,6 +175,9 @@ Object.assign(STATUS_LABEL, { Warning: 'Cảnh báo', Info: 'Thông tin', Acknow
 Object.assign(STATUS_LABEL, { Notified: 'Đã thông báo', Recovered: 'Đã thu hồi', Destroyed: 'Đã hủy', 'Used (No Recovery)': 'Đã dùng (không thu hồi được)' })  // UX-V34-12
 Object.assign(STATUS_LABEL, { Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân', Replenishment: 'Bổ sung',
   'Return to Main': 'Trả về kho chính' })
+// UX-R6-G1-08: trạng thái cấp phát nhiều lần + mục đích khẩn còn hiện tiếng Anh
+Object.assign(STATUS_LABEL, { 'Partially Issued': 'Cấp một phần', Urgent: 'Khẩn cấp' })
+FIELD_STATUS_LABEL.purpose = { ...(FIELD_STATUS_LABEL.purpose || {}), Urgent: 'Khẩn / cấp cứu', Routine: 'Thường quy', 'Patient-Specific': 'Theo bệnh nhân' }
 
 const DOCTYPE_KEYS = new Set(['document_type', 'reference_doctype', 'ref_doctype', 'voucher_type', 'action_doctype'])
 export function statusLabel(value, fieldKey) {

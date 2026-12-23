@@ -468,8 +468,10 @@ def _map_rows(rows2d: list[list], cols: list[tuple[str, str]]) -> list[dict]:
         alias[fn.lower()] = fn
         alias[label.strip().lower()] = fn
 
+    from supplycore.utils.safe_export import unescape_cell  # UX-R6-R6-G4-03: bỏ dấu ' do bộ xuất thêm
+
     def _norm(row):
-        return [(str(c).strip() if c is not None else "") for c in row]
+        return [(unescape_cell(str(c).strip()) if c is not None else "") for c in row]
 
     rows = [_norm(r) for r in rows2d]
     if not rows:

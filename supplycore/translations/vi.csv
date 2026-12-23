@@ -14,3 +14,89 @@ Inventory Count Sheet,Phiếu kiểm kê
 Recall Notice,Thông báo thu hồi
 SupplyCore Settings,Cấu hình SupplyCore
 "{0} Not allowed to change {1} after submission from {2} to {3}","{0} {1} không sửa được sau khi ghi sổ (giá trị đang là {2}, không đổi thành {3})."
+User {0} does not have doctype access via role permission for document {1},Vai trò của anh/chị không có quyền với {1} — thao tác này không thuộc vai trò được giao
+User {0} does not have access to this document,Chứng từ này không thuộc phạm vi được giao cho anh/chị
+Not allowed via controller permission check,Không thuộc phạm vi được giao
+Insufficient Permission for {0},Không đủ quyền với {0}
+No permission for {0},Không có quyền với {0}
+SC ABC Analysis,Phân tích ABC-VEN
+SC Account Mapping,Ánh xạ tài khoản kế toán
+SC Alert,Cảnh báo
+SC Approval Delegation,Ủy quyền duyệt
+SC Approval Rule,Quy tắc duyệt
+SC Award Decision,Kết quả lựa chọn nhà thầu
+SC Batch,Lô
+SC Batch Status Change,Phiếu đổi trạng thái lô
+SC Cabinet Par Level,Cơ số tủ trực
+SC Cabinet Replenishment,Phiếu bù tủ trực
+SC Chemical Incident,Sự cố hóa chất
+SC Chemical Regulation List,Danh mục hóa chất theo văn bản
+SC Code Format Rule,Quy tắc định dạng mã
+SC Consumption Norm,Định mức tiêu hao
+SC Consumption Record,Tiêu hao theo lượt khám (HIS)
+SC Contract Amendment,Phụ lục hợp đồng
+SC Council,Hội đồng
+SC Department,Khoa phòng
+SC Department Forecast,Dự trù của khoa
+SC Dispensing Request,Yêu cầu cấp phát
+SC Disposal Request,Đề nghị hủy
+SC E-Invoice Inbox,Hóa đơn điện tử đầu vào
+SC Environment Incident,"Sự cố nhiệt độ, độ ẩm"
+SC Environment Reading,"Lần đo nhiệt độ, độ ẩm"
+SC Forecast Consolidation,Tổng hợp dự trù
+SC GHS Class,Nhóm nguy hại GHS
+SC GL Account,Tài khoản
+SC Integration Log,Nhật ký tích hợp HIS
+SC Integration Source,Nguồn tích hợp HIS
+SC Inventory Count Sheet,Phiếu kiểm kê
+SC Item,Vật tư
+SC Item Group,Nhóm vật tư
+SC Item Request,Đề nghị mã vật tư
+SC Journal Export,Phiếu xuất bút toán
+SC Material Request,Yêu cầu mua
+SC Medical Service,Dịch vụ kỹ thuật
+SC Monitoring Point,Điểm đo nhiệt độ
+SC Patient,Bệnh nhân
+SC Patient Dispensing,Cấp phát người bệnh
+SC Payment Entry,Phiếu chi
+SC Payment Request,Đề nghị thanh toán
+SC Period Closing,Khóa kỳ kho
+SC Purchase Invoice,Hoá đơn mua
+SC Purchase Order,Đơn mua hàng
+SC Purchase Receipt,Phiếu nhập
+SC Quality Inspection,Phiếu KCS
+SC Quotation Comparison,So sánh báo giá
+SC Recall Notice,Thông báo thu hồi
+SC Receipt Doc Type,Loại chứng từ nhận hàng
+SC Receiving Inspection Record,Biên bản kiểm nhập
+SC Scan Log,Nhật ký quét mã
+SC Stock Count Campaign,Đợt kiểm kê
+SC Stock Entry,Phiếu kho
+SC Stock Reconciliation,Phiếu điều chỉnh tồn
+SC Storage Condition,Điều kiện bảo quản
+SC Supplier,Nhà cung cấp
+SC Supplier Doc Type,Loại giấy tờ NCC
+SC Supplier Item Alias,Ánh xạ tên hàng NCC
+SC Supplier Onboarding,Thẩm định NCC
+SC Supplier Quotation,Báo giá NCC
+SC Supplier Reconciliation,Biên bản đối chiếu công nợ
+SC Supplier Scorecard,Phiếu đánh giá NCC
+SC Supplier Scorecard Template,Mẫu đánh giá NCC
+SC Tender Package,Gói thầu
+SC Tender Plan,Kế hoạch lựa chọn nhà thầu
+SC Transfer Receipt,Xác nhận nhận chuyển kho
+SC Transfer Request,Yêu cầu chuyển kho
+SC UOM,Đơn vị tính
+SC VEN Review,Đợt rà soát VEN
+SC Warehouse,Kho
+Expired/Discarded,Hết hạn / loại bỏ
+Large Qty Change,Biến động số lượng lớn
+Off-Hours,Ngoài giờ làm việc
+Cancelled Without Reason,Hủy không ghi lý do
+Modified After Submit,Sửa sau khi ghi sổ
+Repeated User Pattern,Một người thao tác lặp lại
+Balance Mismatch,Lệch số dư
+Backdated Entry,Ghi lùi ngày
+Negative Balance,Tồn âm
+Zero Qty,Số lượng 0
+Missing Batch,Thiếu lô

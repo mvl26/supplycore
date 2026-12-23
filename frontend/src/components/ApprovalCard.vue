@@ -67,6 +67,8 @@ async function run(fn, okMsg) {
     // UX-D15-03: duyệt xong nhưng ghi sổ không được — chứng từ quay về Chờ duyệt, báo lỗi thay vì "Đã duyệt"
     // UX-R4-G4-07: dùng đúng câu máy chủ (một lần, cùng đuôi gợi ý) — máy chủ đã bỏ thông báo trùng
     if (info.value?.post_error) toast.error(info.value.post_error_text || `Chưa ghi sổ được: ${info.value.post_error}. Sửa lỗi rồi duyệt lại.`)
+    // UX-R6-R6-G3-01: duyệt xong nhưng ngày chứng từ lùi quá giới hạn → chờ Kế toán trưởng ghi sổ kèm lý do
+    else if (info.value?.backdate_handoff) toast.warning('Đã duyệt — ngày chứng từ lùi quá giới hạn, đã chuyển Kế toán trưởng ghi sổ (nhập lý do ghi lùi ngày).')
     else toast.success(typeof okMsg === 'function' ? okMsg() : okMsg)
     dialog.value = null
     comment.value = ''

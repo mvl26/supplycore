@@ -516,6 +516,12 @@ def reject(name, reason=None):
 def pi_before_submit(doc, method=None):
     if doc.get("sc_match_status") == "Chênh lệch":
         frappe.throw(_("Hóa đơn điện tử còn chênh lệch — xử lý trước khi submit"))
+    pi_receipt_check(doc)
+
+
+def pi_receipt_check(doc, at_submit=True):
+    """F33-BR02 / UX-V31-Q9: hóa đơn hàng hóa phải có phiếu nhập; hóa đơn dịch vụ không qua kho phải có lý do và chỉ KTT
+    ghi sổ. UX-R6-R6-G3-05: gọi cả khi trình duyệt (at_submit=False — chưa kiểm người duyệt KTT) để báo ngay cho người lập."""
     if not cint(frappe.db.get_single_value("SupplyCore Settings", "require_receipt_for_invoice")):
         return
     if doc.get("is_credit_note") or doc.get("is_debit_note") or doc.purchase_receipt or any(r.pr_item_ref for r in doc.items):
@@ -524,9 +530,13 @@ def pi_before_submit(doc, method=None):
         return  # UX-V31-Q9: script quản trị / bộ test nhập dữ liệu — người dùng nghiệp vụ luôn bị kiểm
     # UX-V31-Q9 (BUG-D4-14, BA chốt 22/12): hóa đơn dịch vụ không qua kho là ngoại lệ — đánh dấu + lý do, chỉ Kế toán trưởng duyệt
     if cint(doc.get("service_invoice")):
+        _goods = service_invoice_goods(doc)  # UX-R6-R6-G3-04
+        if _goods:
+            frappe.throw(_("Hóa đơn có dòng hàng quản lý kho ({0}) — không phải hóa đơn dịch vụ không qua kho: bỏ đánh dấu "
+                           "và gắn phiếu nhập.").format(", ".join(_goods[:5])), title=_("Không phải hóa đơn dịch vụ"))
         if len((doc.get("service_invoice_reason") or "").strip()) < 5:
             frappe.throw(_("Hóa đơn dịch vụ không qua kho: nhập lý do (tối thiểu 5 ký tự)."), title=_("Thiếu lý do"))
-        if not _ktt_ok(doc):
+        if at_submit and not _ktt_ok(doc):
             frappe.throw(_("Hóa đơn {0} không có phiếu nhập (hóa đơn dịch vụ không qua kho) — chỉ Kế toán trưởng duyệt ghi sổ.").format(doc.name),
                          frappe.PermissionError, title=_("Cần Kế toán trưởng duyệt"))
         return
@@ -536,6 +546,34 @@ def pi_before_submit(doc, method=None):
     if goods:
         frappe.throw(_("F33-BR02: hóa đơn mua hàng hóa phải gắn phiếu nhận ({0}). Hóa đơn dịch vụ không qua kho: đánh dấu "
                        "\"Hóa đơn dịch vụ không qua kho\", nhập lý do và trình Kế toán trưởng duyệt.").format(", ".join(goods[:5])))
+
+
+def service_invoice_goods(doc):
+    """UX-R6-R6-G3-04 (tạm, chờ BA xác nhận): dòng là hàng quản lý kho (SC Item.is_stock_item = 1) và không thuộc nhóm
+    dịch vụ cấu hình (einvoice_service_groups) — không được đánh dấu "Hóa đơn dịch vụ không qua kho"."""
+    service = {g.strip() for g in (frappe.db.get_single_value("SupplyCore Settings", "einvoice_service_groups") or "").splitlines()
+               if g.strip()}
+    out = []
+    for r in doc.get("items") or []:
+        if not r.get("item"):
+            continue
+        it = frappe.get_cached_value("SC Item", r.item, ["is_stock_item", "item_group"], as_dict=True) or {}
+        if cint(it.get("is_stock_item")) and it.get("item_group") not in service:
+            out.append(r.item)
+    return out
+
+
+def validate_service_invoice(doc):
+    """UX-R6-R6-G3-04/05: kiểm khi lưu hóa đơn nháp có đánh dấu dịch vụ không qua kho."""
+    if doc.docstatus != 0 or not cint(doc.get("service_invoice")) or doc.get("purchase_receipt"):
+        return
+    goods = service_invoice_goods(doc)
+    if goods:
+        frappe.throw(_("Chỉ đánh dấu \"Hóa đơn dịch vụ không qua kho\" khi mọi dòng là dịch vụ / vật tư không quản lý kho. "
+                       "Dòng hàng quản lý kho: {0} — bỏ đánh dấu và gắn phiếu nhập.").format(", ".join(goods[:5])),
+                     title=_("Không phải hóa đơn dịch vụ"))
+    if len((doc.get("service_invoice_reason") or "").strip()) < 5:
+        frappe.throw(_("Hóa đơn dịch vụ không qua kho: nhập lý do (tối thiểu 5 ký tự)."), title=_("Thiếu lý do"))
 
 
 def _ktt_ok(doc):

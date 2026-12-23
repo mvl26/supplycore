@@ -450,11 +450,12 @@ def build_pr_from_po(po_name: str):
 
     pending = []
     for poi in po.items:
-        remaining = flt(poi.qty) - flt(poi.received_qty or 0)
-        if remaining > 0:
+        # UX-R6-G1-02: phần "Đóng phần NCC không giao" (sc_closed_qty) không còn nhận theo đơn này
+        remaining = flt(poi.qty) - flt(poi.received_qty or 0) - flt(poi.get("sc_closed_qty"))
+        if remaining > 1e-9:
             pending.append((poi, remaining))
     if not pending:
-        frappe.throw(_("Không còn item nào chưa nhận trên PO {0}").format(po.name),
+        frappe.throw(_("Đơn mua {0} không còn vật tư nào phải nhận (đã nhận đủ hoặc phần còn lại đã đóng vì NCC không giao)").format(po.name),
                       title="SC-E-PO-RECEIVED")
 
     first_wh = pending[0][0].warehouse or po.get("to_warehouse")  # UX-R3-G1-08: dòng trống kho → kho nhận đầu đơn
@@ -472,7 +473,7 @@ def build_pr_from_po(po_name: str):
             "uom": poi.uom,
             "rate": flt(poi.rate),
             "warehouse": poi.warehouse or first_wh,
-            "po_qty": flt(poi.qty),
+            "po_qty": remaining,  # UX-R6-G1-02: SL còn phải nhận (đã trừ phần nhận/đóng)
             "po_item_ref": poi.name,
         })
     return pr

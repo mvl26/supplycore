@@ -2390,16 +2390,16 @@ export const FORM_SCHEMAS = {
         { name: 'triggered_by', label: 'Người kích hoạt', type: 'Link', linkTo: 'User', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
       ]},
-      { title: 'Phạm vi (cần ≥1)', fields: [
+      { title: 'Phạm vi điều tra', fields: [  // UX-R6-G2-08: bỏ nhãn lẫn tiếng Anh
         { name: 'item', label: 'Vật tư', type: 'Link', linkTo: 'SC Item',
-          hint: 'Cần ≥ 1 trong: Vật tư / Kho / Batch' },
+          hint: 'Chọn ít nhất một trong: Vật tư / Kho / Lô' },
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse' },
         { name: 'batch', label: 'Lô', type: 'Link', linkTo: 'SC Batch',
           scope: { itemField: 'item' } },
         { name: 'period_start', label: 'Từ ngày', type: 'Date', required: true },
         { name: 'period_end', label: 'Đến ngày', type: 'Date', required: true, default: 'today' },
-        { name: 'filter_user', label: 'Lọc theo user', type: 'Link', linkTo: 'User',
-          hint: 'Để trống = không lọc user' },
+        { name: 'filter_user', label: 'Lọc theo người thao tác', type: 'Link', linkTo: 'User',
+          hint: 'Để trống: xét mọi người thao tác' },
       ]},
       { title: 'Mô tả', fields: [
         { name: 'description', label: 'Mô tả phát hiện', type: 'Small Text' },
@@ -2407,13 +2407,13 @@ export const FORM_SCHEMAS = {
       { title: 'Kết quả so sánh tồn kho (sau chạy "So sánh tồn kho")', fields: [
         { name: 'theoretical_qty', label: 'SL lý thuyết', type: 'Float', readonly: true },
         { name: 'actual_qty', label: 'SL thực tế (đếm tay)', type: 'Float',
-          hint: 'Nhập manual count rồi chạy "So sánh tồn kho"' },
+          hint: 'Nhập số đếm thực tế rồi bấm "So sánh tồn kho"' },
         { name: 'variance_qty', label: 'Chênh lệch SL', type: 'Float', readonly: true },
         { name: 'variance_value', label: 'Chênh lệch giá trị (VND)', type: 'Currency', readonly: true },
       ]},
-      { title: 'Phát hiện (sau chạy Anomalies/Audit Trail)', fields: [
+      { title: 'Phát hiện (sau khi chạy "Phát hiện bất thường" / "Rà soát nhật ký thay đổi")', fields: [
         { name: 'anomalies_detected', label: 'Bất thường phát hiện', type: 'Long Text', readonly: true,
-          hint: 'Tự điền bởi action "Phát hiện bất thường"' },
+          hint: 'Hệ thống tự điền khi bấm "Phát hiện bất thường"' },
         { name: 'system_error_adjustment', label: 'SR điều chỉnh đã tạo', type: 'Link',
           linkTo: 'SC Stock Reconciliation', readonly: true },
       ]},

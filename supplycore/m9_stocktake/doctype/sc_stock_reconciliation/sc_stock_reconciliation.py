@@ -91,6 +91,7 @@ class SCStockReconciliation(Document):
         self._post_stock_ledger()
         self._post_gl_entries()
         self.db_set("status", "Approved")
+        close_review_todos(self.name)  # UX-R6-G2-06
         # Update ICS link nếu có
         if self.count_sheet and frappe.db.exists("SC Inventory Count Sheet", self.count_sheet):
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet,
@@ -116,6 +117,7 @@ class SCStockReconciliation(Document):
 
     def on_trash(self):
         """UX-V70-04: xóa phiếu đối soát nháp → phiếu kiểm kê bỏ liên kết (không khóa vòng)."""
+        close_review_todos(self.name)  # UX-R6-G2-06
         if self.count_sheet and frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation") == self.name:
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation", None)
 
@@ -161,6 +163,43 @@ class SCStockReconciliation(Document):
             frappe.utils.fmt_money(value, precision=0) + " ₫", code, pending, note.strip()))
         return {"account": acc, "value": value}
 
+    @frappe.whitelist(methods=["POST"])
+    def request_review(self, note: str = None):
+        """UX-R6-G2-06 (Q5: thủ kho lập, quản lý duyệt — người ghi sổ khác người lập): người lập gửi phiếu nháp cho người duyệt.
+        Thủ kho lập → Trưởng phòng VT; Trưởng phòng lập → Kế toán. Giao việc (ToDo) + thông báo; phiếu hiện ở "Chờ tôi duyệt"
+        của người được giao. Người duyệt mở phiếu → "Ghi sổ" hoặc "Trưởng phòng VT từ chối"."""
+        if self.docstatus != 0 or self.status == "Rejected":
+            frappe.throw(_("Chỉ gửi duyệt phiếu điều chỉnh tồn còn nháp (chưa bị từ chối)"))
+        if frappe.session.user not in (self.owner, "Administrator") and "System Manager" not in frappe.get_roles():
+            frappe.throw(_("Chỉ người lập phiếu được gửi duyệt"), frappe.PermissionError)
+        if not self.items:
+            frappe.throw(_("Phiếu chưa có dòng nào — thêm dòng điều chỉnh rồi gửi duyệt"))
+        users = review_approvers(self)
+        if not users:
+            frappe.throw(_("Không tìm thấy người duyệt (Trưởng phòng VT / Kế toán) khác người lập — báo quản trị hệ thống."))
+        from supplycore.utils.labels import wh_label
+        desc = _("{0} Phiếu điều chỉnh tồn {1} ({2}, chênh lệch {3}) do {4} lập — chờ duyệt và ghi sổ.").format(
+            REVIEW_MARK, self.name, wh_label(self.warehouse) if self.warehouse else "",
+            frappe.utils.fmt_money(flt(self.total_difference_value), precision=0).replace(",", ".") + " ₫",
+            frappe.utils.get_fullname(self.owner))
+        if note and str(note).strip():
+            desc += " " + _("Ghi chú: {0}").format(frappe.utils.escape_html(str(note).strip()[:300]))
+        new = 0
+        for u in users:
+            if frappe.db.exists("ToDo", {"reference_type": self.doctype, "reference_name": self.name, "allocated_to": u,
+                                         "status": "Open", "description": ["like", f"%{REVIEW_MARK}%"]}):
+                continue
+            frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": self.doctype, "reference_name": self.name,
+                            "description": desc, "priority": "Medium", "assigned_by": frappe.session.user,
+                            "date": frappe.utils.today()}).insert(ignore_permissions=True)
+            frappe.get_doc({"doctype": "Notification Log", "for_user": u, "type": "Assignment", "document_type": self.doctype,
+                            "document_name": self.name, "from_user": frappe.session.user,
+                            "subject": _("Phiếu điều chỉnh tồn {0} chờ anh/chị duyệt").format(self.name)}).insert(ignore_permissions=True)
+            new += 1
+        self.add_comment("Info", _("Gửi duyệt cho: {0}").format(", ".join(frappe.utils.get_fullname(u) for u in users)))
+        return {"message": _("Đã gửi duyệt cho {0}").format(", ".join(frappe.utils.get_fullname(u) for u in users)),
+                "assigned": new}
+
     @frappe.whitelist()
     def reject(self, reason: str = None):
         """UC-19 6a: Manager reject SR Draft kèm lý do."""
@@ -173,6 +212,7 @@ class SCStockReconciliation(Document):
             frappe.throw(_("Chỉ từ chối phiếu điều chỉnh còn nháp"))
         self.db_set("status", "Rejected")
         self.db_set("rejection_reason", reason)
+        close_review_todos(self.name)  # UX-R6-G2-06
         # UX-V68-09: trả phiếu kiểm kê về trạng thái chờ lập phiếu điều chỉnh mới (bỏ liên kết hai chiều)
         if self.count_sheet and frappe.db.get_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation") == self.name:
             frappe.db.set_value("SC Inventory Count Sheet", self.count_sheet, "stock_reconciliation", None)
@@ -397,3 +437,48 @@ def _legacy_loose_writedown(r):
 def _resolve_account(code: str) -> str:
     return frappe.db.get_value("SC GL Account", code, "name") or \
            frappe.db.get_value("SC GL Account", {"account_code": code}, "name")
+
+
+# ---------------------------------------------------------------------------
+# UX-R6-G2-06: gửi duyệt phiếu điều chỉnh tồn (Q5)
+# ---------------------------------------------------------------------------
+REVIEW_MARK = "[Duyệt điều chỉnh tồn]"
+_MANAGER, _ACCOUNTANT = "SupplyCore Manager", "SupplyCore Accountant"
+
+
+def _role_users(role):
+    users = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent", distinct=True)
+    return sorted(set(frappe.get_all("User", filters={"name": ["in", users or [""]], "enabled": 1, "user_type": "System User"},
+                                     pluck="name")) - {"Administrator", "Guest"})
+
+
+def review_approvers(doc):
+    """Thủ kho / người khác lập → Trưởng phòng VT; Trưởng phòng lập → Kế toán. Bỏ người lập, chỉ người đọc được phiếu."""
+    owner_roles = set(frappe.get_roles(doc.owner)) if doc.owner else set()
+    role = _ACCOUNTANT if _MANAGER in owner_roles else _MANAGER
+    out = []
+    for u in _role_users(role):
+        if u == doc.owner:
+            continue
+        try:
+            if frappe.has_permission(doc.doctype, "read", doc=doc, user=u):
+                out.append(u)
+        except Exception:
+            continue
+    return out
+
+
+def close_review_todos(name):
+    for t in frappe.get_all("ToDo", filters={"reference_type": "SC Stock Reconciliation", "reference_name": name,
+                                             "status": "Open", "description": ["like", f"%{REVIEW_MARK}%"]}, pluck="name"):
+        frappe.db.set_value("ToDo", t, "status", "Closed", update_modified=False)
+
+
+def review_rows(user):
+    """Dòng cho màn "Chờ tôi duyệt": phiếu điều chỉnh tồn nháp đã gửi cho người này."""
+    rows = frappe.db.sql("""SELECT t.reference_name AS name, t.creation, sr.owner, sr.warehouse, sr.total_difference_value
+        FROM `tabToDo` t JOIN `tabSC Stock Reconciliation` sr ON sr.name = t.reference_name
+        WHERE t.reference_type = 'SC Stock Reconciliation' AND t.allocated_to = %s AND t.status = 'Open'
+          AND t.description LIKE %s AND sr.docstatus = 0 AND IFNULL(sr.status, '') != 'Rejected'""",
+        (user, f"%{REVIEW_MARK}%"), as_dict=True)
+    return rows

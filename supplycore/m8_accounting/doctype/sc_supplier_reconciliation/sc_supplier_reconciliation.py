@@ -7,6 +7,8 @@ from frappe.model.document import Document
 
 # UX-V31-D17-01: chỉ hàm gửi link (send_to_supplier) và ghi số dư NCC (apply_supplier_balance) được ghi
 RECON_SYSTEM_FIELDS = ("supplier_confirm_source", "supplier_confirmed_on", "confirm_token", "confirm_token_expires", "sent_at")
+# UX-R6-R6-G3-02: khóa thêm khi nguồn hiện tại là "NCC qua link"
+RECON_SUPPLIER_LINK_FIELDS = ("supplier_closing", "supplier_note")
 
 
 class SCSupplierReconciliation(Document):
@@ -14,6 +16,11 @@ class SCSupplierReconciliation(Document):
         from supplycore.utils.guards import protect_system_fields
         from supplycore.utils.supplier_recon import validate_recon
         protect_system_fields(self, RECON_SYSTEM_FIELDS)  # UX-V31-D17-01
+        # UX-R6-R6-G3-02: NCC đã xác nhận qua link thì số dư / ghi chú NCC chỉ ghi qua hàm nghiệp vụ
+        # (record_supplier_balance → nguồn mới, hoặc cổng NCC) — không sửa tay mà vẫn giữ nguồn "NCC qua link"
+        before = None if self.is_new() else self.get_doc_before_save()
+        if before and before.get("supplier_confirm_source") == "NCC qua link":
+            protect_system_fields(self, RECON_SUPPLIER_LINK_FIELDS)
         validate_recon(self)
 
     def before_submit(self):

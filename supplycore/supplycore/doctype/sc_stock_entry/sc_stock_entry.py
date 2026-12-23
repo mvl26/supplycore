@@ -170,6 +170,11 @@ class SCStockEntry(Document):
             frappe.throw(_("Không xuất cấp phát lô chưa dùng được (biệt trữ / tạm khóa / chưa đạt KCS): {0}. Chọn lô khác "
                            "hoặc xử lý trạng thái lô trước.").format(", ".join(bad)), title=_("Lô chưa dùng được"))
 
+    def _from_in_transit(self):
+        # UX-R6-G2-02: kho xuất là kho tạm "Đang chuyển" (hàng đang trên đường đến kho nhận)
+        from supplycore.utils.batch_status import IN_TRANSIT, wh_role
+        return wh_role(self.from_warehouse) == IN_TRANSIT
+
     def _guard_single_issue(self):
         """UX-D13-02: một yêu cầu cấp phát / yêu cầu chuyển kho chỉ ghi sổ MỘT phiếu xuất — khóa yêu cầu rồi kiểm lại."""
         dr = self._dispensing_request()
@@ -205,6 +210,10 @@ class SCStockEntry(Document):
 
         if self.entry_type == "Material Receipt":
             assert_warehouse_scope(self.to_warehouse, _("nhập kho"))
+        elif self.from_warehouse and self.to_warehouse and self.entry_type == "Material Transfer" \
+                and self._from_in_transit():
+            # UX-R6-G2-02: chặng nhận từ kho "Đang chuyển" → kiểm phạm vi KHO NHẬN (F28-BR02), không theo kho trung gian
+            assert_warehouse_scope(self.to_warehouse, _("nhận hàng vào kho"))
         elif self.from_warehouse:
             assert_warehouse_scope(self.from_warehouse, _("xuất kho"))
 

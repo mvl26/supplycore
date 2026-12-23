@@ -66,6 +66,43 @@ def storekeepers_for(warehouse):
     return out[:30]
 
 
+def managers_for(warehouse):
+    """UX-R6-G1 (ghi chú 3): mọi Quản lý phụ trách kho nguồn (phạm vi kho), không còn ai thì mọi Quản lý."""
+    from supplycore.utils.scope import allowed_warehouses
+    users = _users_with_roles(MANAGER_ROLES)
+    out = []
+    for u in users:
+        try:
+            allowed = allowed_warehouses(u)
+        except Exception:
+            allowed = None
+        if allowed is None or not warehouse or warehouse in allowed:
+            out.append(u)
+    return (out or users)[:30] or ["Administrator"]
+
+
+def resolve_done_alerts(doctype=None, name=None):
+    """UX-R6-G1 (ghi chú 3): phiếu khẩn đã xử lý (xuất / nhận / hủy) → tự đóng cảnh báo quá hạn còn mở."""
+    filters = {"alert_type": "urgent_request_sla", "resolved": 0}
+    if doctype:
+        filters["reference_doctype"] = doctype
+    if name:
+        filters["reference_name"] = name
+    n = 0
+    for a in frappe.get_all("SC Alert", filters=filters, fields=["name", "reference_doctype", "reference_name"], limit=500):
+        spec = SPEC.get(a.reference_doctype)
+        if not spec:
+            continue
+        st, ds = frappe.db.get_value(a.reference_doctype, a.reference_name, ["status", "docstatus"]) or (None, 2)
+        if ds == 2 or st in spec[4]:
+            frappe.db.set_value("SC Alert", a.name, {
+                "resolved": 1, "resolved_at": now_datetime(), "resolved_by": "Administrator", "action_taken": 1 if ds != 2 else 0,
+                "remarks": _("Tự đóng: {0} {1} đã xử lý ({2})").format(spec[3], a.reference_name, _("đã hủy") if ds == 2 else st)},
+                update_modified=False)
+            n += 1
+    return n
+
+
 def _notify(users, doc, subject):
     for u in users:
         if u == frappe.session.user:
@@ -79,7 +116,8 @@ def notify_storekeepers(doc):
     spec = SPEC[doc.doctype]
     wh = doc.get(spec[2])
     wh_label = frappe.db.get_value("SC Warehouse", wh, "warehouse_name") if wh else ""
-    subject = _("{0} {1} — kho {2}: {3}").format(spec[3], doc.name, wh_label or wh or "",
+    # UX-R6-G2-08: tên kho đã có chữ "Kho" → không thêm "kho" (tránh "kho Kho …")
+    subject = _("{0} {1} — {2}: {3}").format(spec[3], doc.name, wh_label or wh or "",
                                                  (doc.get("urgent_reason") or "").strip()[:120])
     _notify(storekeepers_for(wh), doc, subject)
 
@@ -92,7 +130,7 @@ def check_urgent_sla(minutes: int = SLA_MINUTES):
     minutes = int(minutes or SLA_MINUTES)
     cutoff = add_to_date(now_datetime(), minutes=-minutes)
     created = []
-    managers = _users_with_roles(MANAGER_ROLES)[:5] or ["Administrator"]
+    resolve_done_alerts()  # UX-R6-G1: đóng cảnh báo của phiếu đã xử lý
     for dt, (f, v, whf, label, done) in SPEC.items():
         rows = frappe.get_all(dt, filters={f: v, "docstatus": ["<", 2], "status": ["not in", list(done)],
                                             "creation": ["<=", cutoff]},
@@ -105,7 +143,7 @@ def check_urgent_sla(minutes: int = SLA_MINUTES):
             title = _("{0} {1} quá {2} phút chưa xử lý").format(label, r.name, minutes)
             msg = _("Lập lúc {0} ({1} phút trước), kho nguồn {2}. Lý do khẩn: {3}").format(
                 frappe.format(r.creation, {"fieldtype": "Datetime"}), mins, r.get(whf) or "", r.urgent_reason or "")
-            for u in managers:
+            for u in managers_for(r.get(whf)):  # UX-R6-G1: mọi Quản lý của kho nguồn
                 frappe.get_doc({"doctype": "SC Alert", "alert_type": "urgent_request_sla", "severity": "Critical",
                                 "alert_date": now_datetime(), "reference_doctype": dt, "reference_name": r.name,
                                 "assigned_to": u, "title": title[:140], "message": msg}).insert(ignore_permissions=True)

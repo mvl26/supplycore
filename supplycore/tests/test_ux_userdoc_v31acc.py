@@ -151,8 +151,11 @@ class TestV31Acc(FrappeTestCase):
     def test_q9_setting_on_and_service_rule(self):
         self.assertEqual(frappe.db.get_single_value("SupplyCore Settings", "require_receipt_for_invoice"), 1)
         rule = frappe.get_doc("SC Approval Rule", "Hóa đơn dịch vụ không qua kho")
-        self.assertEqual([s.role for s in rule.steps], ["SupplyCore Chief Accountant"])
+        # UX-R6-R6-G3-04: thêm bậc Giám đốc từ 50 triệu (tạm, chờ BA xác nhận)
+        self.assertEqual([s.role for s in rule.steps], ["SupplyCore Chief Accountant", "SupplyCore Executive"])
         from supplycore.utils import approval as eng
+        frappe.db.set_value("SC Item", self.item.name, "is_stock_item", 0)  # UX-R6-R6-G3-04: cờ dịch vụ chỉ cho dòng không quản lý kho
+        frappe.clear_document_cache("SC Item", self.item.name)
         pi = self._pi(1_500_000, submit=False, service_invoice=1, service_invoice_reason="Dịch vụ bảo trì máy")
         self.assertEqual(eng.find_rule(pi).name, rule.name)
 
@@ -164,6 +167,8 @@ class TestV31Acc(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError) as cm:
             pi_before_submit(pi)
         self.assertIn("phiếu nhận", str(cm.exception))
+        frappe.db.set_value("SC Item", self.item.name, "is_stock_item", 0)  # UX-R6-R6-G3-04
+        frappe.clear_document_cache("SC Item", self.item.name)
         pi.service_invoice, pi.service_invoice_reason = 1, ""
         with self.assertRaises(frappe.ValidationError):
             pi_before_submit(pi)  # thiếu lý do

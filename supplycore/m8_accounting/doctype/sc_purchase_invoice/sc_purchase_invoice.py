@@ -154,6 +154,9 @@ class SCPurchaseInvoice(Document):
         self._check_receipt_qc()  # UX-RT-G1-03: chặn ngay khi trình, không chỉ ở bậc cuối
         self._check_other_invoice_for_pr()  # UX-RT-G3-09
         self._check_invoice_date_age()  # UX-D8-04
+        # UX-R6-R6-G3-05: F33-BR02 (phiếu nhập) / lý do hóa đơn dịch vụ kiểm ngay khi trình, không đợi bậc cuối ghi sổ
+        from supplycore.utils.einvoice import pi_receipt_check
+        pi_receipt_check(self, at_submit=False)
         # UX-V27-04: điều kiện ghi sổ kiểm ngay khi trình duyệt
         # UX-V79-01: số tạm AUTO-… chặn ngay khi trình duyệt (phiếu ở lại Nháp, sửa được)
         if (self.supplier_invoice_no or "").startswith("AUTO-"):
@@ -388,6 +391,9 @@ class SCPurchaseInvoice(Document):
         # UX-V31-Q9: có phiếu nhập thì không còn là hóa đơn dịch vụ không qua kho
         if self.get("purchase_receipt") and self.get("service_invoice"):
             self.service_invoice = 0
+        # UX-R6-R6-G3-04/05: cờ dịch vụ chỉ khi mọi dòng không quản lý kho; lý do bắt buộc ngay khi lưu
+        from supplycore.utils.einvoice import validate_service_invoice
+        validate_service_invoice(self)
         # UX-V31-C1: KCT / KKKNT — không chịu thuế / không kê khai nộp thuế → thuế suất 0
         if self.get("vat_category") in ("KCT", "KKKNT"):
             self.vat_rate = 0
@@ -683,7 +689,8 @@ def make_invoice_from_pr(pr_name: str) -> str:
                     if r.doc_no and "hóa đơn" in (r.doc_type or "").lower()), None)
     pi.supplier_invoice_no = _inv_no or f"AUTO-{pr_name}"
     pi.invoice_date = today()
-    pi.due_date = add_days(today(), 30)
+    # UX-R6-R6-G3-03: để trống — validate (_auto_due_date) tính theo thời hạn thanh toán của HĐ khung / NCC (due_date_for)
+    pi.due_date = None
     pi.vat_rate = 10  # default VAT VN
     pi.remarks = _("Tự tạo từ PR {0} (kho nhập: {1})").format(
         pr_name, pr.to_warehouse or "—")

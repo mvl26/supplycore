@@ -177,3 +177,36 @@ def test_key():
         return {"ok": 0, "message": _("Máy chủ không kết nối được tới api.anthropic.com")}
     except anthropic.APIStatusError as e:
         return {"ok": 0, "message": _("Lỗi từ máy chủ Claude ({0})").format(e.status_code)}
+
+
+# ---------------------------------------------------------------------------
+# UX-R6-AL: mở tài liệu hướng dẫn mà trợ lý dẫn nguồn (trang /supplycore/help-doc)
+# ---------------------------------------------------------------------------
+@frappe.whitelist()
+def kb_doc(path, download=0):
+    """Nội dung một tài liệu trong thư mục docs của ứng dụng (chỉ tệp kho tri thức, trừ ghi chép kiểm thử nội bộ).
+    download=1 → tải nguyên tệp."""
+    import os
+    import html as _html
+    from urllib.parse import quote
+    from frappe.utils.html_utils import sanitize_html
+    from supplycore.assistant import kb, links
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Cần đăng nhập"), frappe.PermissionError)
+    real = links.resolve_doc(path)
+    if not real:
+        frappe.throw(_("Không mở được tài liệu này"), frappe.PermissionError)
+    name = os.path.basename(real)
+    ext = os.path.splitext(name)[1].lower()
+    if frappe.utils.cint(download):
+        with open(real, "rb") as f:
+            frappe.local.response.filename = name
+            frappe.local.response.filecontent = f.read()
+            frappe.local.response.type = "download"
+        return
+    if ext == ".md":
+        body = frappe.utils.md_to_html(kb._read(real)) or ""
+    else:  # .docx / .txt / .html / .dsl: văn bản thuần, mỗi dòng một đoạn
+        body = "".join(f"<p>{_html.escape(p.strip())}</p>" for p in kb._read(real).split("\n") if p.strip())
+    return {"title": os.path.splitext(name)[0].replace("_", " "), "path": path, "html": sanitize_html(body),
+            "download_url": f"/api/method/supplycore.api.assistant.kb_doc?path={quote(path, safe='')}&download=1"}

@@ -390,7 +390,7 @@ class TestUxV29(FrappeTestCase):
         from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding
 
         pi = frappe.get_all("SC Purchase Invoice", filters={"docstatus": 1, "paid_amount": 0, "grand_total": [">", 0],
-                                                            "is_debit_note": 0},
+                                                            "is_debit_note": 0, "is_credit_note": 0},
                             pluck="name", limit=1)
         if not pi:
             self.skipTest("Không có hóa đơn chưa thanh toán")

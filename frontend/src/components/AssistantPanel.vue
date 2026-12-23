@@ -1,13 +1,14 @@
 <script setup>
 // Trợ lý AI SupplyCore: hỏi cách dùng, tra cứu, đề xuất thao tác (chờ Đồng ý), lập phiếu đề nghị thay đổi phần mềm.
 import { ref, computed, nextTick, onBeforeUnmount, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { call, friendlyError } from '../api'
 import Icon from './Icon.vue'
 import { doctypeLabel, fieldLabel } from '../i18n'
 
 const props = defineProps({ mobile: { type: Boolean, default: false } })
 const route = useRoute()
+const router = useRouter()
 const open = ref(false)
 const info = ref(null)
 const convs = ref([])
@@ -83,9 +84,38 @@ watch(open, v => { if (!v) clearTimeout(timer); else poll() })
 
 // Markdown tối giản, an toàn (escape trước rồi mới định dạng)
 function esc(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
+// UX-R6-AL: [chữ](url) → thẻ <a>. Chạy trên chuỗi ĐÃ escape; chỉ nhận URL tương đối "/..." (không "//") hoặc https://
+function unesc(s) { return s.replace(/&(amp|lt|gt|quot|#39);/g, (m, c) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[c])) }
+const SPA_BASE = '/supplycore'
+function linkHtml(label, rawUrl) {
+  const url = unesc(rawUrl).trim()
+  if (!(/^\/(?!\/)/.test(url) || /^https:\/\//i.test(url)) || /[\s"'<>`\\]/.test(url)) return null
+  const href = esc(url)
+  if (url === SPA_BASE || url.startsWith(SPA_BASE + '/')) {
+    const spa = url.slice(SPA_BASE.length) || '/'
+    return `<a href="${href}" data-spa="${esc(spa)}" class="sc-as-a">${label}</a>`
+  }
+  return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="sc-as-a">${label}</a>` // tệp tải / tài liệu: tab mới
+}
 function inline(s) {
-  return s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  const keep = []
+  s = s.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+    const a = linkHtml(label, url)
+    if (!a) return m
+    keep.push(a)
+    return `\u0000${keep.length - 1}\u0000`
+  })
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => keep[+i])
+}
+// link nội bộ → điều hướng SPA (không tải lại trang); Ctrl/Cmd+bấm vẫn mở tab mới như link thường
+function onMsgClick(e) {
+  const a = e.target.closest && e.target.closest('a[data-spa]')
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return
+  e.preventDefault()
+  router.push(a.dataset.spa)
+  if (props.mobile) open.value = false
 }
 function md(text) {
   const lines = esc(text || '').split('\n')
@@ -163,7 +193,10 @@ function fmtVals(v) {
       <template v-else>
         <template v-for="(m, i) in conv.display" :key="i">
           <div v-if="m.role === 'user'" class="sc-as-msg sc-as-msg--u">{{ userText(m.text) }}</div>
-          <div v-else-if="m.role === 'assistant'" class="sc-as-msg sc-as-msg--a" v-html="md(m.text)" />
+          <div v-else-if="m.role === 'assistant'" class="sc-as-msg sc-as-msg--a" @click="onMsgClick" v-html="md(m.text)" />
+          <a v-else-if="m.role === 'file' && /^\/(private\/)?files\//.test(m.url || '')" class="sc-as-file" :href="m.url" target="_blank" rel="noopener noreferrer" download>
+            <Icon name="download" :size="14" /> {{ m.title }}
+          </a>
           <div v-else-if="m.role === 'tool'" class="sc-as-tool"><Icon name="search" :size="12" /> {{ m.text }}</div>
           <div v-else-if="m.role === 'error'" class="sc-as-err">{{ m.text }}</div>
           <div v-else-if="m.role === 'proposal' && pendingById[m.id]" class="sc-as-prop" :class="'st-' + pendingById[m.id].status.replace(/\s/g, '')">
@@ -182,7 +215,7 @@ function fmtVals(v) {
               <button class="sc-btn sc-btn-primary" :disabled="busy" @click="decide(pendingById[m.id], true)"><Icon name="check" :size="14" /> {{ pendingById[m.id].action === 'change_request' ? 'Đồng ý lập phiếu' : 'Đồng ý thực hiện' }}</button>
               <button class="sc-btn" :disabled="busy" @click="decide(pendingById[m.id], false)">Từ chối</button>
             </div>
-            <div v-else class="sc-as-prop-s">{{ pendingById[m.id].status }}{{ pendingById[m.id].result ? ': ' + pendingById[m.id].result : '' }}</div>
+            <div v-else class="sc-as-prop-s" @click="onMsgClick" v-html="md(pendingById[m.id].status + (pendingById[m.id].result ? ': ' + pendingById[m.id].result : ''))" />
           </div>
         </template>
         <div v-if="busy" class="sc-as-typing"><span /><span /><span /> Trợ lý đang suy nghĩ…</div>
@@ -233,6 +266,11 @@ function fmtVals(v) {
 .sc-as-msg--a :deep(code) { background: rgba(0,0,0,.06); padding: 0 4px; border-radius: 4px; font-size: 12.5px; }
 .sc-as-msg--a :deep(.sc-as-h) { font-weight: 700; margin: 6px 0 4px; }
 .sc-as-msg--a :deep(.sc-as-tr) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; font-size: 12.5px; border-bottom: 1px solid rgba(0,0,0,.08); padding: 2px 0; }
+.sc-as-msg--a :deep(.sc-as-a), .sc-as-prop-s :deep(.sc-as-a) { color: var(--sc-royal); text-decoration: underline; font-weight: 600; }
+.sc-as-prop-s :deep(p) { margin: 0; }
+.sc-as-file { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--sc-border); background: var(--sc-surface); color: var(--sc-royal); font-size: 13px; font-weight: 600; }
+.sc-as-file:hover { background: rgb(var(--c-bg-soft)); }
 .sc-as-tool { align-self: flex-start; font-size: 12px; color: rgb(var(--c-text-muted)); display: flex; align-items: center; gap: 4px; }
 .sc-as-err { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
 .sc-as-err--bar { margin: 0 12px 6px; }

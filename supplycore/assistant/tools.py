@@ -9,9 +9,10 @@ import os
 import frappe
 from frappe import _
 
-from supplycore.assistant import kb
+from supplycore.assistant import kb, links
 
 MAX_RESULT_CHARS = 12000
+MAX_DOC_CHARS = 60000  # UX-R6-AL: giới hạn nội dung tài liệu trợ lý tạo
 
 TOOLS = [
     {
@@ -96,6 +97,18 @@ TOOLS = [
             "required": ["action", "doctype", "summary", "reasoning", "risks"], "additionalProperties": False},
     },
     {
+        "name": "create_document",
+        "description": "Lưu một tài liệu anh/chị nhờ soạn (hướng dẫn từng bước, biên bản, tờ trình, danh sách kiểm tra…) thành tệp riêng "
+                       "của người dùng để tải về, rồi trả link tải. Chỉ tạo tệp, không đổi dữ liệu nghiệp vụ. Nội dung viết Markdown "
+                       "(# tiêu đề, danh sách, **đậm**, bảng |), giữ nguyên các link [số chứng từ](/supplycore/...).",
+        "input_schema": {"type": "object", "properties": {
+            "title": {"type": "string", "description": "Tên tài liệu, ví dụ 'Hướng dẫn lập phiếu nhập kho'"},
+            "content": {"type": "string", "description": "Toàn bộ nội dung, Markdown"},
+            "format": {"type": "string", "enum": ["docx", "md"], "description": "docx (Word, mặc định) hoặc md"}},
+            "required": ["title", "content", "format"], "additionalProperties": False},
+        "strict": True,
+    },
+    {
         "name": "create_change_request",
         "description": "Đưa phiếu ĐỀ NGHỊ THAY ĐỔI PHẦN MỀM (không sửa mã) để người dùng bấm Đồng ý thì mới lập, khi người dùng muốn đổi cách hệ thống hoạt động. "
                        "Trước khi lập phải phân tích: quy trình / tài liệu hiện tại nói gì, hệ thống đang chạy thế nào, lợi / hại, "
@@ -166,10 +179,14 @@ def resolve_screen(screen):
     for dt, e in m.items():
         if kb.norm(e.get("label", "")) == q:
             return dt
-    for dt, e in m.items():
-        if q and (q in kb.norm(e.get("label", "")) or kb.norm(e.get("label", "")) in q):
-            return dt
-    return None
+    # UX-R6-AL: nhiều nhãn cùng khớp ("phiếu nhập kho" chứa cả "Phiếu nhập" và "Kho") → lấy nhãn dài nhất
+    if not q:
+        return None
+    inside = [(len(kb.norm(e["label"])), dt) for dt, e in m.items() if e.get("label") and kb.norm(e["label"]) in q]
+    if inside:
+        return max(inside)[1]
+    wider = [(len(kb.norm(e["label"])), dt) for dt, e in m.items() if e.get("label") and q in kb.norm(e["label"])]
+    return min(wider)[1] if wider else None
 
 
 def _vi_values(d):
@@ -211,13 +228,22 @@ def run_read_tool(name, inp, conversation=None):
         hits = kb.search(inp.get("query") or "", inp.get("limit") or 6)
         if not hits:
             return "Không tìm thấy đoạn nào khớp. Thử từ khóa khác (không cần dấu)."
-        return "\n\n---\n\n".join(f"[Nguồn: {_source_name(h['source'])}{' › ' + h['heading'] if h['heading'] else ''}]\n{h['text']}" for h in hits)
+        out = []
+        for h in hits:  # UX-R6-AL: mỗi đoạn kèm link mở tài liệu / màn hình nguồn
+            link = links.kb_doc_link(h["source"], h["heading"])
+            out.append(f"[Nguồn: {_source_name(h['source'])}{' › ' + h['heading'] if h['heading'] else ''}]"
+                       + (f"\nlink: {link}" if link else "") + f"\n{h['text']}")
+        return "\n\n---\n\n".join(out)
     if name == "ui_screen":
         dt = resolve_screen(inp.get("screen") or "")
         if not dt:
             names = ", ".join(sorted(e["label"] for e in kb.ui_map().get("doctypes", {}).values()))
             return f"Không có màn hình tên \"{inp.get('screen')}\". Các màn hình hiện có: {names}"
-        return kb.screen_text(dt) + "\n" + my_rights(dt)
+        label = kb.ui_map().get("doctypes", {}).get(dt, {}).get("label") or dt
+        extra = [f"Link màn hình danh sách: {links.md(label, links.list_link(dt))}"]  # UX-R6-AL
+        if links.new_link(dt) and frappe.has_permission(dt, "create"):
+            extra.append(f"Link tạo mới: {links.md('Tạo ' + label, links.new_link(dt))}")
+        return kb.screen_text(dt) + "\n" + "\n".join(extra) + "\n" + my_rights(dt)
     if name == "my_pending_approvals":
         from supplycore.api.approval import my_pending
         rows = my_pending().get("rows") or []
@@ -228,11 +254,13 @@ def run_read_tool(name, inp, conversation=None):
         for r in rows[:40]:
             d = {k: r.get(k) for k in keep if r.get(k) not in (None, "")}
             d["screen"] = kb.ui_map().get("doctypes", {}).get(r.get("doctype"), {}).get("label") or r.get("label") or r.get("doctype")
+            d["link"] = links.doc_link(r.get("doctype"), r.get("name"))  # UX-R6-AL
             d.pop("doctype", None)
             if d.get("role"):
                 d["role"] = kb.role_label(d["role"])
             out.append(d)
-        return _clip({"count": len(rows), "rows": out, "note": "Mở trang Chờ tôi duyệt để duyệt."})
+        return _clip({"count": len(rows), "rows": out, "note": "Mở trang Chờ tôi duyệt để duyệt.",
+                      "approvals_page": links.SPA + "/approvals"})
     if name == "my_context":
         from supplycore.utils.scope import allowed_warehouses
         u = frappe.session.user
@@ -245,9 +273,13 @@ def run_read_tool(name, inp, conversation=None):
         fields = inp.get("fields") or ["name"] + [f for f in ("title", "status", "posting_date", "transaction_date", "supplier",
                                                                "item", "warehouse", "docstatus", "modified") if meta.has_field(f) or f in ("docstatus", "modified")]
         fields = [f for f in fields if f in ("name", "docstatus", "modified", "owner", "creation") or meta.has_field(f)]
+        if "name" not in fields:
+            fields = ["name"] + fields
         rows = frappe.get_list(inp["doctype"], filters=_filters(inp.get("filters")), fields=fields,
                                order_by=inp.get("order_by") or "modified desc", limit_page_length=min(int(inp.get("limit") or 20), 50))
-        return _clip({"count": len(rows), "rows": _vi_values(rows)})
+        for r in rows:  # UX-R6-AL
+            r["link"] = links.doc_link(inp["doctype"], r.get("name"))
+        return _clip({"count": len(rows), "rows": _vi_values(rows), "list_link": links.list_link(inp["doctype"])})
     if name == "get_document":
         _app_doctype(inp["doctype"])
         doc = frappe.get_doc(inp["doctype"], inp["name"])
@@ -257,19 +289,63 @@ def run_read_tool(name, inp, conversation=None):
             if k.startswith("_") or k in ("confirm_token", "sc_ack_token"):
                 d.pop(k, None)
         d["docstatus"] = {0: "Nháp", 1: "Đã ghi sổ", 2: "Đã hủy"}.get(doc.docstatus)
+        d = {"link": links.doc_link(doc.doctype, doc.name), **d}  # UX-R6-AL: link đặt đầu để không bị cắt
         return _clip(_vi_values(d))
     if name == "stock_lookup":
         from supplycore.api.frontend import stock_balance
         rows = stock_balance(item=inp.get("item"), warehouse=inp.get("warehouse"), batch=inp.get("batch"))
         keep = ("item", "item_name", "warehouse", "batch", "qty", "value", "expiry_date", "sc_batch_status", "available", "bins")
-        return _clip(_vi_values([{k: r.get(k) for k in keep} for r in rows[:60]]))
+        out = []
+        for r in rows[:60]:
+            d = {k: r.get(k) for k in keep}
+            d["item_link"] = links.doc_link("SC Item", r.get("item"))  # UX-R6-AL
+            if r.get("batch"):
+                d["batch_link"] = links.doc_link("SC Batch", r.get("batch"))
+            out.append(d)
+        return _clip(_vi_values(out))
+    if name == "create_document":
+        return create_document(inp, conversation)["message"]
     if name == "create_change_request":
         cr = frappe.get_doc({"doctype": "SC Change Request", "requested_by": frappe.session.user, "conversation": conversation,
                              **{k: inp.get(k) for k in ("title", "area", "problem", "proposal", "analysis", "recommendation",
                                                         "impact", "risks")}})
         cr.insert(ignore_permissions=True)  # phiếu đề nghị chỉ là đề xuất, ai cũng lập được; không đổi dữ liệu nghiệp vụ
-        return f"Đã lập phiếu đề nghị thay đổi {cr.name} (kết luận: {cr.recommendation}). Đội phát triển sẽ xem xét; chưa có gì trong hệ thống bị thay đổi."
+        return (f"Đã lập phiếu đề nghị thay đổi {links.md(cr.name, links.doc_link(cr.doctype, cr.name))} (kết luận: {cr.recommendation}). "
+                "Đội phát triển sẽ xem xét; chưa có gì trong hệ thống bị thay đổi.")
     raise ValueError(f"Công cụ không tồn tại: {name}")
+
+
+def _safe_filename(title, ext):
+    import re as _re
+    base = _re.sub(r"[^a-z0-9]+", "-", kb.norm(title or "")).strip("-")[:60] or "tai-lieu"
+    return f"{base}-{frappe.utils.now_datetime().strftime('%Y%m%d-%H%M%S')}.{ext}"
+
+
+def create_document(inp, conversation=None):
+    """UX-R6-AL: lưu tài liệu trợ lý soạn thành File riêng tư của người dùng (gắn vào hội thoại), trả link tải."""
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Cần đăng nhập"), frappe.PermissionError)
+    title = (inp.get("title") or "").strip()[:140] or "Tài liệu"
+    content = inp.get("content") or ""
+    if not content.strip():
+        frappe.throw(_("Tài liệu chưa có nội dung"))
+    if len(content) > MAX_DOC_CHARS:
+        frappe.throw(_("Tài liệu quá dài ({0} ký tự, tối đa {1}) — chia thành nhiều tài liệu").format(len(content), MAX_DOC_CHARS))
+    fmt = "md" if inp.get("format") == "md" else "docx"
+    if fmt == "docx":
+        from supplycore.assistant.docgen import markdown_to_docx
+        data = markdown_to_docx(title, content, base_url=frappe.utils.get_url())
+    else:
+        data = (f"# {title}\n\n" + content).encode("utf-8")
+    f = frappe.get_doc({"doctype": "File", "file_name": _safe_filename(title, fmt), "is_private": 1, "content": data,
+                        **({"attached_to_doctype": "SC Assistant Conversation", "attached_to_name": conversation}
+                           if conversation and frappe.db.exists("SC Assistant Conversation", conversation) else {})})
+    f.flags.ignore_permissions = True  # tệp riêng của chính người dùng (owner = người hỏi); không đổi dữ liệu nghiệp vụ
+    f.insert(ignore_permissions=True)
+    label = f"{title}.{fmt}"
+    return {"file": f.name, "url": f.file_url, "title": label,
+            "message": f"Đã lưu tài liệu {links.md(label, f.file_url)} (tệp riêng của anh/chị, bấm để tải). "
+                       "Đưa link này cho người dùng."}
 
 
 # ---------------------------------------------------------------------------
@@ -293,10 +369,14 @@ def execute_proposal(p):
     dt, act = p["doctype"], p["action"]
     if act == "change_request":
         return run_read_tool("create_change_request", p.get("values") or {}, conversation=p.get("conversation"))
+    lab = kb.ui_map().get("doctypes", {}).get(dt, {}).get("label") or dt  # UX-R6-AL: tên màn hình tiếng Việt + link chứng từ
+
+    def ref(d):
+        return f"{lab} {links.md(d.name, links.doc_link(d.doctype, d.name))}"
     if act == "create":
         doc = frappe.get_doc({"doctype": dt, **(p.get("values") or {})})
         doc.insert()
-        return f"Đã lập {dt} {doc.name} (nháp)."
+        return f"Đã lập {ref(doc)} (nháp)."
     doc = frappe.get_doc(dt, p["name"])
     if act == "update":
         doc.check_permission("write")
@@ -304,13 +384,13 @@ def execute_proposal(p):
             frappe.throw(_("Chỉ sửa được chứng từ nháp"))
         doc.update(p.get("values") or {})
         doc.save()
-        return f"Đã lưu {dt} {doc.name}."
+        return f"Đã lưu {ref(doc)}."
     if act == "submit":
         doc.submit()
-        return f"Đã ghi sổ {dt} {doc.name}."
+        return f"Đã ghi sổ {ref(doc)}."
     if act == "cancel":
         doc.cancel()
-        return f"Đã hủy {dt} {doc.name}."
+        return f"Đã hủy {ref(doc)}."
     if act == "run_method":
         method = p["method"]
         fn = getattr(doc, method, None)
@@ -318,7 +398,7 @@ def execute_proposal(p):
             frappe.throw(_("Thao tác {0} không được phép gọi").format(method))
         doc.check_permission("read")
         res = fn(**(p.get("args") or {}))
-        return f"Đã chạy '{method}' trên {dt} {doc.name}. Kết quả: {json.dumps(res, ensure_ascii=False, default=str)[:2000]}"
+        return f"Đã chạy '{method}' trên {ref(doc)}. Kết quả: {json.dumps(res, ensure_ascii=False, default=str)[:2000]}"
     frappe.throw(_("Thao tác không hỗ trợ: {0}").format(act))
 
 

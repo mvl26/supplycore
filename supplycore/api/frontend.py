@@ -157,6 +157,13 @@ def get_doc(doctype, name):
     if doctype == "SC Inventory Count Sheet":  # UX-R4-G2-05: SPA không qua getdoc của Desk — che cờ "Đếm lại" như onload
         _d.onload()
     out = _d.as_dict()
+    if doctype == "SC Alert":  # UX-R6-R6-G4-06: SPA ẩn nút xử lý / tạm ẩn / phân công khi máy chủ không cho vai này thao tác
+        try:
+            _d._need_act()
+            out["sc_can_act"] = 1
+        except frappe.PermissionError:
+            out["sc_can_act"] = 0
+            frappe.clear_last_message()
     if doctype == "SC Receiving Inspection Record":  # UX-T01: SPA biết khi nào Chủ tịch được ký
         from supplycore.utils.inspection_record import min_members
         out["min_members_required"] = min_members()
@@ -268,7 +275,7 @@ def submit_doc(doctype, name, backdate_reason=None):
     Wrapper này fetch fresh + submit trong cùng request.
     """
     if not frappe.has_permission(doctype, "submit", doc=name):
-        frappe.throw(_("Không có quyền submit {0} {1}").format(doctype, name),
+        frappe.throw(_("Anh/chị không có quyền ghi sổ {0} {1}").format(_dt_vi(doctype), name),  # UX-R6-G2-08
                       frappe.PermissionError)
     import time
     for attempt in range(3):  # UX-R2-G1-04: deadlock giữa các giao dịch đồng thời → InnoDB đã hủy giao dịch, thử lại
@@ -629,6 +636,16 @@ def related_docs(doctype, name):
             filters={"dispensing_request": name},
             fields=["name", "dispensing_date", "patient", "patient_name", "total_cost"],
             limit=10)
+        # UX-R6-G1-08: cấp nhiều lần → liệt kê mọi phiếu xuất của yêu cầu (trường "Phiếu kho" chỉ giữ phiếu gần nhất)
+        out["stock_entries"] = _scoped_list("SC Stock Entry", filters={"purpose": f"Dispensing Request {name}"},
+            fields=["name", "posting_date", "from_warehouse", "total_qty", "total_value", "docstatus"],
+            order_by="creation asc", limit=50)
+
+    elif doctype == "SC Patient Dispensing":  # UX-R6-G1-08: phiếu cấp người bệnh lấy dòng từ mọi phiếu xuất của yêu cầu
+        dr = frappe.db.get_value("SC Patient Dispensing", name, "dispensing_request")
+        out["stock_entries"] = _scoped_list("SC Stock Entry", filters={"purpose": f"Dispensing Request {dr}", "docstatus": 1},
+            fields=["name", "posting_date", "from_warehouse", "total_qty", "total_value", "docstatus"],
+            order_by="creation asc", limit=50) if dr else []
 
     elif doctype == "SC Supplier":
         out["framework_contracts"] = _scoped_list("Framework Contract",
@@ -1254,7 +1271,7 @@ def save_and_submit(doctype, name, fields=None):
         frappe.throw(_("Không có quyền sửa {0} {1}").format(_dt_vi(doctype), name),
                       frappe.PermissionError)
     if not frappe.has_permission(doctype, "submit", doc=name):
-        frappe.throw(_("Không có quyền submit {0} {1}").format(doctype, name),
+        frappe.throw(_("Anh/chị không có quyền ghi sổ {0} {1}").format(_dt_vi(doctype), name),  # UX-R6-G2-08
                       frappe.PermissionError)
     doc = frappe.get_doc(doctype, name)
     for k, v in (fields or {}).items():

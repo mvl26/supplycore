@@ -146,54 +146,75 @@ def get_bin_inventory(bin_location: str) -> list:
 
 
 # ---------------------------------------------------------------------------
-# confirm_putaway — tạo Stock Entry Material Receipt từ PDA
+# confirm_putaway — PDA xác nhận xếp kệ: chỉ gán vị trí cho tồn ĐÃ NHẬP (UX-R6-G2-03)
 # ---------------------------------------------------------------------------
 @frappe.whitelist()
 def confirm_putaway(item_code: str, warehouse: str, qty: float,
                     bin_location: str = None, batch_no: str = None,
                     pda_session: str = None) -> dict:
-    """PDA endpoint: xác nhận putaway, tạo SC Stock Entry draft."""
+    """PDA endpoint: xác nhận xếp kệ.
+
+    UX-R6-G2-03: xếp kệ KHÔNG tạo phiếu nhập kho (trước đây lập "Material Receipt" → tồn tăng lần hai).
+    Chỉ gán / đổi vị trí kệ (bin) cho các dòng sổ kho đã nhập của vật tư + lô ở kho này (như assign_bin).
+    Hàng chưa có trong kho → báo nhận hàng / kiểm nhập trước.
+    """
     from supplycore.utils.guards import require  # UX-R3-G4-07
-    require({"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}, 'xác nhận xếp kệ')
+    require({"SupplyCore Storekeeper", "Warehouse Officer", "SupplyCore Manager", "System Manager"}, _("xác nhận xếp kệ"))
     if flt(qty) <= 0:
-        frappe.throw(_("qty phải > 0"))
+        frappe.throw(_("Số lượng xếp kệ phải lớn hơn 0"))
     if not frappe.db.exists("SC Warehouse", warehouse):
-        frappe.throw(_("Warehouse {0} không tồn tại").format(warehouse))
+        frappe.throw(_("Không tìm thấy kho {0}").format(warehouse))
     from supplycore.utils.scope import assert_warehouse_scope
     assert_warehouse_scope(warehouse, _("xếp kệ"))  # UX-R3-G4-07
 
     if not frappe.db.exists("SC Item", item_code):
         frappe.throw(_("Vật tư {0} không tồn tại trong danh mục").format(item_code))
-    # UX-V31-D21-02: chống ghi trùng theo pda_session (gọi lại cùng gói → trả phiếu đã lập)
-    if pda_session:
-        frappe.db.sql("SELECT name FROM `tabSC Warehouse` WHERE name = %s FOR UPDATE", (warehouse,))
-        dup = frappe.db.sql("""SELECT se.name FROM `tabSC Stock Entry` se
-            JOIN `tabSC Stock Entry Item` it ON it.parent = se.name
-            WHERE se.pda_session_id = %s AND se.docstatus < 2 AND it.item = %s
-              AND IFNULL(it.batch, '') = %s LIMIT 1""", (pda_session, item_code, batch_no or ""))
-        if dup:
-            return {"stock_entry": dup[0][0], "status": "Draft", "duplicate": True}
-    # UX-V31-D21-02: đơn giá lấy từ lô (giá nhập gần nhất của lô) hoặc giá vốn gần nhất của vật tư
-    rate = _putaway_rate(item_code, batch_no)
-    if rate <= 0:
-        frappe.throw(_("Chưa xác định được đơn giá cho {0}{1} — lập phiếu nhập từ phiếu nhận hàng thay vì xếp kệ trực tiếp").format(
-            item_code, f" lô {batch_no}" if batch_no else ""))
-    item_uom = frappe.db.get_value("SC Item", item_code, "uom")
-    se = frappe.new_doc("SC Stock Entry")
-    se.entry_type = "Material Receipt"
-    se.posting_date = today()
-    se.to_warehouse = warehouse
-    se.pda_session_id = pda_session
-    se.append("items", {
-        "item": item_code,
-        "qty": flt(qty),
-        "uom": item_uom,
-        "batch": batch_no,
-        "target_bin": bin_location,
-        "valuation_rate": rate,
-    })
-    se.insert()  # UX-V31-D21-02: không ignore_permissions — quyền tạo phiếu kho theo DocPerm của người gọi
-    return {"stock_entry": se.name, "status": "Draft"}
+    if not bin_location:
+        frappe.throw(_("Thiếu thông tin: Vị trí kệ"))
+    if not frappe.db.exists("Bin Location", bin_location):  # nhận cả mã ô kệ (bin_code)
+        bin_location = frappe.db.get_value("Bin Location", {"bin_code": bin_location, "warehouse": warehouse}, "name") \
+            or frappe.throw(_("Không tìm thấy vị trí kệ {0} trong {1}").format(bin_location, warehouse))
+    # UX-V31-D21-02: gọi lại cùng gói PDA → trả lại kết quả lần trước, không xếp lại
+    key = f"sc_pda_putaway:{pda_session}:{item_code}:{batch_no or ''}" if pda_session else None
+    if key:
+        prev = frappe.cache().get_value(key, expires=True)  # expires: không giữ None trong cache cục bộ của request
+        if prev:
+            return {**prev, "duplicate": True}
+
+    stock = flt(frappe.db.sql("""SELECT SUM(qty_change) FROM `tabSC Stock Ledger Entry`
+        WHERE item = %s AND warehouse = %s AND IFNULL(batch, '') = %s AND is_cancelled = 0""",
+        (item_code, warehouse, batch_no or ""))[0][0])
+    if stock <= 1e-9:
+        frappe.throw(_("{0}{1} chưa có tồn ở {2} — xếp kệ chỉ đổi vị trí cho hàng đã nhập kho. "
+                       "Nhận hàng (phiếu nhận hàng / kiểm nhập) trước rồi mới xếp kệ.").format(
+            item_code, _(" lô {0}").format(batch_no) if batch_no else "", warehouse), title=_("Chưa nhận hàng"))
+    if flt(qty) > stock + 1e-9:
+        frappe.throw(_("Tồn {0}{1} ở {2} chỉ còn {3} — không xếp kệ {4} được.").format(
+            item_code, _(" lô {0}").format(batch_no) if batch_no else "", warehouse, f"{stock:g}", f"{flt(qty):g}"),
+            title=_("Vượt tồn"))
+    # Dòng nhập (qty_change > 0) chưa ở vị trí đích — ưu tiên dòng chưa có vị trí, mới nhất trước
+    rows = frappe.db.sql("""SELECT name, qty_change, bin_location FROM `tabSC Stock Ledger Entry`
+        WHERE item = %s AND warehouse = %s AND IFNULL(batch, '') = %s AND is_cancelled = 0 AND qty_change > 0
+          AND IFNULL(bin_location, '') != %s
+        ORDER BY (IFNULL(bin_location, '') = '') DESC, posting_date DESC, creation DESC""",
+        (item_code, warehouse, batch_no or "", bin_location), as_dict=True)
+    picked, total = [], 0.0
+    for r in rows:
+        if total >= flt(qty) - 1e-9:
+            break
+        picked.append(r.name)
+        total += flt(r.qty_change)
+    if not picked:
+        frappe.throw(_("Hàng này đã nằm ở vị trí {0} — không cần xếp lại.").format(
+            frappe.db.get_value("Bin Location", bin_location, "bin_code") or bin_location), title=_("Đã xếp kệ"))
+    from supplycore.api.frontend import assign_bin
+    assign_bin([{"sle_name": n, "bin_location": bin_location} for n in picked])
+    res = {"bin_location": bin_location, "stock_ledger_entries": picked, "qty": total, "status": "Placed",
+           "message": _("Đã xếp {0} dòng sổ kho (SL {1}) lên vị trí {2}").format(
+               len(picked), f"{total:g}", frappe.db.get_value("Bin Location", bin_location, "bin_code") or bin_location)}
+    if key:
+        frappe.cache().set_value(key, res, expires_in_sec=86400)
+    return res
 
 
 def _putaway_rate(item_code, batch_no=None):

@@ -295,6 +295,8 @@ for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry",
     has_permission.setdefault(_dt, "supplycore.utils.scope.expired_scope_has_permission")
 # UX-R2-G2-04 (D4-12): sổ kho — thêm loại kho đang đếm mù (gồm cả phạm vi hết hạn)
 permission_query_conditions["SC Stock Ledger Entry"] = "supplycore.utils.stock_count.sle_query"
+# UX-R6-G2-05: đếm mù — get_list / get_value bảng con phiếu đếm không trả dòng mà người hỏi là người đếm lần 1 (lộ cờ Đếm lại)
+permission_query_conditions["SC ICS Item"] = "supplycore.utils.stock_count.ics_item_query"
 # UX-RT-G3-04: phạm vi hết hạn không lập chứng từ mới (thông báo tiếng Việt, trước kiểm quyền mặc định không có lời)
 for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Reconciliation", "SC Disposal Request", "SC Inventory Count Sheet",
             "SC Batch Status Change", "SC Consumption Record", "Procurement Plan", "SC Investigation Report", "SC Patient Dispensing",

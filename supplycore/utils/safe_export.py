@@ -18,6 +18,14 @@ def csv_cell(v):
     return v
 
 
+def unescape_cell(v):
+    """UX-R6-R6-G4-03: nhập lại tệp đã xuất — bỏ đúng MỘT dấu ' mà csv_cell đã thêm (trước = + - @ tab CR),
+    để xuất rồi nhập lại không cộng dồn dấu '. Ô khác giữ nguyên."""
+    if isinstance(v, str) and len(v) > 1 and v[0] == "'" and v[1:].startswith(FORMULA_CHARS) and not _NUM.match(v[1:]):
+        return v[1:]
+    return v
+
+
 def csv_row(row):
     return [csv_cell(v) for v in row]
 

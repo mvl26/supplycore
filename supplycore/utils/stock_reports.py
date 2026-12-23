@@ -18,7 +18,7 @@ CAT_SQL = """CASE
     WHEN sle.voucher_type = 'SC Stock Entry' AND sle.qty_change < 0 AND se.purpose LIKE 'Hủy%%' THEN 'out_disposal'
     WHEN sle.voucher_type IN ('SC Patient Dispensing', 'SC Dispensing Request') AND sle.qty_change < 0 THEN 'out_issue'
     WHEN sle.voucher_type = 'SC Stock Entry' AND se.entry_type = 'Material Issue' THEN 'out_issue'
-    WHEN sle.qty_change > 0 THEN 'in_other'
+    WHEN sle.qty_change > 0 OR (sle.qty_change = 0 AND sle.stock_value_difference > 0) THEN 'in_other'  -- dòng chỉ điều chỉnh giá trị tăng
     ELSE 'out_other' END"""
 CATS = ("in_purchase", "in_transfer", "in_other", "out_issue", "out_transfer", "out_disposal", "out_other")
 VOUCHER_LABEL = {"SC Purchase Receipt": "Phiếu nhập", "SC Stock Entry": "Phiếu kho", "SC Patient Dispensing": "Cấp phát BN",

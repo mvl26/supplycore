@@ -500,6 +500,7 @@ def _parse_payload(content_b64: str, file_type: str,
     """
     raw = base64.b64decode(content_b64)
     file_type = (file_type or "csv").lower()
+    from supplycore.utils.safe_export import unescape_cell as _unescape  # UX-R6-R6-G4-03: bỏ dấu ' do bộ xuất thêm
 
     def _empty(r):
         return all(v is None or (isinstance(v, str) and not v.strip()) for v in r)
@@ -523,7 +524,7 @@ def _parse_payload(content_b64: str, file_type: str,
         for r in rows_iter:
             if _empty(r):
                 continue
-            data.append({headers[i]: r[i] for i in range(min(len(headers), len(r)))})
+            data.append({headers[i]: _unescape(r[i]) for i in range(min(len(headers), len(r)))})
         return headers, data, (3 if two_row else 2)
 
     # CSV
@@ -539,7 +540,7 @@ def _parse_payload(content_b64: str, file_type: str,
     for r in all_rows[header_idx + 1:]:
         if _empty(r):
             continue
-        data.append({headers[i]: (r[i] if i < len(r) else None)
+        data.append({headers[i]: (_unescape(r[i]) if i < len(r) else None)
                      for i in range(len(headers))})
     return headers, data, (3 if two_row else 2)
 

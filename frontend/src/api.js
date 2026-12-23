@@ -522,6 +522,10 @@ export const approval = {
   myPending: (params = {}) => call('supplycore.api.approval.my_pending', params),
   myPendingCount: () => call('supplycore.api.approval.my_pending_count'),
   approvedButDraft: () => call('supplycore.api.approval.approved_but_draft'),  // UX-V31-D9-06
+  // UX-R6-R6-G3-01: ghi sổ lùi ngày quá giới hạn qua Kế toán trưởng
+  backdateQueue: () => call('supplycore.utils.backdate_post.backdate_queue'),
+  backdatePost: (doctype, name, reason) => call('supplycore.utils.backdate_post.backdate_post', { doctype, name, reason }),
+  requestBackdatePost: (doctype, name, note) => call('supplycore.utils.backdate_post.request_backdate_post', { doctype, name, note }),
 }
 
 export const users = {

@@ -25,12 +25,15 @@ class TestF19PODispatch(FrappeTestCase):
         frappe.set_user("Administrator")
         self._mail = patch("frappe.sendmail")
         self.sent = self._mail.start()
+        self._email_ok = patch.object(pd, "has_outgoing_email", return_value=True)  # UX-R6-G1-07: máy test không có email gửi đi
+        self._email_ok.start()
         self.wh = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
         self.items = frappe.get_all("SC Item", filters={"disabled": 0, "is_discontinued": 0, "name": ["not like", "TEST-UX%"]}, pluck="name", limit=3)
         self.a, self.b = _supplier("A"), _supplier("B")
 
     def tearDown(self):
         self._mail.stop()
+        self._email_ok.stop()
         frappe.set_user("Administrator")
         frappe.db.rollback()
 

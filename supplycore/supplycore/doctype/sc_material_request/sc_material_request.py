@@ -41,7 +41,8 @@ class SCMaterialRequest(Document):
             if getdate(self.schedule_date) < getdate(self.transaction_date):
                 frappe.throw(_("SC-E-DATE: Ngày cần phải ≥ ngày yêu cầu"))
         self._sync_line_dates()
-        if self.request_type in ("Purchase", "Urgent") and getattr(frappe.local, "request", None):
+        if self.request_type in ("Purchase", "Urgent") and getattr(frappe.local, "request", None) \
+                and not self.flags.sc_from_alert:  # UX-R6-R6-G4-02: yêu cầu mua lập ngầm từ cảnh báo — người dùng không thấy
             gaps = self._price_gaps()
             if gaps:
                 frappe.msgprint(_("Trước khi trình duyệt cần bổ sung: {0}").format("; ".join(gaps)),
@@ -51,7 +52,8 @@ class SCMaterialRequest(Document):
             self._validate_suppliers()
 
         if self.docstatus == 0:
-            self.status = "Draft"
+            # UX-R6-R6-G4-02: yêu cầu mua nháp đã được đặt bằng đơn mua khẩn (từ cảnh báo) giữ trạng thái Đã đặt hàng
+            self.status = "Ordered" if self._linked_pos() else "Draft"
 
     def _sync_line_dates(self):
         """UX-V20-07: Ngày cần từng dòng theo đầu phiếu (dòng trống, hoặc dòng đang bằng ngày cũ của đầu phiếu);
@@ -92,7 +94,17 @@ class SCMaterialRequest(Document):
             if r.framework_contract:
                 self._check_fc_effective(r, on_date=on_date)
 
+    def _linked_pos(self):
+        if self.is_new():
+            return []
+        return sorted({r[0] for r in frappe.db.sql("""SELECT DISTINCT l.parent FROM `tabSC PO Request Link` l
+            JOIN `tabSC Purchase Order` po ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", self.name)})
+
     def before_submit(self):
+        pos = self._linked_pos()
+        if pos:  # UX-R6-R6-G4-02: đã đặt hàng bằng đơn mua khẩn — trình duyệt lại sẽ thành đặt trùng
+            frappe.throw(_("Đề nghị mua đã được đặt hàng bằng đơn mua {0} — không cần trình duyệt.").format(", ".join(pos)),
+                         title=_("Đã đặt hàng"))
         self._recheck_fc()  # UX-RT-G1-08
         """QAv3-BUG-M2-06: Block submit MR có total_estimated_cost <= 0.
 

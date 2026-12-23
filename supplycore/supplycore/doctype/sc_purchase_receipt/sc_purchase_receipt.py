@@ -252,6 +252,14 @@ class SCPurchaseReceipt(Document):
         if zero:
             frappe.throw(_("Dòng {0}: số lượng phải lớn hơn 0 — xóa dòng không nhận hoặc nhập số thực nhận.").format(", ".join(zero)),
                          title=_("Số lượng bằng 0"))
+        # UX-R6-G1-02: không nhận vào phần đã "Đóng phần NCC không giao" (phần đó có thể đã đặt NCC khác) — chặn cả khi đã tích nhận vượt
+        closed_rows = [r for r in self.items if not self.is_return and flt(r.over_received_qty) > 0 and flt(r.get("po_closed_qty")) > 0]
+        if closed_rows:
+            frappe.throw(_("Đơn mua {0} đã đóng phần NCC không giao — không nhận vào phần đã đóng ({1}). "
+                           "Sửa SL nhận về đúng phần còn lại; hàng giao thêm thì nhận theo đơn mua mới.").format(
+                self.purchase_order, "; ".join(_("dòng {0} ({1}): nhận {2}, đã đóng {3}, đơn còn được nhận {4}").format(
+                    r.idx, r.item, _n(r.qty), _n(r.po_closed_qty), _n(r.po_qty)) for r in closed_rows)),
+                title=_("Phần đơn đã đóng"))
         if self.has_over_receipt and not self.over_receipt_acknowledged:
             # UX-V26-04: nêu dòng vượt và đúng tên ô cần tích
             rows = "; ".join(_("dòng {0}: nhận {1}, đơn còn được nhận {2}").format(r.idx, _n(r.qty), _n(r.po_qty))  # UX-R3-G1-06
@@ -401,7 +409,7 @@ class SCPurchaseReceipt(Document):
         if self.docstatus == 1:
             frappe.db.sql("SELECT name FROM `tabSC Purchase Order` WHERE name = %s FOR UPDATE", self.purchase_order)
         pois = frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
-                              fields=["name", "item", "qty"], order_by="idx")
+                              fields=["name", "item", "qty", "sc_closed_qty"], order_by="idx")
         by_name = {p.name: p for p in pois}
         returned = None
         for r in self.items:
@@ -418,7 +426,9 @@ class SCPurchaseReceipt(Document):
                                     (ref, self.name or ""))[0][0])
             if returned is None:
                 returned = po_returned_by_ref(frappe.get_doc("SC Purchase Order", self.purchase_order))
-            r.po_qty = max(flt(by_name[ref].qty) - got + flt(returned.get(ref)), 0)  # UX-R4-G1-02: cộng phần đã trả NCC
+            # UX-R6-G1-02: trừ phần "Đóng phần NCC không giao" — phần đó không còn nhận theo đơn này
+            r.po_closed_qty = flt(by_name[ref].sc_closed_qty)
+            r.po_qty = max(flt(by_name[ref].qty) - r.po_closed_qty - got + flt(returned.get(ref)), 0)  # UX-R4-G1-02: cộng phần đã trả NCC
 
     def _compute_over_receipt(self):
         """UC-09 3a: flag per-row qty > po_qty, set parent has_over_receipt."""
@@ -438,7 +448,11 @@ class SCPurchaseReceipt(Document):
             if over > 0:
                 has_any = True
         self.has_over_receipt = 1 if has_any else 0
-        if has_any and self.docstatus == 0:
+        closed = [r for r in self.items if flt(r.over_received_qty) > 0 and flt(r.get("po_closed_qty")) > 0]
+        if closed and self.docstatus == 0:  # UX-R6-G1-02: báo ngay khi lưu
+            frappe.msgprint(_("Dòng {0}: đơn mua đã đóng phần NCC không giao — chỉ còn được nhận {1}; phần vượt sẽ bị chặn khi ghi nhập kho.").format(
+                ", ".join(str(r.idx) for r in closed), ", ".join(_n(r.po_qty) for r in closed)), indicator="orange", alert=True)
+        elif has_any and self.docstatus == 0:
             frappe.msgprint(
                 _("Có dòng nhận vượt số lượng đơn mua — cần Trưởng phòng VT / Trưởng khoa Dược xác nhận trước khi ghi nhập kho"),
                 indicator="orange", alert=True,
@@ -900,11 +914,12 @@ class SCPurchaseReceipt(Document):
             # Cập nhật in-memory để compute status đúng
             poi.received_qty = flt(received)
         # Auto status — dùng giá trị received_qty vừa update
-        all_received = all(flt(p.received_qty) >= flt(p.qty) for p in po.items)
+        # UX-R6-G1-02: đã nhận + phần đã đóng (NCC không giao) đủ SL đặt → đơn hoàn thành
+        all_received = all(flt(p.received_qty) + flt(p.get("sc_closed_qty")) >= flt(p.qty) - 1e-9 for p in po.items)
         partial = any(flt(p.received_qty) > 0 for p in po.items)
         # UX-V28-05: hủy hết phiếu nhập → đơn trở lại trạng thái trước khi nhận (để lập lại phiếu nhập theo đơn)
         not_received = "Sent to Supplier" if po.get("sent_to_supplier_at") else "Approved"
-        new_status = "Received" if all_received else ("Partially Received" if partial else (
+        new_status = "Received" if (all_received and partial) else ("Partially Received" if partial else (
             not_received if po.status in ("Received", "Partially Received") else po.status))
         if po.status != new_status and po.docstatus == 1:
             frappe.db.set_value("SC Purchase Order", po.name, "status", new_status)

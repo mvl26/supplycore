@@ -162,8 +162,14 @@ def r07(from_month, to_month=None, department=None):
             WHERE docstatus = 1 AND status = 'Đã trừ kho' AND DATE(consumed_on) BETWEEN %s AND %s GROUP BY department""", (f, t))}
     except Exception:
         return {"available": False, "message": _("Dữ liệu HIS chưa có giá trị BHYT thanh toán")}
+    # UX-R6-R6-G4-01: bản ghi HIS / chi phí không có khoa (department NULL) → gộp vào "(Chưa xác định khoa)", không lỗi sort với None
+    unknown = _("(Chưa xác định khoa)")
+    for m in (cost, rev):
+        if None in m or "" in m:
+            m[unknown] = flt(m.get(unknown)) + flt(m.pop(None, 0)) + flt(m.pop("", 0))
+    keys = sorted((set(cost) | set(rev)) - {unknown}, key=lambda x: str(x)) + ([unknown] if unknown in cost or unknown in rev else [])
     rows = [{"department": d, "cost": cost.get(d, 0), "bhyt": rev.get(d, 0), "diff": rev.get(d, 0) - cost.get(d, 0)}
-            for d in sorted(set(cost) | set(rev)) if depts is None or d in depts]
+            for d in keys if depts is None or d in depts]
     return {"available": True, "rows": rows}
 
 

@@ -20,6 +20,10 @@ def check_reorder_levels():
     # F10-BR02: vật tư không có mức đặt hàng cố định → số ngày dự trữ × tiêu hao bình quân ngày 90 ngày
     from supplycore.utils.ven import day_based_candidates
     pairs += day_based_candidates()
+    # UX-R6-G1-03: chỉ kho tổng / kho mua hàng — bỏ kho Biệt trữ / Chờ kiểm nhập / Chờ hủy / Đang chuyển / kho khoa, tủ trực
+    from supplycore.m2_planning.reorder import is_purchase_warehouse
+    ok_wh = {}
+    pairs = [p for p in pairs if ok_wh.setdefault(p["warehouse"], is_purchase_warehouse(p["warehouse"]))]
 
     if not pairs:
         return {"checked": 0, "drafts_created": 0}
@@ -117,7 +121,9 @@ def _find_reorder_candidates() -> list:
             if c:
                 candidates.append(c)
 
-    return candidates
+    from supplycore.m2_planning.reorder import is_purchase_warehouse  # UX-R6-G1-03
+    ok_wh = {}
+    return [c for c in candidates if ok_wh.setdefault(c["warehouse"], is_purchase_warehouse(c["warehouse"]))]
 
 
 def _candidate(item, item_name, warehouse, th):

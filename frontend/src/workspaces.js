@@ -113,6 +113,7 @@ export const WORKSPACES = [
       { to: '/batch-trace', label: 'Truy xuất lô', icon: 'file-search', feature: 'batch_trace' },
       { to: '/warehouse-map', label: 'Bản đồ kho', icon: 'map', feature: 'warehouse_map' },
       { to: '/disposal', label: 'Hủy vật tư: đề xuất, giá trị hủy', icon: 'alert-triangle', needDt: 'SC Disposal Request' },
+      { to: '/loose-stock', label: 'Gán lô cho tồn cũ không lô', icon: 'tag', needDt: 'SC Stock Reconciliation', needRoles: ['SupplyCore Manager', 'System Manager'] },  // UX-R6-G2-07
       { to: '/stock-reports', label: 'Thẻ kho, nhập xuất tồn, sử dụng theo khoa', icon: 'bar-chart', needDt: 'SC Stock Ledger Entry' },
     ],
     flow: [

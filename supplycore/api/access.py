@@ -96,6 +96,7 @@ TRACKED_DOCTYPES: list[str] = [
     "Framework Contract",
     # M2
     "SC Material Request", "SC Purchase Order",
+    "Procurement Plan",  # UX-R6-G1-06: thiếu trong ma trận → giao diện tưởng có mọi quyền (hiện nút Hủy cho Thủ kho)
     # M3
     "SC Purchase Receipt", "SC Quality Inspection",
     # M4

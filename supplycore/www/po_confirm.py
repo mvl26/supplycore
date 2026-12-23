@@ -30,7 +30,8 @@ def get_context(context):
                               grand_total=flt(po.grand_total), ack=po.sc_supplier_ack, note=po.sc_ack_note or "",
                               company=_hospital())
     context.lines = [frappe._dict(name=r.name, item=r.item, item_name=r.item_name or r.item, uom=r.uom or "", qty=flt(r.qty),
-                                  rate=flt(r.rate), confirmed=flt(r.sc_confirmed_qty) if r.sc_confirmed_qty is not None else flt(r.qty),
+                                  rate=flt(r.rate), confirmed=(flt(r.qty) if (po.sc_supplier_ack or "Chưa phản hồi") == "Chưa phản hồi"  # UX-R6-G1-04: chưa phản hồi → điền sẵn SL đặt
+                                             else flt(r.sc_confirmed_qty)),
                                   date=(getdate(r.sc_promised_date or r.schedule_date or po.schedule_date).strftime("%Y-%m-%d")
                                         if (r.sc_promised_date or r.schedule_date or po.schedule_date) else ""),
                                   note=r.sc_supplier_note or "")

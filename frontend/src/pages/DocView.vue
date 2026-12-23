@@ -684,6 +684,16 @@ async function doSubmit() {
       await submitDoc(doctype.value, name.value)
     } catch (e) {
       // UX-V31-Q12: KTT ghi lùi ngày quá giới hạn → hỏi lý do rồi ghi sổ lại
+      // UX-R6-R6-G3-01: người không phải KTT bị chặn → chuyển Kế toán trưởng ghi sổ (giao việc, KTT nhập lý do)
+      if (String(e.message || '').includes('chuyển Kế toán trưởng ghi sổ')) {
+        const t = await askConfirm({ title: 'Chuyển Kế toán trưởng ghi sổ?', message: e.message + ' Chuyển chứng từ này cho Kế toán trưởng ghi sổ lùi ngày?',
+          confirmText: 'Chuyển Kế toán trưởng' })
+        if (!t) return
+        await call('supplycore.utils.backdate_post.request_backdate_post', { doctype: doctype.value, name: name.value })
+        toast.success(`Đã chuyển Kế toán trưởng ghi sổ ${doc.value.name}`)
+        await load()
+        return
+      }
       if (!String(e.message || '').includes('Nhập lý do ghi lùi ngày')) throw e
       const r = await askConfirm({ title: 'Ghi lùi ngày quá giới hạn', message: e.message, confirmText: _sl,
         reasonLabel: 'Lý do ghi lùi ngày', reasonPlaceholder: 'Ví dụ: chứng từ giấy về muộn, nhập bù theo ngày thực tế…' })

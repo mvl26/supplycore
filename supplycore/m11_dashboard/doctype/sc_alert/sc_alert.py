@@ -152,7 +152,10 @@ class SCAlert(Document):
             })
         except Exception:
             pass
-        return {"assigned_to": user}
+        # UX-R6-R6-G4-05: người giao có thể mất quyền xem sau khi giao → SPA quay về danh sách thay vì tải lại (tránh lỗi quyền)
+        self.reload()
+        return {"assigned_to": user, "assigned_to_name": frappe.utils.get_fullname(user),
+                "can_read": 1 if frappe.has_permission("SC Alert", "read", doc=self) else 0}
 
     # ==================================================================
     # UC-34 step 4 actions
@@ -220,8 +223,19 @@ class SCAlert(Document):
                 "schedule_date": r.schedule_date or add_days(today(), 7),
             })
         po.remarks = f"Tự lập từ cảnh báo {self.name}: đơn mua khẩn từ yêu cầu mua {mr.name}"
+        po.material_request = mr.name  # UX-R6-R6-G4-02: gắn yêu cầu mua vào đơn mua khẩn
         po.flags.ignore_permissions = True
         po.insert()
+        # UX-R6-R6-G4-02: liên kết dòng (BR02) để yêu cầu mua không bị gộp đặt hàng lần nữa; yêu cầu mua → Đã đặt hàng
+        for row, r in zip(po.items, mr.items):
+            po.append("sc_mr_links", {"po_item": row.name, "item": r.item, "material_request": mr.name,
+                                      "mr_item": r.name, "qty": flt(r.qty)})
+        po.save()
+        if mr.docstatus == 0:
+            frappe.db.set_value("SC Material Request", mr.name, "status", "Ordered")
+        else:
+            from supplycore.utils.po_dispatch import _sync_mr_status
+            _sync_mr_status(mr.name)
         # Update action link to PO
         self.db_set({
             "action_taken": 1,
@@ -401,12 +415,7 @@ class SCAlert(Document):
         if not item:
             frappe.throw(_("Vật tư {0} không tồn tại").format(self.reference_name))
 
-        # Default warehouse cho refill: dùng warehouse main đầu tiên (is_group=0, depth=1)
-        wh = frappe.db.get_value("SC Warehouse",
-                                   {"disabled": 0, "is_group": 0,
-                                    "warehouse_type": "Main"}, "name")
-        if not wh:
-            wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
+        wh = self._receiving_warehouse(self.reference_name)  # UX-R6-R6-G4-02
 
         suggested_qty = max(flt(item.safety_stock) * 2, 1)
 
@@ -416,15 +425,57 @@ class SCAlert(Document):
         mr.schedule_date = add_days(today(), 7)
         mr.warehouse = wh
         mr.remarks = f"Tự lập từ cảnh báo {self.name}: bổ sung {item.item_name} dưới tồn an toàn"
-        mr.append("items", {
-            "item": self.reference_name,
-            "qty": suggested_qty,
-            "uom": item.uom,
-            "schedule_date": add_days(today(), 7),
-        })
+        row = {"item": self.reference_name, "qty": suggested_qty, "uom": item.uom, "schedule_date": add_days(today(), 7)}
+        try:  # UX-R6-R6-G4-02: lấy giá từ HĐ khung còn hiệu lực (nếu có) để yêu cầu mua có đơn giá ước tính
+            from supplycore.utils.po_dispatch import _suggest
+            fc = _suggest(self.reference_name, suggested_qty)[1]
+            if fc:
+                row["framework_contract"] = fc
+        except Exception:
+            pass
+        mr.append("items", row)
         mr.flags.ignore_permissions = True
+        mr.flags.sc_from_alert = True  # UX-R6-R6-G4-02: không hiện toast "Thiếu đơn giá" của yêu cầu mua lập ngầm
         mr.insert()
         return mr.name
+
+    @staticmethod
+    def _receiving_warehouse(item_code):
+        """UX-R6-R6-G4-02: kho nhận hàng bổ sung = kho thật (không phải kho Đang chuyển / Cách ly / Chờ kiểm nhập).
+        Thứ tự: kho đang dưới tồn an toàn của vật tư → kho mặc định của vật tư → kho mặc định trong Cài đặt →
+        kho chính (Main) → kho tổng (Sub) đã nhận vật tư này nhiều nhất / đang giữ nhiều nhất → kho tổng đầu tiên."""
+        bad = ("Transit", "Quarantine")
+
+        def ok(w):
+            if not w:
+                return False
+            r = frappe.db.get_value("SC Warehouse", w, ["disabled", "is_group", "warehouse_type"], as_dict=True)
+            return bool(r) and not r.disabled and not r.is_group and r.warehouse_type not in bad
+
+        cands = []
+        try:
+            from supplycore.utils.stock_levels import below_safety_rows
+            cands += [r.warehouse for r in below_safety_rows(item=item_code) if r.warehouse]
+        except Exception:
+            pass
+        cands.append(frappe.db.get_value("SC Item", item_code, "default_warehouse"))
+        cands.append(frappe.db.get_single_value("SupplyCore Settings", "default_warehouse"))
+        cands.append(frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "warehouse_type": "Main"}, "name"))
+        cands += [r[0] for r in frappe.db.sql("""SELECT pri.warehouse FROM `tabSC Purchase Receipt Item` pri
+            JOIN `tabSC Warehouse` w ON w.name = pri.warehouse
+            WHERE pri.item = %s AND pri.docstatus = 1 AND w.warehouse_type IN ('Main', 'Sub')
+            GROUP BY pri.warehouse ORDER BY COUNT(*) DESC LIMIT 1""", item_code)]
+        cands += [r[0] for r in frappe.db.sql("""SELECT sle.warehouse FROM `tabSC Stock Ledger Entry` sle
+            JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+            WHERE sle.item = %s AND sle.is_cancelled = 0 AND w.warehouse_type IN ('Main', 'Sub')
+            GROUP BY sle.warehouse HAVING SUM(sle.qty_change) > 0 ORDER BY SUM(sle.qty_change) DESC LIMIT 1""", item_code)]
+        cands.append(frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "warehouse_type": "Sub"}, "name",
+                                         order_by="name asc"))
+        wh = next((w for w in cands if ok(w)), None)
+        if not wh:
+            frappe.throw(_("Chưa xác định được kho nhận hàng — khai báo Kho mặc định của vật tư hoặc trong Cài đặt SupplyCore"),
+                         title="SC-E-ALERT-ACTION")
+        return wh
 
     @frappe.whitelist()
     def action_create_payment(self):
@@ -443,6 +494,10 @@ class SCAlert(Document):
                           title="SC-E-ALERT-ACTION")
 
         pi = frappe.get_doc("SC Purchase Invoice", self.reference_name)
+        # UX-R6-R6-G3-08: chỉ lập phiếu chi cho hóa đơn mua còn nợ — không cho giấy báo nợ / có
+        if pi.get("is_debit_note") or pi.get("is_credit_note") or pi.docstatus != 1 or flt(pi.outstanding_amount) <= 0.5:
+            frappe.throw(_("{0} không phải hóa đơn mua còn nợ (giấy báo nợ / có hoặc đã trả hết) — không lập phiếu chi.")
+                         .format(pi.name), title=_("Không lập phiếu chi"))
 
         pe = frappe.new_doc("SC Payment Entry")
         pe.payment_date = today()

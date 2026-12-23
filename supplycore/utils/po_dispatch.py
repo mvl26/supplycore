@@ -258,7 +258,9 @@ def _sync_mr_status(mr):
         frappe.db.set_value("SC Material Request", mr, "status", "Ordered")
     elif not full and status == "Ordered":
         # UX-V38-01: đơn mua (nháp) bị xóa / hủy hết liên kết → đề nghị về Đã duyệt để đặt lại
-        frappe.db.set_value("SC Material Request", mr, "status", "Approved")
+        # UX-R6-R6-G4-02: đề nghị còn nháp (lập từ cảnh báo, đặt khẩn) → về Nháp
+        draft = frappe.db.get_value("SC Material Request", mr, "docstatus") == 0
+        frappe.db.set_value("SC Material Request", mr, "status", "Draft" if draft else "Approved")
 
 
 def on_po_cancel(doc, method=None):
@@ -319,6 +321,11 @@ def send_po(po, resend=False):
     return token
 
 
+def has_outgoing_email():
+    """UX-R6-G1-07."""
+    return bool(frappe.db.exists("Email Account", {"enable_outgoing": 1}))
+
+
 SEND_ROLES = ("SupplyCore Purchaser", "SupplyCore Manager", "System Manager")
 
 
@@ -329,6 +336,11 @@ def resend(po):
     if frappe.session.user != "Administrator" and not set(SEND_ROLES) & set(frappe.get_roles()):
         frappe.throw(_("Chỉ Nhân viên cung ứng hoặc Trưởng phòng VT / Trưởng khoa Dược được gửi đơn cho NCC"),
                      frappe.PermissionError)
+    # UX-R6-G1-07: chưa có email gửi đi → câu riêng (câu lõi Frappe chỉ menu Công cụ > Tài khoản Email, giao diện Vue không có)
+    if not has_outgoing_email():
+        frappe.throw(_("Chưa cấu hình email gửi đi của bệnh viện — đơn {0} chưa gửi được cho NCC. In đơn (PF-05) gửi NCC, "
+                       "hoặc nhờ quản trị hệ thống cấu hình email gửi đi rồi bấm lại \"Gửi đơn cho NCC\".").format(po.name),
+                     title=_("Chưa cấu hình email"))
     send_po(po, resend=True)
     return po.sc_sent_to
 
@@ -415,6 +427,14 @@ def supplier_confirm(token, lines, note=None):
         frappe.throw(_("Đơn {0} đã được xác nhận qua link lúc {1} ({2}). Muốn thay đổi, vui lòng liên hệ bệnh viện.").format(
             po.name, frappe.utils.format_datetime(po.sc_ack_on, "dd/MM/yyyy HH:mm"), po.sc_supplier_ack), title=_("Link đã dùng"))
     lines = json.loads(lines) if isinstance(lines, str) else lines
+    if isinstance(lines, list):
+        lines = {x["po_item"]: x for x in lines}
+    # UX-R6-G1-04: dòng NCC không gửi số (không sửa) coi là xác nhận đủ SL đặt
+    lines = dict(lines or {})
+    for r in po.items:
+        v = lines.get(r.name)
+        if v is None or v.get("confirmed_qty") in (None, ""):
+            lines[r.name] = {**(v or {}), "confirmed_qty": flt(r.qty)}
     frappe.flags.ignore_permissions = True
     ack = apply_ack(po, lines, note, "NCC qua link")
     return ack
@@ -439,7 +459,8 @@ def close_remaining(po, reason=None):
         frappe.throw(_("Chỉ áp dụng khi NCC xác nhận một phần hoặc từ chối"))
     released = 0
     for r in po.items:
-        close = max(0.0, flt(r.qty) - flt(r.sc_confirmed_qty) - flt(r.sc_closed_qty))
+        # UX-R6-G1-02: không đóng phần đã nhận thực tế (nhận nhiều hơn SL NCC xác nhận)
+        close = max(0.0, flt(r.qty) - max(flt(r.sc_confirmed_qty), flt(r.received_qty)) - flt(r.sc_closed_qty))
         if close <= 0:
             continue
         r.db_set("sc_closed_qty", flt(r.sc_closed_qty) + close, update_modified=False)
@@ -456,8 +477,11 @@ def close_remaining(po, reason=None):
     for fc in fcs:
         recalc_fc(fc)
     po.add_comment("Comment", _("Đóng phần NCC không giao ({0:g}): {1}").format(released, reason or ""))
-    if all(flt(r.sc_confirmed_qty) <= 0 for r in po.items):
+    if all(flt(r.sc_confirmed_qty) <= 0 and flt(r.received_qty) <= 0 for r in po.items):
         po.db_set("status", "Closed")
+    elif any(flt(r.received_qty) > 0 for r in po.items) and all(
+            flt(r.received_qty) + flt(r.sc_closed_qty) >= flt(r.qty) - 1e-9 for r in po.items):
+        po.db_set("status", "Received")  # UX-R6-G1-02: đã nhận + đã đóng đủ SL đặt → Hoàn thành
     return released
 
 

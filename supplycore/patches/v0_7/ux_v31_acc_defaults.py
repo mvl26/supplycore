@@ -31,4 +31,7 @@ def ensure_service_invoice_rule():
                     "enabled": 1, "condition_python": "cint(doc.service_invoice) and not doc.purchase_receipt",
                     "description": "UX-V31-Q9 (BA chốt D4-14): hóa đơn không có phiếu nhập — chỉ Kế toán trưởng duyệt",
                     "steps": [{"step_no": 1, "role": "SupplyCore Chief Accountant", "amount_from": 0, "amount_to": 0,
+                               "require_comment_on_reject": 1, "sla_hours": 24},
+                              # UX-R6-R6-G3-04 (tạm, chờ BA xác nhận): ≥ 50 triệu thêm Giám đốc như hóa đơn thường
+                              {"step_no": 2, "role": "SupplyCore Executive", "amount_from": 50000000, "amount_to": 0,
                                "require_comment_on_reject": 1, "sla_hours": 24}]}).insert(ignore_permissions=True)

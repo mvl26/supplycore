@@ -8,7 +8,8 @@ const data = ref(null)
 onMounted(async () => {
   try { data.value = await call('supplycore.utils.abc_analysis.dashboard_card') } catch { data.value = null }
 })
-const short = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(2)} tỷ` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(1)} tr` : fmtNumber(Math.round(v || 0)))
+// UX-R6-R6-G4-06: dấu phẩy thập phân kiểu Việt (238,0 tr), không toFixed
+const short = (v) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tỷ` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} tr` : fmtNumber(Math.round(v || 0)))
 </script>
 
 <template>

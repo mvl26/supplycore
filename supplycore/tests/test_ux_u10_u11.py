@@ -6,7 +6,15 @@ from supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order import pr
 
 
 def _open_po():
-    return frappe.db.get_value("SC Purchase Order", {"docstatus": 1, "status": ["not in", ["Received", "Cancelled"]]}, "name")
+    """Đơn mua còn vật tư phải nhận (bỏ đơn đã đóng phần NCC không giao — R6-G1-02)."""
+    for po in frappe.get_all("SC Purchase Order", {"docstatus": 1, "status": ["not in", ["Received", "Cancelled", "Closed"]]},
+                             pluck="name", order_by="modified desc", limit=50):
+        try:
+            pr_draft_from_po(po)
+            return po
+        except frappe.ValidationError:
+            frappe.clear_messages()
+    return None
 
 
 class TestUxU10Cancel(FrappeTestCase):

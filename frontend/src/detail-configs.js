@@ -6,6 +6,13 @@
 
 import { fmtDate, fmtDateTime, fmtNumber, fmtVND, userFullName } from './utils'
 import { statusLabel } from './modules'
+// UX-R6-G2-08: nhãn tiếng Việt cho giá trị đã lưu của bảng phát hiện (phiếu điều tra) — khớp FINDING_VI phía máy chủ
+const FINDING_VI = { 'Large Qty Change': 'Biến động số lượng lớn', 'Off-Hours': 'Ngoài giờ làm việc',
+  'Cancelled Without Reason': 'Hủy không ghi lý do', 'Modified After Submit': 'Sửa sau khi ghi sổ',
+  'Repeated User Pattern': 'Một người thao tác lặp lại', 'Balance Mismatch': 'Lệch số dư', 'Backdated Entry': 'Ghi lùi ngày',
+  'Negative Balance': 'Tồn âm', 'Zero Qty': 'Số lượng 0', 'Missing Batch': 'Thiếu lô' }
+const SEVERITY_VI = { Low: 'Thấp', Medium: 'Trung bình', High: 'Cao', Critical: 'Nghiêm trọng' }
+const ACTION_VI = { Locked: 'Đã khóa tài khoản', Adjusted: 'Đã điều chỉnh', Noted: 'Đã ghi nhận', Dismissed: 'Bỏ qua' }
 
 // UX-R4-G1-04: không cộng lẫn số lượng khác ĐVT — một ĐVT thì trả số, nhiều ĐVT thì trả chuỗi "1.800 Cái + 1.200 Đôi"
 function qtyByUom(items, field) {
@@ -789,16 +796,16 @@ export const DETAIL_CONFIGS = {
     ],
     items: {
       field: 'findings',
-      label: 'Findings — bất thường phát hiện',
+      label: 'Bất thường phát hiện',  // UX-R6-G2-08: dịch cả giá trị đã lưu (Off-Hours, Negative Balance…) khi hiển thị
       icon: 'alert-circle',
       columns: [
-        { label: 'Loại', accessor: 'finding_type' },
-        { label: 'Mức độ', accessor: 'severity', align: 'center' },
+        { label: 'Loại', accessor: (r) => FINDING_VI[r.finding_type] || r.finding_type },
+        { label: 'Mức độ', accessor: (r) => SEVERITY_VI[r.severity] || r.severity, align: 'center' },
         { label: 'Chứng từ', accessor: 'voucher_no', mono: true, anchor: 'navy' },
         { label: 'Ngày', accessor: 'voucher_date', fmt: 'date', align: 'center' },
         { label: 'Người nghi vấn', accessor: 'user_suspected', mono: true },
         { label: 'Δ SL', accessor: 'qty_change', align: 'right', fmt: 'number' },
-        { label: 'Hành động', accessor: 'action_taken' },
+        { label: 'Hành động', accessor: (r) => ACTION_VI[r.action_taken] || r.action_taken },
       ],
     },
   },

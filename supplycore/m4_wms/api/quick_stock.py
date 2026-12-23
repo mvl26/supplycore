@@ -38,6 +38,17 @@ def _require(**kw):
         frappe.throw(frappe._("Số lượng phải lớn hơn 0"))
 
 
+def _resolve_bin(bin_location, warehouse):
+    """UX-R6-G2-08: vị trí kệ nhập bằng mã ô (vd R2G2-A1) → tên bản ghi; không có thì báo tiếng Việt (không để lõi báo "Target Bin")."""
+    if frappe.db.exists("Bin Location", bin_location):
+        return bin_location
+    name = frappe.db.get_value("Bin Location", {"bin_code": bin_location, "warehouse": warehouse}, "name") \
+        or frappe.db.get_value("Bin Location", {"bin_code": bin_location}, "name")
+    if not name:
+        frappe.throw(frappe._("Không tìm thấy vị trí kệ {0}").format(bin_location), title=frappe._("Sai vị trí kệ"))
+    return name
+
+
 @frappe.whitelist()
 def quick_putaway(item: str = None, qty=None, uom: str = None, warehouse: str = None,
                    bin_location: str = None, batch: str = None,
@@ -45,6 +56,7 @@ def quick_putaway(item: str = None, qty=None, uom: str = None, warehouse: str = 
     """Xếp hàng vào bin — tạo SC Stock Entry Material Receipt + submit."""
     _guard(warehouse)
     _require(item=item, qty=qty, uom=uom, warehouse=warehouse, bin_location=bin_location)
+    bin_location = _resolve_bin(bin_location, warehouse)  # UX-R6-G2-08: nhận cả mã ô kệ (bin_code)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Receipt"
     se.posting_date = today()
@@ -72,6 +84,7 @@ def quick_picking(item: str = None, qty=None, uom: str = None, warehouse: str = 
     """Lấy hàng từ bin — tạo SC Stock Entry Material Issue + submit."""
     _guard(warehouse)
     _require(item=item, qty=qty, uom=uom, warehouse=warehouse, bin_location=bin_location)
+    bin_location = _resolve_bin(bin_location, warehouse)  # UX-R6-G2-08: nhận cả mã ô kệ (bin_code)
     se = frappe.new_doc("SC Stock Entry")
     se.entry_type = "Material Issue"
     se.posting_date = today()

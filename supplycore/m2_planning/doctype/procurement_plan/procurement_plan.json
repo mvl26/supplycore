@@ -360,11 +360,17 @@
   {
    "role": "SupplyCore Tender Officer",
    "read": 1
+  },
+  {
+   "role": "SupplyCore Executive",
+   "read": 1,
+   "report": 1,
+   "print": 1
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 10:00:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "module": "M2 Planning",
  "name": "Procurement Plan",
  "search_fields": "warehouse,period_type,status",

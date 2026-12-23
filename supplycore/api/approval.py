@@ -45,6 +45,8 @@ def _busy():
 
 def _out(doctype, name):
     out = eng.summary(frappe.get_doc(doctype, name))
+    if frappe.local.flags.get("sc_backdate_handoff"):  # UX-R6-R6-G3-01: đã duyệt, chờ KTT ghi sổ lùi ngày
+        out["backdate_handoff"] = 1
     err = frappe.local.flags.get("sc_post_error")
     if err:  # UX-D15-03: duyệt xong nhưng ghi sổ không được — giao diện báo lỗi, không báo "Đã duyệt"
         out["post_error"] = err
@@ -79,7 +81,9 @@ def submit_for_approval(doctype, name):
 
 
 @frappe.whitelist(methods=["POST"])
-def approve(doctype, name, comment=None, expected_step=None):
+def approve(doctype, name, comment=None, expected_step=None, backdate_reason=None):
+    if (backdate_reason or "").strip():  # UX-R6-R6-G3-01: KTT duyệt bậc cuối kèm lý do ghi lùi ngày (period_lock kiểm vai KTT)
+        frappe.local.flags.sc_backdate_reason = backdate_reason.strip()
     try:
         doc = _doc(doctype, name)
         eng.approve(doc, comment, expected_step=expected_step)  # UX-D6-11: khóa + kiểm lại bậc trong bộ máy
@@ -164,8 +168,20 @@ def _pending_rows(user, doctype=None):
             })
     if not doctype or doctype == "SC Receiving Inspection Record":
         out += _council_rows(user)
+    if not doctype or doctype == "SC Stock Reconciliation":
+        out += _sr_review_rows(user)  # UX-R6-G2-06
     out.sort(key=lambda x: (not x["overdue"], str(x["step_started_at"] or "")))
     return out
+
+
+def _sr_review_rows(user):
+    """UX-R6-G2-06 (Q5): phiếu điều chỉnh tồn nháp người lập đã gửi duyệt cho người này (mở phiếu → Ghi sổ / Từ chối)."""
+    from supplycore.m9_stocktake.doctype.sc_stock_reconciliation.sc_stock_reconciliation import review_rows
+    return [{"doctype": "SC Stock Reconciliation", "label": _("Phiếu điều chỉnh tồn"), "name": r.name, "owner": r.owner,
+             "owner_name": eng._full_name(r.owner), "amount": r.total_difference_value, "party": None,
+             "warehouse": r.warehouse, "step_no": 1, "steps_total": 1, "role": "SupplyCore Manager",
+             "step_started_at": r.creation, "due_at": None, "overdue": False, "on_behalf_of": None}
+            for r in review_rows(user)]
 
 
 def _council_rows(user):
@@ -197,7 +213,8 @@ def my_pending(doctype=None, warehouse=None, overdue=0):
     if cint(overdue):
         rows = [r for r in rows if r["overdue"]]
     return {"rows": rows, "doctypes": [{"doctype": dt, "label": c["label"]} for dt, c in eng.REGISTRY.items()]
-            + [{"doctype": "SC Receiving Inspection Record", "label": _("Biên bản kiểm nhập")}]}
+            + [{"doctype": "SC Receiving Inspection Record", "label": _("Biên bản kiểm nhập")},
+               {"doctype": "SC Stock Reconciliation", "label": _("Phiếu điều chỉnh tồn")}]}  # UX-R6-G2-06
 
 
 @frappe.whitelist()
@@ -227,6 +244,10 @@ def approved_but_draft():
         fields = ["name", "owner", "modified"] + [f for f in (amount_f, party_f) if f and meta.has_field(f)]
         for r in frappe.get_all(dt, filters={"approval_status": eng.APPROVED, "docstatus": 0},
                                 fields=list(dict.fromkeys(fields)), order_by="modified desc", limit_page_length=500):
+            # UX-R6-R6-G3-01: chứng từ đang chờ KTT ghi sổ lùi ngày nằm ở bảng riêng (backdate_queue), không coi là kẹt
+            if frappe.db.exists("ToDo", {"reference_type": dt, "reference_name": r.name, "status": "Open",
+                                         "description": ["like", "%[Ghi sổ lùi ngày]%"]}):
+                continue
             last = frappe.get_all("SC Approval Log", filters={"parenttype": dt, "parent": r.name},
                                   fields=["user", "creation"], order_by="creation desc", limit=1) \
                 if frappe.db.exists("DocType", "SC Approval Log") else []

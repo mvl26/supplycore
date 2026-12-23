@@ -45,6 +45,7 @@ const SECTION_LABELS = {
   recalls:              { title: 'Recall liên quan',  icon: 'siren', dt: 'SC Recall Notice' },
   dispensings:          { title: 'Lịch sử cấp phát',  icon: 'syringe', dt: 'SC Patient Dispensing' },
   patient_dispensings:  { title: 'Cấp phát BN từ DR', icon: 'syringe', dt: 'SC Patient Dispensing' },
+  stock_entries:        { title: 'Phiếu xuất kho', icon: 'package', dt: 'SC Stock Entry' },  // UX-R6-G1-08
   framework_contracts:  { title: 'HĐ khung',           icon: 'file-text', dt: 'Framework Contract' },
   affected_items:       { title: 'Vật tư bị ảnh hưởng', icon: 'alert-triangle', dt: null },
 }

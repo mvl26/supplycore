@@ -120,7 +120,7 @@ class TestR4G3(FrappeTestCase):
         row = [r for r in rep["rows"] if r["name"] == cn.name]
         self.assertTrue(row, "giấy báo có phải có trong tuổi nợ")
         self.assertLess(flt(row[0]["outstanding_amount"]), 0)
-        self.assertEqual(row[0]["bucket"], "current")
+        self.assertEqual(row[0]["bucket"], "unapplied")  # UX-R6-R6-G3-07: giấy báo có chưa cấn → "Ứng trước / chưa phân bổ"
         m.record_supplier_refund(cn.name, abs(flt(cn.outstanding_amount)), today())
         rep = ap_aging_report(supplier=cn.supplier)
         self.assertFalse([r for r in rep["rows"] if r["name"] == cn.name])

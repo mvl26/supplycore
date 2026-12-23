@@ -70,6 +70,9 @@ const router = createRouter({
     { path: '/item-requests', name: 'itemRequests', component: () => import('./pages/ItemRequestCouncil.vue'), meta: { title: 'Duyệt danh mục vật tư' } },
     { path: '/transfer-receiving', name: 'transferReceiving', component: () => import('./pages/TransferReceiving.vue'), meta: { title: 'Hàng chuyển đến chờ nhận' } },
     { path: '/stock-reports', name: 'stockReports', component: () => import('./pages/StockReports.vue'), meta: { title: 'Báo cáo kho', denyOnlyRoles: ['SupplyCore Integration'] } },
+    // UX-R6-G2-07 (Q13): gán lô cho tồn cũ không lô — Trưởng phòng VT (máy chủ cũng chặn vai)
+    { path: '/loose-stock', name: 'looseStock', component: () => import('./pages/LooseStock.vue'),
+      meta: { title: 'Gán lô cho tồn cũ không lô', requireRoles: ['SupplyCore Manager', 'System Manager'] } },
     { path: '/disposal', name: 'disposal', component: () => import('./pages/DisposalSuggestions.vue'), meta: { title: 'Hủy vật tư' } },
     { path: '/inspection-pending', name: 'inspectionPending', component: () => import('./pages/InspectionPending.vue'), meta: { title: 'Chờ kiểm nhập' } },
     { path: '/receipt-docs', name: 'receiptDocs', component: () => import('./pages/ReceiptDocs.vue'), meta: { title: 'Chứng từ nhận hàng còn thiếu' } },
@@ -85,6 +88,7 @@ const router = createRouter({
     { path: '/warehouse-map', name: 'warehouseMap', component: WarehouseMapPage, meta: { title: 'Bản đồ kho', requireFeature: 'warehouse_map' } },
     { path: '/map-editor', name: 'mapEditor', component: MapEditor, meta: { title: 'Thiết kế bản đồ', requireFeature: 'map_editor' } },
     { path: '/his-import', name: 'hisImport', component: HISImport, meta: { title: 'Nhập phiếu HIS' } },
+    { path: '/help-doc', name: 'helpDoc', component: () => import('./pages/HelpDoc.vue'), meta: { title: 'Tài liệu hướng dẫn' } },  // UX-R6-AL
     { path: '/403', name: 'forbidden', component: Forbidden, meta: { title: 'Không có quyền' } },
 
     // T01: alias URL ngữ nghĩa → redirect tới route chuẩn (dễ nhớ/chia sẻ)

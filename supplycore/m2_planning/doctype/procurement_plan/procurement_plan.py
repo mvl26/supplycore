@@ -26,6 +26,21 @@ class ProcurementPlan(Document):
         if self.docstatus == 0:
             self.status = "Draft"
 
+    # UX-R6-G1-05: kế hoạch không có dòng SL kế hoạch > 0 thì không trình / duyệt / ghi sổ
+    def _require_planned_items(self):
+        if not any(flt(r.planned_qty) > 0 for r in self.items):
+            frappe.throw(_("Kế hoạch chưa có vật tư nào có SL kế hoạch lớn hơn 0 — nạp hoặc nhập vật tư trước khi trình duyệt."),
+                         title=_("Kế hoạch trống"))
+
+    def before_approval_start(self):
+        self._require_planned_items()
+
+    def before_approval_step(self, step=None):
+        self._require_planned_items()
+
+    def before_submit(self):
+        self._require_planned_items()
+
     def on_submit(self):
         # UX-D5-04: chỉ tới đây sau khi đi đủ quy trình duyệt F03 (approval.before_submit chặn ghi sổ thẳng khi còn bậc duyệt)
         self.db_set("status", "Approved")
@@ -77,9 +92,9 @@ class ProcurementPlan(Document):
         item_filter: optional, lọc theo Item Group name.
         """
         if self.docstatus != 0:
-            frappe.throw(_("Chỉ load items khi Plan ở Draft"))
+            frappe.throw(_("Chỉ nạp vật tư khi kế hoạch còn ở trạng thái Nháp"))  # UX-R6-G1-05
         if not self.warehouse:
-            frappe.throw(_("Chọn Warehouse trước"))
+            frappe.throw(_("Chọn kho trước khi nạp vật tư"))
 
         lookback = int(self.consumption_lookback_months or 3)
         safety_factor = 1 + flt(self.safety_stock_factor or 20) / 100
@@ -169,12 +184,12 @@ class ProcurementPlan(Document):
     def auto_load_reorder_items(self):
         """UC-05/UC-06 hybrid: load items whose current_qty <= reorder_level
         (threshold-based, complements consumption-based auto_load_items)."""
-        from supplycore.m2_planning.reorder import get_reorder_thresholds
+        from supplycore.m2_planning.reorder import get_reorder_thresholds, purchase_warehouse_issue
 
         if self.docstatus != 0:
-            frappe.throw(_("Chỉ load items khi Plan ở Draft"))
+            frappe.throw(_("Chỉ nạp vật tư khi kế hoạch còn ở trạng thái Nháp"))  # UX-R6-G1-05
         if not self.warehouse:
-            frappe.throw(_("Chọn Warehouse trước"))
+            frappe.throw(_("Chọn kho trước khi nạp vật tư"))
 
         candidates = frappe.db.sql("""
             SELECT i.name AS item_code, i.item_name, i.uom AS stock_uom,
@@ -194,10 +209,14 @@ class ProcurementPlan(Document):
             ORDER BY i.item_code
             LIMIT 500
         """, {"warehouse": self.warehouse}, as_dict=True)
+        issue = purchase_warehouse_issue(self.warehouse)  # UX-R6-G1-03: kho biệt trữ / chờ… / kho khoa không nạp theo ngưỡng mua
+        if issue:
+            frappe.throw(issue, title=_("Kho không lập kế hoạch mua"))
 
         self.items = []
         added = 0
         neg = []
+        skipped_stock = skipped_on_order = 0  # UX-R6-G1-05: nêu lý do khi không nạp được dòng nào
         for it in candidates:
             th = get_reorder_thresholds(it.item_code, self.warehouse)
             reorder = th["reorder_level"]
@@ -209,6 +228,10 @@ class ProcurementPlan(Document):
             from supplycore.m2_planning.reorder import on_order_qty
             on_order = on_order_qty(it.item_code, self.warehouse)
             if max(current, 0) + on_order > reorder:
+                if max(current, 0) > reorder:
+                    skipped_stock += 1
+                else:
+                    skipped_on_order += 1
                 continue
             if current < 0:
                 neg.append(f"{it.item_code} ({current:g})")
@@ -223,6 +246,7 @@ class ProcurementPlan(Document):
             if frappe.db.get_value("SC UOM", it.stock_uom, "must_be_whole_number"):
                 qty = math.ceil(qty - 1e-9)
             if qty <= 0:
+                skipped_on_order += 1
                 continue  # UX-V31-D22-02: hàng đang về đã đủ
 
             self.append("items", {
@@ -230,6 +254,7 @@ class ProcurementPlan(Document):
                 "item_name": it.item_name,
                 "uom": it.stock_uom,
                 "current_stock": current,
+                "pending_po_qty": round(on_order, 2),  # UX-R6-G1-09: hiện số hàng đang về đã trừ (PO chưa nhận + MR mở)
                 "avg_monthly_consumption": 0,
                 "lead_time_days": it.lead_time_days,
                 "safety_stock_qty": th["safety_stock"],
@@ -244,7 +269,16 @@ class ProcurementPlan(Document):
         if neg:
             frappe.msgprint(_("Tồn kho âm (đã tính như 0): {0}. Kiểm kê / điều chỉnh tồn các mặt hàng này.").format(", ".join(neg[:20])),
                             indicator="orange")  # UX-R4-G2-07: toast ghép tiêu đề + nội dung → bỏ tiêu đề lặp
-        return {"items_loaded": added, "total_estimated_cost": self.total_estimated_cost, "negative_stock": neg}
+        if added == 0:  # UX-R6-G1-05
+            if not candidates:
+                why = _("không có vật tư nào đặt mức tái đặt hàng cho kho {0}").format(self.warehouse)
+            else:
+                why = _("{0} vật tư còn đủ tồn trên mức tái đặt hàng, {1} vật tư đã có hàng đang về (đơn mua chưa nhận / đề nghị mua đang mở) đủ bù").format(
+                    skipped_stock, skipped_on_order)
+            msg = _("Không nạp được vật tư nào: {0}.").format(why)
+        else:
+            msg = _("Đã nạp {0} vật tư theo mức tái đặt hàng (đã trừ hàng đang về).").format(added)
+        return {"message": msg, "items_loaded": added, "total_estimated_cost": self.total_estimated_cost, "negative_stock": neg}
 
     # ------------------------------------------------------------------
     # Action: tạo Material Request draft từ items đã approve
@@ -252,13 +286,13 @@ class ProcurementPlan(Document):
     @frappe.whitelist()
     def make_material_request(self):
         if self.docstatus != 1:
-            frappe.throw(_("Plan phải được Submit (Approved) trước khi tạo MR"))
+            frappe.throw(_("Kế hoạch phải được duyệt xong trước khi tạo đề nghị mua"))  # UX-R6-G1-05
         if self.material_request:
-            frappe.throw(_("Plan đã tạo MR: {0}").format(self.material_request))
+            frappe.throw(_("Kế hoạch đã tạo đề nghị mua {0}").format(self.material_request))
 
         valid_items = [r for r in self.items if flt(r.planned_qty) > 0]
         if not valid_items:
-            frappe.throw(_("Không có item nào có planned_qty > 0"))
+            frappe.throw(_("Kế hoạch chưa có vật tư nào có SL kế hoạch lớn hơn 0 — không tạo được đề nghị mua"))
 
         required_date = self.required_by or add_days(today(), 7)
 

@@ -155,6 +155,12 @@ async function runAction(a, argsObj) {
     const methodKey = a.method || (a.apiMethod || '').split('.').pop()
     const isResultAction = RESULT_ACTIONS.has(methodKey)
       && result.value && typeof result.value === 'object'
+    // UX-R6-R6-G4-05: hành động có leaveTo (vd giao cảnh báo cho người khác, mất quyền xem) → rời trang, không tải lại chứng từ
+    const leave = typeof a.leaveTo === 'function' ? a.leaveTo(result.value) : a.leaveTo
+    if (leave) {
+      router.push(leave)
+      return
+    }
     if (isResultAction) {
       resultLabel.value = a.label
       showResult.value = true
@@ -169,7 +175,8 @@ async function runAction(a, argsObj) {
     if (a.navigateOnSuccess && result.value) {
       const nav = a.navigateOnSuccess
       // UX-R5-G4-02: hàm trả về tên chứng từ (chuỗi) cũng mở được chứng từ vừa tạo
-      const target = typeof result.value === 'string' ? result.value : result.value[nav.from]
+      // UX-R6-R6-G4-02: hàm trả chuỗi được bọc thành { result } → lấy result khi không có khóa nav.from
+      const target = typeof result.value === 'string' ? result.value : (result.value[nav.from] ?? result.value.result)
       if (nav.type === 'doc' && nav.from && target) {
         setTimeout(() => {
           router.push(`/doc/${encodeURIComponent(nav.dt)}/${encodeURIComponent(target)}`)

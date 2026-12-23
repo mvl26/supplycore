@@ -66,6 +66,19 @@ def sle_query(user=None, doctype=None):
     return cond[len(" AND "):] if cond else ""
 
 
+def ics_item_query(user=None, doctype=None):
+    """UX-R6-G2-05 (R5-G2-03): get_list / get_value / reportview trên bảng con "SC ICS Item" không đi qua as_dict của
+    phiếu đếm → lộ needs_recount / counted_by_2. Khi phiếu đang đếm mù, người không phải quản lý không truy vấn được
+    các dòng mà mình là người đếm lần 1 (chưa phải người đếm lại). Đọc phiếu qua frappe.client.get vẫn được (đã che)."""
+    user = user or frappe.session.user
+    if user == "Administrator" or MANAGER_ROLES & set(frappe.get_roles(user)):
+        return ""
+    u = frappe.db.escape(user)
+    return ("NOT (IFNULL(`tabSC ICS Item`.counted_by_1, '') = {u} AND IFNULL(`tabSC ICS Item`.counted_by_2, '') != {u}"
+            " AND `tabSC ICS Item`.parent IN (SELECT s.name FROM `tabSC Inventory Count Sheet` s"
+            " WHERE IFNULL(s.blind_active, 0) = 1 AND s.docstatus = 0))").format(u=u)
+
+
 def assert_not_blind(warehouse, user=None):
     """UX-D4-12: chặn xem tồn sổ một kho đang đếm mù (người không phải quản lý)."""
     if warehouse and warehouse in blind_warehouses_for(user):
@@ -242,7 +255,6 @@ def _sheet_and_campaign(sheet):
     return sh, c
 
 
-@frappe.whitelist(methods=["POST"])
 def _parse_count_qty(qty):
     """UX-V31-D21-03: số đếm phải là số hợp lệ — không đổi "abc"/rỗng thành 0 (chênh lệch giả 100%)."""
     if isinstance(qty, bool) or qty is None or (isinstance(qty, str) and not qty.strip()):
@@ -260,6 +272,7 @@ def _parse_count_qty(qty):
     return v
 
 
+@frappe.whitelist(methods=["POST"])
 def record_count(sheet, row, qty, round=1, damaged_qty=None):
     """(3)(4) Ghi số đếm. Lần 1 chênh quá ngưỡng → Đếm lại, giao người khác (AC02); lần 2 phải người khác (BR02)."""
     sh, c = _sheet_and_campaign(sheet)

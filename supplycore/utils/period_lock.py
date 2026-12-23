@@ -77,6 +77,10 @@ BACKDATE_EXEMPT_DOCTYPES = ("SC Purchase Invoice",)  # ngày hóa đơn là ngà
 BACKDATE_ROLES = {"SupplyCore Chief Accountant", "System Manager"}
 
 
+class BackdateLimitError(frappe.ValidationError):
+    """UX-R6-R6-G3-01: ghi lùi ngày quá giới hạn — cần Kế toán trưởng ghi sổ kèm lý do (luồng duyệt chuyển KTT thay vì kẹt)."""
+
+
 def _check_posting_window(doc, date):
     """UX-D7-03: khi ghi sổ qua giao diện / API — ngày chứng từ không ở tương lai, không lùi quá
     SupplyCore Settings.backdate_limit_days (trừ Kế toán trưởng / quản trị). Script nhập liệu (không có request) không áp."""
@@ -106,11 +110,11 @@ def _check_posting_window(doc, date):
         if not (BACKDATE_ROLES & set(frappe.get_roles())):
             frappe.throw(_("Ngày chứng từ {0} lùi quá {1} ngày so với ngày lập {2} — chỉ Kế toán trưởng ghi sổ lùi ngày quá giới hạn. "
                            "Sửa ngày chứng từ hoặc chuyển Kế toán trưởng ghi sổ.").format(
-                d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), title=_("Ghi lùi ngày quá giới hạn"))
+                d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), BackdateLimitError, title=_("Ghi lùi ngày quá giới hạn"))
         reason = ((getattr(doc, "flags", None) or {}).get("sc_backdate_reason") or "").strip()
         if len(reason) < 5:
             frappe.throw(_("Ngày chứng từ {0} lùi quá {1} ngày so với ngày lập {2}. Nhập lý do ghi lùi ngày (tối thiểu 5 ký tự) để ghi sổ.").format(
-                d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), title=_("Cần lý do ghi lùi ngày"))
+                d.strftime("%d/%m/%Y"), limit, base.strftime("%d/%m/%Y")), BackdateLimitError, title=_("Cần lý do ghi lùi ngày"))
         if not (getattr(doc, "flags", None) or {}).get("sc_backdate_logged"):
             doc.flags.sc_backdate_logged = True
             frappe.get_doc({"doctype": "Comment", "comment_type": "Info", "reference_doctype": doc.doctype,
@@ -118,6 +122,23 @@ def _check_posting_window(doc, date):
                             "content": _("Kế toán trưởng ghi lùi ngày {0} (lùi {1} ngày so với ngày lập {2}). Lý do: {3}").format(
                                 d.strftime("%d/%m/%Y"), date_diff(base, d), base.strftime("%d/%m/%Y"),
                                 frappe.utils.escape_html(reason))}).insert(ignore_permissions=True)
+            # UX-R6-R6-G3-01: KTT ghi sổ (nút Ghi sổ trên chứng từ hoặc màn Chờ tôi duyệt) → đóng việc "Ghi sổ lùi ngày"
+            from supplycore.utils.backdate_post import _close_todos
+            _close_todos(doc.doctype, doc.name)
+
+
+def backdate_exceeded(doc):
+    """UX-R6-R6-G3-01: ngày chứng từ lùi quá giới hạn so với ngày lập? Trả dict(date, base, limit, days) hoặc None."""
+    from frappe.utils import date_diff, today
+    spec = DOC_DATES.get(doc.doctype)
+    if not spec or doc.doctype in BACKDATE_EXEMPT_DOCTYPES or not doc.get(spec[0]):
+        return None
+    limit = frappe.utils.cint(frappe.db.get_single_value("SupplyCore Settings", "backdate_limit_days"))
+    d = getdate(doc.get(spec[0]))
+    base = getdate(doc.creation) if doc.get("creation") else getdate(today())
+    if limit > 0 and date_diff(base, d) > limit:
+        return frappe._dict(date=d, base=base, limit=limit, days=date_diff(base, d))
+    return None
 
 
 def check_doc(doc, method=None):

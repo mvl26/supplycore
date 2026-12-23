@@ -514,6 +514,9 @@ def sync_dr_issue(dr):
         return
     status = "Approved" if not lines else ("Issued" if full else "Partially Issued")
     frappe.db.set_value("SC Dispensing Request", dr, {"status": status, "stock_entry": last})
+    if status == "Issued":  # UX-R6-G1: phiếu khẩn đã cấp đủ → đóng cảnh báo quá hạn
+        from supplycore.utils.urgent_request import resolve_done_alerts
+        resolve_done_alerts("SC Dispensing Request", dr)
 
 
 def _n(v):

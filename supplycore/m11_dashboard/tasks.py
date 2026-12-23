@@ -149,16 +149,17 @@ def _scan_low_stock(rule) -> int:
 
 def _scan_overdue_payment(rule) -> int:
     rows = frappe.db.sql("""
-        SELECT name AS pi, supplier, due_date, outstanding_amount,
+        SELECT name AS pi, supplier, supplier_name, supplier_invoice_no, due_date, outstanding_amount,
                DATEDIFF(CURDATE(), due_date) AS days_overdue
         FROM `tabSC Purchase Invoice`
         WHERE docstatus = 1 AND status NOT IN ('Paid', 'Cancelled')
           AND due_date < CURDATE()
           AND outstanding_amount > 0
+          AND IFNULL(is_debit_note, 0) = 0 AND IFNULL(is_credit_note, 0) = 0
         LIMIT 50
-    """, as_dict=True)
+    """, as_dict=True)  # UX-R6-R6-G3-08: giấy báo nợ / có không phải khoản phải trả — không cảnh báo quá hạn
     return _create_alerts_dedup(rule, rows, lambda r:
-        f"PI {r.pi} quá hạn {r.days_overdue} ngày",
+        f"Hóa đơn {r.supplier_invoice_no or r.pi} của {r.supplier_name or r.supplier} quá hạn {r.days_overdue} ngày"[:140],
         lambda r: f"NCC {r.supplier}, còn nợ {frappe.format(r.outstanding_amount, {'fieldtype': 'Currency'})}",
         lambda r: ("SC Purchase Invoice", r.pi))
 
