@@ -57,7 +57,12 @@ class TestUxV22(FrappeTestCase):
             got = frontend.search_framework_contract("", 50, [["item", "in", [item]]])
             self.assertIn(fc[0], [r.name for r in got])
             for r in got:
-                self.assertTrue(frappe.db.exists("FC Item", {"parent": r.name, "item_code": item}))
+                # F39: hợp đồng chứa mã là mã gốc của một dòng HOẶC mã cỡ của một dòng (FC Item Size cùng row_key)
+                hit = frappe.db.exists("FC Item", {"parent": r.name, "item_code": item}) or frappe.db.sql(
+                    """SELECT 1 FROM `tabFC Item Size` sz JOIN `tabFC Item` fi ON fi.parent = sz.parent AND fi.row_key = sz.row_key
+                    WHERE sz.parent = %s AND sz.parenttype = 'Framework Contract' AND IFNULL(sz.row_key, '') != ''
+                      AND sz.item_code = %s LIMIT 1""", (r.name, item))
+                self.assertTrue(hit, f"{r.name} không chứa {item}")
 
     def test_v23_04_mr_withdraw_after_submit_creates_amendment(self):
         mr = frappe.get_doc({"doctype": "SC Material Request", "request_type": "Purchase",

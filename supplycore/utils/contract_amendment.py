@@ -129,10 +129,16 @@ def validate(doc):
             if any(r.approval_status == "Pending" for r in (fc.get("renewal_history") or [])):
                 frappe.throw(_("Hợp đồng {0} còn yêu cầu gia hạn cũ chờ duyệt — xử lý yêu cầu đó trước.").format(doc.framework_contract),
                              title=_("Trùng yêu cầu gia hạn"))
+        dmy = lambda d: getdate(d).strftime("%d/%m/%Y")  # HDND-B-14: ngày dd/mm/yyyy
         if not doc.new_end_date or getdate(doc.new_end_date) <= getdate(fc.valid_to):
-            frappe.throw(_("Ngày hết hạn mới phải sau {0}").format(fc.valid_to))
+            frappe.throw(_("Ngày hết hạn mới phải sau {0}").format(dmy(fc.valid_to)))
         if getdate(fc.valid_to) < getdate(today()):  # E4
-            frappe.msgprint(_("Hợp đồng đã hết hạn từ {0} — gia hạn khi chưa thanh lý").format(fc.valid_to), indicator="orange", alert=True)
+            # HDND-B-02: hết hạn quá 90 ngày → chặn như request_renewal (SC-E-FC-EXPIRED-90D), không chỉ cảnh báo
+            days_expired = date_diff(today(), fc.valid_to)
+            if days_expired > 90 and doc.docstatus < 2:
+                frappe.throw(_("Hợp đồng {0} đã hết hạn từ {1} ({2} ngày, quá 90 ngày) — không gia hạn lùi được, lập hợp đồng mới.").format(
+                    fc.name, dmy(fc.valid_to), days_expired), title="SC-E-FC-EXPIRED-90D")
+            frappe.msgprint(_("Hợp đồng đã hết hạn từ {0} — gia hạn khi chưa thanh lý").format(dmy(fc.valid_to)), indicator="orange", alert=True)
     if t in LINE_TYPES:
         if doc.docstatus == 1 and not doc.flags.sc_final_check:  # ghi sổ: bỏ dòng không đổi rồi kiểm đủ
             return final_check(doc)
@@ -187,8 +193,10 @@ def _validate_line(doc, fc, r, l):
             frappe.throw(_("Dòng {0}: SL mới {1:g} vượt trần {2:g} (SL gốc {3:g} + tùy chọn mua thêm {4:g}%) — tăng nhiều hơn cần hợp đồng mới.")
                          .format(l.idx, flt(l.new_value), cap, base, flt(r.option_pct)), title=_("Vượt trần điều chỉnh khối lượng"))
     elif t == "Tùy chọn mua thêm":
-        base = flt(r.original_qty) or flt(r.contract_qty)
-        cap = base * flt(r.option_pct) / 100 - flt(r.option_qty_used) - flt(r.option_activated_qty)  # BR01
+        # HDND-B-08: cùng cách tính với kiểm đơn / báo cáo (% × SL sau phụ lục, không vượt trần gốc)
+        from supplycore.utils.po_source import option_cap_total
+        base = max(0.0, flt(r.contract_qty) - flt(r.option_activated_qty))
+        cap = option_cap_total(r) - flt(r.option_qty_used) - flt(r.option_activated_qty)  # BR01
         if flt(l.new_value) <= 0 or flt(l.new_value) > cap + 1e-9:
             frappe.throw(_("Dòng {0}: mua thêm {1:g} vượt phần tùy chọn còn lại {2:g} ({3:g}% × {4:g})").format(
                 l.idx, flt(l.new_value), max(cap, 0), flt(r.option_pct), base), title=_("F16-BR01"))
@@ -354,6 +362,8 @@ def on_submit(doc):
             new = fc.append("items", {"item_code": l.new_item, "uom": frappe.get_cached_value("SC Item", l.new_item, "uom") or r.uom,
                                       "contract_qty": left, "original_qty": left, "unit_price": l.new_value,
                                       "total_amount": left * flt(l.new_value), "option_pct": r.option_pct, "award_row": r.award_row})
+            if new.meta.has_field("row_key"):  # HDND-B (NT-15): dòng thêm bằng phụ lục Thay hàng cũng có khóa dòng F39
+                new.row_key = frappe.generate_hash(length=10)
             new.db_insert()
     elif t == SIZE_TYPE:
         from supplycore.utils.contract_rows import ensure_row_keys

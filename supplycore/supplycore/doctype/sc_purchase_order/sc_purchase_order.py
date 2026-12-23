@@ -247,7 +247,9 @@ class SCPurchaseOrder(Document):
         if not fc:
             return
         if fc.docstatus != 1 or fc.status != "Active":
-            frappe.throw(_("HĐK {0} không Active").format(self.framework_contract),
+            from supplycore.utils.po_source import fc_inactive_reason  # HDND-B-07: nói rõ hết hạn / thanh lý
+            why = fc_inactive_reason(self.framework_contract, self.transaction_date)
+            frappe.throw((why[:1].upper() + why[1:]) if why else _("HĐK {0} không Active").format(self.framework_contract),
                          title="SC-E002 FC_INACTIVE")
         # L12: NCC của PO phải trùng NCC đã ký trên HĐ khung
         if fc.supplier and self.supplier and self.supplier != fc.supplier:
@@ -295,11 +297,9 @@ class SCPurchaseOrder(Document):
         cond = """po.docstatus = 1 AND po.name != %(me)s AND (poi.sc_framework_contract = %(fc)s
                   OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))"""
         args = {"fc": fc, "me": self.name or ""}
-        used_val = flt(frappe.db.sql(f"""SELECT COALESCE(SUM(poi.amount - IFNULL(poi.sc_closed_qty, 0) * poi.rate), 0)
-            FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
-            WHERE {cond} LOCK IN SHARE MODE""", args)[0][0])
-        used_val += flt(frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`
-            WHERE framework_contract = %s AND docstatus = 1 AND status = 'Approved' LOCK IN SHARE MODE""", fc)[0][0])
+        # HDND-B-01 / NT-14: đã dùng quy theo giá hiện hành của dòng (cùng cơ sở với total_value sau phụ lục đổi giá)
+        from supplycore.utils.po_source import used_at_current_price
+        used_val = used_at_current_price(fc, self.name, lock=True)[0]
         # F39: SL đã đặt gộp theo dòng hợp đồng (dòng PO trỏ sc_fc_item; PO cũ: tìm dòng theo mã gốc / mã cỡ)
         from supplycore.utils.contract_rows import find_row
         used_qty = {}
@@ -322,10 +322,13 @@ class SCPurchaseOrder(Document):
                    else find_row(fc, r.item))
             if key:
                 mine[key] = mine.get(key, 0) + flt(r.qty)
-        for row in frappe.get_all("FC Item", filters={"parent": fc}, fields=["name", "item_code", "contract_qty", "option_pct"]):
+        from supplycore.utils.po_source import option_cap_total
+        for row in frappe.get_all("FC Item", filters={"parent": fc}, fields=["name", "item_code", "contract_qty", "option_pct",
+                                                                            "original_qty", "option_activated_qty"]):
             if row.name not in mine:
                 continue
-            cap = flt(row.contract_qty) * (1 + flt(row.option_pct) / 100)
+            # HDND-B-08: trần = SL hợp đồng + phần tùy chọn (cùng cách tính với kiểm dòng / báo cáo, theo SL sau phụ lục)
+            cap = flt(row.contract_qty) + option_cap_total(row) - flt(row.option_activated_qty)
             if used_qty.get(row.name, 0) + mine[row.name] > cap + 1e-9:
                 frappe.throw(_("Vật tư {0}: đặt {1}, HĐ khung {2} chỉ còn {3} (kể cả tùy chọn, mọi cỡ của dòng dùng chung).").format(
                     row.item_code, flt(mine[row.name]), fc, max(0, cap - used_qty.get(row.name, 0))),

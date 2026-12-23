@@ -68,7 +68,12 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
                 "Điều chỉnh hợp đồng khung hoặc số lượng trên dòng đề nghị."
             ).format(row.framework_contract)
         else:
-            match = _find_best_fc_for_item(row.item, flt(row.qty), fc_qty_cache)
+            # HDND-B-09: dòng đã gắn dòng hợp đồng (sc_fc_item — giá ước tính theo hợp đồng đó) → ưu tiên đúng hợp đồng đó,
+            # không tự chọn hợp đồng NCC khác rẻ hơn; hợp đồng đó không dùng được mới tìm hợp đồng khác
+            fc_of_row = frappe.db.get_value("FC Item", row.get("sc_fc_item"), "parent") if row.get("sc_fc_item") else None
+            match = _validate_specific_fc(fc_of_row, row.item, flt(row.qty), fc_qty_cache) if fc_of_row else None
+            if not match:
+                match = _find_best_fc_for_item(row.item, flt(row.qty), fc_qty_cache)
             reason_if_none = _("Không có hợp đồng khung còn hiệu lực phù hợp với vật tư và số lượng còn lại")
         if not match:
             # F06: nới khâu tạo PO cho khớp khâu duyệt MR — vật tư không có HĐK
@@ -127,6 +132,7 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
             "uom": row.uom,
             "rate": flt(match["unit_price"]),
             "amount": amount,
+            "sc_fc_item": match["fc_item_name"],  # HDND-B-09: giữ đúng dòng hợp đồng đã chọn
             "warehouse": mr.warehouse or "",
             "schedule_date": row.schedule_date or mr.schedule_date,
         })
@@ -274,6 +280,7 @@ def _create_draft_po(mr, supplier: str, fc: str, items: list) -> str:
             "amount": it["amount"],
             "warehouse": it["warehouse"] or mr.warehouse,
             "schedule_date": it.get("schedule_date") or po.schedule_date,
+            **({"sc_fc_item": it["sc_fc_item"], "sc_source_type": "Hợp đồng"} if it.get("sc_fc_item") else {}),
         })
     po.flags.ignore_permissions = True
     po.insert()

@@ -12,7 +12,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import flt, formatdate
+from frappe.utils import cint, flt, formatdate
 
 from supplycore.utils.scope import has_warehouse_link, scope_missing, warehouse_condition
 from supplycore.utils.labels import wh_label  # UX-R2-G2-01
@@ -109,6 +109,10 @@ def search_framework_contract(q=None, limit=20, filters=None):
             params[f"f{i}"] = f[2]
             extra.append(f"fc.`{f[0]}` = %(f{i})s")
             explicit_status = explicit_status or f[0] in ("docstatus", "status")
+        # HDND-B-07 / HD-18: ô HĐ khung của đơn mua / đề nghị mua — chỉ hợp đồng đang hiệu lực hôm nay
+        elif isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] == "valid_today" and cint(f[2]):
+            params["today"] = frappe.utils.today()
+            extra.append("IFNULL(fc.valid_from, %(today)s) <= %(today)s AND IFNULL(fc.valid_to, %(today)s) >= %(today)s")
         # UX-V22-02: chỉ hợp đồng có vật tư của đơn
         elif isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] == "item" and f[1] in ("=", "in") and f[2]:
             vals = f[2] if isinstance(f[2], (list, tuple)) else [f[2]]
@@ -117,7 +121,7 @@ def search_framework_contract(q=None, limit=20, filters=None):
             extra.append(f"EXISTS (SELECT 1 FROM `tabFC Item` x WHERE x.parent = fc.name AND {match_sql('x', f'items{i}', many=True)})")
     if not explicit_status:
         # UX-V22-02: mặc định không gợi ý hợp đồng đã hủy / đã kết thúc
-        extra.append("fc.docstatus < 2 AND IFNULL(fc.status, '') NOT IN ('Expired', 'Terminated', 'Cancelled', 'Kết thúc', 'Hết hạn', 'Đã hủy', 'Closed')")
+        extra.append("fc.docstatus < 2 AND IFNULL(fc.status, '') NOT IN ('Expired', 'Terminated', 'Liquidated', 'Cancelled', 'Kết thúc', 'Hết hạn', 'Đã hủy', 'Closed')")
     if q:
         params["like"] = f"%{q}%"
         cond = """WHERE (fc.name LIKE %(like)s

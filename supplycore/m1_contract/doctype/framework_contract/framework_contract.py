@@ -212,38 +212,56 @@ class FrameworkContract(Document):
     # ------------------------------------------------------------------
     # Computations
     # ------------------------------------------------------------------
-    def _validate_item_rows(self, force=False):
+    def import_row_errors(self):
+        """HDND-B-03: mọi lỗi dòng của phiếu (nhập Excel gom báo một lần)."""
+        errs = []
+        self._validate_item_rows(collect=errs)
+        return errs
+
+    def _validate_item_rows(self, force=False, collect=None):
         """UX-M1-1/5/6/7/8c: kiểm từng dòng khi còn nháp — vật tư có thật, SL và đơn giá > 0, không trùng, ĐVT hợp lệ.
-        UX-RT-G1-02: kiểm lại khi trình duyệt và khi ghi sổ (HĐ lỗi trình từ trước)."""
-        if self.docstatus != 0 and not force:
+        UX-RT-G1-02: kiểm lại khi trình duyệt và khi ghi sổ (HĐ lỗi trình từ trước).
+        HDND-B-03: collect=list → gom mọi lỗi dòng ({idx, item, kind, msg}) thay vì dừng ở lỗi đầu (nhập Excel)."""
+        if self.docstatus != 0 and not force and collect is None:
             return
         from supplycore.utils.item_master import conversion_map
+
+        def bad(r, kind, msg, title):
+            if collect is None:
+                frappe.throw(msg, title=title)
+            collect.append({"idx": r.idx, "item": r.item_code, "kind": kind, "msg": msg})
+
         seen = {}
         for r in self.items or []:
             label = _("Dòng {0}").format(r.idx)
             if not r.item_code:
-                frappe.throw(_("{0}: chưa chọn vật tư").format(label), title=_("Dòng hợp đồng không hợp lệ"))
+                bad(r, "no_item", _("{0}: chưa chọn vật tư").format(label), _("Dòng hợp đồng không hợp lệ"))
+                continue
             if not frappe.db.exists("SC Item", r.item_code):  # UX-M1-1
-                frappe.throw(_("{0}: vật tư {1} không tồn tại trong danh mục").format(label, r.item_code),
-                             title=_("Dòng hợp đồng không hợp lệ"))
+                bad(r, "missing_item", _("{0}: vật tư {1} không tồn tại trong danh mục").format(label, r.item_code),
+                    _("Dòng hợp đồng không hợp lệ"))
+                continue
             if flt(r.contract_qty) <= 0:  # UX-M1-5 / M1-8c
-                frappe.throw(_("{0} ({1}): số lượng hợp đồng phải lớn hơn 0").format(label, r.item_code),
-                             title=_("Dòng hợp đồng không hợp lệ"))
+                bad(r, "qty", _("{0} ({1}): số lượng hợp đồng phải lớn hơn 0").format(label, r.item_code),
+                    _("Dòng hợp đồng không hợp lệ"))
             if flt(r.unit_price) <= 0:
-                frappe.throw(_("{0} ({1}): đơn giá phải lớn hơn 0").format(label, r.item_code),
-                             title=_("Dòng hợp đồng không hợp lệ"))
+                bad(r, "price", _("{0} ({1}): đơn giá phải lớn hơn 0").format(label, r.item_code),
+                    _("Dòng hợp đồng không hợp lệ"))
             if r.item_code in seen:  # UX-M1-6
-                frappe.throw(_("{0} trùng vật tư {1} với dòng {2} — gộp thành một dòng (một đơn giá cho mỗi vật tư).").format(
-                    label, r.item_code, seen[r.item_code]), title=_("Dòng hợp đồng trùng"))
-            seen[r.item_code] = r.idx
+                bad(r, "dup", _("{0} trùng vật tư {1} với dòng {2} — gộp thành một dòng (một đơn giá cho mỗi vật tư).").format(
+                    label, r.item_code, seen[r.item_code]), _("Dòng hợp đồng trùng"))
+            else:
+                seen[r.item_code] = r.idx
             if r.uom:  # UX-M1-7
                 allowed = conversion_map(r.item_code) or {}
                 base = frappe.db.get_value("SC Item", r.item_code, "uom")
                 if r.uom != base and r.uom not in allowed:
-                    frappe.throw(_("{0} ({1}): ĐVT {2} không thuộc vật tư (ĐVT gốc {3}{4}).").format(
+                    bad(r, "uom", _("{0} ({1}): ĐVT {2} không thuộc vật tư (ĐVT gốc {3}{4}).").format(
                         label, r.item_code, r.uom, base or "—",
                         (", quy đổi: " + ", ".join(sorted(u for u in allowed if u != base))) if len(allowed) > 1 else ""),
-                        title=_("Sai đơn vị tính"))
+                        _("Sai đơn vị tính"))
+        if collect is not None:
+            return
         # F39: cỡ của dòng (mỗi cỡ một mã) — cùng ĐVT, cùng nhóm hàng, một mã chỉ thuộc một dòng (NT-09)
         from supplycore.utils.contract_rows import validate_sizes
         validate_sizes(self, strict=force)
@@ -259,6 +277,10 @@ class FrameworkContract(Document):
         used = flt(self.used_value or 0)
         committed = flt(self.committed_value or 0)
         self.remaining_value = flt(self.total_value) - used - committed
+        if self.docstatus == 1 and self.name and not self.is_new():
+            # HDND-B-01: đã dùng quy theo giá hiện hành của dòng — cùng cơ sở với total_value
+            from supplycore.utils.po_source import used_at_current_price
+            self.remaining_value = flt(self.total_value) - used_at_current_price(self.name)[0]
 
     def _derive_status(self):
         if self.docstatus == 0:

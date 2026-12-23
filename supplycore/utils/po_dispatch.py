@@ -300,6 +300,16 @@ def confirm_url(token):
     return get_url(f"/supplycore/po-confirm/{token}")
 
 
+def _terms(po):
+    """HDND-B-06 / DH-20: ĐK giao hàng, ĐK thanh toán, Ghi chú của đơn (vd cỡ từng dòng) trong email gửi NCC."""
+    out = ""
+    for f, lbl in (("delivery_terms", "Điều khoản giao hàng"), ("payment_terms", "Điều khoản thanh toán"), ("remarks", "Ghi chú")):
+        v = (po.get(f) or "").strip()
+        if v:
+            out += f"<p><b>{lbl}:</b> {frappe.utils.escape_html(v).replace(chr(10), '<br>')}</p>"
+    return out
+
+
 def send_po(po, resend=False):
     """(5) Email PF-05 + link xác nhận. Token mới mỗi lần gửi — token cũ vô hiệu (E3)."""
     to = recipients(po.supplier)
@@ -319,7 +329,7 @@ def send_po(po, resend=False):
     msg = f"""<p>Kính gửi {frappe.utils.escape_html(po.supplier_name or po.supplier)},</p>
         <p>Bệnh viện gửi đơn đặt hàng <b>{po.name}</b> (ngày giao yêu cầu {getdate(po.schedule_date).strftime('%d/%m/%Y') if po.schedule_date else '—'}):</p>
         <table border="1" cellpadding="6" cellspacing="0"><tr><th>Mã</th><th>Tên</th><th>SL</th><th>ĐVT</th><th>Đơn giá</th></tr>{rows}</table>
-        <p><b>Tổng:</b> {frappe.format(po.grand_total, {'fieldtype': 'Currency'})}</p>
+        <p><b>Tổng:</b> {frappe.format(po.grand_total, {'fieldtype': 'Currency'})}</p>{_terms(po)}
         <p>Vui lòng xác nhận số lượng và ngày giao tại: <a href="{confirm_url(token)}">{confirm_url(token)}</a>
         (link hiệu lực đến {expires.strftime('%d/%m/%Y')}, không cần tài khoản).</p>"""
     # PDF PF-05 tạo lúc hàng đợi gửi (attach_print trực tiếp sẽ ghi Access Log và commit giữa giao dịch submit)

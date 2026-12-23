@@ -27,7 +27,9 @@ function _isKTT() {
 const FC_SIZE_ACTIONS = [
   { apiMethod: 'supplycore.utils.contract_rows.make_size_items', apiNameArg: 'framework_contract', label: 'Tạo mã cỡ cho dòng',
     icon: 'plus', variant: 'secondary', roles: ['SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
-    when: (d) => d.docstatus === 0 && !d.__islocal && !['Approved'].includes(d.approval_stage),
+    // HDND-B-12: chỉ hợp đồng nháp chưa trình (đang chờ duyệt / đã duyệt thì nội dung đã khóa → thêm cỡ bằng phụ lục)
+    when: (d) => d.docstatus === 0 && !d.__islocal && !['Approved', 'Manager Review', 'Executive Review'].includes(d.approval_stage)
+      && !['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status),
     successMsg: (r) => `Đã gắn ${r?.attached ?? 0} mã cỡ vào bảng Cỡ`,
     args: [
       { key: 'row', label: 'STT dòng hợp đồng', type: 'text', required: true },

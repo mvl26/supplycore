@@ -1069,6 +1069,7 @@ export const FORM_SCHEMAS = {
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '12%' },
         { name: 'framework_contract', label: 'HĐ khung', type: 'Link', linkTo: 'Framework Contract', width: '18%',
+          filters: { docstatus: 1, status: 'Active', valid_today: 1 },  // HDND-B-07
           scope: { itemField: 'item' } },
         { name: 'estimated_unit_cost', label: 'Đơn giá ƯT', type: 'Currency', width: '18%' },
         // F39: mã cỡ → dòng hợp đồng; "Còn lại chung" của dòng (mọi cỡ dùng chung), tính khi lưu
@@ -1092,6 +1093,7 @@ export const FORM_SCHEMAS = {
         { name: 'to_warehouse', label: 'Kho nhận', type: 'Link', linkTo: 'SC Warehouse', filters: { sc_is_usable: 1, is_group: 0 },
           hint: 'Áp cho mọi dòng chưa chọn kho; sửa riêng từng dòng nếu cần' },
         { name: 'framework_contract', label: 'HĐ khung', type: 'Link', linkTo: 'Framework Contract',
+          filters: { docstatus: 1, status: 'Active', valid_today: 1 },  // HDND-B-07: chỉ hợp đồng Active còn hiệu lực
           readonlyWhenSet: 'framework_contract', scope: { itemsTable: 'items', itemKey: 'item' },  // UX-V22-02
           fetchFrom: { target_doctype: 'Framework Contract', target_field: 'supplier' },
           hint: 'Chọn HĐ khung sẽ tự điền & khoá NCC. Bấm "Đặt lại" để chọn HĐ khung khác' },

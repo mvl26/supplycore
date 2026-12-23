@@ -640,7 +640,15 @@ def _finish(doc):
         fresh.submit()
         doc.docstatus = 1
     except Exception as e:
-        frappe.db.rollback(save_point="f03_autosubmit")
+        # HDND-B-04: duyệt đồng thời — deadlock / hết chờ khóa làm MariaDB hoàn tác CẢ giao dịch (mất savepoint) →
+        # không rollback về savepoint (lỗi thô "SAVEPOINT f03_autosubmit does not exist", 500); hoàn tác hết và báo tiếng Việt
+        busy = (frappe.QueryDeadlockError, frappe.QueryTimeoutError, frappe.TimestampMismatchError)
+        if isinstance(e, busy):
+            _concurrent_abort()
+        try:
+            frappe.db.rollback(save_point="f03_autosubmit")
+        except Exception:
+            _concurrent_abort()
         frappe.clear_last_message()
         from supplycore.utils.period_lock import BackdateLimitError
         if isinstance(e, BackdateLimitError):
@@ -663,6 +671,19 @@ def _finish(doc):
         return False
     _notify_owner(doc, APPROVED)
     return True
+
+
+CONCURRENT_MSG = "Chứng từ vừa được người khác duyệt / thay đổi cùng lúc — tải lại trang rồi xem lại (duyệt lại nếu cần)."
+
+
+def _concurrent_abort():
+    """HDND-B-04: giao dịch đã bị CSDL hoàn tác (khóa chéo / đồng thời) — hoàn tác toàn bộ và báo tiếng Việt, không 500."""
+    try:
+        frappe.db.rollback()
+    except Exception:
+        pass
+    frappe.clear_last_message()
+    frappe.throw(_(CONCURRENT_MSG), title=_("Đang có người thao tác"))
 
 
 def _vi_post_error(msg):

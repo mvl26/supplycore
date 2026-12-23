@@ -47,7 +47,10 @@ const validity = computed(() => {
   const elapsed = now - from
   const pct = total > 0 ? Math.max(0, Math.min(100, (elapsed / total) * 100)) : 0
   const daysTotal = Math.round(total / 86400000)
-  const daysRemain = Math.round((to - now) / 86400000)
+  // HDND-B-14: đếm theo ngày lịch (mốc 0h giờ địa phương), = date_diff(valid_to, hôm nay) ở máy chủ — trước lệch 1 do múi giờ
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  const [ty, tm, td] = String(props.doc.valid_to).slice(0, 10).split('-').map(Number)
+  const daysRemain = Math.round((Date.UTC(ty, tm - 1, td) - day(now)) / 86400000)
   const expired = daysRemain < 0
   const expiringSoon = daysRemain >= 0 && daysRemain <= 30
   return { pct, daysTotal, daysRemain, expired, expiringSoon, from, to }

@@ -10,6 +10,9 @@
   {% set whs = [doc.to_warehouse] if doc.to_warehouse else (doc.items | map(attribute='warehouse') | select | unique | list) %}
   <div><span class="k">Địa điểm giao:</span> {{ whs | join(', ') }}{% if sc_print_header().address %}{% if whs %} — {% endif %}{{ sc_print_header().address }}{% endif %}</div>
   {% if doc.payment_terms %}<div><span class="k">Điều khoản thanh toán:</span> {{ doc.payment_terms }}</div>{% endif %}
+  {# HDND-B-06 / DH-20: in ĐK giao hàng và Ghi chú (vd cỡ từng dòng) cho NCC #}
+  {% if doc.delivery_terms %}<div><span class="k">Điều khoản giao hàng:</span> {% for ln in doc.delivery_terms.split('\n') %}{{ ln | e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+  {% if doc.remarks %}<div><span class="k">Ghi chú:</span> {% for ln in doc.remarks.split('\n') %}{{ ln | e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 </div>
 <table class="lines">
   <thead><tr><th>STT</th><th>Tên hàng</th><th>Hãng / Nước SX</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th>Căn cứ</th></tr></thead>

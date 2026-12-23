@@ -16,6 +16,7 @@ Xem flow: supplycore/m1_contract/FC_IMPORT_EXPORT_FLOW.md
 from __future__ import annotations
 
 import base64
+import copy
 import io
 from datetime import date, datetime
 from typing import Any
@@ -803,6 +804,52 @@ def _editable(cfg: dict, db: dict) -> tuple[bool, str]:
     return True, ""
 
 
+def _payload_doc(doctype: str, cfg: dict, key: str, action: str, payload: dict):
+    """Dựng chứng từ (chưa lưu) từ payload của một phiếu trong file."""
+    doc = frappe.get_doc(doctype, key) if action == "update" else frappe.new_doc(doctype)
+    for fn, val in payload.items():
+        if fn in ("__items__", "__sizes__"):
+            continue
+        doc.set(fn, val)
+    if action == "update" and cfg.get("size_field"):
+        # F39: giữ khóa dòng (row_key) theo mã để cỡ đã khai vẫn gắn đúng dòng khi không nhập lại sheet Cỡ
+        old_keys = {}
+        for r in doc.get(cfg["child_field"]) or []:
+            if r.get("row_key"):
+                old_keys.setdefault(r.get(cfg["item_key"]), r.row_key)
+        for r in payload["__items__"]:
+            if r.get(cfg["item_key"]) in old_keys:
+                r["row_key"] = old_keys.pop(r[cfg["item_key"]])
+    doc.set(cfg["child_field"], payload["__items__"])  # thay toàn bộ danh mục
+    if "__sizes__" in payload:
+        doc.set(cfg["size_field"], payload["__sizes__"])  # F39: thay toàn bộ cỡ
+    elif cfg.get("size_field"):
+        keys = {r.get("row_key") for r in doc.get(cfg["child_field"]) if r.get("row_key")}
+        doc.set(cfg["size_field"], [s for s in doc.get(cfg["size_field"]) or [] if s.row_key in keys])
+    return doc
+
+
+def _err_text(e) -> str:
+    """Lỗi validate → chữ gọn (bỏ thẻ HTML)."""
+    import re
+    msg = str(e) or ""
+    if not msg and getattr(frappe.local, "message_log", None):
+        msg = str(frappe.local.message_log[-1])
+    return re.sub(r"<[^>]+>", " ", msg).strip()[:400]
+
+
+def _row_errors(doc, link_err: bool) -> list[str]:
+    """HDND-B-03: lỗi theo dòng của phiếu (chứng từ có import_row_errors) — gom hết, báo một lần.
+    Đã báo mã không tồn tại ở bước kiểm liên kết → bỏ trùng."""
+    if not hasattr(doc, "import_row_errors"):
+        return []
+    try:
+        errs = doc.import_row_errors() or []
+    except Exception:
+        return []
+    return [e["msg"] for e in errs if not (link_err and e.get("kind") == "missing_item")]
+
+
 @frappe.whitelist()
 def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
                    allow_create: int | str = 1) -> dict:
@@ -906,6 +953,19 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
                 has_err = True
             action = "create"
 
+        # HDND-B-03: gom mọi lỗi dòng (SL 0, trùng dòng, sai ĐVT…) cùng lúc với lỗi liên kết — không dừng ở lỗi đầu
+        try:
+            pdoc = _payload_doc(doctype, cfg, key, action, copy.deepcopy(payload))
+        except Exception as e:
+            pdoc = None
+            errors.append(_("{0} {1}: {2}").format(cfg["label"], key, _err_text(e)))
+            has_err = True
+        if pdoc is not None:
+            row_errs = _row_errors(pdoc, has_err)
+            if row_errs:
+                errors.extend(_("{0} {1}: {2}").format(cfg["label"], key, m) for m in row_errs)
+                has_err = True
+
         if has_err:
             summary["failed"] += 1
             preview.append({"key": key, "name": key, "action": "error",
@@ -913,42 +973,22 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
                             "error": _("Có lỗi dữ liệu (xem danh sách lỗi)")})
             continue
 
-        if is_dry:
-            summary["would_create" if action == "create" else "would_update"] += 1
-            preview.append({"key": key, "name": key if exists else _("(mã mới)"),
-                            "action": action, "item_count": len(payload["__items__"])})
-            continue
-
         sp = f"voucher_imp_{abs(hash(key)) % 10_000_000}"
         try:
             frappe.db.savepoint(sp)
-            if action == "update":
-                doc = frappe.get_doc(doctype, key)
-            else:
-                doc = frappe.new_doc(doctype)
-            for fn, val in payload.items():
-                if fn in ("__items__", "__sizes__"):
-                    continue
-                doc.set(fn, val)
-            if action == "update" and cfg.get("size_field"):
-                # F39: giữ khóa dòng (row_key) theo mã để cỡ đã khai vẫn gắn đúng dòng khi không nhập lại sheet Cỡ
-                old_keys = {}
-                for r in doc.get(cfg["child_field"]) or []:
-                    if r.get("row_key"):
-                        old_keys.setdefault(r.get(cfg["item_key"]), r.row_key)
-                for r in payload["__items__"]:
-                    if r.get(cfg["item_key"]) in old_keys:
-                        r["row_key"] = old_keys.pop(r[cfg["item_key"]])
-            doc.set(cfg["child_field"], payload["__items__"])  # thay toàn bộ danh mục
-            if "__sizes__" in payload:
-                doc.set(cfg["size_field"], payload["__sizes__"])  # F39: thay toàn bộ cỡ
-            elif cfg.get("size_field"):
-                keys = {r.get("row_key") for r in doc.get(cfg["child_field"]) if r.get("row_key")}
-                doc.set(cfg["size_field"], [s for s in doc.get(cfg["size_field"]) or [] if s.row_key in keys])
+            doc = pdoc
             if action == "update":
                 doc.save()  # GIỮ Draft — không submit
             else:
                 doc.insert()  # tạo mới Draft
+            if is_dry:
+                # HDND-B-03: kiểm thử chạy đủ validate của chứng từ (trùng số hợp đồng, ngày…) rồi hoàn tác
+                frappe.db.rollback(save_point=sp)
+                summary["would_create" if action == "create" else "would_update"] += 1
+                preview.append({"key": key, "name": key if exists else _("(mã mới)"),
+                                "action": action, "item_count": len(payload["__items__"])})
+                frappe.local.message_log = []
+                continue
             summary["updated" if action == "update" else "created"] += 1
             preview.append({"key": key, "name": doc.name,
                             "action": "updated" if action == "update" else "created",
@@ -959,10 +999,11 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
             except Exception:
                 pass
             summary["failed"] += 1
-            msg = str(e)[:400]
+            msg = _err_text(e)
             errors.append(_("{0} {1}: {2}").format(cfg["label"], key, msg))
-            preview.append({"key": key, "name": key, "action": "failed",
+            preview.append({"key": key, "name": key, "action": "error" if is_dry else "failed",
                             "item_count": len(payload["__items__"]), "error": msg})
+            frappe.local.message_log = []
 
     if not is_dry:
         frappe.db.commit()

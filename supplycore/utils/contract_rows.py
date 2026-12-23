@@ -435,6 +435,12 @@ def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_dec
         base_code = frappe.db.get_value("SC Award Decision Item", {"name": fc_item, "parent": award_decision}, "item")
     if not base_code:
         frappe.throw(_("Chọn dòng có mã vật tư gốc (STT dòng hợp đồng / phần)"))
+    if framework_contract:
+        # HDND-B-12: hợp đồng đang chờ duyệt / đã duyệt / đã ký — nội dung đã khóa, thêm cỡ bằng phụ lục "Thêm cỡ"
+        st = frappe.db.get_value("Framework Contract", framework_contract, ["docstatus", "approval_status"], as_dict=True) or {}
+        if st.get("docstatus") == 0 and st.get("approval_status") in ("Chờ duyệt", "Đã duyệt"):
+            frappe.throw(_("Hợp đồng {0} đang trình duyệt — nội dung đã khóa. Rút lại / trả về để sửa, hoặc thêm cỡ bằng phụ lục \"Thêm cỡ\" sau khi ký.").format(
+                framework_contract), title=_("Hợp đồng đang duyệt"))
     base = frappe.get_doc("SC Item", base_code)
     out = []
     for s in sizes or []:
@@ -453,11 +459,14 @@ def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_dec
         elif lbl and new.get("specification") and new.get("model"):
             # UX-R7-F39: không có mã NSX của cỡ → ghi cỡ vào quy cách, tránh trùng F09-BR01 với mã gốc (cùng hãng/model/quy cách)
             new.specification = f"{new.specification} - {_('cỡ')} {lbl}"
-        for f in ("barcodes", "his_code", "bhyt_code", "sc_item_request"):
+        # HDND-B-11: mã cỡ là cùng sản phẩm khác cỡ — kế thừa nhóm, VEN, BHYT (mã BHYT / mã dùng chung theo sản phẩm) của mã gốc;
+        # chỉ bỏ mã vạch, mã HIS, phiếu đề nghị mã (riêng từng mã)
+        new.flags.sc_inherit_ven = True
+        for f in ("barcodes", "his_code", "sc_item_request"):
             if new.meta.has_field(f):
                 new.set(f, [] if new.meta.get_field(f).fieldtype == "Table" else None)
-        if new.meta.has_field("has_bhyt") and not new.get("bhyt_code"):
-            new.has_bhyt = 0
+        if new.meta.has_field("has_bhyt") and not (new.get("bhyt_code") and new.get("common_code") and new.get("bhyt_name")):
+            new.has_bhyt = 0  # mã gốc thiếu thông tin BHYT bắt buộc → mã cỡ chưa bật BHYT (bổ sung sau)
         new.insert()
         out.append({"item_code": code, "size_label": lbl, "mfr_code": s.get("mfr_code"), "created": 1})
     if not int(flt(attach)):

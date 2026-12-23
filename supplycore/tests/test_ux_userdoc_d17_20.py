@@ -254,7 +254,11 @@ class TestD20Reports(FrappeTestCase):
         row = frappe.db.sql("""SELECT s.item, s.warehouse, s.batch, SUM(s.qty_change) q FROM `tabSC Stock Ledger Entry` s
             JOIN `tabSC Batch` b ON b.name = s.batch AND IFNULL(b.blocked, 0) = 0
             WHERE s.is_cancelled = 0 AND s.batch IS NOT NULL AND s.valuation_rate > 0
-            GROUP BY s.item, s.warehouse, s.batch HAVING q >= 2 ORDER BY q DESC LIMIT 1""", as_dict=True)
+              AND s.item NOT LIKE 'HD26-%%'
+            GROUP BY s.item, s.warehouse, s.batch HAVING q >= 2 ORDER BY q DESC LIMIT 200""", as_dict=True)
+        # lô còn tồn KHẢ DỤNG ≥ 2 (không chờ kiểm nhập / không đạt / đã giữ chỗ) — không chỉ tồn sổ
+        from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry
+        row = [x for x in row if SCStockLedgerEntry.get_available_qty(x.item, x.warehouse, x.batch) >= 2][:1]
         if not row:
             self.skipTest("không có lô tồn")
         r = row[0]

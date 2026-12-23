@@ -91,7 +91,7 @@ const toggle = (k) => { open.value = { ...open.value, [k]: !open.value[k] } }
             <td class="text-right">{{ n(r.ordered_qty) }}</td>
             <td class="text-right">{{ n(r.qty_received) }}</td>
             <td class="text-right" :class="r.low ? 'text-sc-critical font-semibold' : ''">{{ n(r.remaining_qty) }}</td>
-            <td class="text-right">{{ r.option_pct ? `${n(r.option_qty_used)} / ${n(r.contract_qty * r.option_pct / 100)}` : '—' }}</td>
+            <td class="text-right">{{ r.option_pct ? `${n(r.option_qty_used)} / ${n(r.option_cap ?? (r.contract_qty * r.option_pct / 100))}` : '—' }}</td>
             <td class="text-right">{{ fmtVND(r.unit_price) }}</td>
             <td class="w-36"><div class="h-2 rounded bg-sc-bg overflow-hidden" role="img" :aria-label="`${r.value_pct}% đã đặt`">
               <div class="h-2 bg-sc-royal" :style="{ width: Math.min(100, r.value_pct) + '%' }" /></div>

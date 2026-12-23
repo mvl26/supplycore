@@ -101,6 +101,7 @@ def item_validate(doc, method=None):
     """BR01: không sửa VEN trực tiếp trên vật tư."""
     if doc.flags.from_ven_review or doc.is_new() or frappe.flags.in_install or frappe.flags.in_patch or frappe.flags.in_import:
         if doc.is_new() and doc.get("sc_ven_class") not in (None, "", UNCLASSIFIED) and not doc.flags.from_ven_review \
+                and not doc.flags.sc_inherit_ven \
                 and not (frappe.flags.in_install or frappe.flags.in_patch or frappe.flags.in_import):
             doc.sc_ven_class = UNCLASSIFIED
         return

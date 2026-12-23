@@ -160,8 +160,17 @@ class TestF01Settings(FrappeTestCase):
     def test_ac02_po_without_contract_when_law_off(self):
         frappe.db.set_single_value(DT, "apply_procurement_law", 0)
         frappe.cache.delete_value(sc_settings.CACHE_KEY)
-        src = frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1})
-        row = src.items[0]
+        # chọn PO mẫu có vật tư đặt được (không dùng mã / hợp đồng người thử nghiệm đã đặt hết khối lượng)
+        from supplycore.tests._safe_data import po_item_ok
+        src = row = None
+        for name in frappe.get_all("SC Purchase Order", filters={"docstatus": 1}, pluck="name", order_by="creation desc", limit=300):
+            d = frappe.get_doc("SC Purchase Order", name)
+            r = next((x for x in d.items if po_item_ok(x.item, d.supplier, 1)), None)
+            if r:
+                src, row = d, r
+                break
+        if not src:
+            self.skipTest("không có PO mẫu với vật tư đặt được")
         po = frappe.get_doc({
             "doctype": "SC Purchase Order",
             "supplier": src.supplier,
