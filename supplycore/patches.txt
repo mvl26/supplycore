@@ -92,3 +92,4 @@ supplycore.patches.v0_7.ux_v31_acc_defaults
 supplycore.patches.v0_7.ux_v31_c4_supplier_bank_perm
 supplycore.patches.v0_7.ux_r6_g3_acc
 supplycore.patches.v0_7.ux_r7_g3_vnd_currency
+supplycore.patches.v0_7.f39_multi_size_row_key

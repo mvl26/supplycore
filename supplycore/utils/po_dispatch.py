@@ -36,18 +36,24 @@ def _linked_qty(mr_items):
 
 
 def _fc_candidates(item):
-    return frappe.db.sql("""SELECT fc.name AS fc, fc.supplier, fci.unit_price, IFNULL(fci.remaining_qty, 0) AS remaining_qty
-        FROM `tabFramework Contract` fc JOIN `tabFC Item` fci ON fci.parent = fc.name
-        WHERE fc.docstatus = 1 AND fc.status = 'Active' AND fc.valid_from <= CURDATE() AND fc.valid_to >= CURDATE()
-          AND fci.item_code = %s
-        ORDER BY fci.unit_price ASC""", (item,), as_dict=True)
+    """F39: dòng hợp đồng hiệu lực chứa mã (mã gốc hoặc mã cỡ), rẻ nhất trước; remaining_qty = còn lại chung của dòng."""
+    from supplycore.utils.contract_rows import contract_rows_for_item
+    return contract_rows_for_item(item)
 
 
 def fc_remaining(fc, item):
+    """Còn lại chung của dòng hợp đồng `fc` chứa mã `item` (mã cỡ dùng khối lượng chung của dòng)."""
     if not fc:
         return None
-    v = frappe.db.get_value("FC Item", {"parent": fc, "item_code": item}, "remaining_qty")
+    from supplycore.utils.contract_rows import find_row
+    fi = find_row(fc, item)
+    v = frappe.db.get_value("FC Item", fi, "remaining_qty") if fi else None
     return None if v is None else flt(v)
+
+
+def _find_row(fc, item):
+    from supplycore.utils.contract_rows import find_row
+    return find_row(fc, item)
 
 
 def _suggest(item, qty, fc=None):
@@ -157,7 +163,7 @@ def make_pos(lines, partial=0):
         wh = mr.warehouse or mri.warehouse
         g = groups.setdefault((sup, wh), {"lines": OrderedDict(), "dates": []})
         ln = g["lines"].setdefault((mri.item, mri.uom), {"qty": 0, "rate": flt(mri.estimated_unit_cost), "links": [],
-                                                         "fc_item": frappe.db.get_value("FC Item", {"parent": fc, "item_code": mri.item}) if fc else None})
+                                                         "fc_item": _find_row(fc, mri.item) if fc else None})
         ln["qty"] += qty
         ln["links"].append({"material_request": mri.parent, "mr_item": mri.name, "item": mri.item, "qty": qty})
         g["dates"].append(getdate(mri.schedule_date or mr.schedule_date or add_days(nowdate(), 14)))

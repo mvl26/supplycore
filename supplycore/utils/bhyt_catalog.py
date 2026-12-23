@@ -113,12 +113,14 @@ def _contracts(items, on_date):
         return {}
     fc_meta = frappe.get_meta("Framework Contract")
     extra = [f for f in ("award_decision_no", "award_decision_date") if fc_meta.has_field(f)]
+    from supplycore.utils.contract_rows import ROW_ITEMS_SQL  # F39: mã cỡ mang đơn giá của dòng hợp đồng
     rows = frappe.db.sql(f"""
-        SELECT fi.item_code, fi.unit_price, fc.name fc, fc.contract_number, fc.contract_date, fc.supplier_name,
+        SELECT ri.item_code, fi.unit_price, fc.name fc, fc.contract_number, fc.contract_date, fc.supplier_name,
                fc.modified fc_modified {''.join(', fc.' + f for f in extra)}
-        FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
+        FROM {ROW_ITEMS_SQL} ri JOIN `tabFC Item` fi ON fi.name = ri.fc_item
+        JOIN `tabFramework Contract` fc ON fc.name = fi.parent
         WHERE fc.docstatus = 1 AND fc.status = 'Active' AND fc.valid_from <= %(d)s AND fc.valid_to >= %(d)s
-          AND fi.item_code IN %(items)s
+          AND ri.item_code IN %(items)s
         ORDER BY fc.valid_from""", {"d": on_date, "items": tuple(items)}, as_dict=True)
     out = {}
     for r in rows:

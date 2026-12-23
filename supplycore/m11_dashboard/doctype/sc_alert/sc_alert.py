@@ -198,9 +198,10 @@ class SCAlert(Document):
         # UX-R5-G4-02: trường đúng là default_supplier (preferred_supplier không tồn tại → lỗi SQL); không lấy bừa NCC bất kỳ
         supplier = frappe.db.get_value("SC Item", item_code, "default_supplier") if item_code else None
         if not supplier and item_code:  # NCC của hợp đồng khung đang hiệu lực có vật tư, rồi NCC đơn mua gần nhất
-            r = frappe.db.sql("""SELECT fc.supplier FROM `tabFramework Contract` fc JOIN `tabFC Item` i ON i.parent = fc.name
-                WHERE i.item_code = %s AND fc.docstatus = 1 AND fc.status = 'Active' AND IFNULL(fc.valid_to, '2999-12-31') >= CURDATE()
-                ORDER BY fc.valid_to DESC LIMIT 1""", item_code) or frappe.db.sql("""SELECT po.supplier
+            from supplycore.utils.contract_rows import match_sql  # F39: mã cỡ của dòng hợp đồng
+            r = frappe.db.sql(f"""SELECT fc.supplier FROM `tabFramework Contract` fc JOIN `tabFC Item` i ON i.parent = fc.name
+                WHERE {match_sql("i")} AND fc.docstatus = 1 AND fc.status = 'Active' AND IFNULL(fc.valid_to, '2999-12-31') >= CURDATE()
+                ORDER BY fc.valid_to DESC LIMIT 1""", {"item": item_code}) or frappe.db.sql("""SELECT po.supplier
                 FROM `tabSC Purchase Order` po JOIN `tabSC Purchase Order Item` i ON i.parent = po.name
                 WHERE i.item = %s AND po.docstatus = 1 ORDER BY po.transaction_date DESC, po.creation DESC LIMIT 1""", item_code)
             supplier = r[0][0] if r else None

@@ -26,7 +26,9 @@
   "section_price",
   "unit_price",
   "vat_pct",
-  "total_amount"
+  "total_amount",
+  "sizes_summary",
+  "row_key"
  ],
  "fields": [
   {
@@ -180,11 +182,25 @@
    "fieldtype": "Float",
    "label": "SL mua thêm đã kích hoạt (phụ lục)",
    "read_only": 1
+  },
+  {
+   "fieldname": "sizes_summary",
+   "fieldtype": "Data",
+   "label": "Các cỡ",
+   "read_only": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "row_key",
+   "fieldtype": "Data",
+   "label": "Khóa dòng",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-18 08:13:21.939978",
+ "modified": "2026-12-23 09:00:00.000000",
  "module": "M1 Contract",
  "name": "FC Item",
  "permissions": [],

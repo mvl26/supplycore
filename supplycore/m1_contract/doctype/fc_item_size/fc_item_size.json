@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "creation": "2026-12-23 09:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "field_order": [
+  "row_ref",
+  "row_item",
+  "item_code",
+  "item_name",
+  "column_break_1",
+  "size_label",
+  "mfr_code",
+  "reg_no",
+  "row_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "row_ref",
+   "fieldtype": "Data",
+   "label": "Dòng HĐ (STT)",
+   "in_list_view": 1,
+   "columns": 1,
+   "reqd": 1,
+   "description": "Số thứ tự dòng trong Danh mục vật tư (quyết định trúng thầu: số phần) mà mã cỡ thuộc về"
+  },
+  {
+   "fieldname": "row_item",
+   "fieldtype": "Data",
+   "label": "Mã gốc của dòng",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "options": "SC Item",
+   "label": "Mã cỡ",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Tên mã cỡ",
+   "read_only": 1,
+   "fetch_from": "item_code.item_name"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "size_label",
+   "fieldtype": "Data",
+   "label": "Cỡ",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "mfr_code",
+   "fieldtype": "Data",
+   "label": "Mã hãng",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "reg_no",
+   "fieldtype": "Data",
+   "label": "Số lưu hành"
+  },
+  {
+   "fieldname": "row_key",
+   "fieldtype": "Data",
+   "label": "Khóa dòng",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "modified": "2026-12-23 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "M1 Contract",
+ "name": "FC Item Size",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

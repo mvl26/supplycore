@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, getdate, nowdate, today
 
 FIXED = ("Trọn gói", "Theo đơn giá cố định")
+SIZE_TYPE = "Thêm cỡ"  # F39: thêm mã cỡ vào dòng hợp đồng đã ký — không đổi khối lượng, đơn giá
 LINE_TYPES = {"Đổi giá": "Đơn giá", "Đổi số lượng": "Số lượng", "Tùy chọn mua thêm": "Tùy chọn mua thêm", "Thay hàng": "Thay hàng"}
 
 
@@ -127,6 +128,8 @@ def validate(doc):
                     flt(r.unit_price) if t in ("Đổi giá", "Thay hàng") else flt(r.contract_qty)
                 continue
             _validate_line(doc, fc, r, l)
+    if t == SIZE_TYPE:
+        _validate_size_lines(doc, fc)
     if doc.docstatus == 0:
         doc.status = {"Chờ duyệt": "Chờ duyệt"}.get(doc.get("approval_status"), "Nháp")
     if t == "Đổi giá" and doc.apply_to_undelivered:
@@ -145,8 +148,16 @@ def _validate_line(doc, fc, r, l):
         if flt(l.new_value) > old and not fc.contract_type:
             frappe.msgprint(_("Hợp đồng chưa ghi loại hợp đồng — kiểm tra điều khoản điều chỉnh giá"), indicator="orange", alert=True)
     elif t == "Đổi số lượng":
+        # F39 / NT-12: SL đã đặt của dòng gồm mọi mã cỡ
         if flt(l.new_value) < flt(r.ordered_qty):
-            frappe.throw(_("Dòng {0}: SL mới ({1:g}) nhỏ hơn SL đã đặt ({2:g})").format(l.idx, flt(l.new_value), flt(r.ordered_qty)))
+            frappe.throw(_("Dòng {0}: SL mới ({1:g}) nhỏ hơn SL đã đặt ({2:g}, tính mọi cỡ của dòng)").format(
+                l.idx, flt(l.new_value), flt(r.ordered_qty)))
+        # Trần tạm (chờ BA): SL mới không vượt SL gốc × (1 + tùy chọn mua thêm %) của dòng
+        base = flt(r.original_qty) or flt(r.contract_qty)
+        cap = base * (1 + flt(r.option_pct) / 100)
+        if flt(l.new_value) > cap + 1e-9:
+            frappe.throw(_("Dòng {0}: SL mới {1:g} vượt trần {2:g} (SL gốc {3:g} + tùy chọn mua thêm {4:g}%) — tăng nhiều hơn cần hợp đồng mới.")
+                         .format(l.idx, flt(l.new_value), cap, base, flt(r.option_pct)), title=_("Vượt trần điều chỉnh khối lượng"))
     elif t == "Tùy chọn mua thêm":
         base = flt(r.original_qty) or flt(r.contract_qty)
         cap = base * flt(r.option_pct) / 100 - flt(r.option_qty_used) - flt(r.option_activated_qty)  # BR01
@@ -168,6 +179,41 @@ def _validate_line(doc, fc, r, l):
         problem = why if not ok else (", ".join(miss) if miss else None)
         if problem:
             frappe.throw(_("Dòng {0}: vật tư thay thế chưa đủ pháp lý: {1}").format(l.idx, problem), title=_("F16-E3"))
+
+
+def _validate_size_lines(doc, fc):
+    """F39: phụ lục "Thêm cỡ" — mỗi dòng: dòng hợp đồng + mã cỡ mới (cùng ĐVT, cùng nhóm hàng), mã chưa ở dòng nào."""
+    from supplycore.utils.contract_rows import find_row_doc
+    rows = {r.name: r for r in fc.items}
+    if not doc.lines:
+        if doc.flags.skip_lines_check or doc.docstatus == 0 and not doc.flags.sc_final_check:
+            return
+        frappe.throw(_("Thêm ít nhất một dòng: chọn dòng hợp đồng và mã cỡ mới"))
+    seen = set()
+    for l in doc.lines:
+        r = rows.get(l.fc_item) or next((x for x in fc.items if x.item_code == l.item_code), None) \
+            or (find_row_doc(fc, l.item_code) if l.item_code else None)
+        if not r:
+            frappe.throw(_("Dòng {0}: chọn dòng hợp đồng (mã gốc) của cỡ").format(l.idx))
+        l.fc_item, l.item_code, l.field_changed = r.name, r.item_code, SIZE_TYPE
+        l.old_value = flt(r.contract_qty)
+        l.new_value = flt(r.contract_qty)  # NT: thêm cỡ không đổi khối lượng
+        if not l.new_item:
+            if doc.docstatus == 0 and not doc.flags.sc_final_check:
+                continue
+            frappe.throw(_("Dòng {0}: chọn mã cỡ mới").format(l.idx))
+        if l.new_item in seen:
+            frappe.throw(_("Dòng {0}: mã {1} khai hai lần").format(l.idx, l.new_item))
+        seen.add(l.new_item)
+        other = find_row_doc(fc, l.new_item)
+        if other:
+            frappe.throw(_("Dòng {0}: mã {1} đã thuộc dòng {2} của hợp đồng — một mã cỡ chỉ thuộc một dòng.").format(
+                l.idx, l.new_item, other.idx), title=_("Mã cỡ trùng dòng"))
+        it = frappe.get_cached_value("SC Item", l.new_item, ["uom", "item_group"], as_dict=True) or frappe._dict()
+        b = frappe.get_cached_value("SC Item", r.item_code, ["uom", "item_group"], as_dict=True) or frappe._dict()
+        if it.uom != b.uom or (it.item_group or "") != (b.item_group or ""):
+            frappe.throw(_("Dòng {0}: mã cỡ {1} phải cùng ĐVT ({2}) và cùng nhóm hàng ({3}) với mã gốc {4}.").format(
+                l.idx, l.new_item, b.uom or "—", b.item_group or "—", r.item_code), title=_("Cỡ không hợp lệ"))
 
 
 def _open_pos(fc_name, fc_items):
@@ -271,13 +317,34 @@ def on_submit(doc):
                                       "contract_qty": left, "original_qty": left, "unit_price": l.new_value,
                                       "total_amount": left * flt(l.new_value), "option_pct": r.option_pct, "award_row": r.award_row})
             new.db_insert()
+    elif t == SIZE_TYPE:
+        from supplycore.utils.contract_rows import ensure_row_keys
+        if any(not r.get("row_key") for r in fc.items):
+            ensure_row_keys(fc.items)
+            for r in fc.items:
+                r.db_set("row_key", r.row_key, update_modified=False)
+        by_row = {}
+        for l in doc.lines:
+            r = next(x for x in fc.items if x.name == l.fc_item)
+            if not l.new_item:
+                continue
+            fc.append("item_sizes", {"row_key": r.row_key, "row_ref": str(r.idx), "row_item": r.item_code,
+                                     "item_code": l.new_item, "item_name": frappe.db.get_value("SC Item", l.new_item, "item_name"),
+                                     "size_label": l.get("size_label"), "mfr_code": l.get("mfr_code")}).db_insert()
+            by_row.setdefault(r.name, r)
+        for r in by_row.values():
+            lst = [s.size_label or s.item_code for s in fc.item_sizes if s.row_key == r.row_key]
+            r.db_set("sizes_summary", (_("{0} cỡ: {1}").format(len(lst), ", ".join(lst)))[:140], update_modified=False)
+        fc.add_comment("Info", _("Phụ lục {0}: thêm cỡ {1}").format(
+            doc.amendment_no, ", ".join(f"{l.new_item} → dòng {next(x.idx for x in fc.items if x.name == l.fc_item)}"
+                                        for l in doc.lines if l.new_item)))
     elif t == "Thanh lý":
         fc.db_set({"status": "Liquidated", "liquidated_on": doc.effective_date, "termination_date": doc.effective_date,
                    "termination_reason": _("Thanh lý theo {0}").format(doc.amendment_no)})
         for ro in frappe.get_all("Release Order", filters={"framework_contract": fc.name, "docstatus": 0}, pluck="name"):
             frappe.db.set_value("Release Order", ro, "status", "Cancelled")
     doc.db_set("status", "Có hiệu lực")
-    if t in ("Đổi giá", "Đổi số lượng", "Tùy chọn mua thêm", "Thay hàng"):
+    if t in ("Đổi giá", "Đổi số lượng", "Tùy chọn mua thêm", "Thay hàng", SIZE_TYPE):
         fc.reload()
         total = sum(flt(r.contract_qty) * flt(r.unit_price) for r in fc.items)
         fc.db_set({"total_value": total, "remaining_value": total - flt(fc.used_value) - flt(fc.committed_value)})

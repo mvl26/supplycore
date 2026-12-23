@@ -40,6 +40,7 @@
   "performance_bond_expiry",
   "section_items",
   "items",
+  "item_sizes",
   "out_of_group_reason",
   "section_approval",
   "approval_stage",
@@ -210,6 +211,12 @@
    "options": "FC Item",
    "label": "Danh mục vật tư",
    "reqd": 1
+  },
+  {
+   "fieldname": "item_sizes",
+   "fieldtype": "Table",
+   "options": "FC Item Size",
+   "label": "Cỡ của dòng hợp đồng (mỗi cỡ một mã vật tư, dùng chung khối lượng dòng)"
   },
   {
    "fieldname": "out_of_group_reason",
@@ -682,7 +689,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 10:00:00.000000",
+ "modified": "2026-12-23 09:00:00.000000",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

@@ -113,7 +113,8 @@ def search_framework_contract(q=None, limit=20, filters=None):
         elif isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] == "item" and f[1] in ("=", "in") and f[2]:
             vals = f[2] if isinstance(f[2], (list, tuple)) else [f[2]]
             params[f"items{i}"] = tuple(vals)
-            extra.append(f"EXISTS (SELECT 1 FROM `tabFC Item` x WHERE x.parent = fc.name AND x.item_code IN %(items{i})s)")
+            from supplycore.utils.contract_rows import match_sql  # F39: kể cả mã cỡ của dòng
+            extra.append(f"EXISTS (SELECT 1 FROM `tabFC Item` x WHERE x.parent = fc.name AND {match_sql('x', f'items{i}', many=True)})")
     if not explicit_status:
         # UX-V22-02: mặc định không gợi ý hợp đồng đã hủy / đã kết thúc
         extra.append("fc.docstatus < 2 AND IFNULL(fc.status, '') NOT IN ('Expired', 'Terminated', 'Cancelled', 'Kết thúc', 'Hết hạn', 'Đã hủy', 'Closed')")
@@ -127,6 +128,10 @@ def search_framework_contract(q=None, limit=20, filters=None):
                      SELECT 1 FROM `tabFC Item` fci
                      WHERE fci.parent = fc.name
                        AND (fci.item_code LIKE %(like)s OR fci.item_name LIKE %(like)s)
+                  ) OR EXISTS (
+                     SELECT 1 FROM `tabFC Item Size` fsz
+                     WHERE fsz.parent = fc.name AND fsz.parenttype = 'Framework Contract'
+                       AND (fsz.item_code LIKE %(like)s OR fsz.item_name LIKE %(like)s OR fsz.mfr_code LIKE %(like)s)
                   ))"""
     if extra:
         cond = (cond + " AND " if cond else "WHERE ") + " AND ".join(extra)
@@ -1133,8 +1138,14 @@ def contract_items(contract=None):
     if not contract:
         return []
     frappe.has_permission("Framework Contract", "read", doc=contract, throw=True)
-    return frappe.get_all("FC Item", filters={"parent": contract, "parenttype": "Framework Contract"}, pluck="item_code",
-                          distinct=True, ignore_permissions=True)
+    codes = frappe.get_all("FC Item", filters={"parent": contract, "parenttype": "Framework Contract"}, pluck="item_code",
+                           distinct=True, ignore_permissions=True)
+    # F39: cùng mọi mã cỡ gắn với dòng
+    from supplycore.utils.contract_rows import SIZE_DT, has_size_table
+    if has_size_table():
+        codes += [c for c in frappe.get_all(SIZE_DT, filters={"parent": contract, "parenttype": "Framework Contract"},
+                                            pluck="item_code", ignore_permissions=True) if c not in codes]
+    return codes
 
 
 @frappe.whitelist()
@@ -1146,14 +1157,8 @@ def framework_contracts_for_item(item=None):
     """
     if not item:
         return []
-    rows = frappe.db.sql("""
-        SELECT DISTINCT fc.name
-        FROM `tabFC Item` fci
-        JOIN `tabFramework Contract` fc ON fc.name = fci.parent
-        WHERE fci.item_code = %s AND fc.docstatus = 1 AND fc.status = 'Active'
-        ORDER BY fc.name DESC
-    """, item)
-    return [r[0] for r in rows]
+    from supplycore.utils.contract_rows import contract_rows_for_item  # F39: kể cả mã cỡ của dòng
+    return sorted({r.fc for r in contract_rows_for_item(item, check_dates=False)}, reverse=True)
 
 
 @frappe.whitelist()
@@ -1178,13 +1183,9 @@ def pd_item_autofetch(item=None, warehouse=None):
     unit_cost = flt(val_row[0][0]) if val_row else 0
 
     if not unit_cost:
-        fc_row = frappe.db.sql("""
-            SELECT fci.unit_price FROM `tabFC Item` fci
-            JOIN `tabFramework Contract` fc ON fc.name = fci.parent
-            WHERE fci.item_code=%s AND fc.docstatus=1 AND fc.status='Active'
-            ORDER BY fci.unit_price ASC LIMIT 1
-        """, item)
-        unit_cost = flt(fc_row[0][0]) if fc_row else 0
+        from supplycore.utils.contract_rows import contract_rows_for_item  # F39: mã cỡ lấy giá dòng hợp đồng
+        fc_row = contract_rows_for_item(item, check_dates=False)
+        unit_cost = flt(fc_row[0].unit_price) if fc_row else 0
 
     # FEFO batch trong kho
     batch_row = frappe.db.sql("""

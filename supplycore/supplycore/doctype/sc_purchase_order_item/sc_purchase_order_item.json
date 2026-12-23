@@ -18,6 +18,7 @@
   "sc_supplier_quotation",
   "sc_contract_rate",
   "sc_remaining_before",
+  "sc_size_label",
   "sc_use_option",
   "sc_option_qty",
   "sc_emergency_reason",
@@ -194,7 +195,13 @@
   {
    "fieldname": "sc_remaining_before",
    "fieldtype": "Float",
-   "label": "Còn lại trước đơn",
+   "label": "Còn lại chung (trước đơn)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sc_size_label",
+   "fieldtype": "Data",
+   "label": "Cỡ (dòng hợp đồng nhiều cỡ)",
    "read_only": 1
   },
   {
@@ -249,7 +256,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 14:39:56",
+ "modified": "2026-12-23 09:00:00.000000",
  "module": "Supplycore",
  "name": "SC Purchase Order Item",
  "permissions": [],
