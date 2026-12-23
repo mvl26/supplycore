@@ -106,12 +106,13 @@ def recheck_open_requests(doc):
             continue
         row = frappe.db.sql("SELECT outstanding_amount FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", r.purchase_invoice)
         out = flt(row[0][0]) if row else 0
-        others = frappe.db.sql("""SELECT r.name, i.amount_to_pay - i.paid_amount FROM `tabSC Payment Request Invoice` i
+        others = frappe.db.sql("""SELECT r.name, i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount
+            FROM `tabSC Payment Request Invoice` i
             JOIN `tabSC Payment Request` r ON r.name = i.parent
             WHERE i.purchase_invoice = %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s
               AND IFNULL(r.approval_status, '') != 'Từ chối' FOR UPDATE""", (r.purchase_invoice, OPEN_EXCLUDE, doc.name or ""))
         other = sum(flt(x[1]) for x in others)
-        left = flt(r.amount_to_pay) - flt(r.get("paid_amount"))
+        left = flt(r.amount_to_pay) + flt(r.get("sc_credit_applied")) - flt(r.get("paid_amount"))  # HDND-XS-03
         if left + other > out + 0.5:
             frappe.throw(_("Hóa đơn {0}: đã có {1} trên đề nghị đang mở ({2}); đề nghị này thêm {3} sẽ vượt số còn nợ {4}.").format(
                 r.invoice_no or r.purchase_invoice, _vnd(other), ", ".join(x[0] for x in others), _vnd(left), _vnd(out)),
@@ -120,7 +121,9 @@ def recheck_open_requests(doc):
 
 def requested_open(pi_name, exclude=None):
     """Phần đã đề nghị chưa chi trên các đề nghị đang mở (BR02)."""
-    return flt(frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay - i.paid_amount), 0) FROM `tabSC Payment Request Invoice` i
+    # HDND-XS-03: phần giấy báo nợ đã chọn cấn trừ trên đề nghị đang mở cũng đã "đề nghị" (chưa cấn xong)
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount), 0)
+        FROM `tabSC Payment Request Invoice` i
         JOIN `tabSC Payment Request` r ON r.name = i.parent
         WHERE i.purchase_invoice = %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s""",
                                 (pi_name, OPEN_EXCLUDE, exclude or ""))[0][0])
@@ -131,7 +134,8 @@ def open_request_names(pi_name, exclude=None):
     return frappe.db.sql_list("""SELECT DISTINCT r.name FROM `tabSC Payment Request Invoice` i
         JOIN `tabSC Payment Request` r ON r.name = i.parent
         WHERE i.purchase_invoice = %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s
-          AND i.amount_to_pay - i.paid_amount > 0 ORDER BY r.name""", (pi_name, OPEN_EXCLUDE, exclude or ""))
+          AND i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount > 0 ORDER BY r.name""",
+                          (pi_name, OPEN_EXCLUDE, exclude or ""))
 
 
 def _money(v):
@@ -246,13 +250,21 @@ def _validate_invoices(doc):
         r.invoice_no, r.invoice_date, r.due_date = pi.supplier_invoice_no, pi.invoice_date, pi.due_date
         if doc.docstatus == 0:
             r.outstanding = flt(pi.outstanding_amount)
-        if flt(r.amount_to_pay) <= 0:
+            cred = _check_row_credits(doc, r)  # HDND-XS-03: giấy báo nợ chọn cấn vào đúng hóa đơn này
+            if cred and flt(r.amount_to_pay) + cred > flt(r.outstanding) + 0.5:
+                new_amt = max(flt(r.outstanding) - cred, 0)
+                frappe.msgprint(_("Dòng {0} – hóa đơn {1}: đề nghị trả giảm từ {2} còn {3} vì cấn trừ giấy báo nợ {4}.").format(
+                    r.idx, r.invoice_no or r.purchase_invoice, _money(r.amount_to_pay), _money(new_amt), _money(cred)),
+                    indicator="blue", alert=True)
+                r.amount_to_pay = new_amt
+        cred = flt(r.get("sc_credit_applied"))
+        if flt(r.amount_to_pay) < 0 or (flt(r.amount_to_pay) <= 0 and cred <= 0.5):
             frappe.throw(_("Hóa đơn {0}: số đề nghị trả phải > 0").format(r.purchase_invoice))
-        if doc.docstatus == 0 and flt(r.amount_to_pay) > flt(r.outstanding) + 0.5:  # BR01
+        if doc.docstatus == 0 and flt(r.amount_to_pay) + cred > flt(r.outstanding) + 0.5:  # BR01
             frappe.throw(_("Dòng {0} – hóa đơn {1}: đề nghị {2} vượt số còn nợ {3}").format(
                 r.idx, r.invoice_no or r.purchase_invoice, _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR01"))
         other = requested_open(r.purchase_invoice, doc.name)
-        if doc.docstatus == 0 and flt(r.amount_to_pay) + other > flt(r.outstanding) + 0.5:  # BR02, AC01
+        if doc.docstatus == 0 and flt(r.amount_to_pay) + cred + other > flt(r.outstanding) + 0.5:  # BR02, AC01
             frappe.throw(_("Dòng {0} – hóa đơn {1}: đã có {2} trên đề nghị đang mở ({3}); thêm {4} sẽ vượt số còn nợ {5}").format(
                 r.idx, r.invoice_no or r.purchase_invoice, _money(other), ", ".join(open_request_names(r.purchase_invoice, doc.name)),
                 _money(r.amount_to_pay), _money(r.outstanding)), title=_("F34-BR02"))
@@ -263,6 +275,10 @@ def _validate_invoices(doc):
                 r.idx, r.invoice_no or r.purchase_invoice, _vnd(r.advance_deduct), _vnd(r.amount_to_pay),
                 _("; tạm ứng hợp đồng {0} còn khấu trừ được {1}").format(doc.framework_contract, _vnd(left)) if doc.framework_contract else ""),
                 title=_("Khấu trừ tạm ứng không hợp lệ"))
+    if doc.docstatus == 0 and not any(flt(r.amount_to_pay) > 0.5 for r in doc.invoices):
+        # HDND-XS-03: giấy báo nợ chỉ được cấn khi phiếu chi của đề nghị ghi sổ — đề nghị không có số chi thì không cấn được
+        frappe.throw(_("Đề nghị chỉ có cấn trừ giấy báo nợ, không có số tiền chi. Đưa hóa đơn này vào cùng đề nghị với hóa đơn còn "
+                       "phải chi của NCC (giấy báo nợ được cấn khi phiếu chi ghi sổ)."), title=_("Không có số chi"))
     if doc.framework_contract and frappe.db.get_value("Framework Contract", doc.framework_contract, "supplier") != doc.supplier:
         frappe.throw(_("Hợp đồng {0} không thuộc NCC {1}").format(doc.framework_contract, doc.supplier))  # UX-V102-02
     ded = sum(flt(r.advance_deduct) for r in doc.invoices)
@@ -496,25 +512,162 @@ def schedule(supplier=None, until=None):
 
 
 def allocate_debit_notes(rows):
-    """UX-V52-05 / UX-R8-G3-02: giấy báo nợ (trả hàng) chưa cấn trừ của NCC → giảm số còn đề nghị được (r.available),
-    hóa đơn đến hạn trước trừ trước. rows phải đã sắp theo (due_date, supplier, invoice_date, name) — một hàm duy nhất
-    cho cả màn lịch và create_request để số đề nghị = số "Còn đề nghị được" đang hiện."""
+    """UX-V52-05 / UX-R8-G3-02 / HDND-XS-03: giấy báo nợ (trả hàng) chưa cấn trừ của NCC → giảm số còn đề nghị được
+    (r.available). Mỗi giấy báo nợ cấn trước vào HÓA ĐƠN GỐC của nó (phiếu trả → phiếu nhập gốc → hóa đơn gốc), phần còn lại
+    vào hóa đơn CÙNG HỢP ĐỒNG (giấy báo nợ không thuộc hợp đồng nào → hóa đơn không thuộc hợp đồng), hóa đơn đến hạn trước
+    trừ trước — không chia theo NCC sang hóa đơn của hợp đồng khác. rows phải đã sắp theo (due_date, supplier, invoice_date,
+    name) — một hàm duy nhất cho cả màn lịch và create_request để số đề nghị = số "Còn đề nghị được" đang hiện.
+    Ghi r.credit_alloc = [{dn, amt}] (create_request chép vào dòng đề nghị)."""
     credit = supplier_credits([r.supplier for r in rows])
-    for r in rows:
-        if r.get("blockers"):  # UX-R9-G3-04: hóa đơn đang bị khóa lập đề nghị không nhận giấy báo nợ
-            continue
-        c = credit.get(r.supplier)
-        if c and c["left"] > 0.5 and flt(r.available) > 0:
-            take = min(c["left"], flt(r.available))
-            r.available = flt(r.available) - take
-            c["left"] -= take
-            r.credit_applied = take
-            r.credit_notes = c["names"]
+    if not credit:
+        return rows
+    ok = [r for r in rows if not r.get("blockers") and flt(r.available) > 0 and r.supplier in credit]  # UX-R9-G3-04
+    by_name = {r.name: r for r in ok}
+    fc_of = {}
+
+    def row_fc(r):
+        if r.name not in fc_of:
+            fc_of[r.name] = _pi_contract(r.name)
+        return fc_of[r.name]
+
+    def take(r, dn, amt):
+        t = min(amt, flt(r.available))
+        if t <= 0.5:
+            return 0
+        r.available = flt(r.available) - t
+        r.credit_applied = flt(r.get("credit_applied")) + t
+        r.setdefault("credit_alloc", []).append({"dn": dn, "amt": t})
+        r.setdefault("credit_notes", [])
+        if dn not in r.credit_notes:
+            r.credit_notes.append(dn)
+        return t
+
+    pool = []  # [sup, dn, còn, hóa đơn gốc, hợp đồng]
+    for sup, c in credit.items():
+        amounts = c.get("amounts") or ({c["names"][0]: c["left"]} if len(c.get("names") or []) == 1 else {})
+        for dn in c.get("names") or []:
+            left = flt(amounts.get(dn)) - dn_reserved(dn)
+            if left > 0.5:
+                pool.append([sup, dn, left, *dn_origin(dn)])
+    for p in pool:  # (1) hóa đơn gốc của giấy báo nợ
+        r = by_name.get(p[3])
+        if r is not None and r.supplier == p[0]:
+            p[2] -= take(r, p[1], p[2])
+    for p in pool:  # (2) hóa đơn cùng hợp đồng, đến hạn trước
+        for r in ok:
+            if p[2] <= 0.5:
+                break
+            if r.supplier == p[0] and row_fc(r) == p[4]:
+                p[2] -= take(r, p[1], p[2])
     return rows
 
 
+def _pi_contract(name):
+    """Hợp đồng của hóa đơn (None nếu không thuộc hợp đồng / không tồn tại)."""
+    if not name or not frappe.db.exists("SC Purchase Invoice", name):
+        return None
+    return contract_of_pi(frappe.get_doc("SC Purchase Invoice", name))
+
+
+def dn_origin(dn):
+    """HDND-XS-03: (hóa đơn gốc, hợp đồng) của giấy báo nợ — phiếu trả (return_against / suy theo lô) → phiếu nhập gốc →
+    hóa đơn gốc; hợp đồng theo hóa đơn gốc, không có hóa đơn thì theo dòng đơn mua của phiếu nhập gốc."""
+    cache = frappe.flags.setdefault("sc_dn_origin", {})  # cache theo request
+    if dn in cache:
+        return cache[dn]
+    out = (None, None)
+    v = frappe.db.get_value("SC Purchase Invoice", dn, ["return_against_pr", "purchase_receipt", "is_debit_note"], as_dict=True) \
+        if dn else None
+    pr = v and (v.return_against_pr or v.purchase_receipt)
+    if pr and frappe.db.exists("SC Purchase Receipt", pr):
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import _orig_invoice_of, return_source_receipt
+        ret = frappe.get_doc("SC Purchase Receipt", pr)
+        src = return_source_receipt(ret) if ret.get("is_return") else pr
+        orig = _orig_invoice_of(src)
+        fc = _pi_contract(orig.name) if orig else None
+        if not fc and src:
+            fc = frappe.db.sql("""SELECT poi.sc_framework_contract FROM `tabSC Purchase Receipt Item` pri
+                JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref
+                WHERE pri.parent = %s AND IFNULL(poi.sc_framework_contract, '') != '' LIMIT 1""", src)
+            fc = fc[0][0] if fc else None
+        out = (orig.name if orig else None, fc)
+    cache[dn] = out
+    return out
+
+
+def parse_credits(text):
+    """HDND-XS-03: "SC-PI-1: 19.330.398; SC-PI-2" → [(SC-PI-1, 19330398.0), (SC-PI-2, None)]."""
+    out = []
+    for part in (text or "").replace("\n", ";").replace(",", ";").split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        name, _sep, amt = part.partition(":")
+        amt = amt.strip().replace(".", "").replace(" ", "").replace("₫", "").replace("đ", "")
+        out.append((name.strip(), flt(amt) if amt else None))
+    return out
+
+
+def format_credits(pairs):
+    return "; ".join(f"{dn}: {int(round(flt(a)))}" for dn, a in pairs if flt(a) > 0.5)
+
+
+def dn_reserved(dn, exclude=None):
+    """HDND-XS-03: phần giấy báo nợ đã giữ cho cấn trừ trên các đề nghị đang mở (chưa chi xong, chưa hủy / từ chối)."""
+    tot = 0.0
+    for parent, text in frappe.db.sql("""SELECT i.parent, i.sc_debit_notes FROM `tabSC Payment Request Invoice` i
+            JOIN `tabSC Payment Request` r ON r.name = i.parent
+            WHERE i.sc_debit_notes LIKE %s AND r.docstatus < 2 AND r.status NOT IN %s AND r.name != %s
+              AND IFNULL(r.approval_status, '') != 'Từ chối'""", (f"%{dn}%", OPEN_EXCLUDE, exclude or "")):
+        tot += sum(flt(a) for n, a in parse_credits(text) if n == dn)
+    return tot
+
+
+def dn_left(dn, exclude=None):
+    return -flt(frappe.db.get_value("SC Purchase Invoice", dn, "outstanding_amount")) - dn_reserved(dn, exclude)
+
+
+def _check_row_credits(doc, r):
+    """HDND-XS-03: kiểm và chuẩn hóa giấy báo nợ cấn vào dòng đề nghị; trả tổng cấn trừ."""
+    pairs = parse_credits(r.get("sc_debit_notes"))
+    if not pairs:
+        r.sc_debit_notes, r.sc_credit_applied = None, 0
+        return 0
+    used = doc.flags.setdefault("sc_dn_used", {})
+    inv_fc = _pi_contract(r.purchase_invoice)
+    room = flt(r.outstanding)
+    out = []
+    for dn, amt in pairs:
+        v = frappe.db.get_value("SC Purchase Invoice", dn, ["supplier", "docstatus", "is_debit_note"], as_dict=True)
+        if not v or not cint(v.is_debit_note) or v.docstatus != 1:
+            frappe.throw(_("Dòng {0} – hóa đơn {1}: {2} không phải giấy báo nợ đã ghi sổ.").format(
+                r.idx, r.invoice_no or r.purchase_invoice, dn), title=_("Giấy báo nợ không hợp lệ"))
+        if v.supplier != doc.supplier:
+            frappe.throw(_("Giấy báo nợ {0} thuộc NCC khác — chỉ cấn trừ giấy báo nợ của NCC {1}.").format(dn, doc.supplier),
+                         title=_("Giấy báo nợ không hợp lệ"))
+        orig, fc = dn_origin(dn)
+        if orig != r.purchase_invoice and fc != inv_fc and (fc or inv_fc):
+            frappe.throw(_("Dòng {0}: giấy báo nợ {1} {2}, hóa đơn {3} {4} — không cấn trừ sang hợp đồng khác.").format(
+                r.idx, dn, _("thuộc hợp đồng {0}").format(fc) if fc else _("không thuộc hợp đồng nào"),
+                r.invoice_no or r.purchase_invoice, _("thuộc hợp đồng {0}").format(inv_fc) if inv_fc else _("không thuộc hợp đồng nào")),
+                title=_("Cấn trừ sai hợp đồng"))
+        left = dn_left(dn, doc.name) - used.get(dn, 0)
+        if amt is None:
+            amt = min(max(left, 0), room)
+        if amt > left + 0.5:
+            frappe.throw(_("Dòng {0}: cấn {1} từ giấy báo nợ {2} vượt số còn cấn được {3} (đã trừ phần giữ trên đề nghị khác).").format(
+                r.idx, _vnd(amt), dn, _vnd(max(left, 0))), title=_("Vượt số giấy báo nợ"))
+        if amt > 0.5:
+            used[dn] = used.get(dn, 0) + amt
+            room -= amt
+            out.append((dn, amt))
+    r.sc_debit_notes = format_credits(out) or None
+    r.sc_credit_applied = sum(a for _d, a in out)
+    return flt(r.sc_credit_applied)
+
+
 def supplier_credits(suppliers):
-    """Giấy báo nợ đã ghi sổ còn số âm (chưa cấn trừ) theo NCC."""
+    """Giấy báo nợ đã ghi sổ còn số âm (chưa cấn trừ) theo NCC (amounts: số còn của từng giấy)."""
     out = {}
     if not suppliers:
         return out
@@ -522,9 +675,10 @@ def supplier_credits(suppliers):
             WHERE docstatus = 1 AND COALESCE(is_debit_note, 0) = 1 AND outstanding_amount < -0.5 AND supplier IN %s
             ORDER BY invoice_date, name""",
                            (tuple(set(suppliers)),), as_dict=True):
-        c = out.setdefault(d.supplier, {"left": 0.0, "names": []})
+        c = out.setdefault(d.supplier, {"left": 0.0, "names": [], "amounts": {}})
         c["left"] += flt(d.amt)
         c["names"].append(d.name)
+        c["amounts"][d.name] = flt(d.amt)
     return out
 
 
@@ -537,9 +691,12 @@ def create_request(supplier, invoices, funding_source=None):
     # UX-R3-G4-03: khóa các hóa đơn trước khi tính phần còn đề nghị được — 3 request cùng lúc chỉ ra 1 đề nghị
     for i in sorted(set(invs)):
         frappe.db.sql("SELECT name FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", i)
-    _avail = {r.name: r.available for r in schedule(supplier)}  # UX-V52-05 / UX-R8-G3-02: cùng phân bổ giấy báo nợ với màn lịch
+    _sched = schedule(supplier)
+    _avail = {r.name: r.available for r in _sched}  # UX-V52-05 / UX-R8-G3-02: cùng phân bổ giấy báo nợ với màn lịch
+    # HDND-XS-03: giấy báo nợ đã phân bổ cho từng hóa đơn trên lịch → ghi vào dòng đề nghị (phiếu chi chỉ cấn đúng phần này)
+    _cred = {r.name: [(x["dn"], x["amt"]) for x in (r.get("credit_alloc") or [])] for r in _sched}
     for i in invs:
-        other = frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay - i.paid_amount), 0) FROM `tabSC Payment Request Invoice` i
+        other = frappe.db.sql("""SELECT COALESCE(SUM(i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount), 0) FROM `tabSC Payment Request Invoice` i
             JOIN `tabSC Payment Request` r ON r.name = i.parent WHERE i.purchase_invoice = %s AND r.docstatus < 2
               AND r.status NOT IN %s AND IFNULL(r.approval_status, '') != 'Từ chối' FOR UPDATE""", (i, OPEN_EXCLUDE))
         out = frappe.db.sql("SELECT outstanding_amount FROM `tabSC Purchase Invoice` WHERE name = %s FOR UPDATE", i)
@@ -547,10 +704,11 @@ def create_request(supplier, invoices, funding_source=None):
             _avail[i] = min(_avail[i], max(0, flt(out[0][0]) - flt(other[0][0])))
     # UX-R4-G3-08: hóa đơn không còn gì để đề nghị vì đã nằm trên đề nghị đang mở → nêu đề nghị đó (số, số tiền)
     for i in invs:
-        if flt(_avail.get(i, 0)) <= 0.5:
-            opens = frappe.db.sql("""SELECT r.name, SUM(i.amount_to_pay - i.paid_amount) amt FROM `tabSC Payment Request Invoice` i
+        if flt(_avail.get(i, 0)) <= 0.5 and not _cred.get(i):  # HDND-XS-03: hóa đơn chỉ còn cấn trừ giấy báo nợ vẫn đưa vào được
+            opens = frappe.db.sql("""SELECT r.name, SUM(i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount) amt
+                FROM `tabSC Payment Request Invoice` i
                 JOIN `tabSC Payment Request` r ON r.name = i.parent WHERE i.purchase_invoice = %s AND r.docstatus < 2
-                  AND r.status NOT IN %s AND IFNULL(r.approval_status, '') != 'Từ chối' AND i.amount_to_pay - i.paid_amount > 0
+                  AND r.status NOT IN %s AND IFNULL(r.approval_status, '') != 'Từ chối' AND i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount > 0
                 GROUP BY r.name ORDER BY r.name FOR UPDATE""", (i, OPEN_EXCLUDE), as_dict=True)
             # UX-R5-G4 (R4-G4-06): đọc có khóa — request song song (REPEATABLE READ) thấy đề nghị vừa được request kia ghi
             if opens:
@@ -568,7 +726,8 @@ def create_request(supplier, invoices, funding_source=None):
         frappe.throw(NO_BANK_MSG(), title=_("Thiếu tài khoản thụ hưởng"))
     doc = frappe.get_doc({"doctype": "SC Payment Request", "supplier": supplier, "request_type": "Thanh toán",
                           "funding_source": funding_source or "Nguồn thu sự nghiệp",
-                          "invoices": [{"purchase_invoice": i, "amount_to_pay": _avail.get(i, 0)} for i in invs]})
+                          "invoices": [{"purchase_invoice": i, "amount_to_pay": _avail.get(i, 0),
+                                        "sc_debit_notes": format_credits(_cred.get(i) or []) or None} for i in invs]})
     fcs = {contract_of_pi(frappe.get_doc("SC Purchase Invoice", i)) for i in invs} - {None}
     if len(fcs) == 1:
         doc.framework_contract = fcs.pop()

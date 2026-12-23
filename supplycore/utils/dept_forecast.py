@@ -56,14 +56,39 @@ def _dept_stock(department):
         WHERE sle.is_cancelled = 0 AND w.department = %s GROUP BY sle.item, sle.warehouse, sle.batch""", department))
 
 
-def _main_stock(items):
+def _main_stock(items, warehouse=None):
+    """Tồn dùng được ở kho chính. HDND-XS-07: có `warehouse` (kho mua hàng của đợt) → chỉ kho đó và các kho con của nó,
+    không cộng tồn toàn viện (kho của nhóm / kho chính khác)."""
     if not items:
         return {}
-    return _usable_sum(frappe.db.sql("""SELECT sle.item, sle.warehouse, sle.batch, SUM(sle.qty_change) FROM `tabSC Stock Ledger Entry` sle
+    cond, args = "", {"items": tuple(items)}
+    if warehouse:
+        lft, rgt = frappe.db.get_value("SC Warehouse", warehouse, ["lft", "rgt"]) or (None, None)
+        if lft and rgt:
+            cond = " AND w.lft >= %(lft)s AND w.rgt <= %(rgt)s"
+            args.update(lft=lft, rgt=rgt)
+        else:
+            cond = " AND w.name = %(wh)s"
+            args["wh"] = warehouse
+    return _usable_sum(frappe.db.sql(f"""SELECT sle.item, sle.warehouse, sle.batch, SUM(sle.qty_change) FROM `tabSC Stock Ledger Entry` sle
         JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         WHERE sle.is_cancelled = 0 AND IFNULL(w.department, '') = '' AND IFNULL(w.sc_is_usable, 1) = 1
-          AND IFNULL(w.sc_warehouse_role, 'Bình thường') = 'Bình thường' AND sle.item IN %s
-        GROUP BY sle.item, sle.warehouse, sle.batch""", (tuple(items),)))
+          AND IFNULL(w.sc_warehouse_role, 'Bình thường') = 'Bình thường' AND sle.item IN %(items)s{cond}
+        GROUP BY sle.item, sle.warehouse, sle.batch""", args))
+
+
+def _purchase_warehouse(cons, warehouse=None):
+    """HDND-XS-06: kho mua hàng của đợt dự trù — chọn trên đợt / truyền vào / kho mặc định cấu hình; KHÔNG tự lấy kho đầu
+    tiên tìm được. Không có → báo chọn kho."""
+    wh = warehouse or cons.get("warehouse") or settings.get("default_warehouse")
+    if not wh:
+        frappe.throw(_("Chọn \"Kho mua hàng (trừ tồn)\" trên đợt dự trù {0} (kho nhận hàng của kế hoạch mua sắm) rồi thực hiện lại. "
+                       "Đề xuất mua chỉ trừ tồn của kho này.").format(cons.name), title=_("Chưa chọn kho mua hàng"))
+    from supplycore.m2_planning.reorder import purchase_warehouse_issue
+    why = purchase_warehouse_issue(wh)
+    if why:
+        frappe.throw(_("Kho {0} không dùng làm kho mua hàng được: {1}").format(wh, why), title=_("Kho mua hàng không hợp lệ"))
+    return wh
 
 
 def est_rate(item):
@@ -334,7 +359,9 @@ def consolidate(cons):
             a = agg.setdefault(r.item, {"req": 0, "appr": 0, "uom": r.uom, "rate": flt(r.est_rate)})
             a["req"] += flt(r.requested_qty)
             a["appr"] += flt(r.approved_qty) if d.status in (ADJUSTED, APPROVED) else flt(r.requested_qty)
-    stock = _main_stock(list(agg))
+    wh = _purchase_warehouse(cons)  # HDND-XS-07: trừ tồn theo kho mua hàng của đợt
+    cons.warehouse = wh
+    stock = _main_stock(list(agg), wh)
     lines = []
     for it, a in agg.items():
         if not a["req"] and not a["appr"]:
@@ -385,13 +412,13 @@ def make_procurement_plan(cons, warehouse=None):
         frappe.throw(_("Tổng hợp chưa được duyệt"))
     if cons.procurement_plan and frappe.db.get_value("Procurement Plan", cons.procurement_plan, "docstatus") != 2:
         return cons.procurement_plan
-    wh = warehouse or settings.get("default_warehouse")
-    if not wh:  # UX-R7-G1-04: kế hoạch chỉ lập cho kho mua hàng (không lấy nhầm tủ trực / kho khoa)
-        from supplycore.m2_planning.reorder import is_purchase_warehouse
-        cands = frappe.get_all("SC Warehouse", filters={"is_group": 0, "disabled": 0, "sc_warehouse_role": "Bình thường"},
-                               fields=["name", "warehouse_type"], order_by="name")
-        cands.sort(key=lambda w: {"Main": 0, "Sub": 1, "Transit": 2}.get(w.warehouse_type, 9))
-        wh = next((w.name for w in cands if is_purchase_warehouse(w.name)), None)
+    from supplycore.utils.guards import need_create
+    need_create("Procurement Plan", _("kế hoạch mua sắm"))  # HDND-XS-05: người không mở được kế hoạch thì không lập thay
+    # HDND-XS-06: kho của kế hoạch = kho mua hàng của đợt (đã dùng để trừ tồn) — không tự lấy kho đầu tiên tìm được
+    if warehouse and cons.get("warehouse") and warehouse != cons.warehouse:
+        frappe.throw(_("Đợt dự trù {0} đã trừ tồn theo kho {1} — kế hoạch mua sắm lập cho đúng kho này (muốn đổi kho: hủy đợt, "
+                       "sửa kho rồi tổng hợp lại).").format(cons.name, cons.warehouse), title=_("Khác kho mua hàng"))
+    wh = _purchase_warehouse(cons, warehouse)
     y = cint(cons.fiscal_year)
     q = {"Quý 1": (1, 3), "Quý 2": (4, 6), "Quý 3": (7, 9), "Quý 4": (10, 12)}.get(cons.period)
     f, t = (f"{y}-{q[0]:02d}-01", str(add_days(add_months(f"{y}-{q[0]:02d}-01", 3), -1))) if q else (f"{y}-01-01", f"{y}-12-31")

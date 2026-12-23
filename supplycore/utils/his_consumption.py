@@ -462,8 +462,11 @@ def _alert_mapping(doc):
 @frappe.whitelist(methods=["POST"])
 def import_file(file_url, source):
     """CSV/Excel cùng cấu trúc API (một dòng một bản ghi)."""
-    if not frappe.has_permission(VOUCHER, "create"):
-        frappe.throw(_("Không có quyền"), frappe.PermissionError)
+    # HDND-XS-08: cùng guard với hàng chờ / xử lý lại — vai Tích hợp (HIS_ADMIN: tài khoản đẩy dữ liệu HIS qua API) nhập tệp
+    # được như gọi API, không cần DocPerm tạo SC Consumption Record; vai vận hành khác vẫn theo DocPerm tạo
+    admin = _his_guard()
+    if not admin and not frappe.has_permission(VOUCHER, "create"):
+        frappe.throw(_("Vai trò của bạn không được nhập tệp tiêu hao HIS"), frappe.PermissionError)
     src = frappe.get_doc("SC Integration Source", source)
     f = frappe.get_doc("File", {"file_url": file_url})
     content = f.get_content()

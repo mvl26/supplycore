@@ -243,7 +243,8 @@ def department_usage(from_date, to_date, department=None, item_group=None):
 
 
 def usage_rows(from_date, to_date, department=None, item_group=None, scoped=True):
-    """R-03 lõi (F18 dùng cùng số liệu cho cột "Sử dụng kỳ trước")."""
+    """R-03 lõi (F18 dùng cùng số liệu cho cột "Sử dụng kỳ trước").
+    HDND-XS-11: tiêu hao HIS (SC Consumption Record trừ kho khoa) cũng là sử dụng của khoa."""
     params = {"f": getdate(from_date), "t": getdate(to_date)}
     cond = "sle.is_cancelled = 0 AND sle.posting_date BETWEEN %(f)s AND %(t)s AND IFNULL(w.department, '') != ''"
     if department:
@@ -252,13 +253,16 @@ def usage_rows(from_date, to_date, department=None, item_group=None, scoped=True
     if item_group:
         cond += " AND i.item_group = %(g)s"
         params["g"] = item_group
+    # HDND-XS-11: tiêu hao HIS tính ròng (bút toán đảo khi HIS hủy khác kỳ là dòng dương — trừ lại vào tiêu hao, không là "nhận")
     return frappe.db.sql(f"""SELECT w.department, sle.item, i.item_name, i.uom,
-            SUM(CASE WHEN sle.qty_change > 0 THEN sle.qty_change ELSE 0 END) received_qty,
-            SUM(CASE WHEN sle.qty_change < 0 AND sle.voucher_type IN ('SC Patient Dispensing', 'SC Stock Entry')
+            SUM(CASE WHEN sle.qty_change > 0 AND sle.voucher_type != 'SC Consumption Record' THEN sle.qty_change ELSE 0 END) received_qty,
+            SUM(CASE WHEN sle.voucher_type = 'SC Consumption Record' THEN -sle.qty_change
+                     WHEN sle.qty_change < 0 AND sle.voucher_type IN ('SC Patient Dispensing', 'SC Stock Entry')
                      AND IFNULL(se.entry_type, '') != 'Material Transfer' THEN -sle.qty_change ELSE 0 END) consumed_qty,
-            SUM(CASE WHEN sle.qty_change < 0 AND sle.voucher_type IN ('SC Patient Dispensing', 'SC Stock Entry')
+            SUM(CASE WHEN sle.voucher_type = 'SC Consumption Record' THEN -sle.stock_value_difference
+                     WHEN sle.qty_change < 0 AND sle.voucher_type IN ('SC Patient Dispensing', 'SC Stock Entry')
                      AND IFNULL(se.entry_type, '') != 'Material Transfer' THEN -sle.stock_value_difference ELSE 0 END) consumed_value,
-            SUM(CASE WHEN sle.qty_change > 0 THEN sle.stock_value_difference ELSE 0 END) received_value
+            SUM(CASE WHEN sle.qty_change > 0 AND sle.voucher_type != 'SC Consumption Record' THEN sle.stock_value_difference ELSE 0 END) received_value
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         JOIN `tabSC Item` i ON i.name = sle.item
         LEFT JOIN `tabSC Stock Entry` se ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no

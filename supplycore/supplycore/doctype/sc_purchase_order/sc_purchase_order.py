@@ -126,10 +126,19 @@ class SCPurchaseOrder(Document):
         return resend(self)
 
     @frappe.whitelist()
-    def record_supplier_ack(self, lines=None, source=None, note=None):
+    def record_supplier_ack(self, lines=None, source=None, note=None, promised_date=None, **kwargs):
         from supplycore.utils.guards import need_create, need_write  # UX-R4-G4: kiểm quyền ngay trong hàm
         need_write(self, _("đơn mua"))
         from supplycore.utils.po_dispatch import record_ack
+        if not lines and any(k.startswith("q_") for k in kwargs):
+            # HDND-XS-07: hộp thoại "NCC xác nhận theo dòng" — q_<STT dòng> = SL NCC xác nhận (trống = đủ theo đơn),
+            # d_<STT dòng> = ngày hẹn giao của dòng (trống = ngày hẹn chung / ngày giao của dòng)
+            lines = {}
+            for r in self.items:
+                q = kwargs.get(f"q_{r.idx}")
+                q = r.qty if q in (None, "") else flt(q)
+                d = kwargs.get(f"d_{r.idx}") or promised_date or r.schedule_date or self.schedule_date
+                lines[r.name] = {"confirmed_qty": q, "promised_date": d}
         if not lines:  # nhập nhanh: NCC xác nhận đủ theo đơn
             lines = {r.name: {"confirmed_qty": r.qty, "promised_date": r.schedule_date or self.schedule_date} for r in self.items}
         return record_ack(self, lines, source, note)

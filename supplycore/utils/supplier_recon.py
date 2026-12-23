@@ -338,7 +338,11 @@ def contract_value_execution(supplier=None):
                FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent AND pi.docstatus = 1
                JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref WHERE poi.sc_framework_contract = fc.name) paid
         FROM `tabFramework Contract` fc WHERE {cond} ORDER BY fc.valid_to, fc.name""", args, as_dict=True)
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import round_vnd
     for r in rows:
+        # HDND-XS-12: phân bổ theo tỷ lệ cho phần lẻ — số tiền hiển thị làm tròn đồng (nửa lên, như hóa đơn)
+        for k in ("total_value", "received", "invoiced", "paid", "advance_open"):
+            r[k] = round_vnd(r.get(k))
         r.remaining = flt(r.total_value) - flt(r.received)
         r.received_pct = round(100 * flt(r.received) / flt(r.total_value), 1) if flt(r.total_value) else 0
         r.unpaid = flt(r.invoiced) - flt(r.paid)

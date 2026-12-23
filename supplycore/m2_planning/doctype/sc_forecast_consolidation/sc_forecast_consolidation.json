@@ -13,6 +13,7 @@
   "column_break_1",
   "deadline",
   "budget_limit",
+  "warehouse",
   "over_budget",
   "status",
   "procurement_plan",
@@ -81,6 +82,13 @@
    "fieldtype": "Currency",
    "label": "Hạn mức kinh phí",
    "options": "VND"
+  },
+  {
+   "description": "HDND-XS-06/07: kho nhận hàng của kế hoạch mua sắm; đề xuất mua chỉ trừ tồn dùng được của kho này (và kho con), không trừ tồn toàn viện.",
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Kho mua hàng (trừ tồn)",
+   "options": "SC Warehouse"
   },
   {
    "fieldname": "over_budget",
@@ -216,7 +224,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-23 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "M2 Planning",
  "name": "SC Forecast Consolidation",

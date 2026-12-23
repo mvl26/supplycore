@@ -94,7 +94,7 @@ onMounted(load)
           <th class="text-right">Còn nợ</th><th class="text-right">Đã đề nghị</th><th class="text-right pr-3">Còn đề nghị được</th><th>Ghi chú</th></tr></thead>
         <tbody>
           <tr v-for="r in g.rows" :key="r.name" class="border-t border-sc-border" :class="r.blockers.length ? 'opacity-70' : ''">
-            <td class="p-2"><input type="checkbox" v-model="picked[r.name]" :disabled="!!r.blockers.length || r.available <= 0" :aria-label="`Chọn ${r.name}`"
+            <td class="p-2"><input type="checkbox" v-model="picked[r.name]" :disabled="!!r.blockers.length || (r.available <= 0 && !r.credit_applied)" :aria-label="`Chọn ${r.name}`"
               :title="r.blockers.length ? r.blockers.join('; ') : r.available <= 0 ? unavailTip(r) : ''" /></td>
             <td><a class="text-sc-royal hover:underline" @click="router.push(`/doc/SC Purchase Invoice/${r.name}`)">{{ r.supplier_invoice_no || r.name }}</a></td>
             <td>{{ fmtDate(r.invoice_date) }}</td>
@@ -103,7 +103,9 @@ onMounted(load)
             <td class="text-right font-mono text-sc-text-muted">{{ r.requested ? fmtNumber(Math.round(r.requested)) : '—' }}</td>
             <td class="text-right font-mono pr-3">{{ fmtNumber(Math.round(r.available)) }}
               <div v-if="r.credit_applied" class="text-[11px] text-sc-text-muted font-sans" :title="(r.credit_notes || []).join(', ')">
-                đã trừ giấy báo nợ {{ fmtNumber(Math.round(r.credit_applied)) }}</div></td>
+                đã trừ giấy báo nợ {{ fmtNumber(Math.round(r.credit_applied)) }}
+                <!-- HDND-XS-03: giấy báo nợ nào cấn vào hóa đơn này (theo hóa đơn gốc / cùng hợp đồng) -->
+                <span v-if="(r.credit_notes || []).length">({{ r.credit_notes.join(', ') }})</span></div></td>
             <td class="text-xs">
               <span v-if="r.blockers.length" class="text-red-700">{{ r.blockers.join('; ') }}</span>
               <!-- UX-P04: vì sao ô chọn bị khóa -->

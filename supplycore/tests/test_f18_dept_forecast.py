@@ -4,6 +4,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, flt, today
 
+from supplycore.m2_planning.reorder import purchase_warehouses
 from supplycore.utils import dept_forecast as df
 from supplycore.utils.stock_reports import usage_rows
 
@@ -13,7 +14,9 @@ class TestF18DeptForecast(FrappeTestCase):
         frappe.set_user("Administrator")
         self.year = 2031
         self.cons = frappe.get_doc({"doctype": "SC Forecast Consolidation", "title": "_T Dự trù 2031", "period_type": "Năm",
-                                    "fiscal_year": self.year, "period": "Cả năm", "deadline": add_days(today(), 10)}).insert()
+                                    "fiscal_year": self.year, "period": "Cả năm", "deadline": add_days(today(), 10),
+                                    # HDND-XS-06/07: đợt dự trù phải có kho mua hàng (trừ tồn theo kho này)
+                                    "warehouse": (purchase_warehouses() or [None])[0]}).insert()
 
     def tearDown(self):
         frappe.set_user("Administrator")

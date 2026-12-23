@@ -196,7 +196,17 @@ def precheck(doc):
     missing, unconfirmed = check_mapping(doc.regime, {r.account for r, _rev in entries})
     if missing:
         block = True
-        msgs.append(_("Thiếu ánh xạ tài khoản ({0}): {1}").format(doc.regime, ", ".join(missing)))
+        # HDND-XS-29: nêu rõ từng TK thiếu (mã — tên, số bút toán) và chỗ cấu hình — đây là cấu hình, không phải lỗi sổ
+        cnt = {}
+        for r, _rev in entries:
+            cnt[r.account] = cnt.get(r.account, 0) + 1
+        names = dict(frappe.get_all("SC GL Account", filters={"name": ["in", missing]}, fields=["name", "account_name"],
+                                    as_list=True))
+        msgs.append(_("Thiếu ánh xạ tài khoản theo chế độ {0}: {1}. Kế toán / Kế toán trưởng mở màn \"Ánh xạ tài khoản kế toán\" "
+                      "(/supplycore/account-mapping), chọn chế độ {0}, nhập mã tài khoản bên phần mềm kế toán cho từng tài khoản trên, "
+                      "lưu; sau đó Kế toán trưởng bấm \"KTT xác nhận ánh xạ\" rồi kiểm tra lại.").format(
+            doc.regime, "; ".join(_("TK {0}{1} ({2} bút toán)").format(a, f" — {names[a]}" if names.get(a) else "", cnt.get(a, 0))
+                                  for a in missing)))
     if unconfirmed:
         # UX-V31-02: chỉ chặn bản Chính thức / Bổ sung; bản Tạm vẫn xuất được để xem trước, kèm cảnh báo
         block = block or doc.export_type in OFFICIAL

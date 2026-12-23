@@ -40,7 +40,7 @@ class SCPaymentEntry(Document):
     def before_submit(self):
         # F34: phiếu chi lập từ đề nghị thanh toán đã duyệt (KTT, GĐ) → không duyệt lại
         if self.get("sc_payment_request") and frappe.db.get_value("SC Payment Request", self.sc_payment_request, "docstatus") == 1:
-            self.flags.ignore_approval = True
+            self.flags.ignore_approval = True  # quyết định của anh 17/12: GĐ duyệt đề nghị là đủ, mở thanh toán luôn
             # UX-D9-01: khóa đề nghị rồi kiểm lại số còn được chi (hai phiếu ghi sổ đồng thời)
             frappe.db.sql("SELECT name FROM `tabSC Payment Request` WHERE name = %s FOR UPDATE", self.sc_payment_request)
             self._validate_against_request()
@@ -98,7 +98,8 @@ class SCPaymentEntry(Document):
         return _("Ghi sổ theo đề nghị thanh toán {0} đã duyệt (KTT, GĐ) — không duyệt lại").format(self.sc_payment_request)
 
     def approval_exempt(self):
-        """UX-V27-06 (F34): phiếu chi lập từ đề nghị đã được KTT, GĐ duyệt — không trình duyệt thêm bậc nào."""
+        """UX-V27-06 (F34): phiếu chi lập từ đề nghị đã được KTT, GĐ duyệt — không trình duyệt thêm bậc nào
+        (giữ theo quyết định "GĐ duyệt là đủ, mở thanh toán luôn"; HDND-XS-25 chỉ sửa phần cấn trừ giấy báo nợ)."""
         return bool(self.get("sc_payment_request")) and frappe.db.get_value(
             "SC Payment Request", self.sc_payment_request, "docstatus") == 1
 
@@ -342,39 +343,44 @@ class SCPaymentEntry(Document):
         )
 
     def _apply_debit_note_credits(self):
-        """UX-V57-01: phiếu chi theo đề nghị đã trừ giấy báo nợ (lịch thanh toán / đề nghị) → cấn trừ giấy báo nợ vào phần
-        còn nợ của hóa đơn, để hóa đơn về 0 và giấy báo nợ hết số âm. Chỉ là phân bổ trong TK 331, không sinh bút toán."""
+        """UX-V57-01 / HDND-XS-02: phiếu chi theo đề nghị → cấn trừ ĐÚNG các giấy báo nợ đã chọn trên dòng đề nghị (lịch thanh
+        toán phân bổ theo hóa đơn gốc / cùng hợp đồng, hoặc kế toán chọn) vào đúng hóa đơn của dòng đó — không gom mọi giấy
+        báo nợ đang mở của NCC. Đề nghị trả một phần mà không chọn giấy báo nợ thì không cấn gì. Chỉ là phân bổ trong TK 331,
+        không sinh bút toán."""
         if not self.get("sc_payment_request"):
             return
         import json as _j
-        from supplycore.utils.payment_request import supplier_credits
+        from supplycore.utils.payment_request import parse_credits
         from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import update_outstanding
-        cred = supplier_credits([self.supplier]).get(self.supplier)
-        if not cred:
-            return
-        pool = [[dn, -flt(frappe.db.get_value("SC Purchase Invoice", dn, "outstanding_amount"))] for dn in cred["names"]]
-        offsets = []
-        # UX-R3-G3-02: chỉ cấn giấy báo nợ vào hóa đơn mà đề nghị đã trừ phần đó (đề nghị trả < còn nợ) và khi các phiếu chi
-        # của đề nghị đã chi đủ số đề nghị cho hóa đơn đó — tránh cấn vào phiếu khấu trừ tạm ứng chạy trước phiếu chuyển khoản
         req = frappe.get_doc("SC Payment Request", self.sc_payment_request)
-        target = {r.purchase_invoice: flt(r.amount_to_pay) for r in req.invoices if r.purchase_invoice}
-        for ref in self.references:
-            if ref.purchase_invoice not in target:
+        done = {}  # (hóa đơn, giấy báo nợ) đã cấn bởi phiếu chi khác của cùng đề nghị
+        for raw in frappe.db.sql("""SELECT sc_credit_offsets FROM `tabSC Payment Entry` WHERE sc_payment_request = %s
+                AND docstatus = 1 AND name != %s AND IFNULL(sc_credit_offsets, '') != ''""",
+                                 (self.sc_payment_request, self.name), pluck=True) or []:
+            for o in _j.loads(raw or "[]"):
+                done[(o.get("inv"), o.get("dn"))] = done.get((o.get("inv"), o.get("dn")), 0) + flt(o.get("amt"))
+        offsets = []
+        for row in req.invoices or []:
+            pairs = parse_credits(row.get("sc_debit_notes"))
+            if not row.purchase_invoice or not pairs:
                 continue
+            # UX-R3-G3-02: chỉ cấn khi các phiếu chi của đề nghị đã chi đủ số đề nghị cho hóa đơn đó (vd phiếu khấu trừ tạm ứng
+            # chạy trước phiếu chuyển khoản thì chưa cấn)
             paid_req = flt(frappe.db.sql("""SELECT COALESCE(SUM(r.allocated_amount), 0) FROM `tabSC Payment Reference` r
                 JOIN `tabSC Payment Entry` p ON p.name = r.parent
                 WHERE p.sc_payment_request = %s AND p.docstatus = 1 AND r.purchase_invoice = %s""",
-                (self.sc_payment_request, ref.purchase_invoice))[0][0])
-            if paid_req < target[ref.purchase_invoice] - 0.5:
-                continue  # còn phiếu chi khác của đề nghị chưa ghi sổ cho hóa đơn này
-            out = flt(frappe.db.get_value("SC Purchase Invoice", ref.purchase_invoice, "outstanding_amount"))
-            for slot in pool:
+                (self.sc_payment_request, row.purchase_invoice))[0][0])
+            if paid_req < flt(row.amount_to_pay) - 0.5:
+                continue
+            out = flt(frappe.db.get_value("SC Purchase Invoice", row.purchase_invoice, "outstanding_amount"))
+            for dn, amt in pairs:
                 if out <= 0.5:
                     break
-                take = min(out, slot[1])
+                dn_open = -flt(frappe.db.get_value("SC Purchase Invoice", dn, "outstanding_amount"))
+                want = flt(amt) - done.get((row.purchase_invoice, dn), 0)
+                take = min(out, dn_open, want)
                 if take > 0.5:
-                    offsets.append({"inv": ref.purchase_invoice, "dn": slot[0], "amt": round(take)})
-                    slot[1] -= take
+                    offsets.append({"inv": row.purchase_invoice, "dn": dn, "amt": round(take)})
                     out -= take
         if offsets:
             self.db_set("sc_credit_offsets", _j.dumps(offsets), update_modified=False)

@@ -651,9 +651,13 @@ export const FORM_SCHEMAS = {
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'due_date' } },
           { name: 'outstanding', label: 'Còn nợ', type: 'Currency', readonly: true, width: '14%',
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'outstanding_amount' } },
-          { name: 'amount_to_pay', label: 'Đề nghị trả', type: 'Currency', required: true, width: '15%', defaultFrom: 'outstanding' },
-          { name: 'advance_deduct', label: 'Khấu trừ tạm ứng', type: 'Currency', width: '14%' },
-          { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true, width: '12%' },
+          { name: 'amount_to_pay', label: 'Đề nghị trả', type: 'Currency', required: true, width: '13%', defaultFrom: 'outstanding' },
+          { name: 'advance_deduct', label: 'Khấu trừ tạm ứng', type: 'Currency', width: '11%' },
+          // HDND-XS-03: giấy báo nợ cấn vào đúng hóa đơn này ("SC-PI-…: số tiền"; mặc định theo hóa đơn gốc / cùng hợp đồng)
+          { name: 'sc_debit_notes', label: 'Giấy báo nợ cấn trừ', type: 'Data', width: '16%', minWidth: '12rem',
+            hint: 'Mỗi giấy một mục "SC-PI-…: số tiền", cách nhau dấu chấm phẩy; bỏ trống số tiền = cấn tối đa. Chỉ giấy báo nợ của hóa đơn này / cùng hợp đồng.' },
+          { name: 'sc_credit_applied', label: 'Cấn trừ GBN', type: 'Currency', readonly: true, width: '10%' },
+          { name: 'paid_amount', label: 'Đã chi', type: 'Currency', readonly: true, width: '9%' },
         ] },
       { field: 'docs_checklist', label: 'Hồ sơ thanh toán (tự gom)',
         columns: [
@@ -1374,6 +1378,9 @@ export const FORM_SCHEMAS = {
         { name: 'period', label: 'Kỳ', type: 'Select', options: ['Cả năm', 'Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'], default: 'Cả năm' },
         { name: 'deadline', label: 'Hạn nộp', type: 'Date', required: true },
         { name: 'budget_limit', label: 'Hạn mức kinh phí', type: 'Currency' },
+        // HDND-XS-06/07: đề xuất mua chỉ trừ tồn của kho này; kế hoạch mua sắm lập cho kho này
+        { name: 'warehouse', label: 'Kho mua hàng (trừ tồn)', type: 'Link', linkTo: 'SC Warehouse',
+          hint: 'Kho nhận hàng của kế hoạch mua sắm. Đề xuất mua = Σ duyệt − tồn dùng được của kho này + dự trữ an toàn.' },
         { name: 'over_budget', label: 'Vượt hạn mức', type: 'Check', readonly: true },
         { name: 'total_amount', label: 'Tổng đề xuất mua', type: 'Currency', readonly: true },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
@@ -1393,7 +1400,7 @@ export const FORM_SCHEMAS = {
           { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '22%' },
           { name: 'requested_total', label: 'Σ dự trù', type: 'Float', readonly: true, width: '11%' },
           { name: 'approved_total', label: 'Σ duyệt', type: 'Float', readonly: true, width: '11%' },
-          { name: 'main_stock', label: 'Tồn kho chính', type: 'Float', readonly: true, width: '11%' },
+          { name: 'main_stock', label: 'Tồn kho mua hàng', type: 'Float', readonly: true, width: '11%' },  // HDND-XS-07
           { name: 'safety_stock', label: 'Dự trữ AT', type: 'Float', readonly: true, width: '10%' },
           { name: 'proposed_qty', label: 'Đề xuất mua', type: 'Float', readonly: true, width: '11%' },
           { name: 'est_rate', label: 'Đơn giá', type: 'Currency', readonly: true, width: '11%' },

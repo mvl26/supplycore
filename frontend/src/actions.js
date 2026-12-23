@@ -176,7 +176,11 @@ export const ACTIONS = {
     { method: 'open_round', label: 'Mở đợt — tạo phiếu nháp cho các khoa', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 0 && !(d.forecasts || []).length },
     { method: 'consolidate', label: 'Tổng hợp', icon: 'bar-chart', variant: 'primary', when: (d) => d.docstatus === 0 },
     { route: (d) => `/forecast-matrix?c=${encodeURIComponent(d.name)}`, label: 'Bảng vật tư × khoa', icon: 'bar-chart', variant: 'secondary' },
+    // HDND-XS-05/06: chỉ vai lập được Kế hoạch mua sắm (DocPerm); hỏi kho nhận — mặc định kho mua hàng của đợt, không tự chọn kho đầu tiên
     { method: 'make_procurement_plan', label: 'Tạo Kế hoạch mua sắm', icon: 'file-text', variant: 'primary', when: (d) => d.docstatus === 1 && !d.procurement_plan,
+      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'Warehouse Officer', 'System Manager'],
+      args: [{ key: 'warehouse', label: 'Kho nhận hàng của kế hoạch (kho mua hàng)', type: 'link', linkTo: 'SC Warehouse', required: true,
+               default: (d) => d.warehouse || '' }],
       navigateOnSuccess: { type: 'doc', dt: 'Procurement Plan', from: 'result' } },
   ],
   // === F14: gói thầu — gợi ý giá, cập nhật tiến độ, hủy thầu (cả gói / từng phần) ===
@@ -421,6 +425,22 @@ export const ACTIONS = {
         { key: 'source', label: 'Nguồn', type: 'select', options: ['Điện thoại', 'Email', 'Khác'], default: 'Điện thoại', required: true },
         { key: 'note', label: 'Ghi chú', type: 'textarea' },
       ] },
+    // HDND-XS-07: NCC xác nhận một phần / khác ngày — nhập SL xác nhận từng dòng và ngày hẹn giao (thay NCC, khi không có link / email)
+    { method: 'record_supplier_ack', label: 'Ghi nhận NCC xác nhận theo dòng (một phần)', icon: 'edit', variant: 'secondary',
+      roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'],
+      when: (d) => d.docstatus === 1 && ['Approved', 'Sent to Supplier'].includes(d.status) && ['Chưa phản hồi', 'Xác nhận một phần'].includes(d.sc_supplier_ack || 'Chưa phản hồi'),
+      note: 'Nhập SL NCC xác nhận cho từng dòng (0 = NCC không giao dòng đó). Phần không xác nhận đóng bằng "Đóng phần NCC không giao" để đặt NCC khác.',
+      args: (d) => [
+        ...(d.items || []).map(r => ({
+          key: `q_${r.idx}`, type: 'number', required: true,
+          default: r.sc_confirmed_qty != null && Number(r.sc_confirmed_qty) > 0 ? r.sc_confirmed_qty : r.qty,
+          label: `Dòng ${r.idx} — ${r.item_name || r.item}: SL đặt ${Number(r.qty || 0).toLocaleString('vi-VN')} ${r.uom || ''}`,
+          hint: 'SL NCC xác nhận (0 đến SL đặt)' })),
+        { key: 'promised_date', label: 'Ngày NCC hẹn giao', type: 'date', default: (d) => d.schedule_date || '' },
+        { key: 'source', label: 'Nguồn', type: 'select', options: ['Điện thoại', 'Email', 'Khác'], default: 'Điện thoại', required: true },
+        { key: 'note', label: 'Ghi chú (nội dung NCC phản hồi)', type: 'textarea' },
+      ],
+      successMsg: (r) => `Đã ghi phản hồi NCC: ${r?.result || ''}` },
     { method: 'close_remaining', label: 'Đóng phần NCC không giao', icon: 'x', variant: 'danger',
       roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'System Manager'],
       when: (d) => d.docstatus === 1 && ['Xác nhận một phần', 'Từ chối'].includes(d.sc_supplier_ack),

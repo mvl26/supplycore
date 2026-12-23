@@ -545,6 +545,14 @@ class SCPurchaseReceipt(Document):
             if qty <= 0:
                 continue
             rate = orig_rate.get(r.item, flt(r.rate))
+            # HDND-XS-10: phiếu trả nhiều dòng cùng lô (thu hồi từ nhiều kho 705 / 559 / 60) → một dòng giấy báo nợ theo
+            # dòng hóa đơn gốc (vật tư, lô, ĐVT, đơn giá); làm tròn một lần trên tổng SL, không cộng dồn làm tròn từng dòng kho
+            same = next((x for x in pi.items if x.item == r.item and (x.batch_no or "") == (r.batch_no or "")
+                         and (x.uom or "") == (r.uom or "") and abs(flt(x.rate) - flt(rate)) < 1e-9), None)
+            if same:
+                same.qty = flt(same.qty) + qty
+                same.amount = flt(same.qty) * flt(rate)
+                continue
             pi.append("items", {
                 "item": r.item, "qty": qty, "uom": r.uom, "batch_no": r.batch_no,
                 "rate": rate, "amount": qty * rate,
@@ -820,6 +828,11 @@ class SCPurchaseReceipt(Document):
                 skipped_no_expiry.append(r.idx)
                 continue
 
+            old = _reusable_batch(r.item, r.supplier_batch_no, r.expiry_date, self.supplier)
+            if old:  # HDND-XS-09: nhận lần 2 cùng số lô NCC + hạn dùng của cùng mã, cùng NCC → dùng lại lô hệ thống đã có
+                r.db_set("batch_no", old, update_modified=False)
+                continue
+
             ym = getdate(r.expiry_date).strftime("%Y%m")
             key = (r.item, ym)
             if key not in seq_cache:
@@ -1072,6 +1085,22 @@ def _copy_line_vat(pi, orig_name):
     pi.sc_vat_by_line = 1
     for r, (rate, cat) in zip(pi.items, lines):
         r.vat_rate, r.vat_category = rate, cat
+
+
+def _reusable_batch(item, supplier_batch_no, expiry_date, supplier=None):
+    """HDND-XS-09: lô hệ thống đã có của cùng mã, cùng số lô NCC, cùng hạn dùng (và cùng NCC nếu lô có ghi NCC) — không
+    sinh lô mới cho lần nhận sau. Bỏ qua lô đã vô hiệu, đang bị khóa (Tạm khóa / Thu hồi / Chờ hủy / Đã hủy) hoặc bị KCS chặn."""
+    sbn = (supplier_batch_no or "").strip()
+    if not (item and sbn and expiry_date):
+        return None
+    from supplycore.utils.batch_status import LOCK_STATUSES
+    rows = frappe.db.sql("""SELECT name FROM `tabSC Batch`
+        WHERE item = %(i)s AND TRIM(supplier_batch_no) = %(b)s AND expiry_date = %(e)s
+          AND (IFNULL(supplier, '') = '' OR %(s)s = '' OR supplier = %(s)s)
+          AND IFNULL(disabled, 0) = 0 AND IFNULL(blocked, 0) = 0 AND IFNULL(sc_batch_status, '') NOT IN %(lk)s
+        ORDER BY creation LIMIT 1""", {"i": item, "b": sbn, "e": getdate(expiry_date), "s": supplier or "",
+                                       "lk": tuple(LOCK_STATUSES)})
+    return rows[0][0] if rows else None
 
 
 def batch_source_receipt(batch, supplier=None, qty=0, exclude=None):
