@@ -17,8 +17,10 @@ SIZE_DT = "FC Item Size"
 
 # Bảng ảo (dòng hợp đồng, mã vật tư): mã gốc của dòng + mọi mã cỡ gắn với dòng (không lặp mã gốc).
 # Cột: fc_item (name dòng FC Item), fc (hợp đồng), item_code, size_label, mfr_code
+# Chuỗi rỗng nhánh 1 = LEFT(cột, 0) để mang collation của bảng (CAST('' AS CHAR) theo collation kết nối → MariaDB trên
+# Frappe 16 báo "Illegal mix of collations for operation 'UNION'").
 ROW_ITEMS_SQL = """(SELECT ri0.name AS fc_item, ri0.parent AS fc, ri0.item_code AS item_code,
-        CAST('' AS CHAR(140)) AS size_label, CAST('' AS CHAR(140)) AS mfr_code
+        LEFT(ri0.name, 0) AS size_label, LEFT(ri0.name, 0) AS mfr_code
     FROM `tabFC Item` ri0 WHERE ri0.parenttype = 'Framework Contract'
   UNION ALL
   SELECT ri1.name, ri1.parent, ris.item_code, IFNULL(ris.size_label, ''), IFNULL(ris.mfr_code, '')

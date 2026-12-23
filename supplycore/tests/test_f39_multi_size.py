@@ -268,6 +268,29 @@ class TestF39MultiSize(FrappeTestCase):
         self.assertFalse(any(r.fefo_override for r in se.items))
 
     def test_f39_nt11_invoice_vat_from_contract_row(self):
+        pi = self._nt11_invoice()
+        self.assertEqual(flt(pi.vat_rate), 5)
+        self.assertEqual(flt(pi.items[0].rate), 4285.71)
+        self.assertEqual(flt(pi.subtotal), 34_285_680)
+        self.assertEqual(flt(pi.vat_amount), 1_714_284)
+        self.assertEqual(flt(pi.grand_total), 35_999_964)
+        self.assertTrue(pi._prices_include_vat())
+
+    def test_f39_line_vat_merge_with_r9(self):
+        """Gộp F39 + UX-R9-G3-02: hóa đơn tính VAT theo dòng — dòng chưa có thuế suất lấy theo dòng hợp đồng (mã cỡ dùng
+        thuế suất dòng chung); dòng đã có thuế suất (HĐĐT / nhập tay) giữ nguyên thuế suất trên dòng."""
+        pi = self._nt11_invoice()
+        pi.sc_vat_by_line = 1
+        pi.items[0].vat_rate = None
+        pi.save(ignore_permissions=True)
+        self.assertEqual(flt(pi.items[0].vat_rate), 5)
+        self.assertEqual(flt(pi.vat_amount), round(flt(pi.items[0].amount) * 5 / 100))
+        pi.items[0].vat_rate = 10
+        pi.save(ignore_permissions=True)
+        self.assertEqual(flt(pi.items[0].vat_rate), 10)
+        self.assertEqual(flt(pi.vat_amount), round(flt(pi.items[0].amount) * 10 / 100))
+
+    def _nt11_invoice(self):
         po = self._nt02()
         from supplycore.supplycore.doctype.sc_purchase_order.sc_purchase_order import build_pr_from_po
         pr = build_pr_from_po(po.name)
@@ -284,13 +307,7 @@ class TestF39MultiSize(FrappeTestCase):
         frappe.db.sql("UPDATE `tabSC Purchase Receipt Item` SET docstatus = 1 WHERE parent = %s", pr.name)
         self.assertEqual(cr.po_line_vat(r.po_item_ref), 5)
         from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import make_invoice_from_pr
-        pi = frappe.get_doc("SC Purchase Invoice", make_invoice_from_pr(pr.name))
-        self.assertEqual(flt(pi.vat_rate), 5)
-        self.assertEqual(flt(pi.items[0].rate), 4285.71)
-        self.assertEqual(flt(pi.subtotal), 34_285_680)
-        self.assertEqual(flt(pi.vat_amount), 1_714_284)
-        self.assertEqual(flt(pi.grand_total), 35_999_964)
-        self.assertTrue(pi._prices_include_vat())
+        return frappe.get_doc("SC Purchase Invoice", make_invoice_from_pr(pr.name))
 
     def _amend(self, typ, lines, **kw):
         d = frappe.get_doc({"doctype": "SC Contract Amendment", "framework_contract": self.fc.name, "amendment_no": "PL-" + self.h,
