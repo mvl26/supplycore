@@ -14,5 +14,6 @@ def execute():
     # Đảm bảo doctype (đã có lft/rgt/old_parent) được sync xuống DB
     frappe.reload_doc("supplycore", "doctype", "sc_warehouse")
     # Tính lại lft/rgt cho toàn bộ cây kho theo parent_warehouse
-    rebuild_tree("SC Warehouse", "parent_warehouse")
+    # parent_field = nsm_parent_field (parent_warehouse); v16 bỏ tham số thứ 2
+    rebuild_tree("SC Warehouse")
     frappe.db.commit()

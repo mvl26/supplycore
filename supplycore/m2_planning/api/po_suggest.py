@@ -160,7 +160,7 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
     unmatched_total = len(unmatched)
     if grouped_total + unmatched_total != mr_total:
         frappe.log_error(
-            f"PO suggest mismatch: MR {mr_name} có {mr_total} items, "
+            message=f"PO suggest mismatch: MR {mr_name} có {mr_total} items, "
             f"grouped={grouped_total}, unmatched={unmatched_total}",
             title="SC-E-MR-PO-ROW-LOSS",
         )

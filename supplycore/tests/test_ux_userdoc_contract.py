@@ -9,6 +9,9 @@ def _any(dt, filters=None, field="name"):
     return frappe.db.get_value(dt, filters or {}, field)
 
 
+# v15: câu của app ("không tồn tại"); v16: Frappe kiểm Link trước → "Could not find …" / "Không thể tìm thấy …"
+LINK_MISSING_RE = r"không tồn tại|Could not find|Không thể tìm thấy|Không tìm thấy"
+
 class TestUserDocContract(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
@@ -37,7 +40,10 @@ class TestUserDocContract(FrappeTestCase):
         self.assertIn(needle, str(cm.exception))
 
     def test_m1_1_item_must_exist(self):
-        self._err(self._fc([self._row(item_code="QA-KHONG-TON-TAI-X")]), "không tồn tại")
+        # Frappe v16 chặn mã liên kết sai ngay ở bước kiểm Link (trước validate của app) → chấp nhận cả câu lỗi lõi
+        with self.assertRaises(frappe.ValidationError) as cm:
+            self._fc([self._row(item_code="QA-KHONG-TON-TAI-X")]).insert()
+        self.assertRegex(str(cm.exception), LINK_MISSING_RE)
 
     def test_m1_5_qty_price_positive(self):
         self._err(self._fc([self._row(contract_qty=0)]), "số lượng hợp đồng")
@@ -80,7 +86,7 @@ class TestUserDocContract(FrappeTestCase):
         mr.items[0].item = "QA-KHONG-TON-TAI-X"
         with self.assertRaises(frappe.ValidationError) as cm:
             mr.insert()
-        self.assertIn("không tồn tại", str(cm.exception))
+        self.assertRegex(str(cm.exception), LINK_MISSING_RE)
 
     def test_m23_08_fc_not_effective(self):
         from supplycore.supplycore.doctype.sc_material_request.sc_material_request import SCMaterialRequest

@@ -18,5 +18,6 @@ TREES = [
 def execute():
     for doctype, parent_field in TREES:
         frappe.reload_doc("supplycore", "doctype", frappe.scrub(doctype))
-        rebuild_tree(doctype, parent_field)
+        # parent_field lấy từ nsm_parent_field của DocType (v15 bỏ qua tham số này, v16 đã xoá tham số)
+        rebuild_tree(doctype)
     frappe.db.commit()

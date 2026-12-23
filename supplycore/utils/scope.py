@@ -187,11 +187,13 @@ def multi_side_query(user=None, doctype=None):
     return "(" + " OR ".join(clauses) + ")"
 
 
+# Frappe v16: hook has_permission phải trả True để cho phép — None bị coi là TỪ CHỐI (v15 coi None là "không ý kiến").
+# Trả True chạy đúng trên cả v15 lẫn v16 (mỗi doctype chỉ có một hook của app).
 def multi_side_has_permission(doc, ptype=None, user=None, debug=False):
     """has_permission: False nếu chứng từ không chạm kho/khoa nào trong phạm vi."""
     user = user or frappe.session.user
     if doc.doctype not in MULTI_SIDE_DOCTYPES or is_unrestricted(user):
-        return None
+        return True
     cfg = MULTI_SIDE_DOCTYPES[doc.doctype]
     whs, depts = allowed_warehouses(user), allowed_departments(user)
     restricted = False
@@ -200,9 +202,9 @@ def multi_side_has_permission(doc, ptype=None, user=None, debug=False):
             continue
         restricted = True
         if any(doc.get(f) and doc.get(f) in dim_vals for f in fields):
-            return None
+            return True
     if not restricted or doc.is_new():
-        return None
+        return True
     return False
 
 
@@ -330,9 +332,9 @@ def scope_query(user=None, doctype=None):
 def scope_has_permission(doc, ptype=None, user=None, debug=False):
     user = user or frappe.session.user
     if is_unrestricted(user) or "SupplyCore Manager" in _roles(user):
-        return None
+        return True
     if ptype in (None, "read", "print", "email", "report", "export") and doc.get("user") == user:
-        return None
+        return True
     return False
 
 
@@ -358,7 +360,7 @@ def expired_scope_query(user=None, doctype=None):
 
 
 def expired_scope_has_permission(doc, ptype=None, user=None, debug=False):
-    return False if _scope_expired(user or frappe.session.user) and not doc.is_new() else None
+    return False if _scope_expired(user or frappe.session.user) and not doc.is_new() else True
 
 
 def block_expired_scope_create(doc, method=None):
@@ -427,16 +429,16 @@ def po_query(user=None, doctype=None):
 def po_has_permission(doc, ptype=None, user=None, debug=False):
     user = user or frappe.session.user
     if doc.is_new():
-        return None
+        return True
     if _scope_expired(user):
         return False
     if is_unrestricted(user):
-        return None
+        return True
     whs = allowed_warehouses(user)
     if whs is None:
-        return None
+        return True
     if doc.get("owner") == user or doc.get("to_warehouse") in whs or any(r.get("warehouse") in whs for r in doc.get("items") or []):
-        return None
+        return True
     return False
 
 

@@ -228,6 +228,8 @@ class TestUserDocRetest(FrappeTestCase):
         pp._get_current_stock = lambda item, wh: -62
         pp.append("items", {})  # nạp controller dòng trước khi giả lập frappe.db.sql
         pp.items = []
+        # Frappe v16: db.get_value dựng Meta (qua frappe.db.sql) để kiểm field lọc → nạp sẵn trước khi giả lập frappe.db.sql
+        frappe.get_meta("SC UOM")
         from unittest.mock import patch
         with patch("supplycore.m2_planning.reorder.get_reorder_thresholds",
                    return_value={"reorder_level": 100, "standard_order_qty": 0, "max_stock": 0, "safety_stock": 0}), \
