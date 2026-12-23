@@ -432,7 +432,8 @@ class TestUxV48(FrappeTestCase):
         with patch.object(m.frappe.db, "get_value", return_value=frappe._dict(grand_total=po_total, supplier="SUP-X", docstatus=1)), \
              patch.object(m.frappe.db, "sql", side_effect=lambda *a, **k: next(seq)), \
              patch.object(m, "_get_tolerance_pct", return_value=2), \
-             patch.object(m.frappe, "msgprint"), patch.object(pi, "_line_diffs", return_value=""):
+             patch.object(m.frappe, "msgprint"), patch.object(pi, "_line_diffs", return_value=""), \
+             patch.object(pi, "_line_price_mismatch", return_value=[]):  # so theo tổng (v16: get_all cũng gọi db.sql đã giả lập)
             pi._three_way_match()
         return pi.three_way_match_status
 

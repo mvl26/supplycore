@@ -363,3 +363,6 @@ after_migrate = ["supplycore.assistant.kb.rebuild_safe"]
 
 # UX-V31-D18-02: X-Content-Type-Options nosniff cho phản hồi của ứng dụng (kể cả tệp riêng tư /private/files)
 after_request = ["supplycore.utils.private_files.nosniff"]
+# Frappe v16: hook quyền của bảng con (SC ICS Item) — cài bản vá trước khi xử lý request / job
+before_request = ["supplycore.utils.v16_compat.install"]
+before_job = ["supplycore.utils.v16_compat.install"]
