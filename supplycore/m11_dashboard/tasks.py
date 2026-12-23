@@ -75,8 +75,36 @@ def _scan_one_rule(rule) -> int:
     return handler(rule)
 
 
+DEFAULT_EXPIRY_LEVELS = (90, 60, 30)  # HDND-C-05 / KO-12: theo kịch bản — dưới 90 ngày ưu tiên cấp phát, dưới 30 ngày cách ly
+
+
+def expiry_levels(rule) -> list:
+    """HDND-C-05: các mức ngày của quy tắc lô sắp hết hạn (trường threshold_levels "90,60,30"); trống → mặc định."""
+    raw = rule.get("threshold_levels") if hasattr(rule, "get") else None
+    if raw is None and rule.get("name") and frappe.db.has_column("SC Alert Rule", "threshold_levels"):
+        raw = frappe.db.get_value("SC Alert Rule", rule.name, "threshold_levels")
+    out = []
+    for x in str(raw or "").replace(";", ",").split(","):
+        try:
+            v = int(float(x.strip()))
+        except ValueError:
+            continue
+        if v > 0 and v not in out:
+            out.append(v)
+    return sorted(out or DEFAULT_EXPIRY_LEVELS, reverse=True)
+
+
+def _expiry_level(days_left, levels):
+    """Mức nhỏ nhất ≥ số ngày còn lại (vd còn 25 ngày với 90/60/30 → 30)."""
+    hit = [lv for lv in levels if days_left <= lv]
+    return min(hit) if hit else None
+
+
 def _scan_expiring_batch(rule) -> int:
-    threshold = int(flt(rule.threshold_value) or 30)
+    """HDND-C-05: quét theo mức lớn nhất (mặc định 90 ngày). Mức thấp nhất (≤30): Nghiêm trọng, đề nghị cách ly;
+    các mức trên: ưu tiên cấp phát. Cảnh báo đang mở của lô được nâng mức khi lô sang mức thấp hơn (không tạo trùng)."""
+    levels = expiry_levels(rule)
+    threshold = max(levels + [int(flt(rule.threshold_value))])
     rows = frappe.db.sql("""
         SELECT b.name AS batch, b.item, b.expiry_date,
                DATEDIFF(b.expiry_date, CURDATE()) AS days_left
@@ -90,12 +118,39 @@ def _scan_expiring_batch(rule) -> int:
             WHERE sle.batch = b.name AND sle.is_cancelled = 0
             GROUP BY sle.batch HAVING SUM(sle.qty_change) > 0
           )
-        LIMIT 100
+        ORDER BY b.expiry_date
+        LIMIT 200
     """, threshold, as_dict=True)
-    return _create_alerts_dedup(rule, rows, lambda r:
-        f"Batch {r.batch} sắp hết hạn",
-        lambda r: f"Vật tư {r.item} lô {r.batch} còn {r.days_left} ngày (hết hạn {frappe.utils.formatdate(r.expiry_date, 'dd/MM/yyyy')})",
-        lambda r: ("SC Batch", r.batch))
+    lowest = min(levels)
+    for r in rows:
+        r.level = _expiry_level(r.days_left, levels) or threshold
+        r.critical = r.level <= lowest
+
+    def _title(r):
+        return f"Batch {r.batch} sắp hết hạn (≤{r.level} ngày)"
+
+    def _msg(r):
+        act = ("đề nghị cách ly (bấm \"Cách ly lô\")" if r.critical else "ưu tiên cấp phát trước (FEFO)")
+        return (f"Vật tư {r.item} lô {r.batch} còn {r.days_left} ngày "
+                f"(hết hạn {frappe.utils.formatdate(r.expiry_date, 'dd/MM/yyyy')}) — {act}")
+
+    fresh = []
+    for r in rows:
+        cur = frappe.db.get_value("SC Alert", {"alert_type": rule.alert_type, "reference_doctype": "SC Batch",
+                                               "reference_name": r.batch, "resolved": 0}, ["name", "title"], as_dict=True)
+        if not cur:
+            fresh.append(r)
+            continue
+        if _title(r) != (cur.title or ""):  # lô sang mức mới → cập nhật cảnh báo đang mở
+            frappe.db.set_value("SC Alert", cur.name, {
+                "title": _title(r)[:140], "message": _msg(r),
+                "severity": "Critical" if r.critical else (rule.severity or "Warning")})
+    created = _create_alerts_dedup(rule, fresh, _title, _msg, lambda r: ("SC Batch", r.batch))
+    for r in fresh:
+        if r.critical:
+            frappe.db.sql("""UPDATE `tabSC Alert` SET severity = 'Critical' WHERE alert_type = %s AND reference_doctype = 'SC Batch'
+                AND reference_name = %s AND resolved = 0""", (rule.alert_type, r.batch))
+    return created
 
 
 def _scan_contract_expiring(rule) -> int:

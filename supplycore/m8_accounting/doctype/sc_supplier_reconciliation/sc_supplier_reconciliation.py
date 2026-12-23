@@ -37,6 +37,11 @@ class SCSupplierReconciliation(Document):
         from supplycore.utils.supplier_recon import before_cancel
         before_cancel(self)
 
+    def on_trash(self):
+        # HDND-D-12: xóa biên bản nháp → xóa cảnh báo (SC Alert) của chính biên bản, không vướng LinkExistsError tiếng Anh
+        for a in frappe.get_all("SC Alert", filters={"reference_doctype": self.doctype, "reference_name": self.name}, pluck="name"):
+            frappe.delete_doc("SC Alert", a, ignore_permissions=True, force=True)
+
     @frappe.whitelist()
     def request_sign(self):
         # UX-R4-G3-04: Kế toán chuyển Kế toán trưởng ký chốt

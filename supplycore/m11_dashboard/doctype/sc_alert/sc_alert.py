@@ -1,7 +1,7 @@
 """SC Alert — alert log + actionable workflow.
 
 Mỗi alert có thể trigger 1 hành động cụ thể tuỳ alert_type:
-- expiring_batch  → SE Material Transfer to "Kho Cách ly QC"
+- expiring_batch  → SE Material Transfer sang kho Biệt trữ của từng kho đang giữ lô (HDND-C-05)
 - low_stock       → SC Material Request draft (refill)
 - overdue_payment → SC Payment Entry draft (auto-fill từ PI)
 
@@ -27,6 +27,12 @@ def _recipients(text):
 
 
 SNOOZE_MAX_HOURS = 720
+
+
+def _dt_label(doctype):
+    """HDND-A-08: tên loại chứng từ tiếng Việt trong câu báo (Đề nghị mua…), không "SC Material Request"."""
+    from supplycore.api.frontend import _dt_vi
+    return _dt_vi(doctype) if doctype else ""
 
 
 class SCAlert(Document):
@@ -193,7 +199,7 @@ class SCAlert(Document):
             frappe.throw(_("Chỉ lập đơn mua khẩn từ cảnh báo tồn thấp"))
         if self.action_taken and self.action_doctype != "SC Material Request":
             frappe.throw(_("Cảnh báo đã được xử lý bằng {0} {1}").format(
-                _(self.action_doctype), self.action_name))
+                _dt_label(self.action_doctype), self.action_name))
         item_code = self.reference_name
         # UX-R5-G4-02: trường đúng là default_supplier (preferred_supplier không tồn tại → lỗi SQL); không lấy bừa NCC bất kỳ
         supplier = frappe.db.get_value("SC Item", item_code, "default_supplier") if item_code else None
@@ -336,11 +342,8 @@ class SCAlert(Document):
     def action_quarantine_batch(self):
         self._ensure_open()  # UX-D5-09: không thao tác trên cảnh báo đã đóng
         self._need("SC Stock Entry")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
-        """expiring_batch alert → tạo SE Material Transfer di chuyển batch
-        từ warehouse hiện tại → Kho Cách ly QC.
-
-        Returns: tên SE draft.
-        """
+        """expiring_batch alert → phiếu chuyển nháp từ mỗi kho đang giữ lô → kho Biệt trữ của chính kho đó (HDND-C-05).
+        Returns: {name: phiếu đầu, entries: [...], skipped: [...]}."""
         if self.alert_type != "expiring_batch":
             frappe.throw(_("Action chỉ áp dụng cho alert expiring_batch"),
                           title="SC-E-ALERT-ACTION")
@@ -356,45 +359,48 @@ class SCAlert(Document):
         if not batch:
             frappe.throw(_("Lô {0} không tồn tại").format(self.reference_name))
 
-        quarantine = self._get_quarantine_warehouse()
-
-        # Tìm warehouse có stock của batch này (lấy warehouse có qty cao nhất)
-        rows = frappe.db.sql("""
-            SELECT warehouse, SUM(qty_change) AS qty
-            FROM `tabSC Stock Ledger Entry`
-            WHERE batch = %s AND is_cancelled = 0 AND warehouse != %s
-            GROUP BY warehouse
-            HAVING qty > 0
-            ORDER BY qty DESC LIMIT 1
-        """, (self.reference_name, quarantine), as_dict=True)
-        if not rows:
-            frappe.throw(_("Lô {0} không còn tồn ở kho nào (ngoài kho biệt trữ)").format(
+        # HDND-C-05 / KO-12: chuyển sang kho Biệt trữ của CHÍNH từng kho đang giữ lô (kho chính, kho khoa, tủ trực) —
+        # không lấy kho Quarantine đầu tiên của toàn hệ thống. Mỗi kho một phiếu chuyển nháp để thủ kho kho đó ghi sổ;
+        # ghi sổ xong lô chuyển "Biệt trữ" (batch_status.refresh_after_move).
+        from supplycore.utils.batch_status import _fq, quarantine_plan
+        from supplycore.utils.labels import wh_label
+        plan = quarantine_plan(self.reference_name)
+        if not plan:
+            frappe.throw(_("Lô {0} không còn tồn ở kho dùng được nào (có thể đã ở kho Biệt trữ / Chờ hủy)").format(
                 self.reference_name), title="SC-E-NO-STOCK")
-        from_wh, qty = rows[0]["warehouse"], flt(rows[0]["qty"])
-
         item_uom = frappe.db.get_value("SC Item", batch.item, "uom")
-        valuation = self._get_avg_valuation(self.reference_name, from_wh)
-
-        se = frappe.new_doc("SC Stock Entry")
-        se.entry_type = "Material Transfer"
-        se.posting_date = today()
-        se.from_warehouse = from_wh
-        se.to_warehouse = quarantine
-        se.remarks = f"Auto từ Alert {self.name}: chuyển lô sắp hết hạn vào quarantine"
-        se.append("items", {
-            "item": batch.item,
-            "qty": qty,
-            "uom": item_uom,
-            "batch": self.reference_name,
-            "valuation_rate": valuation,
-            "s_warehouse": from_wh,
-            "t_warehouse": quarantine,
-        })
-        se.flags.ignore_permissions = True
-        se.insert()
-
-        self._mark_action("SC Stock Entry", se.name)
-        return se.name
+        created, skipped = [], []
+        for from_wh, qty, target in plan:
+            if not target:
+                skipped.append(_("{0}: {1} (kho chưa có kho con Biệt trữ)").format(wh_label(from_wh), _fq(qty)))
+                continue
+            se = frappe.new_doc("SC Stock Entry")
+            se.entry_type = "Material Transfer"
+            se.posting_date = today()
+            se.from_warehouse = from_wh
+            se.to_warehouse = target
+            se.purpose = _("Cách ly lô sắp hết hạn")
+            se.remarks = _("Từ cảnh báo {0}: cách ly lô {1} sắp hết hạn ({2}) sang {3}").format(
+                self.name, self.reference_name, frappe.utils.formatdate(batch.expiry_date, "dd/MM/yyyy"), wh_label(target))
+            se.append("items", {
+                "item": batch.item, "qty": qty, "uom": item_uom, "batch": self.reference_name,
+                "valuation_rate": self._get_avg_valuation(self.reference_name, from_wh),
+                "s_warehouse": from_wh, "t_warehouse": target,
+            })
+            se.flags.ignore_permissions = True
+            se.insert()
+            created.append({"name": se.name, "from_warehouse": from_wh, "to_warehouse": target, "qty": qty})
+        if not created:
+            frappe.throw(_("Không lập được phiếu cách ly: {0}").format("; ".join(skipped)), title="SC-E-NO-QUARANTINE")
+        note = _("Đã lập {0} phiếu chuyển cách ly (nháp): {1}").format(
+            len(created), "; ".join(f"{c['name']} — {wh_label(c['from_warehouse'])} {_fq(c['qty'])}" for c in created))
+        if skipped:
+            note += ". " + _("Chưa xử lý: {0}").format("; ".join(skipped))
+        self.db_set("remarks", ((self.remarks or "") + f"\n[{now()}] {note}").strip())
+        self._mark_action("SC Stock Entry", created[0]["name"])
+        if len(created) > 1 or skipped:
+            frappe.msgprint(note + ". " + _("Thủ kho từng kho mở phiếu và ghi sổ."), indicator="orange", alert=True)
+        return {"name": created[0]["name"], "entries": created, "skipped": skipped, "message": note}
 
     @frappe.whitelist()
     def action_create_material_request(self, warehouse: str | None = None):
@@ -406,7 +412,7 @@ class SCAlert(Document):
                           title="SC-E-ALERT-ACTION")
         if self.action_taken:
             frappe.throw(_("Cảnh báo đã có chứng từ xử lý: {0} {1}").format(
-                _(self.action_doctype), self.action_name),
+                _dt_label(self.action_doctype), self.action_name),
                 title="SC-E-ALERT-ACTION")
         mr_name = self._make_mr(warehouse)
         # UX-R5-G4-02: chỉ gắn yêu cầu mua, KHÔNG đóng cảnh báo — còn bấm "Tạo PO khẩn" được; đóng khi lập đơn mua

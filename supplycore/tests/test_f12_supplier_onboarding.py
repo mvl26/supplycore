@@ -91,8 +91,9 @@ class TestF12SupplierOnboarding(FrappeTestCase):
     def test_br02_group_check(self):
         po = self._po(frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1}).supplier)
         # UX-V29-03: vật tư trong hợp đồng của chính NCC được miễn — dùng vật tư ngoài hợp đồng
-        contracted = frappe.db.sql_list("""SELECT fi.item_code FROM `tabFC Item` fi JOIN `tabFramework Contract` fc
-            ON fc.name = fi.parent WHERE fc.supplier = %s AND fc.docstatus = 1""", po.supplier)
+        # UX-R7-TEST: gồm cả mã cỡ (F39) — đúng tập miễn trừ của _check_groups
+        from supplycore.utils.contract_rows import items_with_contract
+        contracted = list(items_with_contract(None, supplier=po.supplier))
         po.items[0].item = frappe.db.get_value("SC Item", {"disabled": 0, "is_stock_item": 1, "item_group": ["is", "set"],
                                                             "name": ["not in", contracted or [""]]})
         po.framework_contract = None

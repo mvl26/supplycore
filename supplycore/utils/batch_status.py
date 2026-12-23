@@ -222,6 +222,65 @@ def refresh(batch, reason=None):
     return st
 
 
+QC_BLOCK_PREFIXES = ("QC Rejected by ", "QI ")  # cờ khóa do phiếu KCS đặt (_handle_rejected / Request Replacement)
+
+
+def clear_qc_block(batch, reason=None):
+    """HDND-C-02: hội đồng kiểm nhập kết luận Đạt / Đạt có điều kiện → gỡ cờ blocked do KCS "Không đạt" đặt trước đó.
+    Không gỡ khóa của trạng thái khóa (Tạm khóa / Thu hồi / Chờ hủy / Đã hủy) hay khóa từ nguồn khác."""
+    b = frappe.db.get_value("SC Batch", batch, ["blocked", "block_reason", "sc_batch_status"], as_dict=True) if batch else None
+    if not b or not cint(b.blocked) or b.sc_batch_status in LOCK_STATUSES:
+        return False
+    if not (b.block_reason or "").startswith(QC_BLOCK_PREFIXES):
+        return False
+    frappe.db.set_value("SC Batch", batch, {"blocked": 0, "block_reason": None, "blocked_by": None, "blocked_at": None})
+    return True
+
+
+def _move_rows(doc):
+    """[(lô, {kho})] các dòng của chứng từ kho (phiếu kho / phiếu trả NCC)."""
+    out = []
+    for r in doc.get("items") or []:
+        b = r.get("batch") or r.get("batch_no")
+        if b:
+            out.append((b, {r.get("s_warehouse"), r.get("t_warehouse"), r.get("warehouse"),
+                            doc.get("from_warehouse"), doc.get("to_warehouse")} - {None, ""}))
+    return out
+
+
+def refresh_after_move(doc, method=None):
+    """HDND-C-01: chứng từ xuất / nhập có chạm kho tạm (Biệt trữ, Chờ hủy, Chờ kiểm nhập) — vd phiếu trả NCC hết phần
+    không đạt ở kho Biệt trữ, phiếu xuất hủy, hủy phiếu — tính lại trạng thái lô theo vị trí: kho tạm hết hàng thì lô
+    về trạng thái theo QC (Khả dụng), không còn bị loại khỏi FEFO. Chứng từ đổi trạng thái (flag sc_status_change)
+    tự đặt trạng thái nên bỏ qua; trạng thái khóa không bị ghi đè (refresh)."""
+    if doc.flags.get("sc_status_change"):
+        return
+    if doc.doctype == "SC Purchase Receipt" and not doc.get("is_return"):
+        return
+    reason = _("{0} {1}").format(_("Hủy") if method == "on_cancel" else _("Theo"), doc.name)
+    for b in {b for b, whs in _move_rows(doc) if any(not is_usable(w) for w in whs)}:
+        try:
+            refresh(b, reason)
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), "HDND-C-01 refresh_after_move")
+
+
+def quarantine_plan(batch):
+    """HDND-C-05: [(kho đang giữ, SL, kho Biệt trữ của chính kho đó)] cho mọi kho dùng được đang có lô (kho chính,
+    kho khoa, tủ trực). Kho chưa có kho con Biệt trữ được tạo khi cần (ensure_temp_warehouse) — không rơi về kho
+    tạm của kho khác."""
+    out = []
+    for s in sorted(stock_by_wh(batch), key=lambda x: -flt(x.qty)):
+        if not is_usable(s.warehouse):
+            continue
+        q = ensure_temp_warehouse(s.warehouse, QUARANTINE)
+        if q and q != s.warehouse and main_store(q) == (main_store(s.warehouse) or s.warehouse):
+            out.append((s.warehouse, flt(s.qty), q))
+        else:
+            out.append((s.warehouse, flt(s.qty), None))
+    return out
+
+
 def guard_batch_fields(doc, method=None):
     """F23-BR02 / AC05: không sửa tay trạng thái lô."""
     if doc.is_new() or doc.flags.sc_status_change:
@@ -492,13 +551,10 @@ def daily_check():
         FROM `tabSC Stock Ledger Entry` sle JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
         WHERE sle.is_cancelled = 0 AND w.sc_warehouse_role = 'Chờ kiểm nhập' AND IFNULL(sle.batch, '') != ''
         GROUP BY sle.batch, sle.warehouse HAVING qty > 0 AND since <= %s""", cutoff, as_dict=True)
-    managers = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Manager", "parenttype": "User"},
-                                          pluck="parent", distinct=True)
-                if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")][:5] or [None]
     for r in rows:
         if frappe.db.exists("SC Alert", {"alert_type": "pending_inspection", "resolved": 0, "reference_name": r.batch}):
             continue
-        for u in managers:
+        for u in managers_of(r.warehouse):  # HDND-C-04: Quản lý phụ trách kho (phạm vi kho), không lấy 5 người đầu
             frappe.get_doc({"doctype": "SC Alert", "alert_type": "pending_inspection", "severity": "Warning", "alert_date": now(),
                             "reference_doctype": "SC Batch", "reference_name": r.batch, "assigned_to": u,
                             "title": _("Lô {0} chờ kiểm nhập quá {1} ngày").format(r.batch, days),
@@ -506,3 +562,24 @@ def daily_check():
                                 r.warehouse, getdate(r.since).strftime("%d/%m/%Y"), flt(r.qty))}).insert(ignore_permissions=True)
             n += 1
     return n
+
+
+def managers_of(*warehouses):
+    """HDND-C-04: Quản lý (SupplyCore Manager) phụ trách các kho (theo phạm vi kho — utils/scope, xét cả kho chính của
+    kho tạm); không ai có phạm vi thì mọi Quản lý. Không còn ai → [None] (cảnh báo chưa giao)."""
+    from supplycore.utils.scope import allowed_warehouses
+    from supplycore.utils.urgent_request import MANAGER_ROLES, _users_with_roles
+    cands = set()
+    for w in warehouses:
+        if w:
+            cands |= {w, main_store(w)} - {None}
+    users = _users_with_roles(MANAGER_ROLES)
+    out = []
+    for u in users:
+        try:
+            allowed = allowed_warehouses(u)
+        except Exception:
+            allowed = None
+        if allowed is None or not cands or cands & set(allowed):
+            out.append(u)
+    return (out or users)[:30] or [None]

@@ -46,8 +46,16 @@ class TestUserDocR4G1(FrappeTestCase):
         self.assertFalse(d.patient)  # F31-BR01: không lưu người bệnh
         self.assertFalse(d.bhyt_card_no)
         self.assertEqual(flt(d.bhyt_payment_rate), flt(pat.bhyt_payment_rate))
-        d._calculate_bhyt()
-        self.assertTrue(any(flt(r.get("bhyt_amount")) > 0 for r in d.items))
+        # không phụ thuộc vật tư của phiếu mẫu (phiếu tester có thể toàn mã chưa cấu hình BHYT): cấu hình BHYT cố định
+        for r in d.items:
+            r.unit_cost = flt(r.unit_cost) or 10000
+        cfg = {"bhyt_code": "R4G1-TEST", "bhyt_group": None, "payment_rate": 100, "ceiling_price": 0}
+        with patch("supplycore.api.bhyt.get_active_config", return_value=cfg):
+            d._calculate_bhyt()
+        self.assertTrue(all(flt(r.get("bhyt_amount")) > 0 for r in d.items))
+        rate = min(flt(pat.bhyt_payment_rate), 100)
+        for r in d.items:
+            self.assertAlmostEqual(flt(r.bhyt_amount), round(flt(r.qty) * flt(r.unit_cost) * rate / 100, 2), places=2)
 
     def test_encounter_only_pays_full(self):
         pd, _pat = self._pd_and_patient()

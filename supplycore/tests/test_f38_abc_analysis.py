@@ -80,8 +80,11 @@ class TestF38ABC(FrappeTestCase):
             self.assertIsNone(back)
 
     def test_r13_r15_and_card(self):
-        a = self._new(threshold_a=70, threshold_b=90)
-        b = self._new()
+        # UX-R7-TEST: thẻ lấy phân tích đã chốt có kỳ đến ngày muộn nhất → dùng kỳ không sớm hơn mọi phân tích có sẵn trên site
+        last_to = frappe.db.sql("SELECT MAX(to_date) FROM `tabSC ABC Analysis` WHERE docstatus = 1")[0][0]
+        to_date = max(str(last_to or nowdate()), nowdate())
+        a = self._new(threshold_a=70, threshold_b=90, to_date=to_date)
+        b = self._new(to_date=to_date)
         b.submit()
         r = abc.r13(a.name)
         self.assertEqual(len(r["curve"]), a.item_count)

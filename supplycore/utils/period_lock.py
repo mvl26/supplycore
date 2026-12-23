@@ -23,10 +23,11 @@ DOC_DATES = {
 }
 
 
-def _closings():
+def _closings(fresh=False):
+    """fresh=True: đọc thẳng DB (dùng khi chặn ghi / sửa / hủy — HDND-D-01), không qua bộ nhớ đệm."""
     if not frappe.db.table_exists("SC Period Closing"):
         return []
-    out = frappe.cache.get_value("sc_period_locks")
+    out = None if fresh else frappe.cache.get_value("sc_period_locks")
     if out is None:
         out = []
         for c in frappe.get_all("SC Period Closing", filters={"docstatus": 1, "status": LOCKED},
@@ -34,12 +35,23 @@ def _closings():
             c.warehouses = frappe.get_all("SC User Scope Warehouse", filters={"parent": c.name, "parenttype": "SC Period Closing"},
                                           pluck="warehouse")
             out.append(c)
-        frappe.cache.set_value("sc_period_locks", out)
+        if not fresh:
+            frappe.cache.set_value("sc_period_locks", out)
     return out
 
 
-def clear_cache():
+def _delete_cache():
     frappe.cache.delete_value("sc_period_locks")
+
+
+def clear_cache():
+    # HDND-D-01: xóa ngay và xóa lại SAU commit — tiến trình khác đọc DB trước commit rồi ghi đệm giá trị cũ sẽ bị xóa
+    _delete_cache()
+    try:
+        frappe.db.after_commit.add(_delete_cache)
+        frappe.db.after_rollback.add(_delete_cache)
+    except AttributeError:  # Frappe cũ không có after_commit
+        pass
 
 
 def _store(warehouse):
@@ -48,11 +60,11 @@ def _store(warehouse):
     return frappe.get_cached_value("SC Warehouse", warehouse, "sc_parent_store") or warehouse
 
 
-def locked_by(posting_date, warehouse=None):
+def locked_by(posting_date, warehouse=None, fresh=False):
     if not posting_date:
         return None
     d = getdate(posting_date)
-    for c in _closings():
+    for c in _closings(fresh):
         if getdate(c.from_date) <= d <= getdate(c.to_date):
             if not c.warehouses or not warehouse or warehouse in c.warehouses or _store(warehouse) in c.warehouses:
                 return c
@@ -65,7 +77,8 @@ def locked_until(warehouse=None):
 
 
 def check(posting_date, warehouse=None):
-    c = locked_by(posting_date, warehouse)
+    # HDND-D-01: chặn ghi / sửa / hủy luôn đọc kỳ khóa từ DB — khóa có hiệu lực ngay sau khi lưu
+    c = locked_by(posting_date, warehouse, fresh=True)
     if c:
         frappe.throw(_("Kỳ {0} – {1} đã khóa ({2}) — không ghi, sửa, hủy chứng từ ngày {3}. Ghi chứng từ điều chỉnh vào kỳ "
                        "hiện tại hoặc đề nghị kế toán trưởng mở lại kỳ.").format(

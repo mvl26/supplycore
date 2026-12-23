@@ -23,6 +23,10 @@ class TestUserDocR3G1(FrappeTestCase):
             self.assertIn("UX-R3-G1-01", src)
             return
         pi = frappe.get_doc("SC Purchase Invoice", name)
+        if pi._vat_unset_rows() or (any(pi._fc_vat(r) is not None for r in pi.items) and flt(pi.vat_rate) > 0
+                                    and not any(flt(pi._fc_vat(r)) for r in pi.items)):
+            # HDND-D-05: hóa đơn cũ tự gán 10% lên giá hợp đồng (dòng hợp đồng trống thuế suất) → đúng là lệch, không còn Khớp
+            return
         pi._three_way_match()
         self.assertEqual(pi.three_way_match_status, "Match")
 

@@ -321,12 +321,22 @@ def price_history(item=None, limit=500):
     return rows
 
 
-def _publish_columns():
+def _parse_columns(text):
     cols = []
-    for line in (settings.get("award_publish_columns") or "").splitlines():
+    for line in (text or "").splitlines():
         if "|" in line:
             h, f = line.split("|", 1)
-            cols.append((h.strip(), f.strip()))
+            if h.strip() and f.strip():
+                cols.append((h.strip(), f.strip()))
+    return cols
+
+
+def _publish_columns():
+    cols = _parse_columns(settings.get("award_publish_columns"))
+    if not cols:
+        # HDND-A-02: cấu hình để trống (site cũ không nạp giá trị mặc định) → dùng bộ cột mặc định của trường cấu hình
+        df = frappe.get_meta("SupplyCore Settings").get_field("award_publish_columns")
+        cols = _parse_columns(df.default if df else "")
     return cols
 
 
@@ -337,13 +347,22 @@ def export_publication(decision):
     doc = frappe.get_doc("SC Award Decision", decision)
     pkg = _package(doc)
     cols = _publish_columns()
+    if not cols:  # HDND-A-02: không xuất tệp rỗng im lặng
+        frappe.throw(_("Chưa cấu hình cột mẫu công khai kết quả LCNT (Cấu hình → \"Cột mẫu công khai kết quả LCNT\", "
+                       "mỗi dòng: Tiêu đề cột|trường)."), title=_("Chưa cấu hình cột công khai"))
+    if not any(not r.no_result for r in doc.awards):
+        frappe.throw(_("Quyết định {0} không có dòng trúng thầu nào để công khai.").format(doc.decision_no or doc.name),
+                     title=_("Không có dữ liệu công khai"))
+    from frappe.utils import formatdate
     data = [[h for h, _f in cols]]
     for r in doc.awards:
         if r.no_result:
             continue
         ctx = dict(r.as_dict())
         ctx.update({"package_code": pkg.package_code if pkg else "", "package_name": pkg.package_name if pkg else "",
-                    "decision_no": doc.decision_no, "decision_date": str(doc.decision_date),
+                    "item_name": frappe.db.get_value("SC Item", r.item, "item_name") if r.item else r.awarded_name,
+                    # HDND-A-02: ngày dd/mm/yyyy theo cấu hình hệ thống
+                    "decision_no": doc.decision_no, "decision_date": formatdate(doc.decision_date) if doc.decision_date else "",
                     "supplier_name": frappe.db.get_value("SC Supplier", r.supplier, "supplier_name") if r.supplier else r.supplier_name_new})
         data.append([ctx.get(f) for _h, f in cols])
     x = make_xlsx(data, "Cong khai")

@@ -123,6 +123,8 @@ def validate_campaign(c):
     _freeze_opened(c)
     if flt(c.recount_threshold_pct) < 0:
         frappe.throw(_("Ngưỡng đếm lại không âm"))
+    if c.campaign_type == "Cuối năm":
+        _assert_year_end_council(c)  # HDND-D-09 (KK-09)
     if c.council:
         from supplycore.utils.council import assert_council_valid
         for wh in _whs(c):
@@ -130,6 +132,25 @@ def validate_campaign(c):
     if c.status == "Lập kế hoạch":
         _assert_no_open_campaign(c, action="save")  # UX-R4-G2-01: chặn cả lúc tạo mới (trước chỉ nhắc màu cam khi lưu lại nháp)
     _summary(c)
+
+
+def _assert_year_end_council(c):
+    """HDND-D-09 (KK-09, TT 22/2011 Điều 16 khoản 2): đợt kiểm kê Cuối năm phải chọn hội đồng kiểm kê cuối năm
+    (đánh dấu "Cuối năm") có Chủ tịch là Giám đốc / Phó Giám đốc (vai trò Giám đốc)."""
+    if not c.council:
+        frappe.throw(_("Đợt kiểm kê Cuối năm phải chọn Hội đồng kiểm kê cuối năm (Chủ tịch là Giám đốc)."),
+                     title=_("Thiếu hội đồng kiểm kê cuối năm"))
+    v = frappe.db.get_value("SC Council", c.council, ["council_type", "is_year_end", "council_name"], as_dict=True) or {}
+    chair = frappe.db.get_value("SC Council Member", {"parent": c.council, "parenttype": "SC Council", "council_role": "Chủ tịch"},
+                                ["user", "full_name"], as_dict=True)
+    if v.get("council_type") != "Kiểm kê" or not v.get("is_year_end"):
+        frappe.throw(_("Đợt kiểm kê Cuối năm phải dùng hội đồng kiểm kê cuối năm — hội đồng {0} ({1}) không phải hội đồng "
+                       "kiểm kê cuối năm. Chọn hội đồng có đánh dấu \"Cuối năm\" do Giám đốc làm Chủ tịch.").format(
+            c.council, v.get("council_name") or ""), title=_("Sai loại hội đồng (TT 22/2011 Điều 16)"))
+    if not chair or "SupplyCore Executive" not in frappe.get_roles(chair.user):
+        frappe.throw(_("Đợt kiểm kê Cuối năm: Chủ tịch hội đồng {0} phải là Giám đốc / Phó Giám đốc ({1} không có vai trò "
+                       "Giám đốc).").format(c.council, (chair and (chair.full_name or chair.user)) or "—"),
+                     title=_("Sai Chủ tịch hội đồng (TT 22/2011 Điều 16)"))
 
 
 # UX-R4-G2-01: đợt đã chụp tồn sổ mà chưa xong (chưa Hoàn tất / Đã hủy) — mở thêm đợt cùng kho sẽ điều chỉnh chênh lệch 2 lần
@@ -560,11 +581,18 @@ def on_submit_campaign(c):
                                      "warehouse": sh.warehouse, "qty": flt(r.damaged_qty),
                                      "reason": _("Hỏng / hết hạn phát hiện khi kiểm kê {0} — đề xuất chuyển Chờ hủy").format(c.name)})
                 ch.flags.ignore_permissions = True
+                # HDND-D-06: frappe.db.savepoint() không phải context manager (v15 / v16) — savepoint / rollback tường minh;
+                # lỗi không nuốt im lặng: ghi Error Log và báo người dùng
+                frappe.db.savepoint("f26_e3")
                 try:
-                    with frappe.db.savepoint("f26_e3"):
-                        ch.insert()
-                except Exception:
+                    ch.insert()
+                except Exception as e:
+                    frappe.db.rollback(save_point="f26_e3")
                     frappe.log_error(title="F26 E3", message=frappe.get_traceback())
+                    frappe.msgprint(_("Không lập được phiếu chuyển Biệt trữ cho lô {0} ({1}, SL hỏng {2}): {3} — lập tay phiếu "
+                                      "đổi trạng thái lô.").format(r.batch, r.item, f"{flt(r.damaged_qty):g}",
+                                                                   frappe.utils.strip_html(str(e))[:200]),
+                                    title=_("Chưa chuyển Biệt trữ"), indicator="orange")
     c.db_set("status", DONE)
 
 
@@ -573,6 +601,9 @@ def cancel_campaign(c, reason=None):
         frappe.throw(_("Không hủy được"))
     if not _is_manager():
         frappe.throw(_("Quản lý kho hủy đợt"), frappe.PermissionError)
+    reason = (reason or "").strip()
+    if not reason:  # HDND-D-14: server cũng bắt buộc lý do (không chỉ giao diện)
+        frappe.throw(_("Nhập lý do hủy đợt kiểm kê"), title=_("Thiếu lý do hủy"))
     for s in c.sheets:
         ds = frappe.db.get_value("SC Inventory Count Sheet", s.sheet, "docstatus")
         if ds == 0:
@@ -587,7 +618,7 @@ def cancel_campaign(c, reason=None):
     # UX-V57-05 / V58-01: ghi thẳng trạng thái — không lưu lại cả đợt (bảng phiếu đếm trỏ tới phiếu vừa hủy sẽ bị
     # kiểm tra liên kết chặn; số liệu tổng kết giữ nguyên làm hồ sơ)
     c.db_set({"status": "Đã hủy",
-              "remarks": "\n".join(filter(None, [c.remarks, _("Hủy: {0}").format(reason or "")]))})
+              "remarks": "\n".join(filter(None, [c.remarks, _("Hủy: {0}").format(reason)]))})
     return "Đã hủy"
 
 

@@ -391,7 +391,7 @@ export const ACTIONS = {
       navigateOnSuccess: { type: 'doc', dt: 'SC Contract Amendment', from: 'result' },
       args: [
         { key: 'amendment_type', label: 'Loại phụ lục', type: 'select', required: true,
-          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Thanh lý', 'Khác'] },
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Đổi thuế suất', 'Thanh lý', 'Khác'] },
         { key: 'amendment_no', label: 'Số phụ lục', type: 'text', required: true },
         { key: 'reason', label: 'Lý do', type: 'textarea', required: true },
       ]},
@@ -399,7 +399,7 @@ export const ACTIONS = {
   ],
   'SC Contract Amendment': [
     { method: 'load_lines', label: 'Lấy dòng hợp đồng', icon: 'file-text', variant: 'secondary',
-      when: (d) => d.docstatus === 0 && ['Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng'].includes(d.amendment_type) },
+      when: (d) => d.docstatus === 0 && ['Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Đổi thuế suất'].includes(d.amendment_type) },
   ],
 
   // === M2 Purchase Order — UC-08 (workflow đơn giản hoá) ===

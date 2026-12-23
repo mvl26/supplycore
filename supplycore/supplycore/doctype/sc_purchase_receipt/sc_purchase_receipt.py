@@ -208,7 +208,7 @@ class SCPurchaseReceipt(Document):
         if self.is_return or self.docstatus != 0 or not self.purchase_order:
             return
         po_rows = frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
-                                 fields=["name", "item", "rate", "uom"])
+                                 fields=["name", "item", "rate", "uom", "conversion_factor"])
         by_name = {r.name: r for r in po_rows}
         by_item = {}
         for r in po_rows:
@@ -223,12 +223,19 @@ class SCPurchaseReceipt(Document):
                 r.po_item_ref = src.name
             if not r.get("warehouse") and self.get("to_warehouse"):
                 r.warehouse = self.to_warehouse
+            want = flt(src.rate)
             if src.uom and r.uom and src.uom != r.uom:
-                continue  # khác đơn vị: để quy đổi xử lý, không ghi đè
-            if flt(r.rate) != flt(src.rate):
+                # HDND-A-05: dòng nhận khác ĐVT của dòng đơn (đơn theo Cái, nhận theo Hộp = 100 Cái) → đơn giá theo ĐVT
+                # của dòng = đơn giá đơn ÷ hệ số ĐVT đơn × hệ số ĐVT dòng (750 đ/Cái → 75.000 đ/Hộp)
+                from supplycore.utils.item_master import factor
+                want = flt(want / (flt(src.conversion_factor) or factor(src.item, src.uom) or 1) * factor(r.item, r.uom), 6)
+                if abs(flt(r.rate) - want) > 0.005:
+                    r.rate = want
+                continue
+            if flt(r.rate) != want:
                 if flt(r.rate):
                     fixed.append(_("dòng {0}: {1} → {2}").format(r.idx, _vnd(r.rate), _vnd(src.rate)))  # UX-R5-G1-04
-                r.rate = flt(src.rate)
+                r.rate = want
         if fixed and getattr(frappe.local, "request", None):
             frappe.msgprint(_("Đơn giá phiếu nhập lấy theo đơn mua {0}, không sửa trên phiếu nhập ({1}). "
                               "Giá khác đơn mua xử lý ở hóa đơn / đối chiếu ba chiều.").format(self.purchase_order, "; ".join(fixed)),
@@ -426,7 +433,7 @@ class SCPurchaseReceipt(Document):
         if self.docstatus == 1:
             frappe.db.sql("SELECT name FROM `tabSC Purchase Order` WHERE name = %s FOR UPDATE", self.purchase_order)
         pois = frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
-                              fields=["name", "item", "qty", "sc_closed_qty"], order_by="idx")
+                              fields=["name", "item", "qty", "sc_closed_qty", "conversion_factor"], order_by="idx")
         by_name = {p.name: p for p in pois}
         returned = None
         for r in self.items:
@@ -436,16 +443,23 @@ class SCPurchaseReceipt(Document):
                 if not ref:
                     continue
                 r.po_item_ref = ref
-            got = flt(frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) FROM `tabSC Purchase Receipt Item` pri
+            # HDND-A-05: cộng theo ĐVT gốc rồi quy về ĐVT của dòng đơn (phiếu nhận Hộp, đơn đặt Cái)
+            po_cf = flt(by_name[ref].conversion_factor) or 1
+            got = flt(frappe.db.sql("""SELECT COALESCE(SUM(IFNULL(NULLIF(pri.stock_qty, 0), pri.qty)), 0) / %s
+                FROM `tabSC Purchase Receipt Item` pri
                 JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
                 WHERE pri.po_item_ref = %s AND pr.docstatus = 1 AND pr.is_return = 0 AND pr.name != %s"""
                                     + (" FOR UPDATE" if self.docstatus == 1 else ""),  # UX-RT-G4-01: locking read
-                                    (ref, self.name or ""))[0][0])
+                                    (po_cf, ref, self.name or ""))[0][0])
             if returned is None:
                 returned = po_returned_by_ref(frappe.get_doc("SC Purchase Order", self.purchase_order))
             # UX-R6-G1-02: trừ phần "Đóng phần NCC không giao" — phần đó không còn nhận theo đơn này
             r.po_closed_qty = flt(by_name[ref].sc_closed_qty)
             r.po_qty = max(flt(by_name[ref].qty) - r.po_closed_qty - got + flt(returned.get(ref)), 0)  # UX-R4-G1-02: cộng phần đã trả NCC
+            row_cf = flt(r.get("conversion_factor")) or 1
+            if abs(row_cf - po_cf) > 1e-9:  # HDND-A-05: SL còn phải nhận / đã đóng theo ĐVT của dòng phiếu nhập
+                r.po_qty = flt(r.po_qty * po_cf / row_cf, 6)
+                r.po_closed_qty = flt(r.po_closed_qty * po_cf / row_cf, 6)
 
     def _compute_over_receipt(self):
         """UC-09 3a: flag per-row qty > po_qty, set parent has_over_receipt."""
@@ -457,8 +471,9 @@ class SCPurchaseReceipt(Document):
             qty = flt(r.qty)
             ref = r.get("po_item_ref")
             if ref and not self.is_return:  # UX-D12-02: nhiều dòng cùng một dòng đơn → cộng dồn
-                used[ref] = used.get(ref, 0) + qty
-                over = max(0.0, used[ref] - po_qty)
+                cf = flt(r.get("conversion_factor")) or 1  # HDND-A-05: cộng dồn theo ĐVT gốc (các dòng có thể khác ĐVT)
+                used[ref] = used.get(ref, 0) + qty * cf
+                over = max(0.0, used[ref] - po_qty * cf) / cf
             else:
                 over = max(0.0, qty - po_qty) if po_qty > 0 else 0.0
             r.over_received_qty = over
@@ -502,7 +517,8 @@ class SCPurchaseReceipt(Document):
         pi.is_debit_note = 1
         pi.return_against_pr = self.name
         # UX-V55-02: theo hóa đơn gốc của phiếu nhập bị trả — cùng thuế suất và đơn giá chưa VAT
-        orig = _orig_invoice_of(self.get("return_against"))  # UX-R9-G3-02: cả hóa đơn gộp nhiều phiếu nhập (HĐĐT)
+        src_pr = return_source_receipt(self)  # HDND-C-08: phiếu trả từ lệnh thu hồi (không ghi phiếu gốc) → suy theo lô
+        orig = _orig_invoice_of(src_pr)  # UX-R9-G3-02: cả hóa đơn gộp nhiều phiếu nhập (HĐĐT)
         orig_rate = {}
         if orig:
             pi.vat_rate = orig.vat_rate
@@ -510,7 +526,7 @@ class SCPurchaseReceipt(Document):
                 orig_rate.setdefault(x.item, flt(x.rate))
         # UX-V82-01: chỉ ghi giảm công nợ phần hàng trả ĐÃ lên hóa đơn (theo lô); hàng hội đồng không chấp nhận
         # chưa tính tiền thì không sinh giấy báo nợ. Đơn giá / thuế suất theo hóa đơn gốc.
-        billed, debited = _billed_by_batch(self.get("return_against"), exclude_return=self.name)
+        billed, debited = _billed_by_batch(src_pr, exclude_return=self.name)
         skipped = []
         for r in self.items:
             qty = flt(r.qty)
@@ -521,8 +537,8 @@ class SCPurchaseReceipt(Document):
                 if qty > left:
                     skipped.append(f"{r.batch_no}: {qty - left:g}")
                     qty = left
-            elif not orig and r.batch_no and self.get("return_against"):
-                rej = _rejected_qty(self.return_against, r.item, r.batch_no)
+            elif not orig and r.batch_no and src_pr:
+                rej = _rejected_qty(src_pr, r.item, r.batch_no)
                 if rej:
                     skipped.append(f"{r.batch_no}: {min(rej, qty):g}")
                     qty = max(qty - rej, 0)
@@ -592,7 +608,7 @@ class SCPurchaseReceipt(Document):
         pi.is_credit_note = 1
         pi.return_against_pr = self.name
         # UX-RT-G3 D8-02: đơn giá / thuế suất theo hóa đơn gốc (như giấy báo nợ), không theo phiếu nhập
-        orig = _orig_invoice_of(self.get("return_against"))  # UX-R9-G3-02
+        orig = _orig_invoice_of(return_source_receipt(self))  # UX-R9-G3-02 / HDND-C-08
         orig_rate = {}
         if orig:
             pi.vat_rate = orig.vat_rate
@@ -626,6 +642,10 @@ class SCPurchaseReceipt(Document):
                          title="SC-E-RETURN-REPLACE-INVALID")  # UX-R5-G1-04: câu thuần Việt, mã lỗi ở tiêu đề
         self.db_set("replacement_pr", replacement_pr_name)
         self.db_set("return_status", "Replaced")
+        try:  # HDND-C-09: ghi vết ở phiếu nhập hàng đổi (liên kết ngược hiện ở mục "Phiếu trả / hàng đổi liên quan")
+            rep.add_comment("Info", _("Hàng đổi cho phiếu trả NCC {0}").format(self.name))
+        except Exception:
+            pass
         return {"replacement_pr": replacement_pr_name, "return_status": "Replaced"}
 
     @frappe.whitelist()
@@ -916,13 +936,14 @@ class SCPurchaseReceipt(Document):
         returned = po_returned_by_ref(po)  # UX-R4-G1-02
         # received_qty per PO Item = SUM(qty) across all submitted PR linked
         for poi in po.items:
+            # HDND-A-05: cộng theo ĐVT gốc rồi quy về ĐVT của dòng đơn
             received = frappe.db.sql("""
-                SELECT COALESCE(SUM(pri.qty), 0)
+                SELECT COALESCE(SUM(IFNULL(NULLIF(pri.stock_qty, 0), pri.qty)), 0) / %s
                 FROM `tabSC Purchase Receipt Item` pri
                 JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
                 WHERE pr.purchase_order = %s AND pri.item = %s
                   AND pr.docstatus = 1 AND pr.is_return = 0
-            """, (self.purchase_order, poi.item))[0][0]
+            """, (flt(poi.get("conversion_factor")) or 1, self.purchase_order, poi.item))[0][0]
             # UX-R4-G1-02: "đã nhận" của đơn = nhận − hàng đã trả NCC (phiếu trả đã ghi sổ). Hàng trả về NCC coi như
             # NCC chưa giao xong → đơn còn phải nhận phần đó (NCC giao bù theo đơn, không bị coi là nhận vượt).
             # Trả để lấy tiền về (không giao bù) thì đóng phần còn lại của đơn ("Đóng phần còn lại").
@@ -988,15 +1009,17 @@ def _rejected_qty(orig_pr, item, batch):
 def po_returned_by_ref(po):
     """UX-R4-G1-02: SL đã trả NCC (phiếu trả đã ghi sổ) theo dòng đơn mua. Dòng phiếu trả không có po_item_ref →
     lấy dòng đơn của dòng phiếu nhập gốc cùng vật tư (cùng lô nếu có), không thấy thì dòng đơn đầu tiên cùng vật tư."""
-    rows = frappe.db.sql("""SELECT pr.return_against, pri.item, pri.batch_no, pri.qty, pri.po_item_ref
+    rows = frappe.db.sql("""SELECT pr.return_against, pri.item, pri.batch_no, pri.qty, pri.po_item_ref,
+            IFNULL(NULLIF(pri.stock_qty, 0), pri.qty) sq
         FROM `tabSC Purchase Receipt Item` pri JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
         WHERE pr.purchase_order = %s AND pr.docstatus = 1 AND pr.is_return = 1""", po.name, as_dict=True)
     out = {}
     if not rows:
         return out
-    by_item = {}
+    by_item, cf = {}, {}
     for p in po.items:
         by_item.setdefault(p.item, p.name)
+        cf[p.name] = flt(p.get("conversion_factor")) or 1  # HDND-A-05
     for r in rows:
         ref = r.po_item_ref
         if not ref and r.return_against:
@@ -1006,7 +1029,7 @@ def po_returned_by_ref(po):
             ref = src[0][0] if src else None
         ref = ref or by_item.get(r.item)
         if ref:
-            out[ref] = out.get(ref, 0) + abs(flt(r.qty))
+            out[ref] = out.get(ref, 0) + abs(flt(r.sq)) / cf.get(ref, 1)  # HDND-A-05: theo ĐVT của dòng đơn
     return out
 
 
@@ -1049,3 +1072,33 @@ def _copy_line_vat(pi, orig_name):
     pi.sc_vat_by_line = 1
     for r, (rate, cat) in zip(pi.items, lines):
         r.vat_rate, r.vat_category = rate, cat
+
+
+def batch_source_receipt(batch, supplier=None, qty=0, exclude=None):
+    """HDND-C-08: phiếu nhập gốc (đã ghi sổ, không phải phiếu trả) của lô — phiếu còn đủ SL trả (đã nhập trừ đã trả)
+    cho `qty`; nhiều phiếu thì phiếu còn nhiều nhất. Không phiếu nào đủ → None (phiếu trả không ghi phiếu gốc)."""
+    if not batch:
+        return None
+    rows = frappe.db.sql("""SELECT p.name, SUM(i.qty * IFNULL(NULLIF(i.conversion_factor, 0), 1)) got,
+            (SELECT COALESCE(SUM(ri.qty * IFNULL(NULLIF(ri.conversion_factor, 0), 1)), 0) FROM `tabSC Purchase Receipt Item` ri
+              JOIN `tabSC Purchase Receipt` rp ON rp.name = ri.parent
+              WHERE rp.return_against = p.name AND rp.docstatus = 1 AND rp.name != %(ex)s AND ri.batch_no = %(b)s) returned
+        FROM `tabSC Purchase Receipt Item` i JOIN `tabSC Purchase Receipt` p ON p.name = i.parent
+        WHERE i.batch_no = %(b)s AND p.docstatus = 1 AND IFNULL(p.is_return, 0) = 0
+          AND (%(s)s = '' OR p.supplier = %(s)s)
+        GROUP BY p.name ORDER BY p.posting_date, p.name""", {"b": batch, "s": supplier or "", "ex": exclude or ""}, as_dict=True)
+    best = max(rows, key=lambda r: flt(r.got) - flt(r.returned), default=None)
+    if not best or flt(best.got) - flt(best.returned) + 1e-9 < flt(qty):
+        return None
+    return best.name
+
+
+def return_source_receipt(ret):
+    """HDND-C-08: phiếu nhập gốc của phiếu trả — return_against; phiếu trả cũ không ghi (vd lập từ lệnh thu hồi) thì
+    suy theo lô khi mọi dòng cùng một phiếu nhập gốc."""
+    if ret.get("return_against"):
+        return ret.return_against
+    srcs = {batch_source_receipt(r.batch_no, ret.supplier) for r in ret.items if r.get("batch_no")}
+    srcs.discard(None)
+    return srcs.pop() if len(srcs) == 1 else None
+

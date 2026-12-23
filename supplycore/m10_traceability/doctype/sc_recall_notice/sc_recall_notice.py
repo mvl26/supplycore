@@ -91,6 +91,8 @@ class SCRecallNotice(Document):
         missing_destruction_audit = []
         for r in self.affected_items:
             r.outstanding_qty = flt(r.qty_dispensed) - flt(r.recovered_qty or 0) - flt(r.destroyed_qty or 0)
+            if r.status == "Used (No Recovery)":  # HDND-C-07: đã dùng cho người bệnh — không còn gì để thu
+                r.outstanding_qty = 0
             total_affected += flt(r.qty_dispensed)
             outstanding += flt(r.outstanding_qty)
             # BUG-007: SL hủy > 0 → phải có audit trail (reason + witness + date)
@@ -177,9 +179,41 @@ class SCRecallNotice(Document):
                 "status": "Notified",
             })
 
+        self._append_used_rows()  # HDND-C-07 / TH-03
         self._compute_summary()
         self.save(ignore_permissions=True)
         return {"affected_items_loaded": len(self.affected_items)}
+
+    def _append_used_rows(self):
+        """HDND-C-07: thêm phần lô ĐÃ DÙNG ngoài tồn kho và phiếu cấp người bệnh:
+        - tiêu hao HIS (SC Consumption Record, theo mã lượt khám, không có tên người bệnh) — "Đã dùng";
+        - phiếu xuất theo yêu cầu cấp phát cho khoa (Material Issue, purpose "Dispensing Request …"), trừ phiếu đã có
+          phiếu cấp người bệnh (đã liệt kê ở trên) — khoa được thông báo để trả phần chưa dùng."""
+        his = frappe.db.sql("""SELECT c.name, c.encounter_id, c.department, c.warehouse, DATE(c.consumed_on) d, -SUM(s.qty_change) qty
+            FROM `tabSC Stock Ledger Entry` s JOIN `tabSC Consumption Record` c ON c.name = s.voucher_no
+            WHERE s.voucher_type = 'SC Consumption Record' AND s.batch = %s AND s.is_cancelled = 0 AND c.docstatus = 1
+            GROUP BY c.name HAVING qty > 0 ORDER BY c.consumed_on""", self.batch_no, as_dict=True) \
+            if frappe.db.table_exists("SC Consumption Record") else []
+        for c in his:
+            self.append("affected_items", {
+                "location_type": "Patient", "encounter_id": c.encounter_id, "department": c.department,
+                "warehouse": c.warehouse, "voucher_type": "SC Consumption Record", "voucher_no": c.name,
+                "voucher_date": c.d, "qty_dispensed": flt(c.qty), "recovered_qty": 0, "status": "Used (No Recovery)",
+                "remarks": _("Tiêu hao HIS — đã dùng")})
+        issues = frappe.db.sql("""SELECT se.name, se.posting_date, se.from_warehouse, dr.name dr, dr.department, -SUM(s.qty_change) qty
+            FROM `tabSC Stock Ledger Entry` s JOIN `tabSC Stock Entry` se ON se.name = s.voucher_no
+            JOIN `tabSC Dispensing Request` dr ON dr.name = TRIM(SUBSTRING(se.purpose, 20))
+            WHERE s.voucher_type = 'SC Stock Entry' AND s.batch = %s AND s.is_cancelled = 0 AND se.docstatus = 1
+              AND se.entry_type = 'Material Issue' AND se.purpose LIKE 'Dispensing Request %%'
+              AND NOT EXISTS (SELECT 1 FROM `tabSC Patient Dispensing` pd WHERE pd.docstatus = 1
+                              AND (pd.stock_entry = se.name OR (IFNULL(pd.stock_entry, '') = '' AND pd.dispensing_request = dr.name)))
+            GROUP BY se.name HAVING qty > 0 ORDER BY se.posting_date""", self.batch_no, as_dict=True)
+        for e in issues:
+            self.append("affected_items", {
+                "location_type": "Department", "department": e.department,
+                "voucher_type": "SC Stock Entry", "voucher_no": e.name, "voucher_date": e.posting_date,
+                "qty_dispensed": flt(e.qty), "recovered_qty": 0, "status": "Notified",
+                "remarks": _("Cấp phát cho khoa theo {0}, xuất từ {1}").format(e.dr, e.from_warehouse)[:140]})
 
     # ==================================================================
     # UC-30 main flow steps 5-7 + alt 3a/7a + ngoại lệ
@@ -373,6 +407,12 @@ class SCRecallNotice(Document):
         pr.to_warehouse = primary_wh
         pr.is_return = 1
         pr.return_reason = f"Thu hồi {self.name}: {self.recall_reason or ''}"[:140]  # UX-R2-G2-07
+        # HDND-C-08 / TH-02: gắn phiếu nhập gốc của lô → giấy báo nợ lấy đơn giá chưa thuế + thuế suất của dòng hóa đơn gốc
+        from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import batch_source_receipt
+        src = batch_source_receipt(self.batch_no, self.supplier, sum(q for _w, q in alloc))
+        if src and not frappe.db.exists("SC Purchase Receipt Item", {  # phiếu gốc nhập theo ĐVT quy đổi → không đối chiếu SL được
+                "parent": src, "batch_no": self.batch_no, "conversion_factor": ["not in", [0, 1]]}):
+            pr.return_against = src
         _bm = frappe.db.get_value("SC Batch", self.batch_no, ["supplier_batch_no", "expiry_date", "manufacturing_date"],
                                   as_dict=True) or {}
         for wh, q in alloc:

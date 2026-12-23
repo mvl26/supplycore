@@ -142,16 +142,16 @@ def on_submit(doc):
             note = _("Hàng hỏng đã vào {0} — Trưởng phòng bấm Xử lý hàng hỏng (trả về Biệt trữ của kho xuất hoặc ghi giảm).").format(quarantine)
             lines = lines + ". " + note
             doc.db_set("remarks", ((doc.remarks or "").strip() + "\n" + note).strip())
-        for u in _managers():
+        for u in _managers(doc.from_warehouse, doc.to_warehouse):  # HDND-C-04
             frappe.get_doc({"doctype": "SC Alert", "alert_type": "transfer_discrepancy", "severity": "Warning", "alert_date": now(),
                             "reference_doctype": "SC Transfer Receipt", "reference_name": doc.name, "assigned_to": u,
                             "title": _("Chênh lệch chuyển kho {0} → {1}").format(doc.from_warehouse, doc.to_warehouse)[:140],
                             "message": lines[:1000]}).insert(ignore_permissions=True)
 
 
-def _managers():
-    return [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Manager", "parenttype": "User"}, pluck="parent",
-                                      distinct=True) if u not in ("Administrator", "Guest")][:3] or [None]
+def _managers(*warehouses):
+    """HDND-C-04: Quản lý phụ trách kho xuất / kho nhận (phạm vi kho), không còn lấy 3 Quản lý đầu danh sách."""
+    return bs.managers_of(*warehouses)
 
 
 def resolve_shortage(doc, action):
@@ -242,7 +242,7 @@ def hourly_check():
     warn = 24
     overdue = max((cint(settings.get("transfer_receive_overdue_days")) or 3) * 24, warn)
     n = 0
-    for r in frappe.db.sql("""SELECT tr.name, tr.owner, tr.requested_by, tr.to_warehouse, se.modified sent_on, se.owner se_owner
+    for r in frappe.db.sql("""SELECT tr.name, tr.owner, tr.requested_by, tr.from_warehouse, tr.to_warehouse, se.modified sent_on, se.owner se_owner
             FROM `tabSC Transfer Request` tr JOIN `tabSC Stock Entry` se ON se.name = tr.stock_entry AND se.docstatus = 1
             WHERE tr.sc_receive_status = 'Chờ nhận'""", as_dict=True):
         hours = time_diff_in_hours(now_datetime(), r.sent_on)
@@ -251,7 +251,7 @@ def hourly_check():
         level = "Critical" if hours >= overdue else "Warning"
         if frappe.db.exists("SC Alert", {"alert_type": "transfer_unconfirmed", "reference_name": r.name, "severity": level, "resolved": 0}):
             continue
-        users = {r.requested_by or r.owner, r.se_owner} | (set(_managers()) if level == "Critical" else set())
+        users = {r.requested_by or r.owner, r.se_owner} | (set(_managers(r.from_warehouse, r.to_warehouse)) if level == "Critical" else set())
         for u in [u for u in users if u and u != "Administrator"] or [None]:
             frappe.get_doc({"doctype": "SC Alert", "alert_type": "transfer_unconfirmed", "severity": level, "alert_date": now(),
                             "reference_doctype": "SC Transfer Request", "reference_name": r.name, "assigned_to": u,

@@ -15,7 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, getdate, now
 
-KTT_ROLES = {"SupplyCore Accountant", "System Manager"}
+KTT_ROLES = {"SupplyCore Chief Accountant", "System Manager"}  # HDND-D-02: Kế toán trưởng, không phải Kế toán
 OFFICIAL = ("Chính thức", "Bổ sung")
 COLUMNS = ["Ngày CT", "Số CT", "Loại CT", "Diễn giải", "TK", "Mã chi tiết", "Đối tượng", "Bộ phận", "Nợ", "Có"]
 

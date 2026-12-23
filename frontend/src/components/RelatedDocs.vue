@@ -35,6 +35,7 @@ const SECTION_LABELS = {
   purchase_orders:      { title: 'Đơn mua hàng (PO)', icon: 'shopping-cart', dt: 'SC Purchase Order' },
   material_requests:    { title: 'Yêu cầu mua (MR)',  icon: 'file-text', dt: 'SC Material Request' },
   purchase_receipts:    { title: 'Phiếu nhập',   icon: 'package', dt: 'SC Purchase Receipt' },
+  linked_receipts:      { title: 'Phiếu trả / hàng đổi liên quan', icon: 'link', dt: 'SC Purchase Receipt' },  // HDND-C-09
   quality_inspections:  { title: 'Kiểm tra QC (QI)',  icon: 'flask-conical', dt: 'SC Quality Inspection' },
   batches:              { title: 'Lô đã nhập',         icon: 'tag', dt: 'SC Batch' },
   purchase_invoices:    { title: 'Hóa đơn mua (PI)',  icon: 'receipt', dt: 'SC Purchase Invoice' },
@@ -102,6 +103,7 @@ function columnsFor(rows) {
 function colLabel(c) {
   if (c === 'name') return 'Số chứng từ'
   if (c === 'docstatus') return 'Chứng từ'
+  if (c === 'relation') return 'Liên quan'  // HDND-C-09
   return fieldLabel(c)
 }
 function cell(r, c) {

@@ -480,6 +480,7 @@ export const VOUCHER_IO_DOCTYPES = [
   'Framework Contract', 'SC Material Request', 'SC Purchase Order',
   'SC Purchase Receipt', 'SC Transfer Request', 'SC Dispensing Request',
   'SC Patient Dispensing', 'SC Inventory Count Sheet', 'SC Stock Entry',  // UX-V41-04
+  'SC Award Decision',  // HDND-A-01: kết quả LCNT nhập Excel 2 sheet (đầu phiếu + dòng trúng thầu) trên giao diện
 ]
 
 // === Bản đồ kho — khuôn viên BV + sơ đồ bin ===

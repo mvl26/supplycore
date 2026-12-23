@@ -24,6 +24,12 @@ def _vp(v):
     return fmt_money(round(flt(v), 2))
 
 
+def round_vnd(v):
+    """HDND-D-08: làm tròn tiền VND tới đồng kiểu nửa lên (178.572,5 → 178.573), không làm tròn kiểu banker của round()."""
+    from decimal import Decimal, ROUND_HALF_UP
+    return int(Decimal(str(round(flt(v), 6))).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
 def _q(v):
     v = flt(v)
     return f"{v:,.3f}".rstrip("0").rstrip(".").replace(",", "X").replace(".", ",").replace("X", ".")
@@ -37,6 +43,7 @@ class SCPurchaseInvoice(Document):
         self._compute_totals()
         self._auto_due_date()
         self._three_way_match()
+        self._flag_vat_unset()  # HDND-D-05
         self._set_payment_hold()
         self._determine_approval_level()
         self._validate_duplicate_invoice()
@@ -74,17 +81,25 @@ class SCPurchaseInvoice(Document):
             if not ref:
                 continue
             received = flt(frappe.db.get_value("SC Purchase Receipt Item", ref, "qty"))
+            accepted = accepted_qty(ref)  # HDND-D-04: so với SL hội đồng kiểm nhập chấp nhận (biên bản đã ký)
             other = flt(frappe.db.sql("""SELECT COALESCE(SUM(i.qty), 0) FROM `tabSC PI Item` i
                 JOIN `tabSC Purchase Invoice` p ON p.name = i.parent
                 WHERE i.pr_item_ref = %s AND p.docstatus < 2 AND p.name != %s
                   AND IFNULL(p.is_debit_note, 0) = 0 AND IFNULL(p.is_credit_note, 0) = 0""" + (" FOR UPDATE" if for_update else ""),
                 (ref, self.name or ""))[0][0])
-            if received and flt(r.qty) + other > received + 1e-6:
+            if accepted is not None and accepted < received - 1e-9:
+                if flt(r.qty) + other > accepted + 1e-6:
+                    frappe.throw(_("Dòng {0} – {1}: lập hóa đơn {2} + đã có trên hóa đơn khác {3} vượt số hội đồng kiểm nhập "
+                                   "chấp nhận {4} (đã nhận {5}, không chấp nhận {6} — hàng chờ trả NCC, không lập hóa đơn).").format(
+                        r.idx, r.item, _q(r.qty), _q(other), _q(accepted), _q(received), _q(received - accepted)),
+                        title=_("Vượt số đã chấp nhận"))
+            elif received and flt(r.qty) + other > received + 1e-6:
                 frappe.throw(_("Dòng {0} – {1}: lập hóa đơn {2} + đã có trên hóa đơn khác {3} vượt số đã nhận {4}.").format(
                     r.idx, r.item, f"{flt(r.qty):g}", f"{other:g}", f"{received:g}"), title=_("Vượt số đã nhận"))
 
     def before_submit(self):
         self._check_receipt_qc()  # UX-RT-G1-03
+        self._check_vat_set()  # HDND-D-05
         # UX-D12-01: ghi sổ đồng thời hai hóa đơn cho cùng phiếu nhập → khóa phiếu nhập rồi kiểm lại (locking read, RT-G4-01)
         self._check_other_invoice_for_pr(lock=True)
         self._check_invoice_date_age()  # UX-D8-04
@@ -152,6 +167,7 @@ class SCPurchaseInvoice(Document):
 
     def before_approval_start(self):
         self._check_receipt_qc()  # UX-RT-G1-03: chặn ngay khi trình, không chỉ ở bậc cuối
+        self._check_vat_set()  # HDND-D-05
         self._check_other_invoice_for_pr()  # UX-RT-G3-09
         self._check_invoice_date_age()  # UX-D8-04
         # UX-R6-R6-G3-05: F33-BR02 (phiếu nhập) / lý do hóa đơn dịch vụ kiểm ngay khi trình, không đợi bậc cuối ghi sổ
@@ -168,31 +184,87 @@ class SCPurchaseInvoice(Document):
         if not self.get("is_return") and flt(self.grand_total) <= 0:
             frappe.throw(_("Hóa đơn phải có tổng tiền lớn hơn 0"))
 
-    def _prices_include_vat(self):
-        """Dòng hóa đơn theo hợp đồng khung có thuế suất trên dòng hợp đồng → giá PO / phiếu nhập đã gồm VAT."""
-        # F39 / NT-11: thuế suất theo dòng hợp đồng mà dòng đơn mua trỏ tới (mã cỡ không có dòng riêng)
-        from supplycore.utils.contract_rows import po_line_vat
+    def _fc_vat(self, r):
+        """Thuế suất dòng hợp đồng của dòng hóa đơn (None = dòng không theo hợp đồng); nhớ theo po_item_ref."""
+        if not r.get("po_item_ref"):
+            return None
+        cache = self.flags.setdefault("sc_fc_vat_cache", {})
+        key = (r.po_item_ref, r.item, str(self.get("invoice_date") or ""))
+        if key not in cache:
+            from supplycore.utils.contract_rows import po_line_vat
+            cache[key] = po_line_vat(r.po_item_ref, r.item, self.get("invoice_date"))  # HT-24: thuế suất tại ngày hóa đơn
+        return cache[key]
+
+    def _row_vat(self, r):
+        """Thuế suất áp cho dòng: dòng (hóa đơn tính theo dòng) hoặc đầu phiếu."""
+        if r.get("vat_category") in ("KCT", "KKKNT") or (not self.get("sc_vat_by_line") and self.get("vat_category") in ("KCT", "KKKNT")):
+            return 0.0
+        return flt(r.get("vat_rate")) if self.get("sc_vat_by_line") else flt(self.vat_rate)
+
+    def _row_k(self, r):
+        """HDND-D-07: hệ số quy đơn giá hóa đơn (trước thuế) về cùng cơ sở giá đơn mua — dòng theo hợp đồng: giá đơn mua
+        đã gồm VAT → nhân (1 + thuế suất CỦA DÒNG); dòng không theo hợp đồng: 1."""
+        return (1 + self._row_vat(r) / 100) if self._fc_vat(r) is not None else 1
+
+    def _vat_unset_rows(self):
+        """HDND-D-05: dòng theo hợp đồng mà dòng hợp đồng chưa có thuế suất (0) và kế toán chưa chọn thuế suất
+        (thuế suất dòng 0, không phải KCT / KKKNT) → VAT chưa xác định."""
+        if self.get("is_debit_note") or self.get("is_credit_note"):
+            return []
+        out = []
         for r in self.items:
-            if not r.get("po_item_ref"):
+            fv = self._fc_vat(r)
+            if fv is None or flt(fv) > 0:
                 continue
-            if flt(po_line_vat(r.po_item_ref, r.item)) > 0:
-                return True
-        return False
+            cat = r.get("vat_category") if self.get("sc_vat_by_line") else self.get("vat_category")
+            if cat in ("KCT", "KKKNT"):
+                continue
+            if self._row_vat(r) <= 0:
+                out.append(r)
+        return out
+
+    def _vat_unset_msg(self, rows):
+        return _("Dòng hợp đồng chưa có thuế suất — kiểm tra VAT: {0}. Chọn thuế suất theo hóa đơn NCC (0, 5, 8, 10% hoặc "
+                 "KCT / KKKNT) rồi lưu lại; hệ thống tự tách đơn giá chưa VAT từ giá hợp đồng.").format(
+            ", ".join(_("dòng {0} ({1})").format(r.idx, r.get("item_name") or r.item) for r in rows))
+
+    def _flag_vat_unset(self):
+        """HDND-D-05: VAT chưa xác định → không báo Khớp ba chiều; nhắc kế toán chọn thuế suất."""
+        rows = self._vat_unset_rows()
+        if not rows:
+            return
+        if self.three_way_match_status == "Match":
+            self.three_way_match_status = "Mismatch"
+        if self.docstatus == 0:
+            frappe.msgprint(self._vat_unset_msg(rows), title=_("Chưa xác định thuế suất"), indicator="orange")
+
+    def _check_vat_set(self):
+        rows = self._vat_unset_rows()
+        if rows:
+            frappe.throw(self._vat_unset_msg(rows), title=_("Chưa xác định thuế suất"))
+
+    def _prices_include_vat(self):
+        """Dòng hóa đơn theo hợp đồng khung → giá PO / phiếu nhập đã gồm VAT (giá trúng thầu gồm thuế)."""
+        # F39 / NT-11: thuế suất theo dòng hợp đồng mà dòng đơn mua trỏ tới (mã cỡ không có dòng riêng)
+        # HDND-D-05: dòng hợp đồng để trống thuế suất cũng là giá gồm VAT (VAT chưa xác định — xem _vat_unset_rows)
+        return any(self._fc_vat(r) is not None for r in self.items)
 
     def _line_price_mismatch(self, tolerance):
         """UX-RT-G4-07 / D10-06: dòng hóa đơn có đơn giá lệch đơn giá đơn mua quá dung sai (so theo dòng, không chỉ tổng)."""
         if not self.purchase_order or self.get("is_debit_note") or self.get("is_credit_note"):
             return []
-        _k = (1 + flt(self.vat_rate) / 100) if self._prices_include_vat() else 1
         po_by_ref, po_by_item = {}, {}
-        for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order}, fields=["name", "item", "rate"]):
-            po_by_ref[r.name] = flt(r.rate)
-            po_by_item.setdefault(r.item, flt(r.rate))
+        # HDND-A-05: so đơn giá theo ĐVT gốc (đơn giá dòng ÷ hệ số quy đổi) — đơn theo Cái, hóa đơn theo Hộp vẫn khớp
+        _b = lambda r: flt(r.rate) / (flt(r.get("conversion_factor")) or 1)
+        for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
+                                fields=["name", "item", "rate", "conversion_factor"]):
+            po_by_ref[r.name] = _b(r)
+            po_by_item.setdefault(r.item, _b(r))
         # UX-R5-G4 (R4-G4-04): dòng tham chiếu đơn mua khác (hóa đơn nhiều đơn mua) → so đúng dòng đơn mua của nó
         extra = [r.po_item_ref for r in self.items if r.get("po_item_ref") and r.po_item_ref not in po_by_ref]
         if extra:
-            for r in frappe.get_all("SC Purchase Order Item", filters={"name": ["in", extra]}, fields=["name", "rate"]):
-                po_by_ref[r.name] = flt(r.rate)
+            for r in frappe.get_all("SC Purchase Order Item", filters={"name": ["in", extra]}, fields=["name", "rate", "conversion_factor"]):
+                po_by_ref[r.name] = _b(r)
         bad = []
         for r in self.items:
             base = po_by_ref.get(r.get("po_item_ref")) if r.get("po_item_ref") else None
@@ -200,7 +272,8 @@ class SCPurchaseInvoice(Document):
                 base = po_by_item.get(r.item)
             if not base:
                 continue
-            got = flt(r.rate) * _k
+            got = flt(r.rate) * self._row_k(r)  # HDND-D-07: thuế suất của từng dòng, không lấy đầu phiếu
+            got /= _uom_factor(r.item, r.get("uom"))  # HDND-A-05
             if abs(got - base) > 1 and abs(got - base) / base * 100 > tolerance:
                 bad.append(r.idx)
         return bad
@@ -289,12 +362,12 @@ class SCPurchaseInvoice(Document):
         """UX-V27-05: chỉ ra dòng lệch giá với đơn mua."""
         if not self.purchase_order:
             return ""
-        _k = (1 + flt(self.vat_rate) / 100) if self._prices_include_vat() else 1  # UX-V55-02
         po = {r.item: flt(r.rate) for r in frappe.get_all("SC Purchase Order Item", filters={"parent": self.purchase_order},
                                                         fields=["item", "rate"])}
+        # HDND-D-07: quy đơn giá theo thuế suất từng dòng (UX-V55-02)
         diffs = [_("dòng {0} ({1}): {2} so với đơn {3}").format(r.idx, r.get("item_name") or r.item,
                                                                _vm(r.rate), _vm(po[r.item]))  # UX-R9-G3-06
-                 for r in self.items if r.item in po and abs(flt(r.rate) * _k - po[r.item]) > 1]
+                 for r in self.items if r.item in po and abs(flt(r.rate) * self._row_k(r) - po[r.item]) > 1]
         out = (_("Dòng lệch giá: ") + "; ".join(diffs) + ".") if diffs else ""
         # UX-V49-02: số lượng hóa đơn vượt số đã nhận trên phiếu nhập
         if self.get("purchase_receipt"):
@@ -403,8 +476,15 @@ class SCPurchaseInvoice(Document):
                                 (f"%{self.name}%",), pluck=True)
             frappe.throw(_("Giấy báo nợ đã được cấn trừ vào hóa đơn theo phiếu chi {0} — hủy phiếu chi trước.").format(", ".join(pes)),
                          title=_("Không hủy được"))
+        # HDND-D-12: còn phiếu chi đã ghi sổ trả cho hóa đơn → báo tiếng Việt (thay LinkExistsError tiếng Anh)
+        pes = frappe.db.sql("""SELECT DISTINCT pe.name FROM `tabSC Payment Entry` pe JOIN `tabSC Payment Reference` r
+            ON r.parent = pe.name AND r.parenttype = 'SC Payment Entry'
+            WHERE pe.docstatus = 1 AND r.purchase_invoice = %s ORDER BY pe.name""", self.name, pluck=True)
+        if pes:
+            frappe.throw(_("Hóa đơn {0} đã có phiếu chi {1} ghi sổ — hủy phiếu chi trước (Trưởng phòng / người có quyền hủy), "
+                           "rồi mới hủy hóa đơn.").format(self.name, ", ".join(pes)), title=_("Không hủy được"))
         # UX-R4-G3-02: giấy báo có đã ghi nhận NCC hoàn tiền → không hủy (bút toán thu tiền treo)
-        refunded = supplier_refunded(self.name) if self.get("is_credit_note") else 0
+        refunded =supplier_refunded(self.name) if self.get("is_credit_note") else 0
         if refunded > 0.5:
             from supplycore.utils.payment_request import _vnd
             frappe.throw(_("Giấy báo có đã ghi nhận NCC hoàn tiền {0} — không hủy được. Liên hệ Kế toán trưởng để điều chỉnh.").format(
@@ -447,17 +527,18 @@ class SCPurchaseInvoice(Document):
             if v < 0 or v > 10 or (not self.get("sc_einvoice") and v not in (0, 5, 8, 10)):
                 frappe.throw(_("Thuế suất GTGT {0}% không hợp lệ — chọn 0, 5, 8, 10% hoặc loại KCT / KKKNT.").format(f"{v:g}"),
                              title=_("Thuế suất không hợp lệ"))
-        # UX-V56-01: tiền VND làm tròn tới đồng (đơn giá giữ 2 số lẻ)
+        self._split_vat_for_unset_rows()  # HDND-D-05
+        # UX-V56-01: tiền VND làm tròn tới đồng (đơn giá giữ 2 số lẻ); HDND-D-08: làm tròn nửa lên
         subtotal = 0
         for r in self.items:
             r.rate = flt(r.rate, 2)
-            r.amount = round(flt(r.qty) * flt(r.rate))
+            r.amount = round_vnd(flt(r.qty) * flt(r.rate))
             subtotal += flt(r.amount)
         self.subtotal = subtotal
         if self.get("sc_vat_by_line"):
             _line_vat_totals(self)  # UX-R9-G3-02: VAT = tổng VAT từng dòng theo thuế suất của dòng
         else:
-            self.vat_amount = round(flt(subtotal) * flt(self.vat_rate or 0) / 100)
+            self.vat_amount = round_vnd(flt(subtotal) * flt(self.vat_rate or 0) / 100)  # HDND-D-08
         self.grand_total = self.subtotal + self.vat_amount
         # outstanding = grand_total - paid_amount
         self.outstanding_amount = flt(self.grand_total) - flt(self.paid_amount or 0)
@@ -465,6 +546,26 @@ class SCPurchaseInvoice(Document):
             # UX-V36-05: giấy báo nợ (trả hàng NCC) làm GIẢM công nợ phải trả — số còn lại ghi âm
             # UX-R2-G3-01: giấy báo có cũng vậy — không vào lịch thanh toán / đề nghị trả NCC
             self.outstanding_amount = -abs(flt(self.grand_total))
+
+    def _split_vat_for_unset_rows(self):
+        """HDND-D-05: dòng hợp đồng để trống thuế suất — hóa đơn lập từ phiếu nhập mang đơn giá hợp đồng (gồm VAT) và VAT 0
+        (chưa xác định). Khi kế toán chọn thuế suất > 0 cho dòng (hoặc đầu phiếu) mà đơn giá còn bằng giá đơn mua → tách
+        đơn giá chưa VAT = giá đơn mua / (1 + thuế suất)."""
+        if self.get("is_debit_note") or self.get("is_credit_note") or self.docstatus != 0:
+            return
+        refs = [r.po_item_ref for r in self.items if r.get("po_item_ref")]
+        if not refs:
+            return
+        po_rate = dict(frappe.get_all("SC Purchase Order Item", filters={"name": ["in", refs]}, fields=["name", "rate"],
+                                      as_list=True))
+        for r in self.items:
+            fv = self._fc_vat(r)
+            if fv is None or flt(fv) > 0:
+                continue
+            v = self._row_vat(r)
+            base = flt(po_rate.get(r.po_item_ref))
+            if v > 0 and base and abs(flt(r.rate) - base) < 0.005:
+                r.rate = flt(base / (1 + v / 100), 2)
 
     def _auto_due_date(self):
         from supplycore.utils.payment_request import due_date_for
@@ -680,7 +781,7 @@ def _line_vat_totals(doc):
         elif r.get("vat_rate") in (None, "") and r.get("po_item_ref"):
             # F39 / NT-11: dòng chưa có thuế suất (không từ HĐĐT / nhập tay) → thuế suất của dòng hợp đồng mà dòng đơn mua trỏ tới
             from supplycore.utils.contract_rows import po_line_vat
-            fv = po_line_vat(r.po_item_ref, r.item)
+            fv = po_line_vat(r.po_item_ref, r.item, doc.get("invoice_date"))  # HT-24
             if fv is not None:
                 r.vat_rate = flt(fv)
         v = flt(r.vat_rate)
@@ -688,7 +789,7 @@ def _line_vat_totals(doc):
         if v < 0 or v > 10 or (not doc.get("sc_einvoice") and v not in VALID_VAT_RATES):
             frappe.throw(_("Dòng {0}: thuế suất GTGT {1}% không hợp lệ — chọn 0, 5, 8, 10% hoặc loại KCT / KKKNT.").format(
                 r.idx, f"{v:g}"), title=_("Thuế suất không hợp lệ"))
-        r.vat_amount = round(flt(r.amount) * v / 100)
+        r.vat_amount = round_vnd(flt(r.amount) * v / 100)  # HDND-D-08
         total += r.vat_amount
         rates.add(v)
     doc.vat_amount = total
@@ -848,17 +949,25 @@ def make_invoice_from_pr(pr_name: str) -> str:
     # Cách tính: đơn giá chưa VAT = round(đơn giá gồm VAT / (1 + VAT%), 2); tiền hàng = SL × đơn giá chưa VAT;
     # VAT = round(tiền hàng × VAT%) (làm tròn đồng); tổng = tiền hàng + VAT.
     from supplycore.utils.contract_rows import po_line_vat
-    vat_of = {}
+    vat_of, vat_unset = {}, set()
     for r in pr.items:
-        v = po_line_vat(r.po_item_ref, r.item) if r.get("po_item_ref") else None
+        v = po_line_vat(r.po_item_ref, r.item, pi.invoice_date) if r.get("po_item_ref") else None  # HT-24
         if v is not None and flt(v) > 0:
             vat_of[r.name] = flt(v)
+        elif v is not None:
+            vat_unset.add(r.name)  # HDND-D-05: dòng hợp đồng để trống thuế suất — không tự gán 10%
+    if vat_unset:
+        # HDND-D-05: VAT chưa xác định → để 0 và bắt kế toán chọn thuế suất (không tự đặt 10% lên giá đã gồm thuế)
+        pi.vat_rate = 0
+        pi.remarks += " " + _("Dòng hợp đồng chưa có thuế suất — kiểm tra VAT: chọn thuế suất theo hóa đơn NCC trước khi trình.")
+        if vat_of:
+            pi.sc_vat_by_line = 1
     if vat_of:
         # UX-V82: giải thích đơn giá khác đơn mua
         pi.remarks += " " + _("Đơn giá hợp đồng khung đã gồm VAT — hóa đơn ghi đơn giá chưa VAT, thuế tính riêng.")
         rates = set(vat_of.values())
         pi.vat_rate = rates.pop() if len(rates) == 1 else max(rates)
-        if len(set(vat_of.values())) > 1:
+        if len(set(vat_of.values())) > 1 or vat_unset:
             pi.remarks += " " + _("Các dòng có thuế suất khác nhau — kiểm tra lại VAT theo hóa đơn NCC.")
             # UX-R9-G3-02 + F39: nhiều thuế suất theo dòng hợp đồng → tính VAT theo dòng (sc_vat_by_line), mỗi dòng mang
             # thuế suất của dòng hợp đồng; dòng không theo hợp đồng giữ thuế suất mặc định đầu phiếu
@@ -876,7 +985,8 @@ def make_invoice_from_pr(pr_name: str) -> str:
         pi.remarks += " " + _("Không tính tiền hàng hội đồng không chấp nhận (chờ trả NCC): {0}.").format("; ".join(rejected_note))
     for r in pr.items:
         rate = flt(flt(r.rate) / (1 + vat_of[r.name] / 100), 2) if r.name in vat_of else flt(r.rate)
-        qty = accepted[r.name] if r.name in accepted else flt(r.qty)
+        # HDND-A-05: biên bản kiểm nhập ghi SL theo ĐVT gốc → quy về ĐVT của dòng phiếu nhập (Hộp = 100 Cái)
+        qty = accepted[r.name] / (flt(r.get("conversion_factor")) or 1) if r.name in accepted else flt(r.qty)
         qty -= billed.get(r.name, 0)  # UX-R3-G3-01: chỉ phần chưa lập hóa đơn
         if qty <= 1e-9:
             continue
@@ -892,7 +1002,7 @@ def make_invoice_from_pr(pr_name: str) -> str:
             "batch_no": r.batch_no,
             "po_item_ref": r.po_item_ref,
             "pr_item_ref": r.name,
-            **({"vat_rate": vat_of.get(r.name, 10)} if pi.get("sc_vat_by_line") else {}),
+            **({"vat_rate": 0 if r.name in vat_unset else vat_of.get(r.name, 10)} if pi.get("sc_vat_by_line") else {}),
         })
     if not pi.items:  # UX-R3-G2-12: hội đồng không chấp nhận hàng nào → báo rõ thay lỗi thiếu dòng
         frappe.throw(_("Phiếu nhập {0}: hội đồng kiểm nhập không chấp nhận hàng nào — không có gì để lập hóa đơn; "
@@ -902,6 +1012,19 @@ def make_invoice_from_pr(pr_name: str) -> str:
     pi.flags.ignore_permissions = True
     pi.insert()
     return pi.name
+
+
+def accepted_qty(pr_item):
+    """HDND-D-04: SL hội đồng kiểm nhập chấp nhận của một dòng phiếu nhập (biên bản kiểm nhập đã ký); None nếu chưa có
+    biên bản ký / biên bản không có dòng này."""
+    pr = frappe.db.get_value("SC Purchase Receipt Item", pr_item, "parent")
+    rec = frappe.db.get_value("SC Purchase Receipt", pr, "inspection_record") if pr else None
+    if not rec or frappe.db.get_value("SC Receiving Inspection Record", rec, "docstatus") != 1:
+        return None
+    rows = frappe.get_all("SC Inspection Record Item", filters={"parent": rec, "receipt_item": pr_item}, pluck="qty_accepted")
+    # HDND-A-05: biên bản ghi theo ĐVT gốc → quy về ĐVT của dòng phiếu nhập để so với qty dòng
+    cf = flt(frappe.db.get_value("SC Purchase Receipt Item", pr_item, "conversion_factor")) or 1
+    return sum(flt(x) for x in rows) / cf if rows else None
 
 
 def pr_billed_qty(pr_name, exclude=None, for_update=False):
@@ -943,12 +1066,19 @@ def pr_remaining_qty(pr_name, billed=None):
             for r in frappe.get_all("SC Purchase Receipt Item", filters={"parent": pr_name}, fields=["name", "qty"])}
 
 
+def _uom_factor(item, uom):
+    """HDND-A-05: hệ số quy đổi ĐVT của dòng hóa đơn (không có bảng quy đổi / ĐVT gốc → 1)."""
+    from supplycore.utils.item_master import safe_factor
+    return safe_factor(item, uom)
+
+
 def _rejected_value(pr_name):
     """UX-V81-01: giá trị hàng hội đồng kiểm nhập không chấp nhận trên phiếu nhập (theo biên bản đã ký, đơn giá phiếu nhập)."""
     rec = frappe.db.get_value("SC Purchase Receipt", pr_name, "inspection_record")
     if not rec or frappe.db.get_value("SC Receiving Inspection Record", rec, "docstatus") != 1:
         return 0
-    return flt(frappe.db.sql("""SELECT COALESCE(SUM(i.qty_rejected * pri.rate), 0)
+    # HDND-A-05: SL biên bản theo ĐVT gốc × đơn giá theo ĐVT gốc (đơn giá dòng ÷ hệ số)
+    return flt(frappe.db.sql("""SELECT COALESCE(SUM(i.qty_rejected * pri.rate / IFNULL(NULLIF(pri.conversion_factor, 0), 1)), 0)
         FROM `tabSC Inspection Record Item` i JOIN `tabSC Purchase Receipt Item` pri ON pri.name = i.receipt_item
         WHERE i.parent = %s AND i.purchase_receipt = %s""", (rec, pr_name))[0][0])
 

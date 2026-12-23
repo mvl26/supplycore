@@ -351,7 +351,7 @@ class SCPurchaseOrder(Document):
             return
         has_any = False
         for r in self.items:
-            fc_price = self._get_fc_unit_price(self.framework_contract, r.item)
+            fc_price = self._get_fc_unit_price(self.framework_contract, r.item, r.uom)
             r.fc_unit_price = fc_price
             if fc_price > 0:
                 r.price_variance_pct = (flt(r.rate) - fc_price) / fc_price * 100
@@ -369,10 +369,16 @@ class SCPurchaseOrder(Document):
             )
 
     @staticmethod
-    def _get_fc_unit_price(fc_name: str, item_code: str) -> float:
+    def _get_fc_unit_price(fc_name: str, item_code: str, uom: str = None) -> float:
         from supplycore.utils.contract_rows import find_row  # F39: mã cỡ lấy giá của dòng
         fi = find_row(fc_name, item_code)
-        return flt(frappe.db.get_value("FC Item", fi, "unit_price")) if fi else 0.0
+        if not fi:
+            return 0.0
+        price, fc_uom = frappe.db.get_value("FC Item", fi, ["unit_price", "uom"])
+        if uom and fc_uom and uom != fc_uom:  # HDND-A-05: giá hợp đồng quy về ĐVT của dòng đơn
+            from supplycore.utils.item_master import rate_in_uom
+            return rate_in_uom(item_code, price, fc_uom, uom)
+        return flt(price)
 
     def _send_po_to_supplier(self):
         email = frappe.db.get_value("SC Supplier", self.supplier, "email_id")

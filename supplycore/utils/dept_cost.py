@@ -16,11 +16,20 @@ CONSUMPTION_MODE = "Theo tiêu hao HIS"
 ALERT = "dept_budget"
 
 
+def _norm_month(m):
+    """HDND-C-10: nhận cả "mm/yyyy" (12/2026, 1/2027) lẫn "yyyy-mm" → "yyyy-mm"."""
+    import re
+    v = str(m or "").strip()
+    hit = re.fullmatch(r"(0?[1-9]|1[0-2])[/.-](\d{4})", v)
+    return f"{hit.group(2)}-{int(hit.group(1)):02d}" if hit else v
+
+
 def _months(from_month, to_month):
     import re
+    from_month, to_month = _norm_month(from_month), (_norm_month(to_month) if to_month else to_month)  # HDND-C-10
     for m in (from_month, to_month or from_month):  # UX-V31-D20-05: tháng sai định dạng → báo lỗi, không trả 0
         if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(m or "").strip()):
-            frappe.throw(_("Tháng không hợp lệ: \"{0}\" — chọn tháng dạng mm/yyyy").format(str(m or "")[:20]),
+            frappe.throw(_("Tháng không hợp lệ: \"{0}\" — chọn tháng dạng mm/yyyy (vd 12/2026)").format(str(m or "")[:20]),
                          title=_("Tháng không hợp lệ"))
     f = getdate(f"{str(from_month).strip()}-01")
     t = get_last_day(getdate(f"{str(to_month or from_month).strip()}-01"))
@@ -62,7 +71,59 @@ def _dept_filter(department=None):
 
 
 def cost_rows(f, t, departments=None, item_group=None, group_by=("department", "month", "item_group")):
-    """Chi phí theo khoa: hàng (department, month, item_group, item, value). departments=None → mọi khoa."""
+    """Chi phí theo khoa: hàng (department, month, item_group, item, value). departments=None → mọi khoa.
+    HDND-C-06: cộng thêm phiếu xuất cấp phát trực tiếp cho khoa (yêu cầu cấp phát) từ kho không thuộc khoa nào."""
+    rows = _ledger_cost_rows(f, t, departments, item_group, group_by)
+    if "department" not in group_by:
+        return rows
+    direct = _direct_issue_rows(f, t, departments, item_group, group_by)
+    if not direct:
+        return rows
+    merged = {}
+    for r in list(rows) + list(direct):
+        k = tuple(r.get(x) for x in group_by)
+        if k in merged:
+            merged[k].value = flt(merged[k].value) + flt(r.value)
+            merged[k].qty = flt(merged[k].qty) + flt(r.qty)
+        else:
+            merged[k] = frappe._dict(r)
+    return [merged[k] for k in sorted(merged, key=lambda k: tuple(str(x or "") for x in k))]
+
+
+def _direct_issue_rows(f, t, departments=None, item_group=None, group_by=("department",)):
+    """HDND-C-06 / CP-15: phiếu xuất (Material Issue) theo yêu cầu cấp phát — purpose "Dispensing Request <số>" — tính cho
+    khoa trên yêu cầu. Chỉ phiếu xuất từ kho KHÔNG gắn khoa (kho chính / kho cấp): xuất từ kho khoa đã tính lúc hàng vào
+    kho khoa (bù cơ số) hoặc theo tiêu hao (tủ trực) nên không đếm trùng."""
+    params = {"f": f, "t": t}
+    cond = ""
+    if departments is not None:
+        if not departments:
+            return []
+        cond += " AND dr.department IN %(ds)s"
+        params["ds"] = tuple(departments)
+    if item_group:
+        cond += " AND i.item_group = %(g)s"
+        params["g"] = item_group
+    cols = {"department": "dr.department", "month": "DATE_FORMAT(sle.posting_date, '%%Y-%%m')", "item_group": "i.item_group",
+            "item": "sle.item", "warehouse": "w.name"}
+    sel = ", ".join(f"{cols[k]} AS {k}" for k in group_by)
+    grp = ", ".join(cols[k] for k in group_by)
+    return frappe.db.sql(f"""SELECT {sel}, {"MAX(i.item_name) AS item_name, MAX(i.uom) AS uom," if "item" in group_by else ""}
+            -SUM(sle.stock_value_difference) AS value, -SUM(sle.qty_change) AS qty
+        FROM `tabSC Stock Ledger Entry` sle
+        JOIN `tabSC Stock Entry` se ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
+        JOIN `tabSC Dispensing Request` dr ON dr.name = TRIM(SUBSTRING(se.purpose, 20))
+        JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+        JOIN `tabSC Item` i ON i.name = sle.item
+        WHERE sle.is_cancelled = 0 AND sle.posting_date BETWEEN %(f)s AND %(t)s
+          AND se.entry_type = 'Material Issue' AND se.purpose LIKE 'Dispensing Request %%'
+          AND IFNULL(w.department, '') = '' AND IFNULL(dr.department, '') != ''{cond}
+        GROUP BY {grp} HAVING ABS(value) > 0.005 OR ABS(qty) > 0.0001
+        ORDER BY {grp}""", params, as_dict=True)
+
+
+def _ledger_cost_rows(f, t, departments=None, item_group=None, group_by=("department", "month", "item_group")):
+    """Chi phí theo sổ kho của kho gắn khoa (kho khoa, tủ trực)."""
     default_mode = frappe.db.get_single_value("SupplyCore Settings", "ward_cabinet_deduct_mode") or "Khi bù cơ số"
     params = {"f": f, "t": t, "cm": CONSUMPTION_MODE, "dm": default_mode, "g": item_group}
     cond = ""

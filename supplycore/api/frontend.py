@@ -534,6 +534,32 @@ def amend_doc(doctype, name):
     return {"name": new.name}
 
 
+def _linked_receipts(name):
+    """HDND-C-09: liên kết hai chiều giữa phiếu nhập / phiếu trả NCC / phiếu nhập hàng đổi."""
+    me = frappe.db.get_value("SC Purchase Receipt", name, ["return_against", "replacement_pr"], as_dict=True) or {}
+    rel = []
+    if me.get("return_against"):
+        rel.append((me.return_against, _("Phiếu nhập gốc")))
+    if me.get("replacement_pr"):
+        rel.append((me.replacement_pr, _("Phiếu nhập hàng đổi")))
+    for n in frappe.get_all("SC Purchase Receipt", filters={"replacement_pr": name}, pluck="name"):
+        rel.append((n, _("Đổi cho phiếu trả")))
+    for n in frappe.get_all("SC Purchase Receipt", filters={"return_against": name, "is_return": 1}, pluck="name"):
+        rel.append((n, _("Phiếu trả NCC")))
+    if not rel:
+        return []
+    rows = {r.name: r for r in _scoped_list("SC Purchase Receipt", filters={"name": ["in", [n for n, _l in rel]]},
+                                            fields=["name", "posting_date", "supplier_name", "return_status", "docstatus"],
+                                            limit=50)}
+    out = []
+    for n, label in rel:
+        if n in rows:
+            r = rows[n]
+            out.append({"name": n, "relation": label, "posting_date": r.posting_date, "supplier_name": r.supplier_name,
+                        "return_status": r.return_status, "docstatus": r.docstatus})
+    return out
+
+
 @frappe.whitelist()
 def related_docs(doctype, name):
     """Trả related/reverse-link docs cho 1 doc cụ thể.
@@ -583,6 +609,7 @@ def related_docs(doctype, name):
             filters={"purchase_receipt": name},
             fields=["name", "invoice_date", "supplier", "grand_total", "outstanding_amount", "status", "docstatus"],
             limit=10)
+        out["linked_receipts"] = _linked_receipts(name)  # HDND-C-09: phiếu trả ↔ phiếu nhập hàng đổi (hai chiều)
 
     elif doctype == "SC Purchase Invoice":  # UX-V64-10
         # UX-R9-G4-09: hóa đơn gộp nhiều PO / phiếu nhập — liệt kê đủ theo dòng (po_item_ref / pr_item_ref)

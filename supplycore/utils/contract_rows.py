@@ -189,7 +189,7 @@ def items_with_contract(items, supplier=None, submitted_only=True):
         JOIN `tabFramework Contract` fc ON fc.name = ri.fc WHERE {' AND '.join(cond)}""", params))
 
 
-def po_line_vat(po_item_ref, item=None):
+def po_line_vat(po_item_ref, item=None, on_date=None):
     """NT-11: thuế suất của dòng hợp đồng mà dòng PO trỏ tới (sc_fc_item); PO cũ không có sc_fc_item → tìm dòng theo
     hợp đồng của dòng PO + mã (gốc / cỡ). None = dòng PO không theo hợp đồng."""
     if not po_item_ref:
@@ -204,6 +204,9 @@ def po_line_vat(po_item_ref, item=None):
         fc_item = find_row(fc, item or p.item) if fc else None
     if not fc_item:
         return None
+    if on_date:  # HT-24: thuế suất tại ngày hóa đơn theo phụ lục "Đổi thuế suất"
+        from supplycore.utils.contract_amendment import vat_on
+        return vat_on(fc_item, on_date)
     return flt(frappe.db.get_value("FC Item", fc_item, "vat_pct"))
 
 
@@ -447,6 +450,9 @@ def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_dec
         new.item_name = f"{base.item_name} - {_('cỡ')} {lbl}" if lbl else f"{base.item_name} ({code})"
         if s.get("mfr_code"):
             new.model = s.get("mfr_code")
+        elif lbl and new.get("specification") and new.get("model"):
+            # UX-R7-F39: không có mã NSX của cỡ → ghi cỡ vào quy cách, tránh trùng F09-BR01 với mã gốc (cùng hãng/model/quy cách)
+            new.specification = f"{new.specification} - {_('cỡ')} {lbl}"
         for f in ("barcodes", "his_code", "bhyt_code", "sc_item_request"):
             if new.meta.has_field(f):
                 new.set(f, [] if new.meta.get_field(f).fieldtype == "Table" else None)

@@ -213,9 +213,28 @@ def on_submit(doc):
         else:
             item = _discontinue(doc)
         doc.db_set("created_item", item)
+    _link_award_rows(doc)  # HDND-A-07
     frappe.get_doc({"doctype": "ToDo", "allocated_to": doc.owner, "reference_type": doc.doctype, "reference_name": doc.name,
                     "description": _("Đề nghị mã {0}: {1}{2}").format(
                         doc.name, doc.status, f" — {doc.created_item}" if doc.created_item else "")}).insert(ignore_permissions=True)
+
+
+def _link_award_rows(doc):
+    """HDND-A-07 (F15-E2): đề nghị mã lập từ dòng kết quả trúng thầu được duyệt (mã mới hoặc dùng mã hiện có)
+    → dòng kết quả chưa có mã tự nhận mã; báo trên kết quả LCNT."""
+    if not doc.get("created_item") or doc.status not in (APPROVED, EXISTING):
+        return
+    rows = frappe.db.sql("""SELECT name, parent, lot_no FROM `tabSC Award Decision Item`
+        WHERE item_request = %s AND IFNULL(item, '') = '' AND parenttype = 'SC Award Decision'""", doc.name, as_dict=True)
+    for r in rows:
+        if frappe.db.get_value("SC Award Decision", r.parent, "docstatus") == 2:
+            continue
+        frappe.db.set_value("SC Award Decision Item", r.name, "item", doc.created_item, update_modified=False)
+        try:
+            frappe.get_doc("SC Award Decision", r.parent).add_comment("Info", _("Phần {0}: nhận mã {1} từ đề nghị mã {2}").format(
+                r.lot_no, doc.created_item, doc.name))
+        except Exception:
+            frappe.log_error(title="HDND-A-07 award comment")
 
 
 def _item_values(doc):
@@ -299,14 +318,32 @@ def validate_unique(doc, method=None):
             frappe.throw(_("Trùng mã {0} (cùng hãng, model, quy cách, đơn vị) — F09-BR01").format(o.name))
 
 
+# HDND-A-06: chứng từ mua chặn mã ngừng — đơn mua kiểm mọi dòng (như cũ); chứng từ khác chỉ kiểm dòng mới / đổi mã
+# (hợp đồng, báo giá, lệnh gọi hàng đang có không bị khóa khi lưu lại vì một mã ngừng sau khi lập)
+DISCONTINUED_CHECK_ALL = {"SC Purchase Order", "SC Material Request"}
+
+
 def block_discontinued(doc, method=None):
-    """E2: chặn đặt hàng mới vật tư ngừng sử dụng (PO, dự trù mua)."""
+    """E2: chặn đặt hàng mới vật tư ngừng sử dụng / đã vô hiệu (PO, đề nghị mua, báo giá, hợp đồng, lệnh gọi hàng)."""
+    dt = doc.get("doctype")
+    if (doc.get("docstatus") or 0) != 0 and dt != "SC Purchase Order":
+        return
+    # HDND-A-06: đề nghị chuyển kho nội bộ được dùng nốt tồn của mã ngừng — chỉ chặn đề nghị mua (thường / khẩn)
+    if dt == "SC Material Request" and doc.get("request_type") == "Internal Transfer":
+        return
+    old = set()
+    if dt and dt not in DISCONTINUED_CHECK_ALL and hasattr(doc, "is_new") and not doc.is_new():
+        before = doc.get_doc_before_save()
+        if before:
+            old = {(r.get("name"), r.get("item") or r.get("item_code")) for r in before.get("items") or []}
     for r in doc.get("items") or []:
         code = r.get("item") or r.get("item_code")
-        if code and frappe.get_cached_value("SC Item", code, "is_discontinued"):
+        if not code or (r.get("name"), code) in old:
+            continue
+        disc, dis, rep = frappe.get_cached_value("SC Item", code, ["is_discontinued", "disabled", "replaced_by"]) or (0, 0, None)
+        if disc or dis:
             frappe.throw(_("Dòng {0}: {1} đã ngừng sử dụng{2}").format(
-                r.idx, code, _(" — dùng mã thay thế {0}").format(frappe.get_cached_value("SC Item", code, "replaced_by"))
-                if frappe.get_cached_value("SC Item", code, "replaced_by") else ""), title=_("Vật tư ngừng sử dụng (F09)"))
+                r.idx, code, _(" — dùng mã thay thế {0}").format(rep) if rep else ""), title=_("Vật tư ngừng sử dụng (F09)"))
 
 
 def daily_check():

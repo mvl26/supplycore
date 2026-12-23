@@ -126,6 +126,8 @@ def quick_approve_from_award(supplier_name, tax_id=None, groups=None, reference_
     """E1: NCC trúng thầu chưa có → tạo nhanh, Đã duyệt cho đúng nhóm hàng trúng; vẫn phải bổ sung hồ sơ F11."""
     import json
     groups = json.loads(groups) if isinstance(groups, str) else (groups or [])
+    # HDND-D-13: chuẩn hóa MST (bỏ khoảng trắng, gạch ngang "0600297151-998") trước khi tra trùng — NCC lưu MST viết liền
+    tax_id = (tax_id or "").strip().replace(" ", "").replace("-", "") or None
     name = frappe.db.get_value("SC Supplier", {"tax_id": tax_id}) if tax_id else None
     sup = frappe.get_doc("SC Supplier", name) if name else frappe.get_doc({"doctype": "SC Supplier", "supplier_name": supplier_name,
                                                                               "tax_id": tax_id})

@@ -156,9 +156,44 @@ def _open_receipt_items(supplier, exclude_pi=None):
         JOIN `tabSC Item` i ON i.name = pri.item
         WHERE pr.supplier = %(s)s AND pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0
         ORDER BY pr.posting_date, pr.creation, pri.idx""", {"s": supplier, "x": exclude_pi or ""}, as_dict=True)
+    from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import accepted_qty
     for r in rows:
-        r.remaining = flt(r.qty) - flt(r.invoiced)
+        acc = accepted_qty(r.name)  # HDND-D-04: hàng hội đồng kiểm nhập không chấp nhận không lập hóa đơn
+        r.remaining = (flt(r.qty) if acc is None else min(flt(r.qty), acc)) - flt(r.invoiced)
     return [r for r in rows if r.remaining > 1e-9]
+
+
+def _own_receipts(doc, pool):
+    """HDND-D-17: phiếu nhận của chính hóa đơn này — thủ kho đã ghi số hóa đơn ở khung Chứng từ nhận hàng."""
+    no = norm_inv(doc.invoice_no)
+    if not no or not pool:
+        return set()
+    prs = {r.pr for r in pool}
+    own = set()
+    for d in frappe.get_all("SC Receipt Doc Checklist", filters={"parent": ["in", list(prs)], "parenttype": "SC Purchase Receipt",
+                                                                 "doc_no": ["is", "set"]}, fields=["parent", "doc_type", "doc_no"]):
+        if "hóa đơn" not in (d.doc_type or "").lower():
+            continue
+        if norm_inv((d.doc_no or "").split("/")[-1]) == no:
+            own.add(d.parent)
+    return own
+
+
+def _po_ref(r, cache):
+    """(đơn giá đơn mua, hệ số thuế) của dòng phiếu nhận: dòng theo hợp đồng → giá đơn mua đã gồm VAT."""
+    if r.name not in cache:
+        from supplycore.utils.contract_rows import po_line_vat
+        ref = flt(frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, "rate")) if r.po_item_ref else flt(r.rate)
+        fv = po_line_vat(r.po_item_ref, r.item) if r.po_item_ref else None
+        cache[r.name] = (ref, fv is not None)
+    return cache[r.name]
+
+
+def _cmp_rate(ln, incl):
+    """HDND-D-03: đơn giá XML (trước thuế) quy về cùng cơ sở với giá đơn mua — gồm VAT theo thuế suất CỦA DÒNG XML."""
+    if not incl or ln.get("vat_category") in ("KCT", "KKKNT"):
+        return flt(ln.rate)
+    return flt(ln.rate) * (1 + flt(ln.vat_pct) / 100)
 
 
 def _resolve_item(supplier, line, pool):
@@ -269,9 +304,33 @@ def match(doc, learn=False):
         issues.append(_("E4: hóa đơn điều chỉnh cho {0} — kế toán xử lý điều chỉnh hóa đơn mua tương ứng").format(doc.original_ref))
         hard = True
     pool = _open_receipt_items(doc.matched_supplier, doc.purchase_invoice) if doc.matched_supplier else []
-    left = {r.name: r.remaining for r in pool}
     money = _money  # UX-R3-G4-10: VND không lẻ — cả dòng đơn giá
     tol = _tol()
+    # HDND-D-17: chỉ phân bổ vào phiếu nhận / đơn mua của chính hóa đơn: (1) phiếu nhận đã ghi số hóa đơn này → chỉ các đơn
+    # mua của các phiếu đó; (2) không có → ưu tiên đơn mua khớp giá nhiều dòng nhất, rồi theo thứ tự nhận (FIFO)
+    ref_cache = {}
+    own = _own_receipts(doc, pool)
+    if own:
+        own_pos = {r.purchase_order for r in pool if r.pr in own and r.purchase_order}
+        pool = [r for r in pool if r.pr in own or (r.purchase_order and r.purchase_order in own_pos)]
+    else:
+        po_score = {}
+        for ln in doc.lines:
+            if ln.match_note and ln.match_note.startswith(_("Dòng loại")):
+                continue
+            item = ln.item or (_resolve_item(doc.matched_supplier, ln, pool) if doc.matched_supplier else None)
+            hit = set()
+            for r in pool:
+                if r.item != item:
+                    continue
+                ref, incl = _po_ref(r, ref_cache)
+                if abs(_cmp_rate(ln, incl) - ref) <= tol + 1e-9:
+                    hit.add(r.purchase_order or r.pr)
+            for k in hit:
+                po_score[k] = po_score.get(k, 0) + 1
+        order = {r.name: i for i, r in enumerate(pool)}
+        pool = sorted(pool, key=lambda r: (-po_score.get(r.purchase_order or r.pr, 0), order[r.name]))
+    left = {r.name: r.remaining for r in pool}
     recs = {}
     for ln in doc.lines:
         if ln.match_note and ln.match_note.startswith(_("Dòng loại")):
@@ -284,7 +343,10 @@ def match(doc, learn=False):
             hard = True
             continue
         need = flt(ln.qty)
-        for r in [p for p in pool if p.item == ln.item]:
+        cands = [p for p in pool if p.item == ln.item]
+        # HDND-D-17: trong cùng vật tư, phiếu nhận khớp giá trước (giữ thứ tự đơn mua ưu tiên / FIFO)
+        cands.sort(key=lambda p: 0 if abs(_cmp_rate(ln, _po_ref(p, ref_cache)[1]) - _po_ref(p, ref_cache)[0]) <= tol + 1e-9 else 1)
+        for r in cands:
             if need <= 1e-9:
                 break
             take = min(need, left[r.name])
@@ -294,11 +356,16 @@ def match(doc, learn=False):
             need -= take
             alloc.append({"pr_item": r.name, "pr": r.pr, "po": r.purchase_order, "qty": take, "uom": r.uom,
                           "warehouse": r.warehouse or r.to_warehouse, "batch_no": r.batch_no, "po_item": r.po_item_ref})
-            ref = flt(frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, "rate")) if r.po_item_ref else flt(r.rate)
-            if abs(flt(ln.rate) - ref) > tol + 1e-9:
-                notes.append(_("Đơn giá HĐ {0} ≠ đơn giá {1} {2}").format(money(ln.rate),
-                                                                       "PO" if r.po_item_ref else _("phiếu nhận"),
-                                                                       money(ref)))
+            ref, incl = _po_ref(r, ref_cache)
+            got = _cmp_rate(ln, incl)  # HDND-D-03: so cùng cơ sở (giá đơn mua theo hợp đồng đã gồm VAT)
+            if abs(got - ref) > tol + 1e-9:
+                if incl and abs(got - flt(ln.rate)) > 1e-9:
+                    notes.append(_("Đơn giá HĐ {0} (gồm VAT {1}%: {2}) ≠ đơn giá {3} {4}").format(
+                        money(ln.rate), f"{flt(ln.vat_pct):g}", money(got), "PO" if r.po_item_ref else _("phiếu nhận"), money(ref)))
+                else:
+                    notes.append(_("Đơn giá HĐ {0} ≠ đơn giá {1} {2}").format(money(ln.rate),
+                                                                           "PO" if r.po_item_ref else _("phiếu nhận"),
+                                                                           money(ref)))
             rv = _ref_vat(r.po_item_ref)
             if rv is not None and abs(rv - flt(ln.vat_pct)) > 1e-6:
                 notes.append(_("Thuế suất HĐ {0}% ≠ báo giá {1}%").format(flt(ln.vat_pct), rv))
@@ -500,11 +567,24 @@ def apply_decision(doc, decision, note=None):
         to = frappe.db.get_value("SC Supplier", doc.matched_supplier, ["sc_order_email", "email_id"]) if doc.matched_supplier else None
         to = next((x for x in (to or []) if x), None)
         if to:
-            frappe.sendmail(recipients=[to], subject=_("Đề nghị điều chỉnh hóa đơn {0}{1} số {2}").format(
-                doc.invoice_template, doc.invoice_series, doc.invoice_no),
-                message=_("Kính gửi {0},<br>Bệnh viện đề nghị điều chỉnh hóa đơn do chênh lệch:<br><pre>{1}</pre><br>{2}").format(
-                    doc.seller_name, frappe.utils.escape_html(doc.issues or ""), frappe.utils.escape_html(note)),
-                reference_doctype=doc.doctype, reference_name=doc.name)
+            # HDND-D-11: chưa cấu hình email gửi đi → vẫn lưu quyết định, báo tiếng Việt (không lỗi OutgoingEmailError tiếng Anh)
+            frappe.db.savepoint("f33_decision_mail")
+            try:
+                frappe.sendmail(recipients=[to], subject=_("Đề nghị điều chỉnh hóa đơn {0}{1} số {2}").format(
+                    doc.invoice_template, doc.invoice_series, doc.invoice_no),
+                    message=_("Kính gửi {0},<br>Bệnh viện đề nghị điều chỉnh hóa đơn do chênh lệch:<br><pre>{1}</pre><br>{2}").format(
+                        doc.seller_name, frappe.utils.escape_html(doc.issues or ""), frappe.utils.escape_html(note)),
+                    reference_doctype=doc.doctype, reference_name=doc.name)
+            except Exception:
+                frappe.db.rollback(save_point="f33_decision_mail")
+                frappe.clear_last_message()
+                frappe.log_error(title="F33 gửi email đề nghị điều chỉnh", message=frappe.get_traceback())
+                frappe.msgprint(_("Đã lưu quyết định \"Yêu cầu NCC điều chỉnh\" nhưng chưa gửi được email cho NCC ({0}) — hệ thống "
+                                  "chưa cấu hình tài khoản email gửi đi. Liên hệ NCC trực tiếp hoặc nhờ quản trị cấu hình email.").format(to),
+                                title=_("Chưa gửi được email"), indicator="orange")
+        else:
+            frappe.msgprint(_("Đã lưu quyết định. NCC chưa có email — liên hệ NCC trực tiếp để đề nghị điều chỉnh."),
+                            indicator="orange", alert=True)
         return doc.status
     if decision == "Ghi nhận có duyệt KTT":
         # UX-V31-Q11 (BUG-D10-05, BA chốt 22/12): chỉ Kế toán trưởng được ghi nhận chênh lệch; lưu tên người ghi nhận trên hóa đơn mua
@@ -635,9 +715,13 @@ def poll_mailbox():
             content = _file_bytes(f.file_url)
             if frappe.db.exists("SC E-Invoice Inbox", {"xml_sha256": hashlib.sha256(content).hexdigest()}):
                 continue
-            with frappe.db.savepoint("f33_mail"):
+            frappe.db.savepoint("f33_mail")  # HDND-D-06: savepoint tường minh (không dùng with)
+            try:
                 frappe.get_doc({"doctype": "SC E-Invoice Inbox", "xml_file": f.file_url, "source": "Hộp thư"}).insert(
                     ignore_permissions=True)
+            except Exception:
+                frappe.db.rollback(save_point="f33_mail")
+                raise
             n += 1
         except Exception:
             frappe.log_error(title="F33 hộp thư hóa đơn", message=frappe.get_traceback())

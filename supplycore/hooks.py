@@ -73,6 +73,8 @@ doc_events = {
                      "supplycore.utils.batch_status.check_source_warehouse",  # F23-BR01
                      "supplycore.m4_wms.api.bin_helpers.check_bin_capacity"],  # UX-D5-05
         "before_submit": "supplycore.utils.chemical.stock_entry_check",  # F37: KSĐB mục đích/người nhận, ngưỡng, Bin
+        "on_submit": "supplycore.utils.batch_status.refresh_after_move",  # HDND-C-01: kho tạm hết hàng → lô Khả dụng
+        "on_cancel": "supplycore.utils.batch_status.refresh_after_move",
     },
 
     "SC Batch": {
@@ -109,12 +111,16 @@ for _dt in ("SC Purchase Order", "SC Material Request"):
     doc_events[_dt]["before_validate"] = ["supplycore.utils.item_master.set_stock_qty"]  # F08-BR03
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (
-        ["supplycore.utils.item_request.block_discontinued"] if _dt == "SC Purchase Order" else []) + (
+        ["supplycore.utils.item_request.block_discontinued"]) + (  # HDND-A-06: cả Đề nghị mua
         _v if isinstance(_v, list) else [_v])
 # F12-BR01/BR02: chỉ giao dịch với NCC Đã duyệt, vật tư thuộc nhóm NCC được phép — chạy trước bộ máy duyệt
 for _dt in ("SC Purchase Order", "SC Supplier Quotation", "Framework Contract"):
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.supplier_onboarding.check_doc"] + (_v if isinstance(_v, list) else [_v])
+# HDND-A-06 (F09-E2): báo giá, hợp đồng, lệnh gọi hàng cũng chặn mã ngừng sử dụng (dòng mới / đổi mã)
+for _dt in ("SC Supplier Quotation", "Framework Contract", "Release Order"):
+    _v = doc_events.setdefault(_dt, {}).get("validate") or []
+    doc_events[_dt]["validate"] = ["supplycore.utils.item_request.block_discontinued"] + (_v if isinstance(_v, list) else [_v])
 # F06-BR04: vật tư mua sắm tập trung — PO chỉ theo hợp đồng tập trung (F15), cấm báo giá
 doc_events["SC Purchase Order"]["validate"].insert(0, "supplycore.utils.legal.check_central_po")
 doc_events["SC Purchase Order"]["validate"].append("supplycore.utils.chemical.block_banned")  # F37-E3
@@ -137,9 +143,11 @@ doc_events["SC Purchase Order"].update({"on_submit": "supplycore.utils.po_source
 doc_events["SC Purchase Receipt"].update({"on_submit": ["supplycore.utils.po_source.on_pr_change",
                                                         "supplycore.utils.batch_status.after_pr_submit",  # F23
                                                         "supplycore.utils.receipt_docs.on_submit",  # F20
-                                                        "supplycore.utils.disposal.on_return_receipt_change"],  # UX-W02
+                                                        "supplycore.utils.disposal.on_return_receipt_change",  # UX-W02
+                                                        "supplycore.utils.batch_status.refresh_after_move"],  # HDND-C-01
                                           "on_cancel": ["supplycore.utils.po_source.on_pr_change",
-                                                        "supplycore.utils.disposal.on_return_receipt_change"]})
+                                                        "supplycore.utils.disposal.on_return_receipt_change",
+                                                        "supplycore.utils.batch_status.refresh_after_move"]})
 doc_events.setdefault("Framework Contract", {}).setdefault("validate", [])
 if isinstance(doc_events["Framework Contract"]["validate"], str):
     doc_events["Framework Contract"]["validate"] = [doc_events["Framework Contract"]["validate"]]

@@ -183,6 +183,20 @@ def base_rate(row, rate_field="rate") -> float:
     return flt(row.get(rate_field)) / (flt(row.get("conversion_factor")) or 1)
 
 
+def safe_factor(item, uom) -> float:
+    """HDND-A-05: như factor() nhưng ĐVT chưa khai quy đổi → 1 (dùng khi quy đổi giá / SL giữa hai chứng từ)."""
+    if not item or not uom:
+        return 1.0
+    return flt(conversion_map(item).get(uom)) or 1.0
+
+
+def rate_in_uom(item, rate, from_uom, to_uom) -> float:
+    """HDND-A-05: đơn giá theo from_uom → đơn giá theo to_uom (750 đ/Cái → 75.000 đ/Hộp khi Hộp = 100 Cái)."""
+    if not from_uom or not to_uom or from_uom == to_uom:
+        return flt(rate)
+    return flt(flt(rate) / safe_factor(item, from_uom) * safe_factor(item, to_uom), 6)
+
+
 # ---------------------------------------------------------------------------
 # BR04: điều kiện bảo quản
 # ---------------------------------------------------------------------------

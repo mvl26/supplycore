@@ -6,7 +6,28 @@ from frappe.utils import add_days, cint, date_diff, flt, getdate, nowdate, today
 
 FIXED = ("Trọn gói", "Theo đơn giá cố định")
 SIZE_TYPE = "Thêm cỡ"  # F39: thêm mã cỡ vào dòng hợp đồng đã ký — không đổi khối lượng, đơn giá
-LINE_TYPES = {"Đổi giá": "Đơn giá", "Đổi số lượng": "Số lượng", "Tùy chọn mua thêm": "Tùy chọn mua thêm", "Thay hàng": "Thay hàng"}
+VAT_TYPE = "Đổi thuế suất"  # HDND-D HT-24: luật thuế đổi — cập nhật thuế suất dòng hợp đồng từ ngày hiệu lực
+LINE_TYPES = {"Đổi giá": "Đơn giá", "Đổi số lượng": "Số lượng", "Tùy chọn mua thêm": "Tùy chọn mua thêm", "Thay hàng": "Thay hàng",
+              VAT_TYPE: "Thuế suất"}
+VALID_VAT = (0, 5, 8, 10)
+
+
+def vat_on(fc_item, on_date=None):
+    """HT-24: thuế suất dòng hợp đồng tại ngày theo các phụ lục "Đổi thuế suất" đã duyệt — phụ lục hiệu lực gần nhất
+    (ngày hiệu lực ≤ ngày) → thuế suất mới; trước phụ lục đầu tiên → thuế suất cũ của phụ lục đó; không có phụ lục →
+    thuế suất trên dòng hợp đồng."""
+    cur = flt(frappe.db.get_value("FC Item", fc_item, "vat_pct"))
+    if not on_date or not frappe.db.table_exists("SC Contract Amendment Line"):
+        return cur
+    rows = frappe.db.sql("""SELECT a.effective_date, l.old_value, l.new_value FROM `tabSC Contract Amendment Line` l
+        JOIN `tabSC Contract Amendment` a ON a.name = l.parent
+        WHERE a.docstatus = 1 AND a.amendment_type = %s AND l.fc_item = %s ORDER BY a.effective_date, a.creation""",
+                         (VAT_TYPE, fc_item), as_dict=True)
+    if not rows:
+        return cur
+    d = getdate(on_date)
+    past = [r for r in rows if getdate(r.effective_date) <= d]
+    return flt(past[-1].new_value) if past else flt(rows[0].old_value)
 
 
 # ---------------------------------------------------------------------------
@@ -58,6 +79,8 @@ def _line_rows(fc, amendment_type):
             old = flt(r.option_activated_qty)
             if not flt(r.option_pct):
                 continue
+        elif field == "Thuế suất":
+            old = flt(r.vat_pct)
         else:
             old = flt(r.unit_price) if field in ("Đơn giá", "Thay hàng") else flt(r.contract_qty)
         out.append({"fc_item": r.name, "item_code": r.item_code, "field_changed": field, "old_value": old, "new_value": None})
@@ -125,6 +148,7 @@ def validate(doc):
             # UX-V15-01: nháp được lưu khi chưa nhập hết giá trị mới — dòng để trống kiểm khi trình duyệt / ghi sổ
             if not doc.flags.sc_final_check and not flt(l.new_value) and not l.new_item:
                 l.old_value = flt(r.option_activated_qty) if t == "Tùy chọn mua thêm" else \
+                    flt(r.vat_pct) if t == VAT_TYPE else \
                     flt(r.unit_price) if t in ("Đổi giá", "Thay hàng") else flt(r.contract_qty)
                 continue
             _validate_line(doc, fc, r, l)
@@ -138,9 +162,13 @@ def validate(doc):
 
 def _validate_line(doc, fc, r, l):
     t = doc.amendment_type
-    old = flt(r.unit_price) if t in ("Đổi giá", "Thay hàng") else flt(r.contract_qty)
+    old = flt(r.unit_price) if t in ("Đổi giá", "Thay hàng") else flt(r.vat_pct) if t == VAT_TYPE else flt(r.contract_qty)
     l.old_value = old if t != "Tùy chọn mua thêm" else flt(r.option_activated_qty)
-    if t == "Đổi giá":
+    if t == VAT_TYPE:  # HT-24: thuế suất mới hợp lệ; giá hợp đồng (đã gồm thuế) giữ nguyên
+        if flt(l.new_value) not in VALID_VAT:
+            frappe.throw(_("Dòng {0}: thuế suất mới {1}% không hợp lệ — chọn 5, 8 hoặc 10%.").format(l.idx, f"{flt(l.new_value):g}"),
+                         title=_("Thuế suất không hợp lệ"))
+    elif t == "Đổi giá":
         if flt(l.new_value) <= 0:
             frappe.throw(_("Dòng {0}: đơn giá mới phải > 0").format(l.idx))
         if flt(l.new_value) > old and fc.contract_type in FIXED:  # E2
@@ -292,6 +320,16 @@ def on_submit(doc):
                 r.db_set("total_amount", flt(r.contract_qty) * flt(l.new_value))
         if doc.affected_pos:
             _notify_buyers(doc, _("Phụ lục đổi giá {0}: xử lý giá các đơn chưa giao: {1}").format(doc.amendment_no, doc.affected_pos))
+    elif t == VAT_TYPE:
+        # HT-24: thuế suất dòng hợp đồng đổi từ ngày hiệu lực (đã đến ngày → cập nhật ngay; tương lai → daily_sync);
+        # hóa đơn theo ngày hóa đơn lấy thuế suất tại ngày đó (vat_on)
+        for l in doc.lines:
+            r = next(x for x in fc.items if x.name == l.fc_item)
+            if eff <= getdate(today()):
+                r.db_set("vat_pct", flt(l.new_value))
+        fc.add_comment("Info", _("Phụ lục {0}: đổi thuế suất từ {1}: {2}").format(
+            doc.amendment_no, eff.strftime("%d/%m/%Y"),
+            ", ".join(f"{l.item_code} {flt(l.old_value):g}% → {flt(l.new_value):g}%" for l in doc.lines)))
     elif t == "Đổi số lượng":
         for l in doc.lines:
             r = next(x for x in fc.items if x.name == l.fc_item)
@@ -385,3 +423,10 @@ def daily_sync():
     for h in frappe.db.sql("""SELECT fc_item, rate FROM `tabSC Contract Rate History` WHERE valid_from = %s""", today(), as_dict=True):
         qty = flt(frappe.db.get_value("FC Item", h.fc_item, "contract_qty"))
         frappe.db.set_value("FC Item", h.fc_item, {"unit_price": h.rate, "total_amount": qty * flt(h.rate)}, update_modified=False)
+    # HT-24: phụ lục đổi thuế suất có hiệu lực hôm nay → cập nhật thuế suất dòng hợp đồng
+    if frappe.db.table_exists("SC Contract Amendment Line"):
+        for l in frappe.db.sql("""SELECT l.fc_item, l.new_value FROM `tabSC Contract Amendment Line` l
+                JOIN `tabSC Contract Amendment` a ON a.name = l.parent
+                WHERE a.docstatus = 1 AND a.amendment_type = %s AND a.effective_date <= %s""", (VAT_TYPE, today()), as_dict=True):
+            if frappe.db.exists("FC Item", l.fc_item):
+                frappe.db.set_value("FC Item", l.fc_item, "vat_pct", vat_on(l.fc_item, today()), update_modified=False)

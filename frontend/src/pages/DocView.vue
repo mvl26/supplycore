@@ -833,6 +833,7 @@ const fieldGroups = computed(() => {
     'sc_ack_token', 'sc_ack_token_expires',
     // UX-S03: trường kỹ thuật / chỉ cho giao diện
     'naming_series', 'min_members_required', 'council_replaced_by', 'sc_credit_offsets', 'sc_stock_warning', 'sc_quota_over', 'sc_quota_ack_reason', 'sc_fully_returned', 'sc_can_head_approve', 'sc_head_missing', 'sc_invoice',  // UX-V59-04, V73-04, V74-05
+    'sc_can_act',  // HDND-A-08: cờ nội bộ cho nút thao tác cảnh báo
     // UX-V15-03 (F31-BR01): không hiện dữ liệu định danh người bệnh — chỉ mã BN / mã lượt khám
     'patient_name', 'dob', 'bhyt_card_no', 'cccd', 'id_card_no'])
   if (['SC Patient', 'SC Patient Dispensing', 'SC Dispensing Request'].includes(doctype.value)) { skip.add('phone'); skip.add('address') }

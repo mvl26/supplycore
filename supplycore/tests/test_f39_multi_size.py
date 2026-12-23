@@ -68,6 +68,8 @@ class TestF39MultiSize(FrappeTestCase):
             d.set(f, None)
         d.has_bhyt = 0
         d.has_batch_no = 1
+        # model riêng: mã mẫu lấy từ site có thể có hãng/model/quy cách → không trùng F09-BR01 với mã gốc của site
+        d.model = code
         d.insert(ignore_permissions=True)
         return d
 
@@ -349,26 +351,31 @@ class TestF39MultiSize(FrappeTestCase):
         self.assertEqual(flt(frappe.db.get_value("FC Item", self.row.name, "option_qty_used")), 18_645)
 
     def test_f39_nt15_legacy_rows_unchanged(self):
+        # Không so với số liệu hợp đồng có sẵn trên site (đã tính bằng code cũ / do tester tạo) — dựng dòng "cũ" ngay trong test.
         self.assertFalse(frappe.db.sql("SELECT 1 FROM `tabFC Item` WHERE IFNULL(row_key, '') = '' LIMIT 1"))
-        fcs = frappe.get_all("Framework Contract", filters={"docstatus": 1, "name": ["!=", self.fc.name]}, pluck="name",
-                             order_by="modified desc", limit=8)
-        if not fcs:
-            self.skipTest("Không có hợp đồng cũ")
-        f = ["name", "ordered_qty", "qty_received", "remaining_qty", "option_qty_used"]
-        before = {r.name: r for r in frappe.get_all("FC Item", filters={"parent": ["in", fcs]}, fields=f)}
-        for fc in fcs:
-            ps.recalc_fc(fc)
-        after = {r.name: r for r in frappe.get_all("FC Item", filters={"parent": ["in", fcs]}, fields=f)}
-        for n, b in before.items():
-            if cr.is_multi_size(n):
-                continue
-            for k in f[1:]:
-                self.assertAlmostEqual(flt(b[k]), flt(after[n][k]), places=6, msg=f"{n}.{k}")
+        other = next(r for r in self.fc.items if r.item_code == self.other.name)
+        self.assertFalse(cr.is_multi_size(other.name))
         # dòng không khai cỡ: mã của dòng là mã duy nhất, tra cứu như cũ
-        r = frappe.get_all("FC Item", filters={"parent": fcs[0]}, fields=["name", "item_code"], limit=1)[0]
-        if not cr.is_multi_size(r.name):
-            self.assertEqual(cr.row_items(r.name), [r.item_code])
-            self.assertEqual(cr.find_row(fcs[0], r.item_code), r.name)
+        self.assertEqual(cr.row_items(other.name), [self.other.name])
+        self.assertEqual(cr.find_row(self.fc.name, self.other.name), other.name)
+        po = self._po([(self.other.name, 40)], submit=True)
+        self.assertEqual(po.items[0].sc_fc_item, other.name)
+        # đơn cũ (trước F39) không có sc_fc_item → cộng theo hợp đồng + mã của dòng
+        frappe.db.set_value("SC Purchase Order Item", po.items[0].name, "sc_fc_item", None, update_modified=False)
+        frappe.db.set_value("SC Purchase Order", po.name, "framework_contract", self.fc.name, update_modified=False)
+        f = ["ordered_qty", "qty_received", "remaining_qty", "option_qty_used"]
+        ps.recalc_fc(self.fc.name)
+        before = frappe.db.get_value("FC Item", other.name, f, as_dict=True)
+        self.assertEqual(flt(before.ordered_qty), 40)
+        self.assertEqual(flt(before.remaining_qty), 1000 - 40)
+        self.assertEqual(flt(before.qty_received), 0)
+        self.assertEqual(flt(before.option_qty_used), 0)
+        ps.recalc_fc(self.fc.name)  # tính lại nhiều lần không đổi số
+        after = frappe.db.get_value("FC Item", other.name, f, as_dict=True)
+        for k in f:
+            self.assertAlmostEqual(flt(before[k]), flt(after[k]), places=6, msg=k)
+        # dòng nhiều cỡ không bị cộng nhầm đơn của dòng khác
+        self.assertEqual(self._left(), QTY)
 
     def test_f39_nt16_stocktake_sizes_separate(self):
         self._receipt(self.codes["7.0"], f"_T39-K70-{self.h}", 100, add_days(today(), 300))

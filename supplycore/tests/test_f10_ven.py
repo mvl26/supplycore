@@ -54,8 +54,10 @@ class TestF10VEN(FrappeTestCase):
 
     def test_e2_no_contract(self):
         self._review("V")
-        frappe.db.sql("UPDATE `tabFramework Contract` SET status = 'Expired' WHERE name IN (SELECT parent FROM `tabFC Item` WHERE item_code = %s)",
-                      self.item.name)
+        # UX-R7-TEST: vật tư có thể là mã cỡ (F39, FC Item Size) → hết hạn mọi hợp đồng khớp theo match_sql như daily_check
+        from supplycore.utils.contract_rows import match_sql
+        frappe.db.sql(f"""UPDATE `tabFramework Contract` SET status = 'Expired' WHERE name IN (
+            SELECT parent FROM (SELECT fi.parent FROM `tabFC Item` fi WHERE {match_sql("fi")}) t)""", {"item": self.item.name})
         with patch.object(ven, "avg_daily_use", return_value=0):
             ven.daily_check()
         self.assertTrue(frappe.db.exists("SC Alert", {"alert_type": "ven_no_contract", "reference_name": self.item.name}))

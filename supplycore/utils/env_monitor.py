@@ -285,12 +285,13 @@ def on_submit_incident(doc):
                              "warehouse": r.warehouse, "qty": r.qty,
                              "reason": _("Sự cố nhiệt độ/độ ẩm {0} ({1}): {2}").format(doc.name, doc.decision, doc.assessment)})
         ch.flags.ignore_permissions = True
+        frappe.db.savepoint("f25_status")  # HDND-D-06: savepoint tường minh (không dùng with)
         try:
-            with frappe.db.savepoint("f25_status"):
-                ch.insert()
-                ch.submit()
+            ch.insert()
+            ch.submit()
             done += 1
         except Exception as e:
+            frappe.db.rollback(save_point="f25_status")
             failed.append(f"{r.batch}: {e}")
             ch = None
         if ch:

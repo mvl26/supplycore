@@ -4,7 +4,7 @@
  "field_order": [
   "section_main", "title", "alert_type", "severity",
   "column_break_1", "enabled", "frequency", "scheduled_time", "day_of_week",
-  "section_threshold", "threshold_value", "threshold_operator", "threshold_unit",
+  "section_threshold", "threshold_value", "threshold_operator", "threshold_unit", "threshold_levels",
   "section_channels", "channel_email", "channel_inapp", "channel_sms",
   "column_break_channels", "sms_phones",
   "section_recipients", "recipient_roles", "extra_emails",
@@ -40,6 +40,9 @@
   {"fieldname": "threshold_unit", "fieldtype": "Select",
    "options": "\ndays\npercent\nVND\nqty",
    "label": "Đơn vị", "default": "days"},
+  {"fieldname": "threshold_levels", "fieldtype": "Data", "label": "Các mức cảnh báo (ngày)", "default": "90,60,30",
+   "depends_on": "eval:doc.alert_type=='expiring_batch'",
+   "description": "HDND-C-05: lô sắp hết hạn — các mức số ngày còn lại, cách nhau dấu phẩy (mặc định 90,60,30). Mức thấp nhất: cách ly; các mức trên: ưu tiên cấp phát. Để trống = 90,60,30."},
 
   {"fieldname": "section_channels", "fieldtype": "Section Break", "label": "Kênh gửi cảnh báo"},
   {"fieldname": "channel_email", "fieldtype": "Check", "label": "Email", "default": "1",
@@ -75,7 +78,7 @@
   {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "report": 1},
   {"role": "SupplyCore Manager", "read": 1, "write": 1, "create": 1, "report": 1}
  ],
- "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-05-07 00:00:00",
+ "owner": "Administrator", "modified_by": "Administrator", "modified": "2026-12-23 10:00:00",
  "module": "M11 Dashboard", "name": "SC Alert Rule",
  "title_field": "title",
  "sort_field": "modified", "sort_order": "DESC"

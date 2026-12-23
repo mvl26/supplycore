@@ -290,6 +290,10 @@ def _validate_items(doc):
             i.qty_accepted = flt(i.qty_received) - flt(i.qty_rejected)
         if i.result == FAIL and flt(i.qty_accepted):
             frappe.throw(_("Dòng {0}: Không đạt thì SL đạt = 0").format(i.idx))
+        if i.result in (PASS, COND) and not flt(i.qty_accepted):  # HDND-C-03: kết luận Đạt mà không có hàng đạt
+            frappe.throw(_("Dòng {0}: kết luận \"{1}\" nhưng SL đạt = 0 (SL không đạt {2}). Sửa SL đạt và SL không đạt theo "
+                           "kết quả hội đồng, hoặc chọn kết luận \"Không đạt\".").format(i.idx, i.result, bs._fq(i.qty_rejected)),
+                         title=_("Kết luận không khớp số lượng"))
         if abs(flt(i.qty_accepted) + flt(i.qty_rejected) - flt(i.qty_received)) > 1e-6:  # E3
             frappe.throw(_("Dòng {0}: SL đạt + không đạt phải bằng SL nhận ({1:g})").format(i.idx, flt(i.qty_received)),
                          title=_("F21-E3"))
@@ -458,6 +462,8 @@ def on_submit(doc):
             if i.result == FAIL:
                 bs.set_status(i.batch_no, bs.QUARANTINE, reason)
             else:
+                if flt(i.qty_accepted):
+                    bs.clear_qc_block(i.batch_no, reason)  # HDND-C-02: gỡ cờ khóa do KCS "Không đạt" trước đó
                 bs.refresh(i.batch_no, reason)
     doc.db_set("stock_entries", json.dumps([e for e in entries if e]))
     _sync_qi(doc, signed=True)

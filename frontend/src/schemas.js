@@ -1412,7 +1412,7 @@ export const FORM_SCHEMAS = {
           onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'amendment_no', label: 'Số phụ lục', type: 'Data', required: true },
         { name: 'amendment_type', label: 'Loại phụ lục', type: 'Select', required: true,
-          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Thanh lý', 'Khác'],
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Đổi thuế suất', 'Thanh lý', 'Khác'],
           onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'effective_date', label: 'Hiệu lực từ', type: 'Date', required: true, default: 'today' },
         { name: 'new_end_date', label: 'Ngày hết hạn mới (gia hạn)', type: 'Date' },
@@ -1434,12 +1434,12 @@ export const FORM_SCHEMAS = {
     tables: [
       { field: 'lines', label: 'Dòng thay đổi (để trống cột Mới = không đổi)', noAdd: true,
         emptyText: 'Chọn hợp đồng và loại phụ lục — các dòng hợp đồng sẽ được điền sẵn',
-        dependsOn: "eval:['Đổi giá','Đổi số lượng','Tùy chọn mua thêm','Thay hàng'].includes(doc.amendment_type)",
+        dependsOn: "eval:['Đổi giá','Đổi số lượng','Tùy chọn mua thêm','Thay hàng','Đổi thuế suất'].includes(doc.amendment_type)",
         columns: [
           { name: 'item_code', label: 'Vật tư', type: 'Link', linkTo: 'SC Item', readonly: true, width: '30%' },
           { name: 'field_changed', label: 'Nội dung', type: 'Data', readonly: true, width: '14%' },
           { name: 'old_value', label: 'Hiện tại', type: 'Float', readonly: true, width: '14%' },
-          { name: 'new_value', label: 'Mới (đơn giá / SL / SL mua thêm)', type: 'Float', width: '20%' },
+          { name: 'new_value', label: 'Mới (đơn giá / SL / SL mua thêm / thuế suất %)', type: 'Float', width: '20%' },
           { name: 'new_item', label: 'Vật tư thay thế', type: 'Link', linkTo: 'SC Item', width: '22%', noCreate: true,
             showWhen: (d) => d.amendment_type === 'Thay hàng' },
         ] },
@@ -2523,6 +2523,10 @@ export const FORM_SCHEMAS = {
             { value: 'VND', label: 'VNĐ' },
             { value: 'qty', label: 'Số lượng' },
           ], default: 'days' },
+        // HDND-C-05: lô sắp hết hạn có nhiều mức (mặc định 90/60/30 ngày)
+        { name: 'threshold_levels', label: 'Các mức cảnh báo (ngày)', type: 'Data', default: '90,60,30',
+          dependsOn: "eval:doc.alert_type=='expiring_batch'",
+          hint: 'Cách nhau dấu phẩy, vd 90,60,30. Mức thấp nhất: cách ly lô; các mức trên: ưu tiên cấp phát. Để trống = 90,60,30.' },
       ]},
       { title: 'Kênh', fields: [
         { name: 'channel_email', label: 'Email', type: 'Check', default: 1 },

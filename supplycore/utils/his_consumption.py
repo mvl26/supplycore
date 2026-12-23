@@ -357,7 +357,7 @@ def _too_old(when):
     from supplycore.utils import period_lock
     d = getdate(when)
     try:
-        lock = period_lock.locked_by(d)
+        lock = period_lock.locked_by(d, fresh=True)  # HDND-D-01
     except Exception:
         lock = None
     if lock:
@@ -374,7 +374,7 @@ def _posting_date(d):
     from supplycore.utils import period_lock
     d = getdate(d)
     try:
-        if period_lock.locked_by(d):
+        if period_lock.locked_by(d, fresh=True):  # HDND-D-01
             return getdate(nowdate())
     except Exception:
         pass

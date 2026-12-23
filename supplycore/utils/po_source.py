@@ -24,7 +24,7 @@ MAX_OPTION_PCT = 30
 def fc_row(name):
     if not name:
         return None
-    r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.idx, fi.item_code, fi.item_name, fi.contract_qty, fi.ordered_qty, fi.unit_price,
+    r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.idx, fi.item_code, fi.item_name, fi.uom, fi.contract_qty, fi.ordered_qty, fi.unit_price,
             IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used,
             IFNULL(fi.original_qty, 0) original_qty, IFNULL(fi.option_activated_qty, 0) option_activated_qty,
             fc.supplier, fc.status, fc.docstatus, fc.valid_from, fc.valid_to, fc.contract_number
@@ -35,10 +35,13 @@ def fc_row(name):
 def ordered_elsewhere(fc_item, exclude_po=None, lock=False):
     """SL đã đặt trên PO đã submit (không tính PO hủy, không tính PO đang sửa) + RO Approved chưa chuyển.
     lock=True: đọc có khóa (NT-05 — REPEATABLE-READ: đọc thường sau khi chờ khóa vẫn thấy ảnh chụp cũ)."""
-    q = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)), 0), COALESCE(SUM(poi.sc_option_qty), 0)
+    # HDND-A-05: SL đơn quy về ĐVT của dòng hợp đồng (dòng đơn khác ĐVT); dòng cũ chưa có hệ số coi như cùng ĐVT
+    cf = _fc_cf(fc_item)
+    q = frappe.db.sql("""SELECT COALESCE(SUM((poi.qty - IFNULL(poi.sc_closed_qty, 0)) * IFNULL(NULLIF(poi.conversion_factor, 0), %s) / %s), 0),
+            COALESCE(SUM(poi.sc_option_qty), 0)
         FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
         WHERE poi.sc_fc_item = %s AND po.docstatus = 1 AND po.name != %s""" + (" LOCK IN SHARE MODE" if lock else ""),
-                      (fc_item, exclude_po or ""))[0]
+                      (cf, cf, fc_item, exclude_po or ""))[0]
     return flt(q[0]), flt(q[1])
 
 
@@ -71,7 +74,7 @@ def _n(v):
 def quotation_row(name):
     if not name:
         return None
-    r = frappe.db.sql("""SELECT qi.name, qi.parent quotation, qi.item, qi.rate, qi.qty, q.supplier, q.docstatus,
+    r = frappe.db.sql("""SELECT qi.name, qi.parent quotation, qi.item, qi.rate, qi.qty, qi.uom, q.supplier, q.docstatus,
             q.approval_status, q.valid_till, q.status FROM `tabSC Supplier Quotation Item` qi
         JOIN `tabSC Supplier Quotation` q ON q.name = qi.parent WHERE qi.name = %s""", name, as_dict=True)
     return r[0] if r else None
@@ -98,6 +101,7 @@ def _law():
 def prepare_po(doc, method=None):
     if doc.docstatus != 0:
         return
+    from supplycore.utils.item_master import rate_in_uom
     on = doc.transaction_date or nowdate()
     typed = {r.idx: flt(r.rate) for r in doc.get("items") or []}
     for r in doc.get("items") or []:
@@ -118,6 +122,8 @@ def prepare_po(doc, method=None):
                 from supplycore.utils.contract_amendment import rate_on
                 r.sc_framework_contract = row.fc
                 r.sc_contract_rate = rate_on(row.name, on)  # F16-BR04: giá theo phụ lục có hiệu lực tại ngày PO
+                # HDND-A-05: dòng đơn khác ĐVT của dòng hợp đồng → đơn giá theo ĐVT của dòng đơn
+                r.sc_contract_rate = rate_in_uom(r.item, r.sc_contract_rate, row.uom, r.uom)
                 r.rate = r.sc_contract_rate  # BR02: đơn giá = đơn giá nguồn
             else:
                 r.sc_framework_contract = r.sc_contract_rate = None
@@ -133,7 +139,7 @@ def prepare_po(doc, method=None):
                 q = quotation_row(r.sc_quotation_item)
             if q:
                 r.sc_supplier_quotation = q.quotation
-                r.sc_contract_rate = flt(q.rate)
+                r.sc_contract_rate = rate_in_uom(r.item, q.rate, q.uom, r.uom)  # HDND-A-05
                 r.rate = r.sc_contract_rate
         else:
             r.sc_fc_item = r.sc_framework_contract = r.sc_quotation_item = None
@@ -200,6 +206,21 @@ def _size_breakdown(rows):
     return "; ".join(parts)
 
 
+def _in_fc_uom(x, row):
+    """HDND-A-05: SL dòng đơn theo ĐVT của dòng hợp đồng (đơn đặt Hộp, hợp đồng tính Cái → × 100)."""
+    if not row.get("uom") or not x.get("uom") or x.uom == row.uom:
+        return flt(x.qty)
+    from supplycore.utils.item_master import safe_factor
+    return flt(x.qty) * safe_factor(x.item, x.uom) / safe_factor(x.item, row.uom)
+
+
+def _fc_cf(fc_item):
+    """HDND-A-05: hệ số quy đổi ĐVT của dòng hợp đồng (theo ĐVT gốc của vật tư)."""
+    from supplycore.utils.item_master import safe_factor
+    r = frappe.db.get_value("FC Item", fc_item, ["item_code", "uom"], as_dict=True)
+    return safe_factor(r.item_code, r.uom) if r else 1.0
+
+
 def check_rows(doc, by_fc=None, law=None, lock=True):
     """BR03 / E1 / AC01 / F39 NT-03..05: tổng SL mọi mã (gốc + cỡ) của cùng dòng hợp đồng trên đơn ≤ còn lại chung.
     Khóa các dòng hợp đồng liên quan (FOR UPDATE) rồi đọc SL đã đặt bằng đọc có khóa — hai đơn phát hành cùng lúc
@@ -222,7 +243,7 @@ def check_rows(doc, by_fc=None, law=None, lock=True):
         # F16-BR01: phần tùy chọn tính trên SL gốc, trừ phần đã kích hoạt bằng phụ lục
         opt_cap = (flt(row.original_qty) or flt(row.contract_qty)) * flt(row.option_pct) / 100 - opt_used \
             - flt(row.option_activated_qty) if law else 0
-        need = sum(flt(x.qty) for x in rows)
+        need = sum(_in_fc_uom(x, row) for x in rows)  # HDND-A-05: quy về ĐVT của dòng hợp đồng
         for x in rows:
             x.sc_remaining_before = base_left
             x.sc_option_qty = 0
@@ -312,21 +333,24 @@ def recalc_fc(fc_name):
     fc = frappe.get_doc("Framework Contract", fc_name)
     for row in fc.items:
         codes = tuple(row_items(row.name) or [row.item_code])
-        po_qty, opt = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)), 0), COALESCE(SUM(poi.sc_option_qty), 0)
+        cf = _fc_cf(row.name)  # HDND-A-05: SL đơn / phiếu nhập quy về ĐVT của dòng hợp đồng
+        po_qty, opt = frappe.db.sql("""SELECT COALESCE(SUM((poi.qty - IFNULL(poi.sc_closed_qty, 0)) * IFNULL(NULLIF(poi.conversion_factor, 0), %(cf)s) / %(cf)s), 0),
+                COALESCE(SUM(poi.sc_option_qty), 0)
             FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
             WHERE po.docstatus = 1 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
                   AND po.framework_contract = %(fc)s AND poi.item IN %(items)s))""",
-                                     {"r": row.name, "fc": fc_name, "items": codes})[0]
+                                     {"r": row.name, "fc": fc_name, "items": codes, "cf": cf})[0]
         ro_qty = frappe.db.sql("""SELECT COALESCE(SUM(roi.qty), 0) FROM `tabRO Item` roi JOIN `tabRelease Order` ro
             ON ro.name = roi.parent WHERE ro.framework_contract = %(fc)s AND ro.docstatus = 1 AND ro.status = 'Approved'
             AND (roi.fc_item = %(r)s OR (IFNULL(roi.fc_item, '') = '' AND roi.item_code IN %(items)s))""",
                                {"fc": fc_name, "r": row.name, "items": codes})[0][0]
-        recv = frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) FROM `tabSC Purchase Receipt Item` pri
+        recv = frappe.db.sql("""SELECT COALESCE(SUM(IF(IFNULL(pri.stock_qty, 0) > 0 AND IFNULL(pri.conversion_factor, 0) > 0,
+                pri.stock_qty / %(cf)s, pri.qty)), 0) FROM `tabSC Purchase Receipt Item` pri
             JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
             JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref
             WHERE pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
                   AND poi.item IN %(items)s AND poi.parent IN (SELECT name FROM `tabSC Purchase Order` WHERE framework_contract = %(fc)s)))""",
-                             {"r": row.name, "fc": fc_name, "items": codes})[0][0]
+                             {"r": row.name, "fc": fc_name, "items": codes, "cf": cf})[0][0]
         ordered = flt(po_qty) + flt(ro_qty)
         frappe.db.set_value("FC Item", row.name, {
             "ordered_qty": ordered, "option_qty_used": flt(opt), "qty_received": flt(recv),
@@ -472,6 +496,11 @@ def contract_low_alerts():
     return created
 
 
+def _rate_uom(r, rate, src_uom):
+    from supplycore.utils.item_master import rate_in_uom
+    return rate_in_uom(r.item, rate, src_uom, r.uom)
+
+
 @frappe.whitelist(methods=["POST"])
 def attach_source(po, row, sc_supplier_quotation=None, sc_fc_item=None):
     """E3: gắn nguồn cho dòng Khẩn cấp của PO đã submit (trong 15 ngày). Đóng cảnh báo khi đủ."""
@@ -487,14 +516,14 @@ def attach_source(po, row, sc_supplier_quotation=None, sc_fc_item=None):
         if not fr or not item_in_row(fr.name, r.item) or fr.supplier != doc.supplier:  # F39: mã cỡ của dòng
             frappe.throw(_("Dòng hợp đồng không khớp vật tư / NCC"))
         upd = {"sc_source_type": CONTRACT, "sc_fc_item": sc_fc_item, "sc_framework_contract": fr.fc,
-               "sc_contract_rate": fr.unit_price}
+               "sc_contract_rate": _rate_uom(r, fr.unit_price, fr.uom)}  # HDND-A-05
     elif sc_supplier_quotation:
         qi = frappe.db.get_value("SC Supplier Quotation Item", {"parent": sc_supplier_quotation, "item": r.item})
         q = quotation_row(qi)
         if not q or q.supplier != doc.supplier or q.docstatus != 1:
             frappe.throw(_("Báo giá không hợp lệ cho dòng này"))
         upd = {"sc_source_type": QUOTE, "sc_quotation_item": qi, "sc_supplier_quotation": sc_supplier_quotation,
-               "sc_contract_rate": q.rate}
+               "sc_contract_rate": _rate_uom(r, q.rate, q.uom)}  # HDND-A-05
     else:
         frappe.throw(_("Chọn hợp đồng hoặc báo giá"))
     frappe.db.set_value("SC Purchase Order Item", r.name, upd)
