@@ -1001,12 +1001,28 @@ export const FORM_SCHEMAS = {
         { name: 'contract_qty', label: 'SL HĐ', type: 'Float', required: true, width: '8%' },
         { name: 'option_pct', label: 'Mua thêm tối đa %', type: 'Percent', width: '7%' },
         { name: 'unit_price', label: 'Đơn giá', type: 'Currency', required: true, width: '11%' },
+        { name: 'vat_pct', label: 'VAT %', type: 'Percent', width: '5%', detail: true },
         { name: 'total_amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '13%',
           compute: { from: ['contract_qty', 'unit_price'], op: 'mul' } },
+        // F39: các cỡ (mã vật tư) dùng chung khối lượng dòng — khai ở bảng "Cỡ của dòng hợp đồng"
+        { name: 'sizes_summary', label: 'Các cỡ', type: 'Data', readonly: true, detail: true },
       ],
     },
     // F16: lịch sử giá theo phụ lục (giá tra cho PO theo ngày đặt)
     tables: [
+      // F39: vật tư nhiều cỡ — mỗi cỡ một mã, cùng ĐVT / nhóm hàng với mã của dòng; khối lượng, đơn giá, VAT khai ở dòng
+      { field: 'item_sizes', label: 'Cỡ của dòng hợp đồng (dùng chung khối lượng)',
+        hint: 'Mỗi cỡ một mã vật tư. "Dòng HĐ" = số thứ tự dòng ở Danh mục vật tư. Hợp đồng đã ký: thêm cỡ bằng phụ lục "Thêm cỡ". '
+          + 'Chưa có mã cỡ: bấm "Tạo mã cỡ cho dòng" (kế thừa nhóm hàng, ĐVT, hãng, xuất xứ).',
+        columns: [
+          { name: 'row_ref', label: 'Dòng HĐ (STT)', type: 'Data', required: true, width: '10%' },
+          { name: 'row_item', label: 'Mã gốc của dòng', type: 'Data', readonly: true, width: '16%' },
+          { name: 'item_code', label: 'Mã cỡ', type: 'Link', linkTo: 'SC Item', required: true, width: '20%' },
+          { name: 'item_name', label: 'Tên mã cỡ', type: 'Data', readonly: true, width: '20%' },
+          { name: 'size_label', label: 'Cỡ', type: 'Data', width: '8%' },
+          { name: 'mfr_code', label: 'Mã hãng', type: 'Data', width: '12%' },
+          { name: 'reg_no', label: 'Số lưu hành', type: 'Data', width: '14%' },
+        ] },
       { field: 'rate_history', label: 'Lịch sử giá (theo phụ lục)', readonly: true,
         columns: [
           { name: 'item_code', label: 'Vật tư', type: 'Data', readonly: true, width: '30%' },
@@ -1051,6 +1067,10 @@ export const FORM_SCHEMAS = {
         { name: 'framework_contract', label: 'HĐ khung', type: 'Link', linkTo: 'Framework Contract', width: '18%',
           scope: { itemField: 'item' } },
         { name: 'estimated_unit_cost', label: 'Đơn giá ƯT', type: 'Currency', width: '18%' },
+        // F39: mã cỡ → dòng hợp đồng; "Còn lại chung" của dòng (mọi cỡ dùng chung), tính khi lưu
+        { name: 'sc_fc_remaining', label: 'Còn lại chung', type: 'Float', readonly: true, width: '9%',
+          hint: 'Khối lượng hợp đồng còn lại của cả dòng (mọi cỡ dùng chung) — cập nhật khi lưu' },
+        { name: 'sc_size_label', label: 'Cỡ', type: 'Data', readonly: true, detail: true },
         { name: 'schedule_date', label: 'Ngày cần', type: 'Date', width: '15%',
           inheritFrom: 'schedule_date', warnPastDate: true },
       ],
@@ -1110,8 +1130,10 @@ export const FORM_SCHEMAS = {
           fetchFrom: { source: 'item', target_doctype: 'SC Item', target_field: 'uom' } },
         { name: 'qty', label: 'SL', type: 'Float', required: true, width: '9%', minWidth: '6.5rem',
           warnWhen: (r) => (r.sc_fc_item && r.sc_remaining_before != null && r.sc_remaining_before !== '' && Number(r.qty) > Number(r.sc_remaining_before) /* UX-R5-G1-03: chỉ dòng có HĐ khung */
-            ? `Vượt còn lại HĐ (${Number(r.sc_remaining_before).toLocaleString('vi-VN')})` : '') },
-        { name: 'sc_remaining_before', label: 'Còn lại HĐ', type: 'Float', width: '8%', readonly: true },
+            ? `Vượt còn lại chung của dòng HĐ (${Number(r.sc_remaining_before).toLocaleString('vi-VN')})` : '') },
+        // F39: dòng hợp đồng nhiều cỡ — các cỡ trên đơn trừ chung một khối lượng
+        { name: 'sc_remaining_before', label: 'Còn lại chung', type: 'Float', width: '8%', readonly: true },
+        { name: 'sc_size_label', label: 'Cỡ (dòng HĐ nhiều cỡ)', type: 'Data', readonly: true, detail: true },
         // F17: đơn giá khóa theo hợp đồng / báo giá (AC03)
         // UX-V14-09: đơn theo hợp đồng / báo giá — máy chủ điền giá nguồn, không bắt nhập
         { name: 'rate', label: 'Đơn giá', type: 'Currency', required: true, width: '12%',
@@ -1390,7 +1412,7 @@ export const FORM_SCHEMAS = {
           onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'amendment_no', label: 'Số phụ lục', type: 'Data', required: true },
         { name: 'amendment_type', label: 'Loại phụ lục', type: 'Select', required: true,
-          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thanh lý', 'Khác'],
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Thanh lý', 'Khác'],
           onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'effective_date', label: 'Hiệu lực từ', type: 'Date', required: true, default: 'today' },
         { name: 'new_end_date', label: 'Ngày hết hạn mới (gia hạn)', type: 'Date' },
@@ -1420,6 +1442,16 @@ export const FORM_SCHEMAS = {
           { name: 'new_value', label: 'Mới (đơn giá / SL / SL mua thêm)', type: 'Float', width: '20%' },
           { name: 'new_item', label: 'Vật tư thay thế', type: 'Link', linkTo: 'SC Item', width: '22%', noCreate: true,
             showWhen: (d) => d.amendment_type === 'Thay hàng' },
+        ] },
+      // F39: phụ lục "Thêm cỡ" — mỗi dòng: dòng hợp đồng (mã gốc) + mã cỡ mới; không đổi khối lượng, đơn giá
+      { field: 'lines', label: 'Cỡ thêm vào dòng hợp đồng (khối lượng, đơn giá giữ nguyên)',
+        dependsOn: "eval:doc.amendment_type === 'Thêm cỡ'",
+        columns: [
+          { name: 'item_code', label: 'Mã gốc của dòng HĐ', type: 'Link', linkTo: 'SC Item', required: true, width: '28%', noCreate: true },
+          { name: 'new_item', label: 'Mã cỡ mới', type: 'Link', linkTo: 'SC Item', required: true, width: '28%' },
+          { name: 'size_label', label: 'Cỡ', type: 'Data', width: '14%' },
+          { name: 'mfr_code', label: 'Mã hãng', type: 'Data', width: '18%' },
+          { name: 'old_value', label: 'Khối lượng dòng', type: 'Float', readonly: true, width: '12%' },
         ] },
     ],
   },
@@ -1468,6 +1500,18 @@ export const FORM_SCHEMAS = {
           { name: 'amount', label: 'Thành tiền', type: 'Currency', readonly: true, width: '7%', compute: { from: ['qty', 'rate'], op: 'mul' } },
           { name: 'common_code', label: 'Mã dùng chung', type: 'Data', width: '6%' },
           { name: 'no_result', label: 'Không KQ', type: 'Check', width: '3%' },
+        ] },
+      // F39: phần gồm nhiều cỡ (mỗi cỡ một mã) — chép sang bảng Cỡ của hợp đồng khi tạo hợp đồng
+      { field: 'award_sizes', label: 'Cỡ của phần (dùng chung số lượng trúng)',
+        hint: '"Phần" = số phần ở bảng Kết quả. Mã cỡ cùng ĐVT, cùng nhóm hàng với mã của phần.',
+        columns: [
+          { name: 'row_ref', label: 'Phần', type: 'Data', required: true, width: '8%' },
+          { name: 'row_item', label: 'Mã của phần', type: 'Data', readonly: true, width: '18%' },
+          { name: 'item_code', label: 'Mã cỡ', type: 'Link', linkTo: 'SC Item', required: true, width: '22%' },
+          { name: 'item_name', label: 'Tên mã cỡ', type: 'Data', readonly: true, width: '20%' },
+          { name: 'size_label', label: 'Cỡ', type: 'Data', width: '8%' },
+          { name: 'mfr_code', label: 'Mã hãng', type: 'Data', width: '12%' },
+          { name: 'reg_no', label: 'Số lưu hành', type: 'Data', width: '12%' },
         ] },
     ],
   },

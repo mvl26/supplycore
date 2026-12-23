@@ -107,8 +107,9 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
             })
             continue
         # Cập nhật cache: trừ qty đã claim
+        # F39: cache theo dòng hợp đồng — các cỡ của cùng dòng trừ chung một khối lượng
         fc_qty_cache.setdefault(match["fc"], {})
-        fc_qty_cache[match["fc"]][row.item] = match["remaining_qty"] - flt(row.qty)
+        fc_qty_cache[match["fc"]][match["fc_item_name"]] = match["remaining_qty"] - flt(row.qty)
 
         key = (match["supplier"], match["fc"])
         g = groups.setdefault(key, {
@@ -201,22 +202,23 @@ def _validate_specific_fc(fc_name: str, item: str, qty: float,
     """
     if not fc_name:
         return None
-    rows = frappe.db.sql("""
+    from supplycore.utils.contract_rows import match_sql  # F39: mã gốc hoặc mã cỡ của dòng
+    rows = frappe.db.sql(f"""
         SELECT fc.name AS fc, fc.supplier, fci.name AS fci_name,
                fci.unit_price, fci.remaining_qty
         FROM `tabFramework Contract` fc
         JOIN `tabFC Item` fci ON fci.parent = fc.name
-        WHERE fc.name = %s
+        WHERE fc.name = %(fc)s
           AND fc.docstatus = 1
           AND fc.status = 'Active'
           AND fc.valid_to >= CURDATE()
-          AND fci.item_code = %s
-    """, (fc_name, item), as_dict=True)
+          AND {match_sql("fci")}
+    """, {"fc": fc_name, "item": item}, as_dict=True)
     fc_qty_cache = fc_qty_cache or {}
     for r in rows:
         effective_remain = flt(r.remaining_qty)
-        if r.fc in fc_qty_cache and item in fc_qty_cache[r.fc]:
-            effective_remain = fc_qty_cache[r.fc][item]
+        if r.fc in fc_qty_cache and r.fci_name in fc_qty_cache[r.fc]:
+            effective_remain = fc_qty_cache[r.fc][r.fci_name]
         if effective_remain >= qty:
             return {"supplier": r.supplier, "fc": r.fc,
                     "unit_price": flt(r.unit_price), "fc_item_name": r.fci_name,
@@ -229,7 +231,8 @@ def _find_best_fc_for_item(item: str, qty: float, fc_qty_cache: dict = None) -> 
     rẻ nhất phù hợp. fc_qty_cache (optional) chứa qty đã claim trong cùng MR
     để tránh over-allocate khi MR có nhiều row cùng item.
     """
-    rows = frappe.db.sql("""
+    from supplycore.utils.contract_rows import match_sql  # F39: mã gốc hoặc mã cỡ của dòng
+    rows = frappe.db.sql(f"""
         SELECT fc.name AS fc, fc.supplier, fci.name AS fci_name,
                fci.unit_price, fci.remaining_qty
         FROM `tabFramework Contract` fc
@@ -237,15 +240,15 @@ def _find_best_fc_for_item(item: str, qty: float, fc_qty_cache: dict = None) -> 
         WHERE fc.docstatus = 1
           AND fc.status = 'Active'
           AND fc.valid_to >= CURDATE()
-          AND fci.item_code = %s
+          AND {match_sql("fci")}
         ORDER BY fci.unit_price ASC
-    """, (item,), as_dict=True)
+    """, {"item": item}, as_dict=True)
     fc_qty_cache = fc_qty_cache or {}
     for r in rows:
         effective_remain = flt(r.remaining_qty)
         # Trừ phần đã claim trong cùng MR
-        if r.fc in fc_qty_cache and item in fc_qty_cache[r.fc]:
-            effective_remain = fc_qty_cache[r.fc][item]
+        if r.fc in fc_qty_cache and r.fci_name in fc_qty_cache[r.fc]:
+            effective_remain = fc_qty_cache[r.fc][r.fci_name]
         if effective_remain >= qty:
             return {"supplier": r.supplier, "fc": r.fc,
                     "unit_price": flt(r.unit_price), "fc_item_name": r.fci_name,

@@ -24,7 +24,7 @@ MAX_OPTION_PCT = 30
 def fc_row(name):
     if not name:
         return None
-    r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.item_code, fi.contract_qty, fi.ordered_qty, fi.unit_price,
+    r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.idx, fi.item_code, fi.item_name, fi.contract_qty, fi.ordered_qty, fi.unit_price,
             IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used,
             IFNULL(fi.original_qty, 0) original_qty, IFNULL(fi.option_activated_qty, 0) option_activated_qty,
             fc.supplier, fc.status, fc.docstatus, fc.valid_from, fc.valid_to, fc.contract_number
@@ -32,25 +32,40 @@ def fc_row(name):
     return r[0] if r else None
 
 
-def ordered_elsewhere(fc_item, exclude_po=None):
-    """SL đã đặt trên PO đã submit (không tính PO hủy, không tính PO đang sửa) + RO Approved chưa chuyển."""
+def ordered_elsewhere(fc_item, exclude_po=None, lock=False):
+    """SL đã đặt trên PO đã submit (không tính PO hủy, không tính PO đang sửa) + RO Approved chưa chuyển.
+    lock=True: đọc có khóa (NT-05 — REPEATABLE-READ: đọc thường sau khi chờ khóa vẫn thấy ảnh chụp cũ)."""
     q = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)), 0), COALESCE(SUM(poi.sc_option_qty), 0)
         FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
-        WHERE poi.sc_fc_item = %s AND po.docstatus = 1 AND po.name != %s""", (fc_item, exclude_po or ""))[0]
+        WHERE poi.sc_fc_item = %s AND po.docstatus = 1 AND po.name != %s""" + (" LOCK IN SHARE MODE" if lock else ""),
+                      (fc_item, exclude_po or ""))[0]
     return flt(q[0]), flt(q[1])
 
 
+def lock_fc_rows(names):
+    """NT-05: khóa các dòng hợp đồng (FOR UPDATE, thứ tự tên cố định để tránh khóa chéo) và trả giá trị mới nhất."""
+    names = sorted({n for n in names if n})
+    if not names:
+        return {}
+    rows = frappe.db.sql("""SELECT name, contract_qty, IFNULL(option_pct, 0) option_pct, IFNULL(original_qty, 0) original_qty,
+            IFNULL(option_activated_qty, 0) option_activated_qty FROM `tabFC Item` WHERE name IN %s ORDER BY name FOR UPDATE""",
+                         (tuple(names),), as_dict=True)
+    return {r.name: r for r in rows}
+
+
 def suggest_fc_item(item, supplier, on_date, framework_contract=None):
-    """Luồng chính (2): cùng vật tư, NCC, còn hiệu lực, còn số lượng; nhiều HĐ thì hết hạn sớm hơn trước."""
-    cond = "AND fc.name = %(fc)s" if framework_contract else ""
-    rows = frappe.db.sql(f"""SELECT fi.name FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
-        WHERE fi.item_code = %(item)s AND fc.supplier = %(sup)s AND fc.docstatus = 1 AND fc.status = 'Active'
-          AND fc.valid_from <= %(d)s AND fc.valid_to >= %(d)s
-          AND (fi.contract_qty - IFNULL(fi.ordered_qty, 0) > 0
-               OR IFNULL(fi.option_pct, 0) > 0) {cond}
-        ORDER BY fc.valid_to ASC, fc.name ASC LIMIT 1""",
-                         {"item": item, "sup": supplier, "d": on_date, "fc": framework_contract})
-    return rows[0][0] if rows else None
+    """Luồng chính (2): cùng vật tư (mã gốc hoặc mã cỡ của dòng — F39), NCC, còn hiệu lực, còn số lượng;
+    nhiều HĐ thì hết hạn sớm hơn trước."""
+    from supplycore.utils.contract_rows import resolve_fc_row
+    return resolve_fc_row(item, supplier, on_date, framework_contract)
+
+
+def _n(v):
+    """Số lượng kiểu Việt Nam: 47.150 / 12,5."""
+    v = flt(v)
+    if abs(v - round(v)) < 1e-9:
+        return "{:,.0f}".format(v).replace(",", ".")
+    return "{:,.3f}".format(v).rstrip("0").replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def quotation_row(name):
@@ -91,10 +106,14 @@ def prepare_po(doc, method=None):
         if not r.sc_source_type or r.sc_source_type == UNKNOWN and doc.is_new():
             r.sc_source_type = QUOTE if r.sc_supplier_quotation else CONTRACT
         if r.sc_source_type == CONTRACT:
+            from supplycore.utils.contract_rows import item_in_row, size_label
             row = fc_row(r.sc_fc_item)
-            if not row or row.item_code != r.item or row.supplier != doc.supplier:
+            # F39: mã trên đơn là mã gốc hoặc một mã cỡ của dòng hợp đồng
+            if not row or not item_in_row(row.name, r.item) or row.supplier != doc.supplier:
                 r.sc_fc_item = suggest_fc_item(r.item, doc.supplier, on, doc.get("framework_contract"))
                 row = fc_row(r.sc_fc_item)
+            if r.meta.has_field("sc_size_label"):
+                r.sc_size_label = size_label(row.name, r.item) if row else None
             if row:
                 from supplycore.utils.contract_amendment import rate_on
                 r.sc_framework_contract = row.fc
@@ -104,6 +123,8 @@ def prepare_po(doc, method=None):
                 r.sc_framework_contract = r.sc_contract_rate = None
         elif r.sc_source_type == QUOTE:
             r.sc_fc_item = r.sc_framework_contract = None
+            if r.meta.has_field("sc_size_label"):
+                r.sc_size_label = None
             q = quotation_row(r.sc_quotation_item)
             if not q or q.item != r.item or (r.sc_supplier_quotation and q.quotation != r.sc_supplier_quotation):
                 r.sc_quotation_item = frappe.db.get_value("SC Supplier Quotation Item",
@@ -159,10 +180,44 @@ def validate_po(doc, method=None):
                     r.idx, q.quotation, getdate(q.valid_till).strftime("%d/%m/%Y")))
         elif r.sc_source_type == EMERGENCY and not (r.sc_emergency_reason or "").strip():
             frappe.throw(_("Dòng {0}: mua khẩn cấp phải nhập lý do").format(r.idx))
-    # BR03 / E1 / AC01: gộp theo dòng hợp đồng
+    # BR03 / E1 / AC01: gộp theo dòng hợp đồng — F39: mọi mã cỡ của dòng trừ vào khối lượng chung
+    check_rows(doc, by_fc, law)
+    doc.sc_requires_executive = 1 if any(flt(r.sc_option_qty) > 0 or r.sc_source_type == EMERGENCY
+                                         for r in doc.items) else 0
+    _warn_off_contract_limit(doc)
+
+
+def _size_breakdown(rows):
+    """"cỡ 6.5 (GT-65): 2.000; cỡ 7.0 (GT-70): 8.000" — số đang đặt theo từng mã trên đơn (NT-05 thông báo)."""
+    from supplycore.utils.contract_rows import size_label
+    per = {}
+    for x in rows:
+        per[x.item] = per.get(x.item, 0) + flt(x.qty)
+    parts = []
+    for item, q in per.items():
+        lbl = size_label(rows[0].sc_fc_item, item)
+        parts.append((_("cỡ {0} ({1})").format(lbl, item) if lbl else item) + ": " + _n(q))
+    return "; ".join(parts)
+
+
+def check_rows(doc, by_fc=None, law=None, lock=True):
+    """BR03 / E1 / AC01 / F39 NT-03..05: tổng SL mọi mã (gốc + cỡ) của cùng dòng hợp đồng trên đơn ≤ còn lại chung.
+    Khóa các dòng hợp đồng liên quan (FOR UPDATE) rồi đọc SL đã đặt bằng đọc có khóa — hai đơn phát hành cùng lúc
+    không cùng lọt khối lượng. Gọi khi lưu (validate_po) và khi trình duyệt / phát hành (sc_purchase_order)."""
+    if law is None:
+        law = _law()
+    if by_fc is None:
+        by_fc = {}
+        for r in doc.get("items") or []:
+            if r.item and r.sc_source_type == CONTRACT and r.sc_fc_item:
+                by_fc.setdefault(r.sc_fc_item, []).append(r)
+    locked = lock_fc_rows(by_fc.keys()) if lock else {}
     for fc_item, rows in by_fc.items():
         row = fc_row(fc_item)
-        done, opt_used = ordered_elsewhere(fc_item, doc.name)
+        if not row:
+            continue
+        row.update({k: v for k, v in (locked.get(fc_item) or {}).items() if k != "name"})
+        done, opt_used = ordered_elsewhere(fc_item, doc.name, lock=lock)
         base_left = max(0.0, flt(row.contract_qty) - (done - opt_used))
         # F16-BR01: phần tùy chọn tính trên SL gốc, trừ phần đã kích hoạt bằng phụ lục
         opt_cap = (flt(row.original_qty) or flt(row.contract_qty)) * flt(row.option_pct) / 100 - opt_used \
@@ -170,22 +225,28 @@ def validate_po(doc, method=None):
         need = sum(flt(x.qty) for x in rows)
         for x in rows:
             x.sc_remaining_before = base_left
+            x.sc_option_qty = 0
         if need <= base_left + 1e-9:
             continue
         over = need - base_left
+        what = _("{0} ({1}), dòng {2} của hợp đồng {3}").format(row.item_name or row.item_code, row.item_code, row.idx,
+                                                               row.contract_number)
+        multi = len({x.item for x in rows}) > 1 or any(x.item != row.item_code for x in rows)
+        detail = (" " + _("Đang đặt theo cỡ: {0}.").format(_size_breakdown(rows))) if multi else ""
         if flt(row.option_pct) > 0 and law and any(x.sc_use_option for x in rows):
             if over > opt_cap + 1e-9:
-                frappe.throw(_("Vật tư {0} vượt cả phần tùy chọn của hợp đồng {1}: còn {2:g}, tùy chọn còn {3:g}, đặt {4:g}")
-                             .format(row.item_code, row.contract_number, base_left, max(opt_cap, 0), need))
+                frappe.throw(_("Vật tư {0} vượt cả phần tùy chọn: còn {1} (còn lại chung của dòng), tùy chọn còn {2}, đơn này đặt {3}.{4}")
+                             .format(what, _n(base_left), _n(max(opt_cap, 0)), _n(need), detail),
+                             title=_("Vượt số lượng hợp đồng (F17-BR03)"))
             rows[-1].sc_option_qty = over
             continue
-        frappe.throw(_("Vật tư {0}: hợp đồng {1} còn {2:g}, đặt {3:g}{4}").format(
-            row.item_code, row.contract_number, base_left, need,
-            _(" — tích \"Dùng tùy chọn mua thêm\" để dùng phần tùy chọn {0:g}%").format(row.option_pct)
-            if flt(row.option_pct) > 0 and law else ""), title=_("Vượt số lượng hợp đồng (F17-BR03)"))
-    doc.sc_requires_executive = 1 if any(flt(r.sc_option_qty) > 0 or r.sc_source_type == EMERGENCY
-                                         for r in doc.items) else 0
-    _warn_off_contract_limit(doc)
+        frappe.throw(_("Vật tư {0}: còn {1} (còn lại chung của dòng, mọi cỡ), đơn này đặt {2}.{3}{4}").format(
+            what, _n(base_left), _n(need), detail,
+            (" " + _("Tích \"Dùng tùy chọn mua thêm\" để dùng phần tùy chọn {0:g}% (còn {1}).").format(
+                flt(row.option_pct), _n(max(opt_cap, 0)))) if flt(row.option_pct) > 0 and law else ""),
+            title=_("Vượt số lượng hợp đồng (F17-BR03)"))
+    if any(flt(r.get("sc_option_qty")) > 0 for r in doc.get("items") or []):
+        doc.sc_requires_executive = 1
 
 
 def _warn_off_contract_limit(doc):
@@ -245,23 +306,27 @@ def on_pr_change(doc, method=None):
 
 
 def recalc_fc(fc_name):
-    """ordered_qty (PO submit + RO Approved), remaining_qty (phần cơ bản), qty_received, option_qty_used."""
+    """ordered_qty (PO submit + RO Approved), remaining_qty (phần cơ bản), qty_received, option_qty_used.
+    F39: một dòng gồm mã gốc + mọi mã cỡ; đơn cũ / lệnh gọi hàng không có sc_fc_item cộng theo mọi mã của dòng."""
+    from supplycore.utils.contract_rows import row_items
     fc = frappe.get_doc("Framework Contract", fc_name)
     for row in fc.items:
+        codes = tuple(row_items(row.name) or [row.item_code])
         po_qty, opt = frappe.db.sql("""SELECT COALESCE(SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)), 0), COALESCE(SUM(poi.sc_option_qty), 0)
             FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
             WHERE po.docstatus = 1 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
-                  AND po.framework_contract = %(fc)s AND poi.item = %(item)s))""",
-                                     {"r": row.name, "fc": fc_name, "item": row.item_code})[0]
+                  AND po.framework_contract = %(fc)s AND poi.item IN %(items)s))""",
+                                     {"r": row.name, "fc": fc_name, "items": codes})[0]
         ro_qty = frappe.db.sql("""SELECT COALESCE(SUM(roi.qty), 0) FROM `tabRO Item` roi JOIN `tabRelease Order` ro
-            ON ro.name = roi.parent WHERE ro.framework_contract = %s AND ro.docstatus = 1 AND ro.status = 'Approved'
-            AND roi.item_code = %s""", (fc_name, row.item_code))[0][0]
+            ON ro.name = roi.parent WHERE ro.framework_contract = %(fc)s AND ro.docstatus = 1 AND ro.status = 'Approved'
+            AND (roi.fc_item = %(r)s OR (IFNULL(roi.fc_item, '') = '' AND roi.item_code IN %(items)s))""",
+                               {"fc": fc_name, "r": row.name, "items": codes})[0][0]
         recv = frappe.db.sql("""SELECT COALESCE(SUM(pri.qty), 0) FROM `tabSC Purchase Receipt Item` pri
             JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
             JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref
             WHERE pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0 AND (poi.sc_fc_item = %(r)s OR (IFNULL(poi.sc_fc_item, '') = ''
-                  AND poi.item = %(item)s AND poi.parent IN (SELECT name FROM `tabSC Purchase Order` WHERE framework_contract = %(fc)s)))""",
-                             {"r": row.name, "fc": fc_name, "item": row.item_code})[0][0]
+                  AND poi.item IN %(items)s AND poi.parent IN (SELECT name FROM `tabSC Purchase Order` WHERE framework_contract = %(fc)s)))""",
+                             {"r": row.name, "fc": fc_name, "items": codes})[0][0]
         ordered = flt(po_qty) + flt(ro_qty)
         frappe.db.set_value("FC Item", row.name, {
             "ordered_qty": ordered, "option_qty_used": flt(opt), "qty_received": flt(recv),
@@ -384,8 +449,10 @@ def contract_low_alerts():
     today = getdate(nowdate())
     for fc in frappe.get_all("Framework Contract", filters={"docstatus": 1, "status": "Active"},
                              fields=["name", "contract_number", "supplier_name", "valid_to", "owner"]):
-        low = frappe.db.sql("""SELECT item_code FROM `tabFC Item` WHERE parent = %s AND contract_qty > 0
-            AND IFNULL(remaining_qty, 0) < 0.2 * contract_qty""", fc.name, pluck=True)
+        # F39: tính một lần cho cả dòng (mọi cỡ dùng chung khối lượng) — dòng nhiều cỡ ghi kèm số cỡ
+        low = [r.item_code + (f" ({r.sizes_summary})" if r.sizes_summary else "") for r in frappe.db.sql(
+            """SELECT item_code, sizes_summary FROM `tabFC Item` WHERE parent = %s AND contract_qty > 0
+            AND IFNULL(remaining_qty, 0) < 0.2 * contract_qty ORDER BY idx""", fc.name, as_dict=True)]
         days = (getdate(fc.valid_to) - today).days if fc.valid_to else 999
         if not low and days >= 30:
             continue
@@ -416,7 +483,8 @@ def attach_source(po, row, sc_supplier_quotation=None, sc_fc_item=None):
         frappe.throw(_("Chỉ gắn nguồn cho dòng Khẩn cấp"))
     if sc_fc_item:
         fr = fc_row(sc_fc_item)
-        if not fr or fr.item_code != r.item or fr.supplier != doc.supplier:
+        from supplycore.utils.contract_rows import item_in_row
+        if not fr or not item_in_row(fr.name, r.item) or fr.supplier != doc.supplier:  # F39: mã cỡ của dòng
             frappe.throw(_("Dòng hợp đồng không khớp vật tư / NCC"))
         upd = {"sc_source_type": CONTRACT, "sc_fc_item": sc_fc_item, "sc_framework_contract": fr.fc,
                "sc_contract_rate": fr.unit_price}
@@ -452,14 +520,50 @@ def contract_execution(framework_contract=None, supplier=None):
     if supplier:
         cond.append("fc.supplier = %(sup)s"); params["sup"] = supplier
     rows = frappe.db.sql(f"""SELECT fc.name framework_contract, fc.contract_number, fc.supplier_name, fc.valid_to, fc.status,
-            fi.name fc_item, fi.item_code, fi.item_name, fi.uom, fi.contract_qty, IFNULL(fi.ordered_qty, 0) ordered_qty,
+            fi.name fc_item, fi.idx, fi.item_code, fi.item_name, fi.uom, fi.contract_qty, IFNULL(fi.ordered_qty, 0) ordered_qty,
+            fi.sizes_summary,
             IFNULL(fi.qty_received, 0) qty_received, IFNULL(fi.remaining_qty, 0) remaining_qty, fi.unit_price,
             IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used
         FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
         WHERE {' AND '.join(cond)} ORDER BY fc.valid_to, fc.name, fi.idx""", params, as_dict=True)
     today = getdate(nowdate())
+    sizes = _execution_sizes([r.fc_item for r in rows])
     for r in rows:
         r.value_pct = round(100 * flt(r.ordered_qty) / flt(r.contract_qty), 1) if flt(r.contract_qty) else 0
         r.days_left = (getdate(r.valid_to) - today).days if r.valid_to else None
         r.low = flt(r.contract_qty) and flt(r.remaining_qty) < 0.2 * flt(r.contract_qty)
+        # F39: dòng tổng mở ra từng cỡ (đã đặt / đã nhận theo mã)
+        r.sizes = sizes.get(r.fc_item) or []
+        r.is_multi_size = 1 if len(r.sizes) > 1 else 0
     return rows
+
+
+def _execution_sizes(fc_items):
+    """{fc_item: [{item_code, item_name, size_label, ordered_qty, qty_received}]} — mọi mã (gốc + cỡ) của dòng."""
+    if not fc_items:
+        return {}
+    from supplycore.utils.contract_rows import ROW_ITEMS_SQL
+    t = tuple(fc_items)
+    codes = frappe.db.sql(f"""SELECT ri.fc_item, ri.item_code, ri.size_label, i.item_name FROM {ROW_ITEMS_SQL} ri
+        LEFT JOIN `tabSC Item` i ON i.name = ri.item_code WHERE ri.fc_item IN %(t)s""", {"t": t}, as_dict=True)
+    ordered = {(a, b): flt(c) for a, b, c in frappe.db.sql("""SELECT poi.sc_fc_item, poi.item,
+            SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0)) FROM `tabSC Purchase Order Item` poi
+        JOIN `tabSC Purchase Order` po ON po.name = poi.parent
+        WHERE po.docstatus = 1 AND poi.sc_fc_item IN %(t)s GROUP BY poi.sc_fc_item, poi.item""", {"t": t})}
+    recv = {(a, b): flt(c) for a, b, c in frappe.db.sql("""SELECT poi.sc_fc_item, poi.item, SUM(pri.qty)
+        FROM `tabSC Purchase Receipt Item` pri JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent
+        JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref
+        WHERE pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0 AND poi.sc_fc_item IN %(t)s
+        GROUP BY poi.sc_fc_item, poi.item""", {"t": t})}
+    out = {}
+    for c in codes:
+        out.setdefault(c.fc_item, []).append(frappe._dict(
+            item_code=c.item_code, item_name=c.item_name, size_label=c.size_label,
+            ordered_qty=ordered.get((c.fc_item, c.item_code), 0), qty_received=recv.get((c.fc_item, c.item_code), 0)))
+    for k, lst in out.items():  # mã đã đặt nhưng không còn trên dòng (đổi cỡ) vẫn hiện
+        known = {x.item_code for x in lst}
+        for (fi, item), q in ordered.items():
+            if fi == k and item not in known:
+                lst.append(frappe._dict(item_code=item, item_name=frappe.db.get_value("SC Item", item, "item_name"),
+                                        size_label="", ordered_qty=q, qty_received=recv.get((fi, item), 0)))
+    return out

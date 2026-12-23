@@ -105,6 +105,9 @@ def validate(doc):
         frappe.throw(_("Tổng giá trúng ({0}) vượt giá gói ({1})").format(_m(total), _m(pkg.package_value)), title=_("F15-BR02"))  # UX-R3-G1-06
     if doc.docstatus == 0:
         doc.status = "Nháp"
+    # F39: cỡ của phần (mỗi cỡ một mã) — cùng ĐVT / nhóm hàng với mã của phần, một mã chỉ ở một phần
+    from supplycore.utils.contract_rows import validate_sizes
+    validate_sizes(doc, "awards", "award_sizes", "item")
 
 
 def before_submit(doc):
@@ -214,7 +217,13 @@ def make_contracts(doc):
     start = getdate(doc.decision_date) if getdate(doc.decision_date) >= getdate(nowdate()) else getdate(nowdate())
     months = cint(pkg.duration_months) if pkg else 12
     created = []
+    from supplycore.utils.contract_rows import ensure_row_keys
+    ensure_row_keys(doc.awards)
     for sup, rows in by_sup.items():
+        keys = {r.row_key: frappe.generate_hash(length=10) for r in rows}  # F39: khóa dòng hợp đồng mới cho từng phần
+        sizes = [{"row_key": keys[s.row_key], "row_ref": str(i + 1), "item_code": s.item_code, "size_label": s.size_label,
+                  "mfr_code": s.mfr_code, "reg_no": s.reg_no}
+                 for i, r in enumerate(rows) for s in (doc.get("award_sizes") or []) if s.row_key == r.row_key]
         fc = frappe.get_doc({"doctype": "Framework Contract", "supplier": sup, "valid_from": start,
                              "valid_to": add_days(add_months(start, months or 12), -1), "award_decision": doc.name,
                              "tender_package": doc.tender_package,
@@ -225,7 +234,8 @@ def make_contracts(doc):
                                         "vat_pct": flt(r.get("vat_pct")),  # UX-V55-02: đơn giá trúng thầu đã gồm VAT
                                         "option_pct": flt(pkg.option_pct) if pkg else 0, "award_row": r.name,
                                         "trade_name": r.awarded_name, "model": r.model, "reg_no": r.reg_no,
-                                        "brand": r.brand, "origin": r.origin} for r in rows]})
+                                        "brand": r.brand, "origin": r.origin, "row_key": keys[r.row_key]} for r in rows],
+                             "item_sizes": sizes})
         fc.flags.ignore_permissions = True
         fc.flags.ignore_mandatory = True  # số hợp đồng, ngày ký nhập khi ký (bước 5)
         fc.insert()

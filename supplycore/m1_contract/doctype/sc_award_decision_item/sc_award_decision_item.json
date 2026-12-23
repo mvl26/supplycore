@@ -24,7 +24,9 @@
   "lot_qty",
   "est_rate",
   "item_request",
-  "framework_contract"
+  "framework_contract",
+  "sizes_summary",
+  "row_key"
  ],
  "fields": [
   {
@@ -161,10 +163,24 @@
    "label": "Hợp đồng",
    "options": "Framework Contract",
    "read_only": 1
+  },
+  {
+   "fieldname": "row_key",
+   "fieldtype": "Data",
+   "label": "Khóa dòng",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "sizes_summary",
+   "fieldtype": "Data",
+   "label": "Các cỡ",
+   "read_only": 1,
+   "length": 140
   }
  ],
  "istable": 1,
- "modified": "2026-12-15 14:22:15",
+ "modified": "2026-12-23 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Award Decision Item",

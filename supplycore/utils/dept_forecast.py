@@ -68,11 +68,10 @@ def _main_stock(items):
 
 def est_rate(item):
     """Giá HĐ hiện hành, hoặc giá nhập gần nhất."""
-    r = frappe.db.sql("""SELECT fi.unit_price FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
-        WHERE fi.item_code = %s AND fc.docstatus = 1 AND fc.status = 'Active' AND CURDATE() BETWEEN fc.valid_from AND fc.valid_to
-        ORDER BY fc.valid_to LIMIT 1""", item)
+    from supplycore.utils.contract_rows import contract_rows_for_item  # F39: mã cỡ lấy giá của dòng hợp đồng
+    r = contract_rows_for_item(item, order_by="fc.valid_to ASC")
     if r:
-        return flt(r[0][0])
+        return flt(r[0].unit_price)
     r = frappe.db.sql("""SELECT i.rate FROM `tabSC Purchase Order Item` i JOIN `tabSC Purchase Order` p ON p.name = i.parent
         WHERE p.docstatus = 1 AND i.item = %s ORDER BY p.transaction_date DESC LIMIT 1""", item)
     return flt(r[0][0]) if r else 0.0

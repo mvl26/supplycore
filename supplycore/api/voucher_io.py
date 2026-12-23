@@ -28,6 +28,7 @@ from supplycore.api.data_io import _check_perm, _import_key, _safe_filename, gua
 
 SHEET_GUIDE = "Hướng dẫn"
 SHEET_ITEM = "Vật tư"
+SHEET_SIZE = "Cỡ"  # F39: mỗi hàng một mã cỡ gắn với dòng (STT dòng hợp đồng / phần của quyết định)
 
 # Định dạng tiền tệ VND cho ô Excel: hiển thị "1.234.567 ₫" nhưng GIÁ TRỊ vẫn là số
 # (load_workbook data_only đọc ra số) → nhập lại không vỡ. 0 chữ số thập phân (VND).
@@ -60,10 +61,14 @@ CONFIGS: dict[str, dict] = {
         "child_field": "items", "child_doctype": "FC Item", "item_key": "item_code",
         "item_cols": [
             ("Mã HĐ", "parent"), ("STT", "idx"), ("Mã VT", "item_code"), ("Tên VT", "item_name"),
-            ("UOM", "uom"), ("SL HĐ", "contract_qty"), ("Đơn giá (VND)", "unit_price"),
-            ("Thành tiền (VND)", "total_amount"),
+            ("UOM", "uom"), ("SL HĐ", "contract_qty"), ("Đơn giá (VND)", "unit_price"), ("VAT %", "vat_pct"),
+            ("Tùy chọn mua thêm %", "option_pct"), ("Thành tiền (VND)", "total_amount"),
         ],
-        "item_writable": {"item_code", "uom", "contract_qty", "unit_price"},
+        "item_writable": {"item_code", "uom", "contract_qty", "unit_price", "vat_pct", "option_pct"},
+        # F39: sheet "Cỡ" — STT dòng là số ở cột STT của sheet Vật tư (không có cột STT: thứ tự dòng của hợp đồng)
+        "size_field": "item_sizes",
+        "size_cols": [("Mã HĐ", "parent"), ("STT dòng", "row_ref"), ("Mã cỡ", "item_code"), ("Tên cỡ", "size_label"),
+                      ("Mã hãng", "mfr_code"), ("Số lưu hành", "reg_no")],
         "required_create": ["contract_number", "supplier", "contract_date", "valid_from", "valid_to"],
         "link_header": {"supplier": "SC Supplier"},
         "link_item": {"item_code": "SC Item", "uom": "SC UOM"},
@@ -102,6 +107,9 @@ CONFIGS: dict[str, dict] = {
         ],
         "item_writable": {"lot_no", "supplier", "supplier_name_new", "supplier_tax_id", "item", "awarded_name", "brand", "origin",
                           "model", "reg_no", "uom", "qty", "rate", "vat_pct", "common_code", "no_result"},
+        "size_field": "award_sizes",  # F39: cỡ theo phần
+        "size_cols": [("Mã phiếu", "parent"), ("Phần", "row_ref"), ("Mã cỡ", "item_code"), ("Tên cỡ", "size_label"),
+                      ("Mã hãng", "mfr_code"), ("Số lưu hành", "reg_no")],
         "required_create": ["decision_no", "decision_date"],
         "link_header": {"tender_package": "SC Tender Package"},
         "link_item": {"supplier": "SC Supplier", "item": "SC Item", "uom": "SC UOM"},
@@ -540,7 +548,13 @@ def _guide_lines(cfg: dict) -> list[str]:
         "► Cột chữ xám (Tên VT, Thành tiền, Tổng…, Người tạo, Trạng thái) chỉ để xem — không cần nhập.",
         "► Cột có dấu * ở tên cột là BẮT BUỘC khi tạo phiếu mới — không được bỏ trống.",
         "► Ngày dạng dd/mm/yyyy (vd 20/06/2026). Số tiền có thể có dấu phẩy (vd 2,848,000).",
-    ]
+    ] + ([
+        "",
+        f"► SHEET '{SHEET_SIZE}' (vật tư nhiều cỡ dùng chung khối lượng): mỗi hàng một mã cỡ — '{key_label}', "
+        f"'{cfg['size_cols'][1][0]}' (số ở cột STT / Phần của sheet '{SHEET_ITEM}'), mã cỡ, tên cỡ, mã hãng.",
+        "   Khối lượng, đơn giá, VAT chỉ khai ở dòng vật tư; mã cỡ cùng ĐVT, cùng nhóm hàng với mã của dòng.",
+        f"   Không có sheet '{SHEET_SIZE}' → giữ nguyên cỡ đã khai; có sheet → thay toàn bộ cỡ của phiếu.",
+    ] if cfg.get("size_cols") else [])
 
 
 # ---------------------------------------------------------------------------
@@ -560,7 +574,7 @@ def _apply_vnd_format(ws, col_idxs: list[int], first_data_row: int):
 
 
 def _build_workbook(doctype: str, cfg: dict, parents: list[dict],
-                    items_by_parent: dict[str, list[dict]], guide: bool):
+                    items_by_parent: dict[str, list[dict]], guide: bool, sizes_by_parent: dict | None = None):
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
@@ -600,6 +614,17 @@ def _build_workbook(doctype: str, cfg: dict, parents: list[dict],
             ws_i.append(row)
             item_count += 1
 
+    if cfg.get("size_cols"):  # F39
+        ws_s = wb.create_sheet(SHEET_SIZE, index=2)
+        ws_s.append(_mark_required(cfg["size_cols"], {"row_ref", "item_code"}))
+        ws_s.append([f for _l, f in cfg["size_cols"]])
+        for c in ws_s[1]:
+            c.font = bold
+        for p in parents:
+            for sz in (sizes_by_parent or {}).get(p["name"], []):
+                ws_s.append([p["name"] if f == "parent" else _fmt_cell(sz.get(f)) for _l, f in cfg["size_cols"]])
+        ws_s.row_dimensions[2].hidden = True
+
     # UX-V62-11: dòng 2 (mã trường, cần cho nhập lại) ẩn đi — người đọc chỉ thấy tên cột tiếng Việt
     ws_p.row_dimensions[2].hidden = True
     ws_i.row_dimensions[2].hidden = True
@@ -624,6 +649,7 @@ def _do_export(doctype: str, filters=None, order_by="modified desc",
 
     parents: list[dict] = []
     items_by_parent: dict[str, list[dict]] = {}
+    sizes_by_parent: dict[str, list[dict]] = {}
     if cint(with_data):
         # UX-V60-01: tệp xuất có cột trạng thái chứng từ; phiếu trả NCC mang dấu âm (như màn hình)
         meta = frappe.get_meta(doctype)
@@ -654,8 +680,14 @@ def _do_export(doctype: str, filters=None, order_by="modified desc",
                         if r.get(f) not in (None, ""):
                             r[f] = -abs(flt(r[f]))
                 items_by_parent.setdefault(r["parent"], []).append(r)
+            if cfg.get("size_cols") and frappe.db.table_exists("FC Item Size"):  # F39: sheet Cỡ
+                for r in frappe.get_all("FC Item Size", fields=["parent"] + [f for _l, f in cfg["size_cols"] if f != "parent"],
+                                        filters={"parent": ["in", names], "parenttype": doctype, "parentfield": cfg["size_field"]},
+                                        order_by="parent asc, idx asc", limit=0):
+                    sizes_by_parent.setdefault(r["parent"], []).append(r)
 
-    content, item_count = _build_workbook(doctype, cfg, parents, items_by_parent, guide=guide)
+    content, item_count = _build_workbook(doctype, cfg, parents, items_by_parent, guide=guide,
+                                          sizes_by_parent=sizes_by_parent)
     suffix = "" if cint(with_data) else "_template"
     return {
         "filename": f"{_safe_filename(doctype)}{suffix}.xlsx",
@@ -713,6 +745,41 @@ def _build_payload(cfg: dict, ft_p: dict, ft_c: dict, header: dict | None,
     return payload
 
 
+def _size_payload(cfg: dict, items: list[dict], sizes: list[dict], errors: list[str], key: str) -> list[dict]:
+    """F39: hàng sheet Cỡ → dòng bảng cỡ. "STT dòng" theo cột STT của sheet Vật tư (nếu có), không thì thứ tự dòng."""
+    def _norm(v):
+        v = str(v).strip() if v not in (None, "") else ""
+        try:
+            f = float(v.replace(",", "."))
+            return str(int(f)) if f == int(f) else v
+        except ValueError:
+            return v
+    keyf = cfg["item_key"]
+    award = cfg.get("size_field") == "award_sizes"
+    pos, n = {}, 0
+    for it in items:
+        if it.get(keyf) in (None, ""):
+            continue
+        n += 1
+        ref = _norm(it.get("lot_no") if award else it.get("idx"))
+        if ref:
+            pos.setdefault(ref, str(n) if not award else ref)
+    out = []
+    for s in sizes:
+        ref = _norm(s.get("row_ref"))
+        code = str(s.get("item_code")).strip()
+        if not ref:
+            errors.append(_("{0} {1}: sheet Cỡ — mã {2} thiếu STT dòng").format(cfg["label"], key, code))
+            continue
+        if not frappe.db.exists("SC Item", code):
+            errors.append(_("{0} {1}: sheet Cỡ — mã cỡ '{2}' không tồn tại trong SC Item").format(cfg["label"], key, code))
+            continue
+        out.append({"row_ref": pos.get(ref, ref), "item_code": code,
+                    **{f: (str(s.get(f)).strip() if s.get(f) not in (None, "") else None)
+                       for f in ("size_label", "mfr_code", "reg_no")}})
+    return out
+
+
 def _validate_links(cfg: dict, payload: dict, errors: list[str], key: str):
     lbl = cfg["label"]
     for fn, dt in cfg["link_header"].items():
@@ -765,6 +832,14 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
 
     parent_rows = _read_sheet(ws_p, cfg["header_cols"]) if ws_p is not None else []
     item_rows = _read_sheet(ws_i, cfg["item_cols"]) if ws_i is not None else []
+    # F39: sheet "Cỡ" (tùy chọn) — có sheet thì thay toàn bộ cỡ của phiếu trong file
+    ws_s = wb[titles[SHEET_SIZE.lower()]] if cfg.get("size_cols") and SHEET_SIZE.lower() in titles else None
+    sizes_by_key: dict[str, list[dict]] = {}
+    for r in (_read_sheet(ws_s, cfg["size_cols"]) if ws_s is not None else []):
+        k = r.get("parent")
+        k = str(k).strip() if k not in (None, "") else None
+        if k and r.get("item_code"):
+            sizes_by_key.setdefault(k, []).append(r)
 
     parents_by_key: dict[str, dict] = {}
     items_by_key: dict[str, list[dict]] = {}
@@ -800,6 +875,8 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
         err_before = len(errors)
         payload = _build_payload(cfg, ft_p, ft_c, header, items)
         _validate_links(cfg, payload, errors, key)
+        if ws_s is not None:
+            payload["__sizes__"] = _size_payload(cfg, items, sizes_by_key.get(key, []), errors, key)
         has_err = len(errors) > err_before
 
         if exists:
@@ -850,10 +927,24 @@ def import_voucher(doctype: str, content_b64: str, dry_run: int | str = 1,
             else:
                 doc = frappe.new_doc(doctype)
             for fn, val in payload.items():
-                if fn == "__items__":
+                if fn in ("__items__", "__sizes__"):
                     continue
                 doc.set(fn, val)
+            if action == "update" and cfg.get("size_field"):
+                # F39: giữ khóa dòng (row_key) theo mã để cỡ đã khai vẫn gắn đúng dòng khi không nhập lại sheet Cỡ
+                old_keys = {}
+                for r in doc.get(cfg["child_field"]) or []:
+                    if r.get("row_key"):
+                        old_keys.setdefault(r.get(cfg["item_key"]), r.row_key)
+                for r in payload["__items__"]:
+                    if r.get(cfg["item_key"]) in old_keys:
+                        r["row_key"] = old_keys.pop(r[cfg["item_key"]])
             doc.set(cfg["child_field"], payload["__items__"])  # thay toàn bộ danh mục
+            if "__sizes__" in payload:
+                doc.set(cfg["size_field"], payload["__sizes__"])  # F39: thay toàn bộ cỡ
+            elif cfg.get("size_field"):
+                keys = {r.get("row_key") for r in doc.get(cfg["child_field"]) if r.get("row_key")}
+                doc.set(cfg["size_field"], [s for s in doc.get(cfg["size_field"]) or [] if s.row_key in keys])
             if action == "update":
                 doc.save()  # GIỮ Draft — không submit
             else:

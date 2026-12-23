@@ -200,10 +200,11 @@ def daily_check(on=None):
                         _("Hàng V {0} dưới dự trữ an toàn").format(it.item_name or it.name),
                         _("Tồn {0:g} {1}, tiêu hao {2:.1f}/ngày → đủ {3:.0f} ngày, dự trữ an toàn {4} ngày").format(
                             stock, it.uom or "", use, stock / use, days))
-        has_fc = frappe.db.sql("""SELECT 1 FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
-            WHERE fi.item_code = %s AND fc.docstatus = 1 AND IFNULL(fc.valid_to, '2999-12-31') >= %s
-              AND IFNULL(fc.valid_from, '1900-01-01') <= %s AND fc.status = 'Active'
-            LIMIT 1""", (it.name, on, on))
+        from supplycore.utils.contract_rows import match_sql  # F39: mã cỡ của dòng hợp đồng cũng tính
+        has_fc = frappe.db.sql(f"""SELECT 1 FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
+            WHERE {match_sql("fi")} AND fc.docstatus = 1 AND IFNULL(fc.valid_to, '2999-12-31') >= %(on)s
+              AND IFNULL(fc.valid_from, '1900-01-01') <= %(on)s AND fc.status = 'Active'
+            LIMIT 1""", {"item": it.name, "on": on})
         if not has_fc:  # E2
             n += _alert("ven_no_contract", it.name, "Warning",
                         _("Hàng V {0} không có hợp đồng còn hiệu lực").format(it.item_name or it.name),

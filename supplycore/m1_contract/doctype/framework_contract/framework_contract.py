@@ -244,6 +244,9 @@ class FrameworkContract(Document):
                         label, r.item_code, r.uom, base or "—",
                         (", quy đổi: " + ", ".join(sorted(u for u in allowed if u != base))) if len(allowed) > 1 else ""),
                         title=_("Sai đơn vị tính"))
+        # F39: cỡ của dòng (mỗi cỡ một mã) — cùng ĐVT, cùng nhóm hàng, một mã chỉ thuộc một dòng (NT-09)
+        from supplycore.utils.contract_rows import validate_sizes
+        validate_sizes(self, strict=force)
 
     def _compute_items(self):
         for row in self.items:
@@ -499,17 +502,18 @@ class FrameworkContract(Document):
         self.reload()
 
     def get_item_unit_price(self, item_code: str) -> float:
-        """Tra đơn giá HĐK cho 1 item — gọi từ Release Order."""
-        for row in self.items:
-            if row.item_code == item_code:
-                return flt(row.unit_price)
+        """Tra đơn giá HĐK cho 1 item (mã gốc hoặc mã cỡ của dòng) — gọi từ Release Order."""
+        from supplycore.utils.contract_rows import find_row_doc
+        row = find_row_doc(self, item_code)
+        if row:
+            return flt(row.unit_price)
         frappe.throw(_("Vật tư {0} không có trong hợp đồng khung {1}").format(item_code, self.name))
 
     def get_item_remaining_qty(self, item_code: str) -> float:
-        for row in self.items:
-            if row.item_code == item_code:
-                return flt(row.remaining_qty)
-        return 0
+        """Còn lại chung của dòng chứa mã (F39: mọi cỡ dùng chung khối lượng dòng)."""
+        from supplycore.utils.contract_rows import find_row_doc
+        row = find_row_doc(self, item_code)
+        return flt(row.remaining_qty) if row else 0
 
     @frappe.whitelist()
     def make_material_request(self, items=None, schedule_date=None, warehouse=None):
@@ -569,17 +573,17 @@ class FrameworkContract(Document):
         mr.framework_contract = self.name if frappe.db.has_column("SC Material Request", "framework_contract") else None
         # Map item_code → dòng FC Item, để lấy đơn giá / ĐVT / tên vật tư
         # ngay từ hợp đồng khung — user KHÔNG phải chọn lại HĐ khung ở bảng chi tiết.
-        fc_rows = {r.item_code: r for r in self.items}
+        from supplycore.utils.contract_rows import find_row_doc
         for it in items:
             item_code = it.get("item_code") or it.get("item")
             qty = flt(it.get("qty"))
             if not item_code or qty <= 0:
                 continue
-            fc_row = fc_rows.get(item_code)
+            fc_row = find_row_doc(self, item_code)  # F39: mã cỡ → dòng hợp đồng chứa nó
             uom = (fc_row.uom if fc_row else None) \
                 or frappe.db.get_value("SC Item", item_code, "uom")
             unit_price = flt(fc_row.unit_price) if fc_row else 0.0
-            item_name = (fc_row.item_name if fc_row else None) \
+            item_name = (fc_row.item_name if fc_row and fc_row.item_code == item_code else None) \
                 or frappe.db.get_value("SC Item", item_code, "item_name")
             mr.append("items", {
                 "item": item_code,

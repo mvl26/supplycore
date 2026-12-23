@@ -9,7 +9,9 @@
   "field_changed",
   "old_value",
   "new_value",
-  "new_item"
+  "new_item",
+  "size_label",
+  "mfr_code"
  ],
  "fields": [
   {
@@ -34,7 +36,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Nội dung",
-   "options": "\nĐơn giá\nSố lượng\nTùy chọn mua thêm\nThay hàng"
+   "options": "\nĐơn giá\nSố lượng\nTùy chọn mua thêm\nThay hàng\nThêm cỡ"
   },
   {
    "columns": 1,
@@ -59,10 +61,20 @@
    "in_list_view": 1,
    "label": "Vật tư thay thế",
    "options": "SC Item"
+  },
+  {
+   "fieldname": "size_label",
+   "fieldtype": "Data",
+   "label": "Cỡ (thêm cỡ)"
+  },
+  {
+   "fieldname": "mfr_code",
+   "fieldtype": "Data",
+   "label": "Mã hãng (thêm cỡ)"
   }
  ],
  "istable": 1,
- "modified": "2026-12-15 14:28:13",
+ "modified": "2026-12-23 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Contract Amendment Line",

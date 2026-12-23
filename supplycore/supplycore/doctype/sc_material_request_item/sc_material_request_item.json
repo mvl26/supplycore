@@ -13,6 +13,9 @@
   "stock_qty",
   "framework_contract",
   "estimated_unit_cost",
+  "sc_fc_item",
+  "sc_fc_remaining",
+  "sc_size_label",
   "estimated_amount",
   "warehouse",
   "schedule_date",
@@ -69,6 +72,28 @@
    "label": "Đơn giá ƯT"
   },
   {
+   "fieldname": "sc_fc_item",
+   "fieldtype": "Data",
+   "label": "Dòng hợp đồng",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_fc_remaining",
+   "fieldtype": "Float",
+   "label": "Còn lại chung (HĐ)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sc_size_label",
+   "fieldtype": "Data",
+   "label": "Cỡ",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "estimated_amount",
    "fieldtype": "Currency",
    "precision": "0",
@@ -113,7 +138,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-15 13:10:24",
+ "modified": "2026-12-23 09:00:00.000000",
  "module": "Supplycore",
  "name": "SC Material Request Item",
  "permissions": [],

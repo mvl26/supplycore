@@ -170,11 +170,12 @@ class SCPurchaseInvoice(Document):
 
     def _prices_include_vat(self):
         """Dòng hóa đơn theo hợp đồng khung có thuế suất trên dòng hợp đồng → giá PO / phiếu nhập đã gồm VAT."""
+        # F39 / NT-11: thuế suất theo dòng hợp đồng mà dòng đơn mua trỏ tới (mã cỡ không có dòng riêng)
+        from supplycore.utils.contract_rows import po_line_vat
         for r in self.items:
             if not r.get("po_item_ref"):
                 continue
-            fc = frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, "sc_framework_contract")
-            if fc and flt(frappe.db.get_value("FC Item", {"parent": fc, "item_code": r.item}, "vat_pct")) > 0:
+            if flt(po_line_vat(r.po_item_ref, r.item)) > 0:
                 return True
         return False
 
@@ -676,6 +677,12 @@ def _line_vat_totals(doc):
     for r in doc.items:
         if r.get("vat_category") in ("KCT", "KKKNT"):
             r.vat_rate = 0
+        elif r.get("vat_rate") in (None, "") and r.get("po_item_ref"):
+            # F39 / NT-11: dòng chưa có thuế suất (không từ HĐĐT / nhập tay) → thuế suất của dòng hợp đồng mà dòng đơn mua trỏ tới
+            from supplycore.utils.contract_rows import po_line_vat
+            fv = po_line_vat(r.po_item_ref, r.item)
+            if fv is not None:
+                r.vat_rate = flt(fv)
         v = flt(r.vat_rate)
         # như đầu phiếu: HĐĐT có thể mang thuế suất khác (0–10%) theo XML; nhập tay chỉ 0 / 5 / 8 / 10
         if v < 0 or v > 10 or (not doc.get("sc_einvoice") and v not in VALID_VAT_RATES):
@@ -833,18 +840,19 @@ def make_invoice_from_pr(pr_name: str) -> str:
     pi.invoice_date = today()
     # UX-R6-R6-G3-03: để trống — validate (_auto_due_date) tính theo thời hạn thanh toán của HĐ khung / NCC (due_date_for)
     pi.due_date = None
-    pi.vat_rate = 10  # default VAT VN
+    pi.vat_rate = 10  # default VAT VN — chỉ dùng khi không dòng nào theo hợp đồng có thuế suất (F39: xem dưới)
     pi.remarks = _("Tự tạo từ PR {0} (kho nhập: {1})").format(
         pr_name, pr.to_warehouse or "—")
     # UX-V55-02: dòng theo hợp đồng khung có đơn giá đã gồm VAT (thuế suất trên dòng hợp đồng) → tách giá chưa VAT
+    # F39 / NT-11: thuế suất lấy theo dòng hợp đồng của dòng đơn mua (sc_fc_item) — mã cỡ dùng thuế suất của dòng chung.
+    # Cách tính: đơn giá chưa VAT = round(đơn giá gồm VAT / (1 + VAT%), 2); tiền hàng = SL × đơn giá chưa VAT;
+    # VAT = round(tiền hàng × VAT%) (làm tròn đồng); tổng = tiền hàng + VAT.
+    from supplycore.utils.contract_rows import po_line_vat
     vat_of = {}
     for r in pr.items:
-        fc = frappe.db.get_value("SC Purchase Order Item", r.po_item_ref, ["sc_framework_contract", "item"], as_dict=True) \
-            if r.get("po_item_ref") else None
-        if fc and fc.sc_framework_contract:
-            v = frappe.db.get_value("FC Item", {"parent": fc.sc_framework_contract, "item_code": r.item}, "vat_pct")
-            if v is not None and flt(v) > 0:
-                vat_of[r.name] = flt(v)
+        v = po_line_vat(r.po_item_ref, r.item) if r.get("po_item_ref") else None
+        if v is not None and flt(v) > 0:
+            vat_of[r.name] = flt(v)
     if vat_of:
         # UX-V82: giải thích đơn giá khác đơn mua
         pi.remarks += " " + _("Đơn giá hợp đồng khung đã gồm VAT — hóa đơn ghi đơn giá chưa VAT, thuế tính riêng.")
@@ -852,6 +860,9 @@ def make_invoice_from_pr(pr_name: str) -> str:
         pi.vat_rate = rates.pop() if len(rates) == 1 else max(rates)
         if len(set(vat_of.values())) > 1:
             pi.remarks += " " + _("Các dòng có thuế suất khác nhau — kiểm tra lại VAT theo hóa đơn NCC.")
+            # UX-R9-G3-02 + F39: nhiều thuế suất theo dòng hợp đồng → tính VAT theo dòng (sc_vat_by_line), mỗi dòng mang
+            # thuế suất của dòng hợp đồng; dòng không theo hợp đồng giữ thuế suất mặc định đầu phiếu
+            pi.sc_vat_by_line = 1
     # UX-V81-01: biên bản kiểm nhập đã ký → chỉ tính tiền số lượng hội đồng chấp nhận; phần không đạt chờ trả NCC
     accepted, rejected_note = {}, []
     if pr.get("inspection_record") and frappe.db.get_value("SC Receiving Inspection Record", pr.inspection_record, "docstatus") == 1:
@@ -881,6 +892,7 @@ def make_invoice_from_pr(pr_name: str) -> str:
             "batch_no": r.batch_no,
             "po_item_ref": r.po_item_ref,
             "pr_item_ref": r.name,
+            **({"vat_rate": vat_of.get(r.name, 10)} if pi.get("sc_vat_by_line") else {}),
         })
     if not pi.items:  # UX-R3-G2-12: hội đồng không chấp nhận hàng nào → báo rõ thay lỗi thiếu dòng
         frappe.throw(_("Phiếu nhập {0}: hội đồng kiểm nhập không chấp nhận hàng nào — không có gì để lập hóa đơn; "

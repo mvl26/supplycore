@@ -19,6 +19,7 @@
   "status",
   "section_awards",
   "awards",
+  "award_sizes",
   "total_amount",
   "package_value",
   "price_justification",
@@ -118,6 +119,12 @@
    "reqd": 1
   },
   {
+   "fieldname": "award_sizes",
+   "fieldtype": "Table",
+   "options": "FC Item Size",
+   "label": "Cỡ của phần (mỗi cỡ một mã vật tư, dùng chung khối lượng phần)"
+  },
+  {
    "fieldname": "total_amount",
    "fieldtype": "Currency",
    "label": "Tổng giá trúng",
@@ -156,7 +163,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-16 14:00:00.000000",
+ "modified": "2026-12-23 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Award Decision",

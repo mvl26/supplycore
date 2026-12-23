@@ -72,6 +72,8 @@ class SCPurchaseOrder(Document):
         assert_not_blacklisted(self)  # UX-D6-02: NCC danh sách đen chặn khi trình duyệt (trước chỉ cảnh báo)
         self._validate_rates_before_submit()  # UX-M23-09: dòng đơn giá 0 chặn ngay khi trình duyệt
         before_submit_po(self)  # UX-V38-03: dòng thiếu nguồn chặn ngay khi trình, không đợi duyệt xong mới báo
+        from supplycore.utils.po_source import check_rows
+        check_rows(self)  # F39 NT-04/05: tổng mọi cỡ của dòng hợp đồng ≤ còn lại chung (khóa dòng hợp đồng)
         self._lock_and_check_fc()  # UX-V91-02: HĐ khung hết trần → chặn ngay khi trình, không đợi duyệt xong
         check_po_before_approval(self)
 
@@ -89,6 +91,8 @@ class SCPurchaseOrder(Document):
 
     def before_submit(self):
         self._validate_rates_before_submit()
+        from supplycore.utils.po_source import check_rows
+        check_rows(self)  # F39 NT-05: kiểm lại khi phát hành — khóa dòng hợp đồng, đọc SL đã đặt có khóa
         self._lock_and_check_fc()  # UX-V90-02
         # F03-BR01: điều kiện "đã duyệt" kiểm ở supplycore.utils.approval.before_submit (doc_events)
         from supplycore.utils.po_dispatch import recipients
@@ -243,21 +247,23 @@ class SCPurchaseOrder(Document):
                 "PO theo HĐ khung phải đặt đúng NCC đã ký."
             ).format(self.supplier, fc.supplier), title="SC-E027 FC_SUPPLIER_MISMATCH")
         # L12 + L14: chỉ cho đặt vật tư trong HĐK và SL không vượt phần còn lại
-        fc_items = {r.item_code: r for r in frappe.get_all(
-            "FC Item", filters={"parent": self.framework_contract},
-            fields=["item_code", "remaining_qty", "contract_qty"])}
+        # F39: mã cỡ thuộc dòng hợp đồng; SL gộp theo dòng (mọi cỡ dùng chung khối lượng)
+        from supplycore.utils.contract_rows import find_row
+        row_of = {}
         for r in self.items:
-            if r.item not in fc_items:
+            row_of[r.item] = row_of.get(r.item) or find_row(self.framework_contract, r.item)
+            if not row_of[r.item]:
                 frappe.throw(_(
                     "SC-E028 ITEM_NOT_IN_FC: Vật tư {0} không nằm trong HĐ khung {1}. "
                     "PO theo HĐ khung chỉ được đặt vật tư đã ký."
                 ).format(r.item, self.framework_contract), title="SC-E028 ITEM_NOT_IN_FC")
-        # L14: gộp SL theo item trong PO rồi so với remaining_qty của HĐK
+        # L14: gộp SL theo dòng HĐK trong PO rồi so với remaining_qty của dòng
         po_qty = {}
         for r in self.items:
-            po_qty[r.item] = po_qty.get(r.item, 0) + flt(r.qty)
-        for item_code, qty in po_qty.items():
-            remaining = flt(fc_items[item_code].remaining_qty)
+            po_qty[row_of[r.item]] = po_qty.get(row_of[r.item], 0) + flt(r.qty)
+        for fc_item, qty in po_qty.items():
+            item_code, remaining = frappe.db.get_value("FC Item", fc_item, ["item_code", "remaining_qty"])
+            remaining = flt(remaining)
             if qty > remaining:
                 frappe.throw(_(
                     "SC-E029 FC_QTY_EXCEEDED: Vật tư {0} đặt {1} vượt số lượng còn lại "
@@ -285,9 +291,15 @@ class SCPurchaseOrder(Document):
             WHERE {cond} LOCK IN SHARE MODE""", args)[0][0])
         used_val += flt(frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`
             WHERE framework_contract = %s AND docstatus = 1 AND status = 'Approved' LOCK IN SHARE MODE""", fc)[0][0])
-        used_qty = {r[0]: flt(r[1]) for r in frappe.db.sql(f"""SELECT poi.item, SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0))
-            FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
-            WHERE {cond} GROUP BY poi.item LOCK IN SHARE MODE""", args)}
+        # F39: SL đã đặt gộp theo dòng hợp đồng (dòng PO trỏ sc_fc_item; PO cũ: tìm dòng theo mã gốc / mã cỡ)
+        from supplycore.utils.contract_rows import find_row
+        used_qty = {}
+        for poi_row, item, q in frappe.db.sql(f"""SELECT IFNULL(poi.sc_fc_item, ''), poi.item, SUM(poi.qty - IFNULL(poi.sc_closed_qty, 0))
+                FROM `tabSC Purchase Order Item` poi JOIN `tabSC Purchase Order` po ON po.name = poi.parent
+                WHERE {cond} GROUP BY IFNULL(poi.sc_fc_item, ''), poi.item LOCK IN SHARE MODE""", args):
+            key = poi_row or find_row(fc, item)
+            if key:
+                used_qty[key] = used_qty.get(key, 0) + flt(q)
         total = flt(frappe.db.get_value("Framework Contract", fc, "total_value"))
         if total and used_val + flt(self.grand_total) > total + 0.5:
             left = total - used_val
@@ -297,14 +309,17 @@ class SCPurchaseOrder(Document):
                               fc, vnd(used_val), vnd(total))), title=_("Vượt giá trị hợp đồng khung"))
         mine = {}
         for r in self.items:
-            mine[r.item] = mine.get(r.item, 0) + flt(r.qty)
-        for row in frappe.get_all("FC Item", filters={"parent": fc}, fields=["item_code", "contract_qty", "option_pct"]):
-            if row.item_code not in mine:
+            key = (r.get("sc_fc_item") if r.get("sc_fc_item") and frappe.db.get_value("FC Item", r.sc_fc_item, "parent") == fc
+                   else find_row(fc, r.item))
+            if key:
+                mine[key] = mine.get(key, 0) + flt(r.qty)
+        for row in frappe.get_all("FC Item", filters={"parent": fc}, fields=["name", "item_code", "contract_qty", "option_pct"]):
+            if row.name not in mine:
                 continue
             cap = flt(row.contract_qty) * (1 + flt(row.option_pct) / 100)
-            if used_qty.get(row.item_code, 0) + mine[row.item_code] > cap + 1e-9:
-                frappe.throw(_("Vật tư {0}: đặt {1}, HĐ khung {2} chỉ còn {3} (kể cả tùy chọn).").format(
-                    row.item_code, flt(mine[row.item_code]), fc, max(0, cap - used_qty.get(row.item_code, 0))),
+            if used_qty.get(row.name, 0) + mine[row.name] > cap + 1e-9:
+                frappe.throw(_("Vật tư {0}: đặt {1}, HĐ khung {2} chỉ còn {3} (kể cả tùy chọn, mọi cỡ của dòng dùng chung).").format(
+                    row.item_code, flt(mine[row.name]), fc, max(0, cap - used_qty.get(row.name, 0))),
                     title=_("Vượt số lượng hợp đồng khung"))
 
     def _update_framework_contract(self):
@@ -355,11 +370,9 @@ class SCPurchaseOrder(Document):
 
     @staticmethod
     def _get_fc_unit_price(fc_name: str, item_code: str) -> float:
-        r = frappe.db.sql("""
-            SELECT unit_price FROM `tabFC Item`
-            WHERE parent = %s AND item_code = %s LIMIT 1
-        """, (fc_name, item_code))
-        return flt(r[0][0]) if r else 0.0
+        from supplycore.utils.contract_rows import find_row  # F39: mã cỡ lấy giá của dòng
+        fi = find_row(fc_name, item_code)
+        return flt(frappe.db.get_value("FC Item", fi, "unit_price")) if fi else 0.0
 
     def _send_po_to_supplier(self):
         email = frappe.db.get_value("SC Supplier", self.supplier, "email_id")

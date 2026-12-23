@@ -126,7 +126,10 @@ function _fetch_fc_price(frm, cdt, cdn) {
         args: { doctype: "Framework Contract", name: frm.doc.framework_contract },
         callback(r) {
             const fc = r.message;
-            const fci = (fc.items || []).find((x) => x.item_code === row.item_code);
+            // F39: mã cỡ → dòng hợp đồng chứa nó (bảng Cỡ, nối bằng row_key)
+            const sz = (fc.item_sizes || []).find((x) => x.item_code === row.item_code);
+            const fci = (fc.items || []).find((x) => x.item_code === row.item_code)
+                || (sz && (fc.items || []).find((x) => x.row_key && x.row_key === sz.row_key));
             if (!fci) {
                 frappe.msgprint({
                     title: __("Vật tư không thuộc HĐK"),

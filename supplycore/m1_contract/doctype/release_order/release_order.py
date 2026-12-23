@@ -69,15 +69,17 @@ class ReleaseOrder(Document):
         if getdate(today()) > getdate(fc.valid_to):
             frappe.throw(_("Hợp đồng khung {0} đã hết hạn ngày {1}").format(
                 fc.name, fc.valid_to), title="SC-E002 FC_EXPIRED")
-        # Mỗi item phải nằm trong HĐK + không vượt remaining_qty
+        # Mỗi item phải nằm trong HĐK + không vượt remaining_qty — F39: gộp mọi mã cỡ của cùng dòng (còn lại chung)
+        need = {}
         for row in self.items:
             fc_item = self._find_fc_item(fc, row.item_code)
             if not fc_item:
                 frappe.throw(_("Vật tư {0} không có trong hợp đồng khung").format(row.item_code),
                              title="SC-E002 FC_ITEM_NOT_FOUND")
-            if flt(row.qty) > flt(fc_item.remaining_qty):
+            need[fc_item.name] = need.get(fc_item.name, 0) + flt(row.qty)
+            if need[fc_item.name] > flt(fc_item.remaining_qty):
                 frappe.throw(_("SL gọi {0} cho {1} vượt SL còn lại trong HĐK ({2})").format(
-                    row.qty, row.item_code, fc_item.remaining_qty),
+                    need[fc_item.name], row.item_code, fc_item.remaining_qty),
                     title="SC-E002 FC_EXCEEDED")
 
     def _fill_unit_prices_and_amounts(self):
@@ -105,10 +107,8 @@ class ReleaseOrder(Document):
 
     @staticmethod
     def _find_fc_item(fc_doc, item_code):
-        for r in fc_doc.items:
-            if r.item_code == item_code:
-                return r
-        return None
+        from supplycore.utils.contract_rows import find_row_doc
+        return find_row_doc(fc_doc, item_code)  # F39: mã gốc hoặc mã cỡ của dòng
 
     # ------------------------------------------------------------------
     # Action — convert sang Purchase Order

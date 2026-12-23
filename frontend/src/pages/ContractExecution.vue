@@ -26,8 +26,11 @@ const vshown = computed(() => vrows.value.filter(r => !q.value || `${r.contract_
 onMounted(load)
 const shown = computed(() => rows.value.filter(r =>
   (!onlyWarn.value || r.low || (r.days_left !== null && r.days_left < 30)) &&
-  (!q.value || `${r.contract_number} ${r.supplier_name} ${r.item_code} ${r.item_name}`.toLowerCase().includes(q.value.toLowerCase()))))
+  (!q.value || `${r.contract_number} ${r.supplier_name} ${r.item_code} ${r.item_name} ${(r.sizes || []).map(s => s.item_code + ' ' + (s.size_label || '')).join(' ')}`.toLowerCase().includes(q.value.toLowerCase()))))
 const n = (v) => Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+// F39: dòng nhiều cỡ — dòng tổng (khối lượng chung) mở ra thấy đã đặt / đã nhận từng cỡ
+const open = ref({})
+const toggle = (k) => { open.value = { ...open.value, [k]: !open.value[k] } }
 </script>
 
 <template>
@@ -77,10 +80,13 @@ const n = (v) => Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits:
           <th class="text-right">Đã nhận</th><th class="text-right">Còn lại</th><th class="text-right">Tùy chọn đã dùng</th>
           <th class="text-right">Đơn giá</th><th>% đã đặt</th><th>Hết hạn</th></tr></thead>
         <tbody>
-          <tr v-for="r in shown" :key="r.fc_item">
+          <template v-for="r in shown" :key="r.fc_item">
+          <tr>
             <td><button class="text-left hover:underline" @click="router.push(`/doc/Framework%20Contract/${encodeURIComponent(r.framework_contract)}`)">
               <div class="font-medium">{{ r.contract_number }}</div><div class="text-xs text-sc-text-muted">{{ r.supplier_name }}</div></button></td>
-            <td><div>{{ r.item_name }}</div><div class="text-xs font-mono text-sc-text-muted">{{ r.item_code }}</div></td>
+            <td><div>{{ r.item_name }}</div><div class="text-xs font-mono text-sc-text-muted">{{ r.item_code }}</div>
+              <button v-if="r.is_multi_size" class="text-xs text-sc-royal hover:underline mt-0.5" :aria-expanded="!!open[r.fc_item]"
+                @click="toggle(r.fc_item)">{{ open[r.fc_item] ? '▾' : '▸' }} {{ r.sizes.length }} cỡ — dùng chung khối lượng</button></td>
             <td class="text-right">{{ n(r.contract_qty) }}</td>
             <td class="text-right">{{ n(r.ordered_qty) }}</td>
             <td class="text-right">{{ n(r.qty_received) }}</td>
@@ -93,6 +99,18 @@ const n = (v) => Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits:
             <td :class="r.days_left !== null && r.days_left < 30 ? 'text-amber-600 font-medium' : ''">{{ fmtDate(r.valid_to) }}
               <div class="text-xs">{{ r.days_left !== null ? (r.days_left < 0 ? 'đã hết hạn' : `còn ${r.days_left} ngày`) : '' }}</div></td>
           </tr>
+          <template v-if="r.is_multi_size && open[r.fc_item]">
+            <tr v-for="s in r.sizes" :key="r.fc_item + s.item_code" class="bg-sc-bg/40 text-sm">
+              <td></td>
+              <td class="pl-6"><div>{{ s.size_label ? `Cỡ ${s.size_label}` : 'Mã gốc' }} · {{ s.item_name }}</div>
+                <div class="text-xs font-mono text-sc-text-muted">{{ s.item_code }}</div></td>
+              <td class="text-right text-sc-text-muted">—</td>
+              <td class="text-right">{{ n(s.ordered_qty) }}</td>
+              <td class="text-right">{{ n(s.qty_received) }}</td>
+              <td colspan="5" class="text-xs text-sc-text-muted">Còn lại tính chung cho cả dòng</td>
+            </tr>
+          </template>
+          </template>
           <tr v-if="!shown.length"><td colspan="10" class="p-6 text-sm text-sc-text-muted">Không có dòng nào.</td></tr>
         </tbody>
       </table>

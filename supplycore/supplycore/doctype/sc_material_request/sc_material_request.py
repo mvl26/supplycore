@@ -40,6 +40,7 @@ class SCMaterialRequest(Document):
                 fc_price = self._get_fc_price(r.framework_contract, r.item)
                 if fc_price > 0:
                     r.estimated_unit_cost = fc_price
+            self._fill_fc_row(r)  # F39: dòng hợp đồng của mã cỡ + "Còn lại chung"
             r.estimated_amount = flt(r.qty) * flt(r.estimated_unit_cost)
             total_qty += flt(r.qty)
             total += flt(r.estimated_amount)
@@ -199,12 +200,20 @@ class SCMaterialRequest(Document):
     # ------------------------------------------------------------------
     @staticmethod
     def _get_fc_price(fc_name: str, item_code: str) -> float:
-        result = frappe.db.sql("""
-            SELECT unit_price FROM `tabFC Item`
-            WHERE parent = %s AND item_code = %s
-            LIMIT 1
-        """, (fc_name, item_code))
-        return flt(result[0][0]) if result else 0.0
+        from supplycore.utils.contract_rows import find_row  # F39: mã cỡ lấy giá của dòng hợp đồng chứa nó
+        fi = find_row(fc_name, item_code)
+        return flt(frappe.db.get_value("FC Item", fi, "unit_price")) if fi else 0.0
+
+    def _fill_fc_row(self, r):
+        """F39: dòng hợp đồng chứa mã (hợp đồng đã chọn, hoặc hợp đồng hiệu lực hết hạn sớm nhất), cỡ, "Còn lại chung"."""
+        if not r.meta.has_field("sc_fc_item") or not r.item:
+            return
+        from supplycore.utils.contract_rows import find_row, resolve_fc_row, size_label
+        fi = find_row(r.framework_contract, r.item) if r.framework_contract else \
+            resolve_fc_row(r.item, on_date=self.transaction_date, need_left=False)
+        r.sc_fc_item = fi
+        r.sc_fc_remaining = flt(frappe.db.get_value("FC Item", fi, "remaining_qty")) if fi else None
+        r.sc_size_label = size_label(fi, r.item) if fi else None
 
     def _check_fc_effective(self, r, on_date=None):
         fc = frappe.db.get_value("Framework Contract", r.framework_contract,
@@ -221,7 +230,8 @@ class SCMaterialRequest(Document):
             why = _("chưa tới ngày hiệu lực {0}").format(frappe.format(fc.valid_from, {"fieldtype": "Date"}))
         elif fc.valid_to and on > getdate(fc.valid_to):
             why = _("đã hết hạn {0}").format(frappe.format(fc.valid_to, {"fieldtype": "Date"}))
-        if not why and r.item and not frappe.db.exists("FC Item", {"parent": r.framework_contract, "item_code": r.item}):
+        from supplycore.utils.contract_rows import find_row
+        if not why and r.item and not find_row(r.framework_contract, r.item):  # F39: mã gốc hoặc mã cỡ
             why = _("không có vật tư này")  # UX-RT-G1-08
         if why:
             frappe.throw(_("Dòng {0} ({1}): hợp đồng khung {2} {3} — bỏ chọn hợp đồng hoặc chọn hợp đồng đang hiệu lực.").format(
@@ -239,12 +249,8 @@ class SCMaterialRequest(Document):
     def _item_has_supplier(item_code: str) -> bool:
         if frappe.db.get_value("SC Item", item_code, "default_supplier"):
             return True
-        fc_exists = frappe.db.sql("""
-            SELECT 1 FROM `tabFC Item` fci
-            JOIN `tabFramework Contract` fc ON fc.name = fci.parent
-            WHERE fci.item_code = %s AND fc.docstatus = 1 AND fc.status = 'Active'
-            LIMIT 1
-        """, item_code)
+        from supplycore.utils.contract_rows import contract_rows_for_item
+        fc_exists = contract_rows_for_item(item_code, check_dates=False)  # F39: kể cả mã cỡ
         if fc_exists:
             return True
         item_group = frappe.db.get_value("SC Item", item_code, "item_group")

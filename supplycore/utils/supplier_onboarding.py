@@ -363,8 +363,8 @@ def _check_groups(doc):
         return
     groups = _with_ancestors(allowed)
     # UX-V29-03: vật tư đã có trong hợp đồng khung / báo giá đã duyệt của chính NCC này thì không cảnh báo nhóm hàng
-    contracted = set(frappe.db.sql_list("""SELECT DISTINCT fi.item_code FROM `tabFC Item` fi
-        JOIN `tabFramework Contract` fc ON fc.name = fi.parent WHERE fc.supplier = %s AND fc.docstatus = 1""", doc.supplier))
+    from supplycore.utils.contract_rows import items_with_contract  # F39: mã gốc + mã cỡ của dòng
+    contracted = items_with_contract(None, supplier=doc.supplier)
     bad = []
     for r in doc.items:
         code = r.get("item") or r.get("item_code")
