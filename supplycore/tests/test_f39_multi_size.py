@@ -380,6 +380,16 @@ class TestF39MultiSize(FrappeTestCase):
         with self.assertRaises(frappe.ValidationError):  # thêm lại mã đã có → trùng
             self._amend("Thêm cỡ", [{"fc_item": self.row.name, "new_item": self.codes["7.0"]}])
 
+    def test_f39_make_size_items_attach_from_text(self):
+        fc = self._copy("_T39F-")
+        fc.insert()
+        res = cr.make_size_items(fc.name, sizes="9.0 | MFR-9, 9.5", row=1, attach=1)
+        self.assertEqual(res["attached"], 2)
+        fc.reload()
+        self.assertEqual({s.item_code for s in fc.item_sizes}, {f"{self.base.name}-9.0", f"{self.base.name}-9.5"})
+        self.assertEqual({s.row_key for s in fc.item_sizes}, {fc.items[0].row_key})
+        self.assertEqual(frappe.db.get_value("SC Item", f"{self.base.name}-9.0", "model"), "MFR-9")
+
     def test_f39_copy_reg_no(self):
         frappe.db.set_value("FC Item", self.row.name, "reg_no", "SLH-TEST-39")
         out = cr.copy_reg_no(self.fc.name, self.row.name)

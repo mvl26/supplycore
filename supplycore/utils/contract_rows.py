@@ -359,9 +359,11 @@ def row_summary(fc_item=None, item=None, supplier=None, fc=None, on_date=None, e
 
 
 @frappe.whitelist(methods=["POST"])
-def copy_reg_no(framework_contract, fc_item=None):
-    """Sao chép số lưu hành của dòng (hoặc mã gốc) sang mọi mã cỡ của dòng (một hoặc mọi dòng của hợp đồng)."""
+def copy_reg_no(framework_contract, fc_item=None, row=None):
+    """Sao chép số lưu hành của dòng (hoặc mã gốc) sang mọi mã cỡ của dòng (một dòng — fc_item / STT row — hoặc mọi dòng)."""
     fc = frappe.get_doc("Framework Contract", framework_contract)
+    if not fc_item and row not in (None, ""):
+        fc_item = next((r.name for r in fc.items if str(r.idx) == str(int(flt(row)))), None) or "-"
     if not frappe.has_permission("SC Item", "write"):
         frappe.throw(_("Vai trò của anh/chị không được sửa danh mục vật tư"), frappe.PermissionError)
     fc.check_permission("read")
@@ -387,24 +389,47 @@ def copy_reg_no(framework_contract, fc_item=None):
     return {"updated": done, "count": len(done)}
 
 
-@frappe.whitelist(methods=["POST"])
-def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_decision=None):
-    """Tạo mã cỡ kế thừa từ mã gốc của dòng (nhóm hàng, ĐVT, hãng, xuất xứ, tên thương mại, số lưu hành…).
-    sizes: [{size_label, item_code?, mfr_code?}] — item_code trống → tự đặt <mã gốc>-<cỡ>. Trả về danh sách mã đã tạo / đã có."""
+def _parse_sizes(sizes):
+    """sizes: list dict, hoặc chuỗi "6.5, 7.0; 7.5 | MÃ-HÃNG" (mỗi cỡ cách nhau bởi dấu phẩy / chấm phẩy / xuống dòng;
+    sau "|" là mã hãng)."""
     import json
+    import re
     if isinstance(sizes, str):
-        sizes = json.loads(sizes or "[]")
+        t = sizes.strip()
+        if t.startswith("["):
+            return json.loads(t)
+        out = []
+        for part in re.split(r"[,;\n]+", t):
+            if not part.strip():
+                continue
+            lbl, _sep, mfr = part.partition("|")
+            out.append({"size_label": lbl.strip(), "mfr_code": mfr.strip() or None})
+        return out
+    return sizes or []
+
+
+@frappe.whitelist(methods=["POST"])
+def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_decision=None, row=None, attach=0):
+    """Tạo mã cỡ kế thừa từ mã gốc của dòng (nhóm hàng, ĐVT, hãng, xuất xứ, tên thương mại, số lưu hành…).
+    sizes: [{size_label, item_code?, mfr_code?}] hoặc chuỗi "6.5, 7.0, 7.5" — item_code trống → <mã gốc>-<cỡ>.
+    row: STT dòng hợp đồng (thay cho fc_item). attach=1: gắn luôn các mã vào bảng Cỡ của hợp đồng nháp.
+    Trả về danh sách [{item_code, size_label, mfr_code, created}] (attach=1: dict {sizes, attached})."""
+    sizes = _parse_sizes(sizes)
     if not frappe.has_permission("SC Item", "create"):
         frappe.throw(_("Vai trò của anh/chị không được tạo mã vật tư"), frappe.PermissionError)
     base_code = None
     if framework_contract:
         frappe.has_permission("Framework Contract", "read", doc=framework_contract, throw=True)
+        if not fc_item and row:
+            fc_item = frappe.db.get_value("FC Item", {"parent": framework_contract, "idx": int(flt(row))}, "name")
         base_code = frappe.db.get_value("FC Item", {"name": fc_item, "parent": framework_contract}, "item_code")
     elif award_decision:
         frappe.has_permission("SC Award Decision", "read", doc=award_decision, throw=True)
+        if not fc_item and row:
+            fc_item = frappe.db.get_value("SC Award Decision Item", {"parent": award_decision, "lot_no": str(row).strip()}, "name")
         base_code = frappe.db.get_value("SC Award Decision Item", {"name": fc_item, "parent": award_decision}, "item")
     if not base_code:
-        frappe.throw(_("Chọn dòng có mã vật tư gốc"))
+        frappe.throw(_("Chọn dòng có mã vật tư gốc (STT dòng hợp đồng / phần)"))
     base = frappe.get_doc("SC Item", base_code)
     out = []
     for s in sizes or []:
@@ -425,7 +450,26 @@ def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_dec
                 new.set(f, [] if new.meta.get_field(f).fieldtype == "Table" else None)
         if new.meta.has_field("has_bhyt") and not new.get("bhyt_code"):
             new.has_bhyt = 0
-        new.flags.ignore_permissions = False
         new.insert()
         out.append({"item_code": code, "size_label": lbl, "mfr_code": s.get("mfr_code"), "created": 1})
-    return out
+    if not int(flt(attach)):
+        return out
+    dt, name, field = ("Framework Contract", framework_contract, "item_sizes") if framework_contract else \
+        ("SC Award Decision", award_decision, "award_sizes")
+    doc = frappe.get_doc(dt, name)
+    if doc.docstatus != 0:
+        return {"sizes": out, "attached": 0,
+                "note": _("Hợp đồng đã ký — thêm cỡ bằng phụ lục \"Thêm cỡ\" với các mã vừa tạo.")}
+    doc.check_permission("write")
+    parent_row = next(r for r in doc.get("awards" if award_decision else "items") if r.name == fc_item)
+    ref = str(parent_row.get("lot_no") or parent_row.idx) if award_decision else str(parent_row.idx)
+    have = {(x.row_key, x.item_code) for x in doc.get(field) or []}
+    n = 0
+    for s in out:
+        if (parent_row.get("row_key"), s["item_code"]) in have:
+            continue
+        doc.append(field, {"row_ref": ref, "row_key": parent_row.get("row_key"), "item_code": s["item_code"],
+                           "size_label": s["size_label"], "mfr_code": s.get("mfr_code")})
+        n += 1
+    doc.save()
+    return {"sizes": out, "attached": n}
