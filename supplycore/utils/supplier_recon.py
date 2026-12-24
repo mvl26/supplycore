@@ -327,7 +327,7 @@ def contract_value_execution(supplier=None):
     from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import line_vat_rate_sql
     _lv = line_vat_rate_sql()  # UX-R9-G3-02: thuế suất theo dòng với hóa đơn nhiều thuế suất
     rows = frappe.db.sql(f"""SELECT fc.name framework_contract, fc.contract_number, fc.supplier, fc.supplier_name, fc.valid_to,
-            fc.status, fc.total_value, IFNULL(fc.sc_advance_paid, 0) - IFNULL(fc.sc_advance_deducted, 0) advance_open,
+            fc.status, fc.total_value, IFNULL(fc.amendment_added_value, 0) amendment_added_value, IFNULL(fc.sc_advance_paid, 0) - IFNULL(fc.sc_advance_deducted, 0) advance_open,
             (SELECT COALESCE(SUM(pri.amount), 0) FROM `tabSC Purchase Receipt Item` pri
                JOIN `tabSC Purchase Receipt` pr ON pr.name = pri.parent AND pr.docstatus = 1 AND IFNULL(pr.is_return, 0) = 0
                JOIN `tabSC Purchase Order Item` poi ON poi.name = pri.po_item_ref WHERE poi.sc_framework_contract = fc.name) received,
@@ -341,10 +341,12 @@ def contract_value_execution(supplier=None):
     from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import round_vnd
     for r in rows:
         # HDND-XS-12: phân bổ theo tỷ lệ cho phần lẻ — số tiền hiển thị làm tròn đồng (nửa lên, như hóa đơn)
-        for k in ("total_value", "received", "invoiced", "paid", "advance_open"):
+        for k in ("total_value", "amendment_added_value", "received", "invoiced", "paid", "advance_open"):
             r[k] = round_vnd(r.get(k))
-        r.remaining = flt(r.total_value) - flt(r.received)
-        r.received_pct = round(100 * flt(r.received) / flt(r.total_value), 1) if flt(r.total_value) else 0
+        # FC-OPT-ADD: hàng nhận gồm cả dòng thêm theo phụ lục → so với giá trị gốc + bổ sung
+        full = flt(r.total_value) + flt(r.amendment_added_value)
+        r.remaining = full - flt(r.received)
+        r.received_pct = round(100 * flt(r.received) / full, 1) if full else 0
         r.unpaid = flt(r.invoiced) - flt(r.paid)
     return rows
 

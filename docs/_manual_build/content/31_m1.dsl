@@ -50,6 +50,14 @@ OL	Nhấn **Lưu** rồi **Nộp (Submit)**. Lệnh chuyển trạng thái **Đ�
 OL	Khi sẵn sàng đặt hàng, dùng chức năng **Tạo Purchase Order** trên lệnh đã Approved. Hệ thống sinh một **SC Purchase Order** (Nháp) gắn link hợp đồng + lệnh gọi hàng; lệnh chuyển trạng thái **Converted** và lưu link PO.
 IMG	Màn hình Lệnh gọi hàng sau khi nạp vật tư từ hợp đồng, với cột SL còn lại khả dụng.
 WARN	Số lượng gọi mỗi vật tư không được vượt **SL còn lại** trong hợp đồng và tổng giá trị lệnh không được vượt **Còn lại khả dụng** của hợp đồng, nếu không sẽ báo lỗi SC-E002 FC_EXCEEDED.
+H4	3.1.3.7	Mua thêm theo tùy chọn (%) và phụ lục "Thêm mặt hàng"
+BODY	**Mua thêm vượt số lượng (tùy chọn %):** mỗi dòng hợp đồng có cột **Mua thêm tối đa %**. Khi gõ %, cột **≈ SL mua thêm** hiện ngay số lượng tương ứng (≈ SL HĐ × %). Trên màn chi tiết hợp đồng, bảng **Danh mục vật tư** có cột **Mua thêm tối đa**: "X% ≈ N <ĐVT>", **đã dùng** và **còn** được mua thêm; dòng không có tùy chọn hiện "—". Thẻ **Mua thêm tối đa (tùy chọn %)** ở đầu hợp đồng cho tổng giá trị mua thêm tối đa (Σ N × đơn giá) và % so với giá trị hợp đồng.
+NOTE	SL mua thêm tính theo SL hợp đồng sau các phụ lục "Đổi số lượng" (không vượt SL gốc × (1 + %)). Đặt phần mua thêm trên đơn mua: tích **Dùng tùy chọn mua thêm** (cần Lãnh đạo duyệt), hoặc lập phụ lục **Tùy chọn mua thêm** để kích hoạt.
+OL	Mở hợp đồng đã ký, bấm **Lập phụ lục**, chọn loại **Thêm mặt hàng**, nhập số phụ lục và lý do.
+OL	Trong bảng **Mặt hàng thêm vào hợp đồng**, mỗi dòng chọn **Vật tư mới** (chưa có trong hợp đồng), nhập **Số lượng**, **Đơn giá**, **ĐVT** (tự điền theo vật tư) và **VAT %** (0/5/8/10).
+OL	Lưu rồi **Trình duyệt** — phụ lục đi luồng duyệt như các phụ lục khác. Khi phụ lục có hiệu lực, mỗi dòng thành một dòng hợp đồng mới (nhãn **Thêm theo phụ lục**, mua thêm % = 0), đặt hàng như dòng thường.
+BODY	**Ngoài hạn mức hợp đồng khung:** giá trị các mặt hàng thêm theo phụ lục ghi riêng ở **Giá trị bổ sung theo phụ lục**; không tính vào và không bị chặn bởi **Tổng giá trị** (hạn mức gốc) / **Còn lại khả dụng**. Các dòng gốc vẫn bị chặn theo hạn mức gốc như cũ; mỗi dòng thêm vẫn bị chặn theo số lượng của chính nó. Báo cáo **Tình hình thực hiện hợp đồng** hiện nhãn/cột **Thêm theo phụ lục**.
+WARN	Vật tư đã có trong hợp đồng thì không thêm dòng mới — dùng phụ lục **Đổi số lượng** (hoặc **Tùy chọn mua thêm**). Phụ lục **Thêm mặt hàng** chỉ hủy được khi các mặt hàng đã thêm chưa có đơn mua / lệnh gọi hàng (chưa hủy); các loại phụ lục khác không hủy được.
 H3	3.1.4	Trạng thái & phê duyệt
 BODY	**Hợp đồng khung** có hai trục song song: Giai đoạn phê duyệt (approval_stage) và Trạng thái vòng đời (status).
 TABLE	Giai đoạn phê duyệt|Ý nghĩa|Ai xử lý

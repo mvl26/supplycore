@@ -132,6 +132,9 @@ def row_info(fc_item):
     return r[0] if r else None
 
 
+_ACTIVE_ROW = "(fc.status = 'Active' OR (fc.status = 'Exhausted' AND IFNULL(fi.added_by_amendment, 0) = 1))"
+
+
 def resolve_fc_row(item, supplier=None, on_date=None, fc=None, need_left=True, active=True):
     """Dòng hợp đồng (name FC Item) cho mã `item` (mã gốc hoặc mã cỡ): cùng NCC, hợp đồng đã ký đang hiệu lực tại ngày,
     còn số lượng (hoặc có tùy chọn mua thêm); nhiều hợp đồng → hết hạn sớm hơn trước (F17 luồng chính)."""
@@ -140,7 +143,8 @@ def resolve_fc_row(item, supplier=None, on_date=None, fc=None, need_left=True, a
     cond = ["fc.docstatus = 1"]
     params = {"item": item, "d": getdate(on_date or nowdate()), "sup": supplier, "fc": fc}
     if active:
-        cond += ["fc.status = 'Active'", "fc.valid_from <= %(d)s", "fc.valid_to >= %(d)s"]
+        # FC-OPT-ADD: hết hạn mức gốc (Exhausted) vẫn đặt được dòng thêm theo phụ lục
+        cond += [_ACTIVE_ROW, "fc.valid_from <= %(d)s", "fc.valid_to >= %(d)s"]
     if supplier:
         cond.append("fc.supplier = %(sup)s")
     if fc:
@@ -161,7 +165,7 @@ def contract_rows_for_item(item, on_date=None, supplier=None, order_by="fi.unit_
     cond = ["fc.docstatus = 1"]
     params = {"item": item, "d": getdate(on_date or nowdate()), "sup": supplier}
     if active_only:
-        cond.append("fc.status = 'Active'")
+        cond.append(_ACTIVE_ROW)  # FC-OPT-ADD
     if check_dates:
         cond.append("fc.valid_from <= %(d)s AND fc.valid_to >= %(d)s")
     if supplier:

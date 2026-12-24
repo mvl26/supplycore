@@ -11,7 +11,11 @@
   "new_value",
   "new_item",
   "size_label",
-  "mfr_code"
+  "mfr_code",
+  "qty",
+  "uom",
+  "unit_price",
+  "vat_pct"
  ],
  "fields": [
   {
@@ -28,7 +32,8 @@
    "in_list_view": 1,
    "label": "Vật tư",
    "options": "SC Item",
-   "read_only": 1
+   "read_only": 0,
+   "read_only_depends_on": "eval:!in_list(['Thêm cỡ', 'Thêm mặt hàng'], parent.amendment_type)"
   },
   {
    "columns": 2,
@@ -36,7 +41,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Nội dung",
-   "options": "\nĐơn giá\nSố lượng\nTùy chọn mua thêm\nThay hàng\nThêm cỡ\nThuế suất"
+   "options": "\nĐơn giá\nSố lượng\nTùy chọn mua thêm\nThay hàng\nThêm cỡ\nThuế suất\nThêm mặt hàng"
   },
   {
    "columns": 1,
@@ -71,10 +76,32 @@
    "fieldname": "mfr_code",
    "fieldtype": "Data",
    "label": "Mã hãng (thêm cỡ)"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Số lượng (thêm mặt hàng)"
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "options": "SC UOM",
+   "label": "ĐVT"
+  },
+  {
+   "fieldname": "unit_price",
+   "fieldtype": "Currency",
+   "options": "VND",
+   "label": "Đơn giá"
+  },
+  {
+   "fieldname": "vat_pct",
+   "fieldtype": "Percent",
+   "label": "Thuế suất VAT (%)"
   }
  ],
  "istable": 1,
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-24 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Contract Amendment Line",

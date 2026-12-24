@@ -52,9 +52,11 @@ function cellField(r, c) {
   return f
 }
 function cellValue(r, c) {
-  if (c.compute && c.readonly === true) {
+  // FC-OPT-ADD: storedWhen → dùng giá trị máy chủ đã tính (vd hợp đồng đã ký: SL mua thêm sau phụ lục)
+  if (c.compute && c.readonly === true && !(c.storedWhen && c.storedWhen(r, props.parentDoc || {}))) {
     const vals = (c.compute.from || []).map(k => Number(r[k] || 0))
     if (c.compute.op === 'mul') return vals.reduce((a, b) => a * b, 1)
+    if (c.compute.op === 'pct') return (vals[0] || 0) * (vals[1] || 0) / 100  // FC-OPT-ADD: SL × % / 100
     if (c.compute.op === 'add') return vals.reduce((a, b) => a + b, 0)
     if (c.compute.op === 'sub') return Math.max(vals.slice(1).reduce((a, b) => a - b, vals[0] || 0), 0)  // UX-V88-02
   }
@@ -175,6 +177,7 @@ function updateCell(idx, name, value) {
     const vals = from.map(k => Number(row[k] || 0))
     let v = 0
     if (op === 'mul') v = vals.reduce((a, b) => a * b, 1)
+    else if (op === 'pct') v = (vals[0] || 0) * (vals[1] || 0) / 100  // FC-OPT-ADD
     else if (op === 'add') v = vals.reduce((a, b) => a + b, 0)
     else if (op === 'sub') v = vals[0] - vals.slice(1).reduce((a, b) => a + b, 0)
     row[col.name] = v
@@ -267,6 +270,7 @@ function computeRow(r) {
     const { from, op } = col.compute
     const vals = (from || []).map(k => Number(row[k] || 0))
     if (op === 'mul') row[col.name] = vals.reduce((a, b) => a * b, 1)
+    else if (op === 'pct') row[col.name] = (vals[0] || 0) * (vals[1] || 0) / 100  // FC-OPT-ADD
     else if (op === 'add') row[col.name] = vals.reduce((a, b) => a + b, 0)
     else if (op === 'sub') row[col.name] = vals[0] - vals.slice(1).reduce((a, b) => a + b, 0)
   }

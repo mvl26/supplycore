@@ -280,11 +280,22 @@ class SCPurchaseOrder(Document):
                     "SC-E029 FC_QTY_EXCEEDED: Vật tư {0} đặt {1} vượt số lượng còn lại "
                     "của HĐ khung ({2})."
                 ).format(item_code, qty, remaining), title="SC-E029 FC_QTY_EXCEEDED")
-        if flt(self.grand_total) > flt(fc.remaining_value):
+        # FC-OPT-ADD: phần đặt trên dòng thêm theo phụ lục không so với hạn mức giá trị gốc
+        from supplycore.utils.po_source import added_rows
+        po_base = self._base_part(added_rows(self.framework_contract), lambda r: row_of.get(r.item))
+        if po_base > flt(fc.remaining_value):
             frappe.throw(_("Tổng đơn mua ({0}) vượt giá trị còn lại của hợp đồng khung ({1})").format(
-                frappe.format(self.grand_total, {"fieldtype": "Currency"}),
+                frappe.format(po_base, {"fieldtype": "Currency"}),
                 frappe.format(fc.remaining_value, {"fieldtype": "Currency"})),
                 title="SC-E002 FC_EXCEEDED")
+
+    def _base_part(self, extra, row_key):
+        """FC-OPT-ADD: phần giá trị đơn (theo tổng đơn) thuộc các dòng hợp đồng gốc — bỏ dòng thêm theo phụ lục."""
+        if not extra:
+            return flt(self.grand_total)
+        amt_all = sum(flt(r.amount) for r in self.items)
+        amt_base = sum(flt(r.amount) for r in self.items if row_key(r) not in extra)
+        return flt(self.grand_total) * amt_base / amt_all if amt_all else flt(self.grand_total)
 
     def _lock_and_check_fc(self, lock=True):
         """UX-V90-02: hai đơn duyệt cùng lúc từng cùng lọt trần HĐ khung (mỗi đơn đọc "còn lại" trước khi đơn kia ghi).
@@ -310,10 +321,14 @@ class SCPurchaseOrder(Document):
             if key:
                 used_qty[key] = used_qty.get(key, 0) + flt(q)
         total = flt(frappe.db.get_value("Framework Contract", fc, "total_value"))
-        if total and used_val + flt(self.grand_total) > total + 0.5:
+        # FC-OPT-ADD: dòng thêm theo phụ lục "Thêm mặt hàng" không bị chặn / không ăn vào hạn mức giá trị gốc
+        from supplycore.utils.po_source import added_rows
+        extra = added_rows(fc)
+        po_val = self._base_part(extra, lambda r: r.get("sc_fc_item") if r.get("sc_fc_item") in extra else find_row(fc, r.item))
+        if total and po_val > 0.5 and used_val + po_val > total + 0.5:
             left = total - used_val
             vnd = lambda v: "{:,.0f} ₫".format(flt(v)).replace(",", ".")
-            frappe.throw((_("Tổng đơn {0} vượt giá trị còn lại của HĐ khung {1} ({2}).").format(vnd(self.grand_total), fc, vnd(left))
+            frappe.throw((_("Tổng đơn {0} vượt giá trị còn lại của HĐ khung {1} ({2}).").format(vnd(po_val), fc, vnd(left))
                           if left > 0 else _("HĐ khung {0} đã dùng hết giá trị (đã dùng {1} / {2}) — không đặt thêm theo hợp đồng này.").format(
                               fc, vnd(used_val), vnd(total))), title=_("Vượt giá trị hợp đồng khung"))
         mine = {}

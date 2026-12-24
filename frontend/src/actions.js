@@ -398,7 +398,7 @@ export const ACTIONS = {
       navigateOnSuccess: { type: 'doc', dt: 'SC Contract Amendment', from: 'result' },
       args: [
         { key: 'amendment_type', label: 'Loại phụ lục', type: 'select', required: true,
-          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Đổi thuế suất', 'Thanh lý', 'Khác'] },
+          options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Đổi thuế suất', 'Thêm mặt hàng', 'Thanh lý', 'Khác'] },  // FC-OPT-ADD
         { key: 'amendment_no', label: 'Số phụ lục', type: 'text', required: true },
         { key: 'reason', label: 'Lý do', type: 'textarea', required: true },
       ]},

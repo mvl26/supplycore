@@ -37,6 +37,37 @@ const totals = computed(() => {
   return t
 })
 
+// FC-OPT-ADD: mua thêm theo % tùy chọn của dòng — tối đa (≈ SL), đã dùng, còn được; dòng không có % → "—"
+const optCap = (r) => r.option_cap_qty != null && Number(r.option_cap_qty) > 0 ? Number(r.option_cap_qty)
+  : (Number(r.contract_qty) || 0) * (Number(r.option_pct) || 0) / 100
+const optUsed = (r) => (Number(r.option_qty_used) || 0) + (Number(r.option_activated_qty) || 0)
+// hợp đồng cũ chưa tính lại (option_cap_qty trống) → tính tại chỗ
+const optLeft = (r) => Number(r.option_cap_qty) > 0 && props.doc.docstatus === 1 ? Number(r.option_remaining_qty) || 0
+  : Math.max(0, optCap(r) - optUsed(r))
+const isAdded = (r) => !!Number(r.added_by_amendment)
+const option = computed(() => {
+  let maxValue = 0, usedValue = 0
+  for (const r of items.value) {
+    if (isAdded(r) || !Number(r.option_pct)) continue
+    maxValue += optCap(r) * (Number(r.unit_price) || 0)
+    usedValue += optUsed(r) * (Number(r.unit_price) || 0)
+  }
+  if (props.doc.option_max_value != null && Number(props.doc.option_max_value) > 0) maxValue = Number(props.doc.option_max_value)
+  const base = Number(props.doc.total_value) || 0
+  return { maxValue, usedValue, pctOfContract: base > 0 ? (maxValue / base) * 100 : 0, rows: items.value.filter(r => Number(r.option_pct) && !isAdded(r)).length }
+})
+// FC-OPT-ADD: mặt hàng thêm theo phụ lục — ngoài hạn mức giá trị gốc
+const added = computed(() => {
+  const rows = items.value.filter(isAdded)
+  let value = 0, ordered = 0
+  for (const r of rows) {
+    value += (Number(r.contract_qty) || 0) * (Number(r.unit_price) || 0)
+    ordered += (Number(r.ordered_qty) || 0) * (Number(r.unit_price) || 0)
+  }
+  if (Number(props.doc.amendment_added_value) > 0) value = Number(props.doc.amendment_added_value)
+  return { rows: rows.length, value, ordered }
+})
+
 // Validity timeline — % của tổng thời lượng HĐ đã trôi
 const validity = computed(() => {
   const from = props.doc.valid_from ? new Date(props.doc.valid_from) : null
@@ -277,6 +308,34 @@ const fcFiles = computed(() => {
       </div>
     </div>
 
+    <!-- FC-OPT-ADD: mua thêm tối đa theo % tùy chọn + giá trị bổ sung theo phụ lục (ngoài hạn mức gốc) -->
+    <div v-if="option.rows || added.rows" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div class="sc-card p-4">
+        <div class="flex items-center gap-2 text-xs uppercase tracking-wider text-sc-text-muted mb-2">
+          <Icon name="plus" :size="13" />
+          <span>Mua thêm tối đa (tùy chọn %)</span>
+        </div>
+        <template v-if="option.rows">
+          <div class="font-mono text-xl font-semibold text-sc-navy leading-none">{{ fmtMoneyShort(option.maxValue) }}</div>
+          <div class="text-xs text-sc-text-muted mt-1">
+            ≈ {{ pct(option.pctOfContract) }} giá trị hợp đồng · {{ option.rows }} dòng có tùy chọn ·
+            đã dùng {{ fmtMoneyShort(option.usedValue) }}
+          </div>
+        </template>
+        <div v-else class="text-sm text-sc-text-muted">— Hợp đồng không có dòng nào được mua thêm vượt số lượng.</div>
+      </div>
+      <div v-if="added.rows" class="sc-card p-4 ring-1 ring-amber-200/70 bg-amber-50/30">
+        <div class="flex items-center gap-2 text-xs uppercase tracking-wider text-amber-800/80 mb-2">
+          <Icon name="package-plus" :size="13" />
+          <span>Giá trị bổ sung theo phụ lục</span>
+        </div>
+        <div class="font-mono text-xl font-semibold text-amber-800 leading-none">{{ fmtMoneyShort(added.value) }}</div>
+        <div class="text-xs text-amber-800/70 mt-1">
+          {{ added.rows }} mặt hàng thêm bằng phụ lục — ngoài hạn mức giá trị gốc · đã đặt {{ fmtMoneyShort(added.ordered) }}
+        </div>
+      </div>
+    </div>
+
     <!-- Spend bar — visual breakdown of used / committed / remaining -->
     <div v-if="value.total > 0" class="sc-card p-4">
       <div class="flex items-baseline justify-between mb-2">
@@ -417,6 +476,7 @@ const fcFiles = computed(() => {
               <th class="text-right">SL HĐ</th>
               <th class="text-right">Đã đặt</th>
               <th class="text-right">Còn lại</th>
+              <th class="text-right" title="Tùy chọn mua thêm vượt số lượng hợp đồng (FC-OPT-ADD)">Mua thêm tối đa</th>
               <th class="text-right">Đơn giá</th>
               <th class="text-right">Thành tiền</th>
             </tr>
@@ -426,7 +486,7 @@ const fcFiles = computed(() => {
               <td class="text-center text-sc-text-muted font-mono">{{ idx + 1 }}</td>
               <td class="font-mono text-sc-navy">{{ row.item_code || '—' }}</td>
               <td class="max-w-[260px] truncate" :title="row.item_name">{{ row.item_name || '—' }}</td>
-              <td class="text-xs">{{ [row.trade_name, row.brand, row.origin].filter(Boolean).join(' · ') || '—' }}<span v-if="row.option_pct" class="block text-sc-text-muted">Mua thêm tối đa {{ fmtPct(row.option_pct, 0) }}</span></td>
+              <td class="text-xs">{{ [row.trade_name, row.brand, row.origin].filter(Boolean).join(' · ') || '—' }}<span v-if="isAdded(row)" class="block mt-0.5"><span class="sc-badge sc-badge-warning text-[10px]" :title="row.source_amendment ? `Phụ lục ${row.source_amendment} — ngoài hạn mức giá trị gốc` : ''">Thêm theo phụ lục</span></span></td>
               <td class="text-center text-sc-text-muted">{{ row.uom || '—' }}</td>
               <td class="text-right font-mono">{{ fmtNumber(row.contract_qty) }}</td>
               <td class="text-right font-mono">{{ fmtNumber(row.ordered_qty || 0) }}</td>
@@ -434,6 +494,13 @@ const fcFiles = computed(() => {
                 :class="(row.remaining_qty ?? (row.contract_qty - (row.ordered_qty || 0))) <= 0
                   ? 'text-sc-text-muted' : 'text-sc-navy font-semibold'">
                 {{ fmtNumber(row.remaining_qty ?? ((row.contract_qty || 0) - (row.ordered_qty || 0))) }}
+              </td>
+              <td class="text-right text-xs whitespace-nowrap">
+                <template v-if="Number(row.option_pct)">
+                  <div class="font-mono text-sc-navy">{{ fmtPct(row.option_pct, 0) }} ≈ {{ fmtNumber(optCap(row)) }} {{ row.uom || '' }}</div>
+                  <div class="text-sc-text-muted">đã dùng {{ fmtNumber(optUsed(row)) }} · còn <span class="font-semibold text-sc-text">{{ fmtNumber(optLeft(row)) }}</span></div>
+                </template>
+                <span v-else class="text-sc-text-muted">—</span>
               </td>
               <td class="text-right font-mono">{{ fmtMoney(row.unit_price) }}</td>
               <td class="text-right font-mono font-semibold text-sc-navy">
@@ -452,6 +519,7 @@ const fcFiles = computed(() => {
               <td class="px-4 py-2.5 text-right font-mono font-semibold text-sc-navy">{{ fmtNumber(totals.contract_qty) }}</td>
               <td class="px-4 py-2.5 text-right font-mono font-semibold text-sc-navy">{{ fmtNumber(totals.ordered_qty) }}</td>
               <td class="px-4 py-2.5 text-right font-mono font-semibold text-sc-navy">{{ fmtNumber(totals.remaining_qty) }}</td>
+              <td class="px-4 py-2.5 text-right text-xs text-sc-text-muted whitespace-nowrap">{{ option.rows ? fmtMoneyShort(option.maxValue) : '—' }}</td>
               <td class="px-4 py-2.5"></td>
               <td class="px-4 py-2.5 text-right font-mono font-semibold text-sc-navy">{{ fmtMoney(totals.total_amount) }}</td>
             </tr>

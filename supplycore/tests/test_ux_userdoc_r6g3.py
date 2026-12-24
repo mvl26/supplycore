@@ -143,7 +143,11 @@ class TestR6G3(FrappeTestCase):
 
     # ---------------- R6-G3-02 ----------------
     def test_02_supplier_closing_locked_after_link(self):
-        name = frappe.db.get_value("SC Supplier Reconciliation", {"docstatus": 0}, "name")
+        # bỏ biên bản nháp trỏ "kỳ trước" tới biên bản đã hủy (dữ liệu tester)
+        name = frappe.db.sql("""select r.name from `tabSC Supplier Reconciliation` r
+                                left join `tabSC Supplier Reconciliation` p on p.name = r.previous_reconciliation
+                                where r.docstatus = 0 and ifnull(p.docstatus, 0) != 2 order by r.creation desc limit 1""")
+        name = name[0][0] if name else None
         if not name:
             self.skipTest("không có biên bản nháp")
         frappe.db.set_value("SC Supplier Reconciliation", name, {"supplier_confirm_source": "NCC qua link",

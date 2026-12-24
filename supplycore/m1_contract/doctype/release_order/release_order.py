@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate, today, flt
+from frappe.utils import cint, getdate, today, flt
 
 
 class ReleaseOrder(Document):
@@ -63,7 +63,10 @@ class ReleaseOrder(Document):
         if fc.docstatus != 1:
             frappe.throw(_("Hợp đồng khung {0} chưa được phê duyệt").format(fc.name),
                          title="SC-E002 FC_INACTIVE")
-        if fc.status != "Active":
+        # FC-OPT-ADD: hết hạn mức gốc (Exhausted) vẫn gọi được hàng các dòng thêm theo phụ lục
+        only_extra = fc.status == "Exhausted" and self.items and all(
+            cint((self._find_fc_item(fc, r.item_code) or frappe._dict()).get("added_by_amendment")) for r in self.items)
+        if fc.status != "Active" and not only_extra:
             frappe.throw(_("Hợp đồng khung {0} không ở trạng thái Active (hiện: {1})").format(
                 fc.name, fc.status), title="SC-E002 FC_INACTIVE")
         if getdate(today()) > getdate(fc.valid_to):
@@ -99,9 +102,13 @@ class ReleaseOrder(Document):
             frappe.throw(_("Lệnh xuất hàng chưa có vật tư nào có SL lớn hơn 0 — chưa trình được"))
         # Cảnh báo nếu vượt remaining_value của FC
         fc_remaining = frappe.db.get_value("Framework Contract", self.framework_contract, "remaining_value") or 0
-        if flt(self.total_amount) > flt(fc_remaining):
+        # FC-OPT-ADD: dòng thêm theo phụ lục "Thêm mặt hàng" không so với hạn mức giá trị gốc
+        from supplycore.utils.po_source import added_rows
+        extra = added_rows(self.framework_contract)
+        base_amt = sum(flt(r.amount) for r in self.items if r.get("fc_item") not in extra)
+        if base_amt > flt(fc_remaining):
             frappe.throw(_("Tổng giá trị RO ({0}) vượt hạn mức HĐK còn lại ({1})").format(
-                frappe.format(self.total_amount, {"fieldtype": "Currency"}),
+                frappe.format(base_amt, {"fieldtype": "Currency"}),
                 frappe.format(fc_remaining, {"fieldtype": "Currency"})),
                 title="SC-E002 FC_EXCEEDED")
 

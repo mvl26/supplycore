@@ -20,6 +20,8 @@
   "used_value",
   "committed_value",
   "remaining_value",
+  "amendment_added_value",
+  "option_max_value",
   "column_break_2",
   "payment_terms",
   "sc_payment_terms_days",
@@ -560,6 +562,22 @@
    "label": "Đã khấu trừ tạm ứng",
    "options": "VND",
    "read_only": 1
+  },
+  {
+   "fieldname": "amendment_added_value",
+   "fieldtype": "Currency",
+   "options": "VND",
+   "label": "Giá trị bổ sung theo phụ lục (ngoài hạn mức)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "option_max_value",
+   "fieldtype": "Currency",
+   "options": "VND",
+   "label": "Giá trị mua thêm tối đa (tùy chọn)",
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [
@@ -689,7 +707,7 @@
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 09:00:00.000000",
+ "modified": "2026-12-24 10:00:00.000000",
  "module": "M1 Contract",
  "name": "Framework Contract",
  "search_fields": "supplier,contract_number,status,valid_to",

@@ -15,6 +15,10 @@
   "qty_received",
   "option_pct",
   "option_qty_used",
+  "option_cap_qty",
+  "option_remaining_qty",
+  "added_by_amendment",
+  "source_amendment",
   "original_qty",
   "option_activated_qty",
   "trade_name",
@@ -196,11 +200,42 @@
    "label": "Khóa dòng",
    "read_only": 1,
    "hidden": 1
+  },
+  {
+   "fieldname": "option_cap_qty",
+   "fieldtype": "Float",
+   "label": "SL mua thêm tối đa (theo %)",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "FC-OPT-ADD: = % tùy chọn × SL hợp đồng (sau phụ lục) — tự tính"
+  },
+  {
+   "fieldname": "option_remaining_qty",
+   "fieldtype": "Float",
+   "label": "SL mua thêm còn được",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "added_by_amendment",
+   "fieldtype": "Check",
+   "label": "Thêm theo phụ lục (ngoài hạn mức gốc)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "source_amendment",
+   "fieldtype": "Link",
+   "options": "SC Contract Amendment",
+   "label": "Phụ lục thêm mặt hàng",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.added_by_amendment"
   }
  ],
  "owner": "Administrator",
  "modified_by": "Administrator",
- "modified": "2026-12-23 09:00:00.000000",
+ "modified": "2026-12-24 10:00:00.000000",
  "module": "M1 Contract",
  "name": "FC Item",
  "permissions": [],

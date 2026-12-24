@@ -10,6 +10,7 @@ VAT_TYPE = "Đổi thuế suất"  # HDND-D HT-24: luật thuế đổi — cậ
 LINE_TYPES = {"Đổi giá": "Đơn giá", "Đổi số lượng": "Số lượng", "Tùy chọn mua thêm": "Tùy chọn mua thêm", "Thay hàng": "Thay hàng",
               VAT_TYPE: "Thuế suất"}
 VALID_VAT = (0, 5, 8, 10)
+ADD_TYPE = "Thêm mặt hàng"  # FC-OPT-ADD: thêm vật tư mới vào hợp đồng đã ký — ngoài hạn mức giá trị gốc
 
 
 def vat_on(fc_item, on_date=None):
@@ -163,6 +164,8 @@ def validate(doc):
             _validate_line(doc, fc, r, l)
     if t == SIZE_TYPE:
         _validate_size_lines(doc, fc)
+    if t == ADD_TYPE:
+        _validate_add_lines(doc, fc)
     if doc.docstatus == 0:
         doc.status = {"Chờ duyệt": "Chờ duyệt"}.get(doc.get("approval_status"), "Nháp")
     if t == "Đổi giá" and doc.apply_to_undelivered:
@@ -255,6 +258,122 @@ def _validate_size_lines(doc, fc):
                 l.idx, l.new_item, b.uom or "—", b.item_group or "—", r.item_code), title=_("Cỡ không hợp lệ"))
 
 
+def _validate_add_lines(doc, fc, strict=False):
+    """FC-OPT-ADD: phụ lục "Thêm mặt hàng" — mỗi dòng: vật tư CHƯA có trong hợp đồng, SL, đơn giá, ĐVT, thuế suất.
+    Giá trị các dòng này không bị chặn bởi / không tính vào hạn mức giá trị gốc của hợp đồng."""
+    from supplycore.utils.contract_rows import find_row_doc
+    from supplycore.utils.item_master import conversion_map
+    strict = strict or doc.docstatus == 1 or doc.flags.sc_final_check
+    if not doc.lines:
+        if doc.flags.skip_lines_check or not strict:
+            return
+        frappe.throw(_("Thêm ít nhất một dòng: vật tư mới, số lượng, đơn giá"), title=_("Thiếu dòng thêm mặt hàng"))
+    seen = {}
+    for l in doc.lines:
+        l.field_changed, l.old_value = ADD_TYPE, 0
+        if not l.item_code:
+            if strict:
+                frappe.throw(_("Dòng {0}: chọn vật tư thêm vào hợp đồng").format(l.idx))
+            continue
+        it = frappe.db.get_value("SC Item", l.item_code, ["uom", "disabled", "item_name"], as_dict=True)
+        if not it:
+            frappe.throw(_("Dòng {0}: vật tư {1} không có trong danh mục").format(l.idx, l.item_code))
+        if cint(it.disabled):
+            frappe.throw(_("Dòng {0}: vật tư {1} đã ngừng sử dụng").format(l.idx, l.item_code))
+        if l.item_code in seen:
+            frappe.throw(_("Dòng {0}: vật tư {1} khai hai lần (trùng dòng {2})").format(l.idx, l.item_code, seen[l.item_code]))
+        seen[l.item_code] = l.idx
+        row = find_row_doc(fc, l.item_code)
+        if row:
+            frappe.throw(_("Dòng {0}: vật tư {1} đã có ở dòng {2} của hợp đồng {3} — muốn tăng / giảm khối lượng dùng phụ lục "
+                           "\"Đổi số lượng\" (hoặc \"Tùy chọn mua thêm\"), không thêm dòng mới.").format(
+                l.idx, l.item_code, row.idx, fc.contract_number or fc.name), title=_("Vật tư đã có trong hợp đồng"))
+        l.uom = l.uom or it.uom
+        if l.uom != it.uom and l.uom not in (conversion_map(l.item_code) or {}):
+            frappe.throw(_("Dòng {0} ({1}): ĐVT {2} không thuộc vật tư (ĐVT gốc {3}).").format(l.idx, l.item_code, l.uom, it.uom or "—"),
+                         title=_("Sai đơn vị tính"))
+        if l.vat_pct is None or l.vat_pct == "":
+            l.vat_pct = 0
+        if flt(l.vat_pct) not in VALID_VAT:
+            frappe.throw(_("Dòng {0}: thuế suất {1}% không hợp lệ — chọn 0, 5, 8 hoặc 10%.").format(l.idx, f"{flt(l.vat_pct):g}"),
+                         title=_("Thuế suất không hợp lệ"))
+        l.new_value = flt(l.qty)
+        if not strict and (flt(l.qty) <= 0 or flt(l.unit_price) <= 0):
+            continue  # nháp: cho lưu khi chưa nhập đủ — kiểm khi trình duyệt / ghi sổ
+        if flt(l.qty) <= 0:
+            frappe.throw(_("Dòng {0} ({1}): số lượng phải lớn hơn 0").format(l.idx, l.item_code))
+        if flt(l.unit_price) <= 0:
+            frappe.throw(_("Dòng {0} ({1}): đơn giá phải lớn hơn 0").format(l.idx, l.item_code))
+        if strict:  # như "Thay hàng" (F16-E3): vật tư thêm vào hợp đồng phải đủ pháp lý
+            from supplycore.utils import legal
+            ok, why = legal.effective_status(l.item_code)
+            miss = legal.missing_legal(frappe.get_doc("SC Item", l.item_code))
+            problem = why if not ok else (", ".join(miss) if miss else None)
+            if problem:
+                frappe.throw(_("Dòng {0}: vật tư {1} chưa đủ pháp lý: {2}").format(l.idx, l.item_code, problem),
+                             title=_("Vật tư chưa đủ pháp lý"))
+
+
+def added_line_orders(doc):
+    """FC-OPT-ADD: chứng từ đặt hàng (đơn mua chưa hủy, lệnh gọi hàng chưa hủy) trên các dòng hợp đồng phụ lục này đã thêm."""
+    rows = [r for r in frappe.get_all("FC Item", filters={"source_amendment": doc.name, "parenttype": "Framework Contract"},
+                                      pluck="name")]
+    if not rows:
+        return []
+    t = tuple(rows)
+    out = frappe.db.sql("""SELECT DISTINCT parent FROM `tabSC Purchase Order Item` poi
+        WHERE poi.sc_fc_item IN %(t)s AND EXISTS (SELECT 1 FROM `tabSC Purchase Order` po WHERE po.name = poi.parent AND po.docstatus < 2)""",
+                        {"t": t}, pluck=True)
+    out += frappe.db.sql("""SELECT DISTINCT parent FROM `tabRO Item` roi
+        WHERE roi.fc_item IN %(t)s AND EXISTS (SELECT 1 FROM `tabRelease Order` ro WHERE ro.name = roi.parent AND ro.docstatus < 2)""",
+                         {"t": t}, pluck=True)
+    return out
+
+
+def before_cancel(doc):
+    """Phụ lục đã hiệu lực không hủy — trừ "Thêm mặt hàng" khi các dòng thêm chưa đặt hàng (FC-OPT-ADD)."""
+    if doc.amendment_type != ADD_TYPE:
+        frappe.throw(_("Phụ lục đã có hiệu lực không hủy được — lập phụ lục khác để điều chỉnh"))
+    used = added_line_orders(doc)
+    if used:
+        frappe.throw(_("Các mặt hàng phụ lục {0} thêm đã được đặt hàng ({1}) — không hủy được phụ lục. Hủy các chứng từ đó trước, "
+                       "hoặc lập phụ lục \"Đổi số lượng\" để giảm khối lượng.").format(doc.amendment_no or doc.name, ", ".join(used[:10])),
+                     title=_("Không hủy được phụ lục"))
+
+
+def on_cancel(doc):
+    """FC-OPT-ADD: hủy phụ lục "Thêm mặt hàng" → bỏ các dòng hợp đồng đã thêm, tính lại giá trị hợp đồng."""
+    if doc.amendment_type != ADD_TYPE:
+        return
+    rows = frappe.get_all("FC Item", filters={"source_amendment": doc.name, "parenttype": "Framework Contract"}, pluck="name")
+    for r in rows:
+        frappe.db.delete("SC Contract Rate History", {"fc_item": r})
+        frappe.db.delete("FC Item", {"name": r})
+    if rows:
+        fc = frappe.get_doc("Framework Contract", doc.framework_contract)
+        for i, r in enumerate(fc.items, 1):
+            if r.idx != i:
+                r.db_set("idx", i, update_modified=False)
+        _refresh_totals(fc)
+        fc.add_comment("Info", _("Hủy phụ lục {0}: bỏ {1} mặt hàng đã thêm").format(doc.amendment_no or doc.name, len(rows)))
+    doc.db_set("status", "Hủy")
+
+
+def _refresh_totals(fc):
+    """Giá trị gốc (hạn mức) / bổ sung theo phụ lục / còn lại sau phụ lục (FC-OPT-ADD: tách dòng thêm theo phụ lục)."""
+    from supplycore.utils.po_source import recalc_fc, split_totals
+    fc.reload()
+    total, added, opt = split_totals(fc.items)
+    fc.db_set({"total_value": total, "amendment_added_value": added, "option_max_value": opt,
+               "remaining_value": total - flt(fc.used_value) - flt(fc.committed_value)})
+    recalc_fc(fc.name)
+    fc.reload()
+    if fc.status in ("Active", "Exhausted"):  # dòng thêm còn SL → hợp đồng hết hạn mức gốc vẫn đặt được dòng thêm
+        st = fc._compute_active_or_expired()
+        if st != fc.status and st in ("Active", "Exhausted"):
+            fc.db_set("status", st)
+
+
 def _open_pos(fc_name, fc_items):
     """E1: PO đã gửi còn hàng chưa nhận trên các dòng đổi giá."""
     if not fc_items:
@@ -287,14 +406,21 @@ def _require_liquidation_minutes(doc):
         frappe.throw(_("Phụ lục thanh lý phải đính kèm biên bản thanh lý hợp đồng."), title=_("Thiếu biên bản thanh lý"))
 
 
+def _strict_add_check(doc):
+    if doc.amendment_type == ADD_TYPE:
+        _validate_add_lines(doc, frappe.get_doc("Framework Contract", doc.framework_contract), strict=True)
+
+
 def before_approval_start(doc):
     _require_liquidation_minutes(doc)
+    _strict_add_check(doc)  # FC-OPT-ADD
     final_check(doc)
     doc.db_update()
     doc.update_children()
 
 
 def before_submit(doc):
+    _strict_add_check(doc)  # FC-OPT-ADD
     if not doc.flags.sc_final_check:
         final_check(doc)
     if doc.amendment_type == "Thanh lý":
@@ -389,18 +515,35 @@ def on_submit(doc):
         fc.add_comment("Info", _("Phụ lục {0}: thêm cỡ {1}").format(
             doc.amendment_no, ", ".join(f"{l.new_item} → dòng {next(x.idx for x in fc.items if x.name == l.fc_item)}"
                                         for l in doc.lines if l.new_item)))
+    elif t == ADD_TYPE:
+        # FC-OPT-ADD: thêm dòng hợp đồng mới — mua đặt hàng như dòng thường, ngoài hạn mức giá trị gốc
+        from supplycore.utils.contract_rows import ensure_row_keys
+        if any(not r.get("row_key") for r in fc.items):
+            ensure_row_keys(fc.items)
+            for r in fc.items:
+                r.db_set("row_key", r.row_key, update_modified=False)
+        for l in doc.lines:
+            amt = flt(l.qty) * flt(l.unit_price)
+            new = fc.append("items", {"item_code": l.item_code, "item_name": frappe.db.get_value("SC Item", l.item_code, "item_name"),
+                                      "uom": l.uom or frappe.get_cached_value("SC Item", l.item_code, "uom"),
+                                      "contract_qty": flt(l.qty), "original_qty": flt(l.qty), "remaining_qty": flt(l.qty),
+                                      "unit_price": flt(l.unit_price), "vat_pct": flt(l.vat_pct), "total_amount": amt,
+                                      "option_pct": 0, "added_by_amendment": 1, "source_amendment": doc.name,
+                                      "row_key": frappe.generate_hash(length=10)})
+            new.db_insert()
+            fc.append("rate_history", {"fc_item": new.name, "item_code": new.item_code, "rate": new.unit_price,
+                                       "valid_from": eff, "amendment": doc.name}).db_insert()
+            l.db_set("fc_item", new.name, update_modified=False)
+        fc.add_comment("Info", _("Phụ lục {0}: thêm mặt hàng (ngoài hạn mức giá trị gốc): {1}").format(
+            doc.amendment_no, ", ".join(f"{l.item_code} × {flt(l.qty):g}" for l in doc.lines)))
     elif t == "Thanh lý":
         fc.db_set({"status": "Liquidated", "liquidated_on": doc.effective_date, "termination_date": doc.effective_date,
                    "termination_reason": _("Thanh lý theo {0}").format(doc.amendment_no)})
         for ro in frappe.get_all("Release Order", filters={"framework_contract": fc.name, "docstatus": 0}, pluck="name"):
             frappe.db.set_value("Release Order", ro, "status", "Cancelled")
     doc.db_set("status", "Có hiệu lực")
-    if t in ("Đổi giá", "Đổi số lượng", "Tùy chọn mua thêm", "Thay hàng", SIZE_TYPE):
-        fc.reload()
-        total = sum(flt(r.contract_qty) * flt(r.unit_price) for r in fc.items)
-        fc.db_set({"total_value": total, "remaining_value": total - flt(fc.used_value) - flt(fc.committed_value)})
-        from supplycore.utils.po_source import recalc_fc
-        recalc_fc(fc.name)
+    if t in ("Đổi giá", "Đổi số lượng", "Tùy chọn mua thêm", "Thay hàng", SIZE_TYPE, ADD_TYPE):
+        _refresh_totals(fc)
 
 
 def _liquidation_figures(doc):

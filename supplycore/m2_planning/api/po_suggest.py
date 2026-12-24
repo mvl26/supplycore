@@ -140,10 +140,13 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
 
     # Validate ΣPO theo FC.remaining_value
     fc_subtotals = {}
+    from supplycore.utils.po_source import added_rows
     for (sup, fc), g in groups.items():
         if not fc:
             continue  # F06: group ngoài hợp đồng khung không kiểm remaining_value FC
-        fc_subtotals[fc] = fc_subtotals.get(fc, 0) + g["subtotal"]
+        extra = added_rows(fc)  # FC-OPT-ADD: dòng thêm theo phụ lục ngoài hạn mức giá trị gốc
+        fc_subtotals[fc] = fc_subtotals.get(fc, 0) + sum(flt(i.get("amount")) for i in g["items"]
+                                                          if i.get("sc_fc_item") not in extra)
     for fc, total in fc_subtotals.items():
         rem = flt(frappe.db.get_value("Framework Contract", fc, "remaining_value"))
         if total > rem + 1:  # +1 buffer chống lỗi rounding

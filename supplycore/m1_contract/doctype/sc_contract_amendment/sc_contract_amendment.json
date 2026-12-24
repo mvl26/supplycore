@@ -81,7 +81,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Loại phụ lục",
-   "options": "Gia hạn\nĐổi giá\nĐổi số lượng\nTùy chọn mua thêm\nThay hàng\nThêm cỡ\nĐổi thuế suất\nThanh lý\nKhác",
+   "options": "Gia hạn\nĐổi giá\nĐổi số lượng\nTùy chọn mua thêm\nThay hàng\nThêm cỡ\nĐổi thuế suất\nThêm mặt hàng\nThanh lý\nKhác",
    "reqd": 1
   },
   {
@@ -274,7 +274,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-24 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Contract Amendment",

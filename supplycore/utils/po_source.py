@@ -35,12 +35,41 @@ def option_cap_total(row):
     return total
 
 
+def option_left(row):
+    """FC-OPT-ADD: SL mua thêm còn được của dòng = tổng tùy chọn − đã dùng trên đơn − đã kích hoạt bằng phụ lục."""
+    if not flt(row.get("option_pct")):
+        return 0.0
+    return max(0.0, option_cap_total(row) - flt(row.get("option_qty_used")) - flt(row.get("option_activated_qty")))
+
+
+def added_rows(fc_name):
+    """FC-OPT-ADD: dòng hợp đồng thêm bằng phụ lục "Thêm mặt hàng" — ngoài hạn mức giá trị gốc của hợp đồng."""
+    if not fc_name:
+        return set()
+    return set(frappe.get_all("FC Item", filters={"parent": fc_name, "parenttype": "Framework Contract", "added_by_amendment": 1},
+                              pluck="name"))
+
+
+def split_totals(items):
+    """FC-OPT-ADD: (giá trị gốc = hạn mức, giá trị bổ sung theo phụ lục, giá trị mua thêm tối đa theo % tùy chọn)."""
+    base = added = opt = 0.0
+    for r in items or []:
+        amt = flt(r.get("contract_qty")) * flt(r.get("unit_price"))
+        if cint(r.get("added_by_amendment")):
+            added += amt
+        else:
+            base += amt
+            opt += option_cap_total(r) * flt(r.get("unit_price"))
+    return base, added, opt
+
+
 def fc_row(name):
     if not name:
         return None
     r = frappe.db.sql("""SELECT fi.name, fi.parent fc, fi.idx, fi.item_code, fi.item_name, fi.uom, fi.contract_qty, fi.ordered_qty, fi.unit_price,
             IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used,
             IFNULL(fi.original_qty, 0) original_qty, IFNULL(fi.option_activated_qty, 0) option_activated_qty,
+            IFNULL(fi.added_by_amendment, 0) added_by_amendment,
             fc.supplier, fc.status, fc.docstatus, fc.valid_from, fc.valid_to, fc.contract_number
         FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent WHERE fi.name = %s""", name, as_dict=True)
     return r[0] if r else None
@@ -223,7 +252,9 @@ def validate_po(doc, method=None):
             row = fc_row(r.sc_fc_item)
             if row.supplier != doc.supplier:  # BR04 / BR07
                 frappe.throw(_("Dòng {0}: NCC của hợp đồng {1} là {2}, khác NCC của đơn mua").format(r.idx, row.contract_number, row.supplier))
-            if row.docstatus != 1 or row.status != "Active" or not (getdate(row.valid_from) <= on <= getdate(row.valid_to)):
+            # FC-OPT-ADD: dòng thêm theo phụ lục không bị hết hạn mức giá trị gốc (hợp đồng "Exhausted") chặn
+            ok_status = ("Active", "Exhausted") if cint(row.get("added_by_amendment")) else ("Active",)
+            if row.docstatus != 1 or row.status not in ok_status or not (getdate(row.valid_from) <= on <= getdate(row.valid_to)):
                 frappe.throw(_("Dòng {0}: hợp đồng {1} không còn hiệu lực (F17-E2)").format(r.idx, row.contract_number))
             by_fc.setdefault(r.sc_fc_item, []).append(r)
         elif r.sc_source_type == QUOTE and r.sc_quotation_item:
@@ -386,7 +417,9 @@ def used_at_current_price(fc_name, exclude_po=None, lock=False):
     Dòng đơn / lệnh gọi hàng không tìm được dòng hợp đồng → tính theo thành tiền. Trả (theo giá hiện hành, theo giá lúc đặt)."""
     from supplycore.utils.contract_rows import find_row
     rows = {r.name: r for r in frappe.get_all("FC Item", filters={"parent": fc_name, "parenttype": "Framework Contract"},
-                                              fields=["name", "unit_price", "item_code", "uom"])}
+                                              fields=["name", "unit_price", "item_code", "uom", "added_by_amendment"])}
+    # FC-OPT-ADD: dòng thêm theo phụ lục không trừ vào hạn mức giá trị gốc (total_value)
+    extra = {k for k, r in rows.items() if cint(r.added_by_amendment)}
     cfs = {}
 
     def cf(row_name):
@@ -402,8 +435,10 @@ def used_at_current_price(fc_name, exclude_po=None, lock=False):
         WHERE po.docstatus = 1 AND po.name != %(me)s AND (poi.sc_framework_contract = %(fc)s
               OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))""" + tail,
                                                          {"fc": fc_name, "me": exclude_po or ""}):
-        at_order += flt(amount)
         key = poi_row if poi_row in rows else find_row(fc_name, item)
+        if key in extra:
+            continue
+        at_order += flt(amount)
         if key in rows:
             c = cf(key)
             cur += flt(qty) * (flt(cfx) or c) / c * flt(rows[key].unit_price)
@@ -412,8 +447,10 @@ def used_at_current_price(fc_name, exclude_po=None, lock=False):
     for ro_row, item, qty, amount in frappe.db.sql("""SELECT IFNULL(roi.fc_item, ''), roi.item_code, roi.qty, roi.amount
         FROM `tabRO Item` roi JOIN `tabRelease Order` ro ON ro.name = roi.parent
         WHERE ro.framework_contract = %s AND ro.docstatus = 1 AND ro.status = 'Approved'""" + tail, fc_name):
-        at_order += flt(amount)
         key = ro_row if ro_row in rows else find_row(fc_name, item)
+        if key in extra:
+            continue
+        at_order += flt(amount)
         cur += flt(qty) * flt(rows[key].unit_price) if key in rows else flt(amount)
     return cur, at_order
 
@@ -444,19 +481,29 @@ def recalc_fc(fc_name):
                   AND poi.item IN %(items)s AND poi.parent IN (SELECT name FROM `tabSC Purchase Order` WHERE framework_contract = %(fc)s)))""",
                              {"r": row.name, "fc": fc_name, "items": codes, "cf": cf})[0][0]
         ordered = flt(po_qty) + flt(ro_qty)
+        row.option_qty_used = flt(opt)
+        # FC-OPT-ADD: SL mua thêm tối đa / còn được (đọc được ở danh sách, API, trợ lý)
         frappe.db.set_value("FC Item", row.name, {
             "ordered_qty": ordered, "option_qty_used": flt(opt), "qty_received": flt(recv),
-            "remaining_qty": max(0.0, flt(row.contract_qty) - (ordered - flt(opt)))}, update_modified=False)
+            "remaining_qty": max(0.0, flt(row.contract_qty) - (ordered - flt(opt))),
+            "option_cap_qty": option_cap_total(row) if flt(row.option_pct) else 0,
+            "option_remaining_qty": option_left(row)}, update_modified=False)
+    # FC-OPT-ADD: đã dùng / còn lại theo hạn mức gốc — không tính dòng thêm theo phụ lục
+    extra = tuple(r.name for r in fc.items if cint(r.get("added_by_amendment"))) or ("",)
     used = frappe.db.sql("""SELECT COALESCE(SUM(poi.amount - IFNULL(poi.sc_closed_qty, 0) * poi.rate), 0) FROM `tabSC Purchase Order Item` poi
         JOIN `tabSC Purchase Order` po ON po.name = poi.parent WHERE po.docstatus = 1 AND (poi.sc_framework_contract = %(fc)s
-        OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))""", {"fc": fc_name})[0][0]
+        OR (IFNULL(poi.sc_fc_item, '') = '' AND po.framework_contract = %(fc)s))
+        AND IFNULL(poi.sc_fc_item, '') NOT IN %(extra)s""", {"fc": fc_name, "extra": extra})[0][0]
     committed = frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`
         WHERE framework_contract = %s AND docstatus = 1 AND status = 'Approved'""", fc_name)[0][0]
     # HDND-B-01: còn lại = tổng giá trị (giá hiện hành) − đã dùng quy theo giá hiện hành (cùng cơ sở)
     used_cur = used_at_current_price(fc_name)[0]
-    frappe.db.set_value("Framework Contract", fc_name, {"used_value": flt(used), "committed_value": flt(committed),
-                                                        "remaining_value": flt(fc.total_value) - used_cur},
-                        update_modified=False)
+    base_total, added_total, opt_total = split_totals(fc.items)
+    upd = {"used_value": flt(used), "committed_value": flt(committed), "remaining_value": flt(fc.total_value) - used_cur,
+           "amendment_added_value": added_total, "option_max_value": opt_total}
+    if added_total:  # FC-OPT-ADD: hạn mức gốc không gồm giá trị dòng thêm theo phụ lục
+        upd.update(total_value=base_total, remaining_value=base_total - used_cur)
+    frappe.db.set_value("Framework Contract", fc_name, upd, update_modified=False)
 
 
 def validate_fc(doc, method=None):
@@ -648,7 +695,8 @@ def contract_execution(framework_contract=None, supplier=None):
             fi.sizes_summary,
             IFNULL(fi.qty_received, 0) qty_received, IFNULL(fi.remaining_qty, 0) remaining_qty, fi.unit_price,
             IFNULL(fi.option_pct, 0) option_pct, IFNULL(fi.option_qty_used, 0) option_qty_used,
-            IFNULL(fi.original_qty, 0) original_qty, IFNULL(fi.option_activated_qty, 0) option_activated_qty
+            IFNULL(fi.original_qty, 0) original_qty, IFNULL(fi.option_activated_qty, 0) option_activated_qty,
+            IFNULL(fi.added_by_amendment, 0) added_by_amendment, fi.source_amendment
         FROM `tabFC Item` fi JOIN `tabFramework Contract` fc ON fc.name = fi.parent
         WHERE {' AND '.join(cond)} ORDER BY fc.valid_to, fc.name, fi.idx""", params, as_dict=True)
     today = getdate(nowdate())
@@ -658,6 +706,8 @@ def contract_execution(framework_contract=None, supplier=None):
         r.days_left = (getdate(r.valid_to) - today).days if r.valid_to else None  # HDND-B-14: = date_diff(valid_to, hôm nay)
         # HDND-B-08: phần tùy chọn đặt thẳng trên đơn (cùng cách tính với kiểm đơn)
         r.option_cap = max(0.0, option_cap_total(r) - flt(r.option_activated_qty)) if flt(r.option_pct) else 0
+        r.option_cap_qty = option_cap_total(r) if flt(r.option_pct) else 0  # FC-OPT-ADD
+        r.option_remaining_qty = option_left(r)
         r.low = flt(r.contract_qty) and flt(r.remaining_qty) < 0.2 * flt(r.contract_qty)
         # F39: dòng tổng mở ra từng cỡ (đã đặt / đã nhận theo mã)
         r.sizes = sizes.get(r.fc_item) or []

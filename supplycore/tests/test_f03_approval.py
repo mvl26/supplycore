@@ -50,7 +50,11 @@ class TestF03Approval(FrappeTestCase):
 
     # -- helpers --
     def _po(self, amount, owner=OWNER):
-        src = frappe.get_last_doc("SC Purchase Order", filters={"docstatus": 1})
+        # dữ liệu tester có thể đưa NCC vào danh sách đen / ngừng dùng → chọn PO của NCC còn dùng được
+        name = frappe.db.sql("""select po.name from `tabSC Purchase Order` po join `tabSC Supplier` s on s.name = po.supplier
+                                where po.docstatus = 1 and ifnull(s.blacklist_flag, 0) = 0 and ifnull(s.disabled, 0) = 0
+                                order by po.creation desc limit 1""")[0][0]
+        src = frappe.get_doc("SC Purchase Order", name)
         row = src.items[0]
         # F17: đơn giá khóa theo nguồn → dùng báo giá đã duyệt với đúng đơn giá cần thử ngưỡng
         q = frappe.get_doc({"doctype": "SC Supplier Quotation", "supplier": src.supplier, "quotation_date": today(),

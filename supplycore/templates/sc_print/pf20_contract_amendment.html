@@ -29,6 +29,19 @@
 </table>
 <div class="meta"><b>Số lượng đã nhận theo dòng:</b><br>{{ (doc.liq_summary or '')|replace('\n', '<br>') }}</div>
 <p>Hai bên thống nhất thanh lý hợp đồng. Hợp đồng chấm dứt hiệu lực kể từ ngày {{ sc_fmt_date(doc.effective_date) }}.</p>
+{% elif doc.amendment_type == 'Thêm mặt hàng' %}{# FC-OPT-ADD #}
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>VAT %</th><th>Thành tiền</th></tr></thead>
+  <tbody>
+  {% for l in doc.lines %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ l.item_code }}</td><td>{{ sc_item(l.item_code, 'item_name') }}</td><td>{{ l.uom or '' }}</td>
+    <td class="n">{{ sc_fmt_qty(l.qty) }}</td><td class="n">{{ sc_fmt_money(l.unit_price) }}</td>
+    <td class="n">{{ (l.vat_pct or 0)|int }}</td><td class="n">{{ sc_fmt_money((l.qty or 0) * (l.unit_price or 0)) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p>Hai bên thống nhất bổ sung các mặt hàng trên vào hợp đồng. Giá trị bổ sung theo phụ lục này nằm ngoài giá trị (hạn mức) ban đầu của hợp đồng.
+Các điều khoản khác của hợp đồng giữ nguyên. Phụ lục là bộ phận không tách rời của hợp đồng.</p>
 {% else %}
 <table class="lines">
   <thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>Nội dung</th><th>Cũ</th><th>Mới</th><th>Vật tư thay thế</th></tr></thead>

@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import getdate, today, flt, date_diff, now
+from frappe.utils import cint, getdate, today, flt, date_diff, now
 
 
 # Default threshold nếu Settings chưa cấu hình
@@ -267,13 +267,19 @@ class FrameworkContract(Document):
         validate_sizes(self, strict=force)
 
     def _compute_items(self):
+        from supplycore.utils.po_source import option_cap_total, option_left
         for row in self.items:
             row.total_amount = flt(row.contract_qty) * flt(row.unit_price)
             row.remaining_qty = flt(row.contract_qty) - flt(row.ordered_qty or 0)
+            # FC-OPT-ADD: SL mua thêm tối đa theo % tùy chọn / còn được
+            row.option_cap_qty = option_cap_total(row) if flt(row.option_pct) else 0
+            row.option_remaining_qty = option_left(row)
 
     def _compute_totals(self):
         # Tổng giá trị HĐ luôn = Σ thành tiền items (read-only đối với user)
-        self.total_value = sum(flt(r.total_amount) for r in self.items)
+        # FC-OPT-ADD: total_value = hạn mức gốc; dòng thêm theo phụ lục "Thêm mặt hàng" ghi riêng amendment_added_value
+        from supplycore.utils.po_source import split_totals
+        self.total_value, self.amendment_added_value, self.option_max_value = split_totals(self.items)
         used = flt(self.used_value or 0)
         committed = flt(self.committed_value or 0)
         self.remaining_value = flt(self.total_value) - used - committed
@@ -307,7 +313,9 @@ class FrameworkContract(Document):
           - Active:    còn hạn + còn hạn mức
         """
         today_d = getdate(today())
-        if flt(self.remaining_value) <= 0 and flt(self.total_value) > 0:
+        # FC-OPT-ADD: hết hạn mức gốc nhưng còn dòng thêm theo phụ lục chưa đặt hết → vẫn hiệu lực cho các dòng đó
+        extra_left = any(cint(r.get("added_by_amendment")) and flt(r.contract_qty) > flt(r.ordered_qty) for r in self.items or [])
+        if flt(self.remaining_value) <= 0 and flt(self.total_value) > 0 and not extra_left:
             return "Exhausted"
         if today_d > getdate(self.valid_to):
             return "Expired"
