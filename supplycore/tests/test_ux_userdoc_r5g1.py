@@ -98,7 +98,7 @@ class TestUserDocR5G1(FrappeTestCase):
         sup = frappe.db.sql("""SELECT name FROM `tabSC Supplier` WHERE disabled = 0
             AND IFNULL(sc_blacklisted, 0) = 0 LIMIT 1""") if frappe.db.has_column("SC Supplier", "sc_blacklisted") else \
             frappe.db.sql("SELECT name FROM `tabSC Supplier` WHERE disabled = 0 LIMIT 1")
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         if not it or not sup or not wh:
             self.skipTest("thiếu dữ liệu")
         from frappe.utils import getdate, nowdate

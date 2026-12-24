@@ -49,18 +49,18 @@ const router = createRouter({
     { path: '/list/:dt', name: 'docList', component: DocList, meta: { title: 'Danh sách', requireDoctype: true } },
     { path: '/doc/:dt/:name', name: 'docView', component: DocView, meta: { title: 'Chi tiết', requireDoctype: true } },
     { path: '/contract-execution', name: 'contractExecution', component: () => import('./pages/ContractExecution.vue'), meta: { title: 'Tình hình thực hiện hợp đồng', requireDoctypeRead: 'Framework Contract' } },  // UX-R12-G4-07
-    { path: '/abc-analysis', name: 'abcAnalysis', component: () => import('./pages/AbcAnalysis.vue'), meta: { title: 'Phân tích ABC-VEN' } },
+    { path: '/abc-analysis', name: 'abcAnalysis', component: () => import('./pages/AbcAnalysis.vue'), meta: { title: 'Phân tích ABC-VEN', requireDoctypeRead: 'SC ABC Analysis' } },  // UX-R13-G4-04
     { path: '/chemical-register', name: 'chemicalRegister', component: () => import('./pages/ChemicalRegister.vue'), meta: { title: 'Sổ theo dõi hóa chất' } },
     { path: '/account-mapping', name: 'accountMapping', component: () => import('./pages/AccountMapping.vue'), meta: { title: 'Ánh xạ tài khoản kế toán' } },
-    { path: '/his-consumption', name: 'hisConsumption', component: () => import('./pages/HisConsumption.vue'), meta: { title: 'Tiêu hao từ HIS' } },
+    { path: '/his-consumption', name: 'hisConsumption', component: () => import('./pages/HisConsumption.vue'), meta: { title: 'Tiêu hao từ HIS', requireFeature: 'his_consumption' } },  // UX-R13-G4-04
     { path: '/norm-report', name: 'normReport', component: () => import('./pages/NormReport.vue'), meta: { title: 'Tiêu hao thực so với định mức' } },
     { path: '/supplier-scorecards', name: 'supplierScorecards', component: () => import('./pages/SupplierScorecards.vue'), meta: { title: 'Đánh giá nhà cung cấp' } },
-    { path: '/supplier-recon', name: 'supplierRecon', component: () => import('./pages/SupplierRecon.vue'), meta: { title: 'Đối chiếu công nợ NCC' } },
+    { path: '/supplier-recon', name: 'supplierRecon', component: () => import('./pages/SupplierRecon.vue'), meta: { title: 'Đối chiếu công nợ NCC', requireDoctypeRead: 'SC Supplier Reconciliation' } },  // UX-R13-G4-04
     { path: '/payment-schedule', name: 'paymentSchedule', component: () => import('./pages/PaymentSchedule.vue'), meta: { title: 'Lịch thanh toán',
       // UX-R4-G4-12: cùng nhóm vai với API schedule (guards.PAYMENT) — vai khác vào thẳng URL thấy trang "Không có quyền"
       requireRoles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Executive', 'SupplyCore Manager', 'System Manager'] } },
     { path: '/einvoice', name: 'einvoice', component: () => import('./pages/EInvoiceInbox.vue'), meta: { title: 'Hóa đơn điện tử đầu vào', requireDoctypeRead: 'SC E-Invoice Inbox' } },  // UX-R12-G4-07
-    { path: '/dept-cost', name: 'deptCost', component: () => import('./pages/DeptCost.vue'), meta: { title: 'Chi phí vật tư theo khoa' } },
+    { path: '/dept-cost', name: 'deptCost', component: () => import('./pages/DeptCost.vue'), meta: { title: 'Chi phí vật tư theo khoa', requireFeature: 'dept_cost' } },  // UX-R13-G4-04
     { path: '/ward-cabinets', name: 'wardCabinets', component: () => import('./pages/WardCabinets.vue'), meta: { title: 'Tủ trực tại khoa' } },
     { path: '/env-monitoring', name: 'envMonitoring', component: () => import('./pages/EnvMonitoring.vue'), meta: { title: 'Nhiệt độ, độ ẩm kho' } },
     { path: '/po-consolidation', name: 'poConsolidation', component: () => import('./pages/POConsolidation.vue'), meta: { title: 'Gộp yêu cầu vật tư' } },
@@ -69,7 +69,7 @@ const router = createRouter({
     { path: '/tender-plans', name: 'tenderPlans', component: () => import('./pages/TenderPlans.vue'), meta: { title: 'Kế hoạch lựa chọn nhà thầu' } },
     { path: '/item-requests', name: 'itemRequests', component: () => import('./pages/ItemRequestCouncil.vue'), meta: { title: 'Duyệt danh mục vật tư' } },
     { path: '/transfer-receiving', name: 'transferReceiving', component: () => import('./pages/TransferReceiving.vue'), meta: { title: 'Hàng chuyển đến chờ nhận' } },
-    { path: '/stock-reports', name: 'stockReports', component: () => import('./pages/StockReports.vue'), meta: { title: 'Báo cáo kho', denyOnlyRoles: ['SupplyCore Integration'] } },
+    { path: '/stock-reports', name: 'stockReports', component: () => import('./pages/StockReports.vue'), meta: { title: 'Báo cáo kho', denyOnlyRoles: ['SupplyCore Integration'], requireDoctypeRead: 'SC Stock Ledger Entry' } },  // UX-R13-G4-04
     // UX-R6-G2-07 (Q13): gán lô cho tồn cũ không lô — Trưởng phòng VT (máy chủ cũng chặn vai)
     { path: '/loose-stock', name: 'looseStock', component: () => import('./pages/LooseStock.vue'),
       meta: { title: 'Gán lô cho tồn cũ không lô', requireRoles: ['SupplyCore Manager', 'System Manager'] } },
@@ -148,20 +148,20 @@ router.beforeEach(async (to, from, next) => {
   if (_rf && !(Array.isArray(_rf) ? _rf.some(f => access.canFeature(f)) : access.canFeature(_rf))) {
     return next({ name: 'forbidden', query: {
       from: to.fullPath,
-      r: `Tính năng "${to.meta.title}" không nằm trong phạm vi quyền của bạn`,
+      r: `Tính năng "${to.meta.title}" không nằm trong phạm vi quyền của anh/chị`,
     }})
   }
 
   // UX-R12-G4-07: trang công cụ dựa trên một loại chứng từ — không có quyền đọc thì sang trang 403 (không hiện trang trống)
   const _rd = to.meta.requireDoctypeRead
   if (_rd && !access.canDoctype(_rd, 'read')) {
-    return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của bạn không được xem "${to.meta.title}"` } })
+    return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của anh/chị không được xem "${to.meta.title}"` } })
   }
 
   // UX-R4-G4-12: trang chỉ dành cho một số vai
   const _rr = to.meta.requireRoles
   if (_rr && !(access.roles || []).some((r) => _rr.includes(r))) {
-    return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của bạn không được xem "${to.meta.title}"` } })
+    return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của anh/chị không được xem "${to.meta.title}"` } })
   }
 
   // UX-R4-G2-10: tài khoản chỉ mang vai tích hợp (không có vai nghiệp vụ SupplyCore khác) không vào các trang này
@@ -170,7 +170,7 @@ router.beforeEach(async (to, from, next) => {
     const biz = (access.roles || []).filter((r) => r.startsWith('SupplyCore ') && r !== 'SupplyCore User' && !_dr.includes(r))
     const admin = (access.roles || []).includes('System Manager')
     if (!admin && !biz.length && (access.roles || []).some((r) => _dr.includes(r))) {
-      return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của bạn không được xem "${to.meta.title}"` } })
+      return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của anh/chị không được xem "${to.meta.title}"` } })
     }
   }
 
@@ -180,7 +180,7 @@ router.beforeEach(async (to, from, next) => {
     if (!canSeeWorkspace(access, ws)) {
       return next({ name: 'forbidden', query: {
         from: to.fullPath,
-        r: ws ? `Phân hệ "${ws.title}" không nằm trong phạm vi quyền của bạn` : 'Không tìm thấy phân hệ',
+        r: ws ? `Phân hệ "${ws.title}" không nằm trong phạm vi quyền của anh/chị` : 'Không tìm thấy phân hệ',
       }})
     }
   }
@@ -191,7 +191,7 @@ router.beforeEach(async (to, from, next) => {
     if (!access.canModule(mid)) {
       return next({ name: 'forbidden', query: {
         from: to.fullPath,
-        r: `Module ${mid.toUpperCase()} không nằm trong phạm vi quyền của bạn`,
+        r: `Module ${mid.toUpperCase()} không nằm trong phạm vi quyền của anh/chị`,
       }})
     }
   }
@@ -203,7 +203,7 @@ router.beforeEach(async (to, from, next) => {
     if (dt && access.doctypes[dt] !== undefined && !access.canDoctype(dt, 'read')) {
       return next({ name: 'forbidden', query: {
         from: to.fullPath,
-        r: `Vai trò của bạn không được xem "${doctypeLabel(dt) || DT[dt]?.label || dt}"`,
+        r: `Vai trò của anh/chị không được xem "${doctypeLabel(dt) || DT[dt]?.label || dt}"`,
       }})
     }
   }

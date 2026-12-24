@@ -54,6 +54,8 @@ const option = computed(() => {
     usedValue += optUsed(r) * (Number(r.unit_price) || 0)
   }
   if (props.doc.option_max_value != null && Number(props.doc.option_max_value) > 0) maxValue = Number(props.doc.option_max_value)
+  // UX-R13-G1-02: giá trị đã dùng mua thêm (theo giá lúc đặt) do máy chủ tính — tách khỏi "đã dùng" hạn mức gốc
+  if (props.doc.option_used_value != null && props.doc.option_used_value !== '' && props.doc.docstatus === 1) usedValue = Number(props.doc.option_used_value) || 0
   const base = Number(props.doc.total_value) || 0
   return { maxValue, usedValue, pctOfContract: base > 0 ? (maxValue / base) * 100 : 0, rows: items.value.filter(r => Number(r.option_pct) && !isAdded(r)).length }
 })
@@ -172,8 +174,12 @@ function fmtMoney(v) {
 }
 
 // UX-V14-09: dưới 1 triệu hiện đủ số (490.000 ₫), không viết tắt "490k ₫"
+// UX-R13-G1-07: viết tắt giữ 2 chữ số thập phân ("1,02 tr ₫", trước "1 tr ₫" cho 1.020.000) — số đủ ở tooltip / dòng dưới
 function fmtMoneyShort(v) {
-  return Math.abs(Number(v) || 0) < 1_000_000 ? fmtVND(v) : fmtVNDShort(v)
+  const n = Number(v) || 0
+  if (Math.abs(n) < 1_000_000) return fmtVND(n)
+  const d = (x) => Number(x.toFixed(2)).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+  return Math.abs(n) >= 1e9 ? d(n / 1e9) + ' tỷ ₫' : d(n / 1e6) + ' tr ₫'
 }
 const pct = (v) => fmtPct(v)
 
@@ -289,7 +295,7 @@ const fcFiles = computed(() => {
           <Icon name="wallet" :size="13" />
           <span>Tổng giá trị</span>
         </div>
-        <div class="font-mono text-xl font-semibold text-sc-navy leading-none">
+        <div class="font-mono text-xl font-semibold text-sc-navy leading-none" :title="fmtMoney(value.total)">
           {{ fmtMoneyShort(value.total) }}
         </div>
         <div class="text-xs text-sc-text-muted mt-1 font-mono">{{ fmtMoney(value.total) }}</div>
@@ -300,10 +306,11 @@ const fcFiles = computed(() => {
           <Icon name="shopping-cart" :size="13" />
           <span>Đã sử dụng (PO)</span>
         </div>
-        <div class="font-mono text-xl font-semibold text-sc-text leading-none">
+        <div class="font-mono text-xl font-semibold text-sc-text leading-none" :title="fmtMoney(value.used)">
           {{ fmtMoneyShort(value.used) }}
         </div>
-        <div class="text-xs text-sc-text-muted mt-1">{{ pct(value.usedPct) }} tổng giá trị</div>
+        <!-- UX-R13-G1-02: % hạn mức gốc (không gồm phần mua thêm theo % tùy chọn — xem thẻ "Mua thêm") -->
+        <div class="text-xs text-sc-text-muted mt-1">{{ fmtMoney(value.used) }} · đã dùng {{ pct(value.usedPct) }} hạn mức gốc</div>
       </div>
 
       <div class="sc-card p-4">
@@ -311,7 +318,7 @@ const fcFiles = computed(() => {
           <Icon name="hourglass" :size="13" />
           <span>Đã gọi hàng, chưa lên đơn</span>
         </div>
-        <div class="font-mono text-xl font-semibold text-sc-text leading-none">
+        <div class="font-mono text-xl font-semibold text-sc-text leading-none" :title="fmtMoney(value.committed)">
           {{ fmtMoneyShort(value.committed) }}
         </div>
         <div class="text-xs text-sc-text-muted mt-1">{{ pct(value.committedPct) }} — lệnh gọi hàng chưa lập đơn mua</div>
@@ -322,10 +329,10 @@ const fcFiles = computed(() => {
           <Icon name="check-circle-2" :size="13" />
           <span>Còn lại khả dụng</span>
         </div>
-        <div class="font-mono text-xl font-semibold text-emerald-700 leading-none">
+        <div class="font-mono text-xl font-semibold text-emerald-700 leading-none" :title="fmtMoney(value.remaining)">
           {{ fmtMoneyShort(value.remaining) }}
         </div>
-        <div class="text-xs text-emerald-700/70 mt-1">{{ pct(value.remainingPct) }} còn dùng</div>
+        <div class="text-xs text-emerald-700/70 mt-1">{{ fmtMoney(value.remaining) }} · {{ pct(value.remainingPct) }} hạn mức gốc còn dùng</div>
       </div>
     </div>
 
@@ -337,10 +344,10 @@ const fcFiles = computed(() => {
           <span>Mua thêm tối đa (tùy chọn %)</span>
         </div>
         <template v-if="option.rows">
-          <div class="font-mono text-xl font-semibold text-sc-navy leading-none">{{ fmtMoneyShort(option.maxValue) }}</div>
+          <div class="font-mono text-xl font-semibold text-sc-navy leading-none" :title="fmtMoney(option.maxValue)">{{ fmtMoneyShort(option.maxValue) }}</div>
           <div class="text-xs text-sc-text-muted mt-1">
             ≈ {{ pct(option.pctOfContract) }} giá trị hợp đồng · {{ option.rows }} dòng có tùy chọn ·
-            đã dùng {{ fmtMoneyShort(option.usedValue) }}
+            đã dùng mua thêm {{ fmtMoney(option.usedValue) }} / tối đa {{ fmtMoney(option.maxValue) }}
           </div>
         </template>
         <div v-else class="text-sm text-sc-text-muted">— Hợp đồng không có dòng nào được mua thêm vượt số lượng.</div>
@@ -350,9 +357,10 @@ const fcFiles = computed(() => {
           <Icon name="package-plus" :size="13" />
           <span>Giá trị bổ sung theo phụ lục</span>
         </div>
-        <div class="font-mono text-xl font-semibold text-amber-800 leading-none">{{ fmtMoneyShort(added.value) }}</div>
+        <div class="font-mono text-xl font-semibold text-amber-800 leading-none" :title="fmtMoney(added.value)">{{ fmtMoneyShort(added.value) }}</div>
+        <div class="text-xs text-amber-800/70 mt-1 font-mono">{{ fmtMoney(added.value) }}</div>
         <div class="text-xs text-amber-800/70 mt-1">
-          {{ added.rows }} mặt hàng thêm bằng phụ lục — ngoài hạn mức giá trị gốc · đã đặt {{ fmtMoneyShort(added.ordered) }}
+          {{ added.rows }} mặt hàng thêm bằng phụ lục — ngoài hạn mức giá trị gốc · đã đặt {{ fmtMoney(added.ordered) }}
         </div>
       </div>
     </div>

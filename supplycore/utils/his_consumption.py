@@ -479,7 +479,7 @@ def import_file(file_url, source):
     # được như gọi API, không cần DocPerm tạo SC Consumption Record; vai vận hành khác vẫn theo DocPerm tạo
     admin = _his_guard()
     if not admin and not frappe.has_permission(VOUCHER, "create"):
-        frappe.throw(_("Vai trò của bạn không được nhập tệp tiêu hao HIS"), frappe.PermissionError)
+        frappe.throw(_("Vai trò của anh/chị không được nhập tệp tiêu hao HIS"), frappe.PermissionError)
     src = frappe.get_doc("SC Integration Source", source)
     f = frappe.get_doc("File", {"file_url": file_url})
     content = f.get_content()

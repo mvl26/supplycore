@@ -143,7 +143,7 @@ export const WORKSPACES = [
     items: [{ dt: 'SC Dispensing Request' }, { dt: 'SC Patient Dispensing' }, { dt: 'SC Consumption Record' },
       { dt: 'SC Integration Source' }],
     tools: [{ to: '/his-import', label: 'Nhập phiếu HIS', icon: 'upload', needDt: 'SC Patient Dispensing' },
-      { to: '/his-consumption', label: 'Tiêu hao từ HIS: hàng chờ xử lý', icon: 'list', needDt: 'SC Consumption Record', orRoles: ['SupplyCore Integration'] }],
+      { to: '/his-consumption', label: 'Tiêu hao từ HIS: hàng chờ xử lý', icon: 'list', feature: 'his_consumption' }],  // UX-R13-G4-04
     flow: [
       'Khoa lập phiếu lĩnh; kiểm tra hạn mức',
       'Trưởng khoa duyệt; vượt hạn mức thêm Trưởng khoa Dược',
@@ -195,7 +195,7 @@ export const WORKSPACES = [
     tools: [
       { to: '/alerts', label: 'Trung tâm cảnh báo', icon: 'bell', feature: 'alerts' },
       { to: '/financial-reports', label: 'Báo cáo tài chính', icon: 'bar-chart', feature: 'financial_reports' },
-      { to: '/dept-cost', label: 'Chi phí vật tư theo khoa', icon: 'bar-chart' },
+      { to: '/dept-cost', label: 'Chi phí vật tư theo khoa', icon: 'bar-chart', feature: 'dept_cost' },  // UX-R13-G4-04
       { to: '/abc-analysis', label: 'Phân tích ABC-VEN (R-13/14/15)', icon: 'bar-chart', needDt: 'SC ABC Analysis', home: true },
     ],
     flow: [

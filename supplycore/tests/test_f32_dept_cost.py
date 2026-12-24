@@ -22,7 +22,7 @@ class TestF32DeptCost(FrappeTestCase):
         frappe.flags.sc_allow_loose_issue = True  # UX-V31-Q13: test dựng sổ kho trực tiếp, không về luật bắt buộc lô
         self.addCleanup(lambda: frappe.flags.pop("sc_allow_loose_issue", None))
         self.item = frappe.db.get_value("SC Item", {"has_batch_no": 0, "disabled": 0}, "name") or frappe.db.get_value("SC Item", {}, "name")
-        self.store = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Sub", "sc_warehouse_role": "Bình thường"}, "name")
+        self.store = frappe.db.get_value("SC Warehouse", {"disabled": 0, "warehouse_type": "Sub", "sc_warehouse_role": "Bình thường"}, "name")
         parent = frappe.db.get_value("SC Warehouse", self.store, "parent_warehouse")
         for d in (D1, D2):
             if not frappe.db.exists("SC Department", d):

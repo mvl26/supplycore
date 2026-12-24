@@ -14,7 +14,7 @@ from supplycore.utils import disposal as dp
 class TestUxW01SharedTempWarehouse(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
+        self.store = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
         w = frappe.get_doc({"doctype": "SC Warehouse", "warehouse_name": "_T Cách ly chung " + frappe.generate_hash(length=4),
                             "warehouse_type": "Quarantine", "sc_warehouse_role": bs.QUARANTINE})
         w.flags.ignore_mandatory = True

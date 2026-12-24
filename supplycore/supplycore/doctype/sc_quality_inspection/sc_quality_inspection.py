@@ -27,7 +27,7 @@ class SCQualityInspection(Document):
         if self.equipment_unavailable:
             if not (self.equipment_note and str(self.equipment_note).strip()):
                 frappe.throw(_(
-                    "SC-E-QI-ONHOLD: Phải nhập 'Ghi chú thiết bị' khi đánh dấu thiếu thiết bị"
+                    "Phải nhập 'Ghi chú thiết bị' khi đánh dấu thiếu thiết bị (Mã: SC-E-QI-ONHOLD)"
                 ))
             self.overall_status = "On Hold"
             return
@@ -78,7 +78,7 @@ class SCQualityInspection(Document):
         # Đã bỏ QC Checklist Template: KCS điền trực tiếp ≥1 tiêu chí có kết quả.
         if not self.readings or sum(1 for r in self.readings if r.status) == 0:
             frappe.throw(_(
-                "SC-E-QI-READINGS: Phải nhập kết quả cho ít nhất 1 tiêu chí trước khi kết luận QC"))
+                "Phải nhập kết quả cho ít nhất 1 tiêu chí trước khi kết luận QC (Mã: SC-E-QI-READINGS)"))
         self._validate_result_action()
 
     def _sync_from_receipt(self):

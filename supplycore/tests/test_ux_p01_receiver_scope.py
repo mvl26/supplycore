@@ -38,7 +38,7 @@ class TestUxP01ReceiverScope(FrappeTestCase):
 
     def test_outsider_still_blocked(self):
         tr, se = self._send()
-        other = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường",
+        other = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "sc_warehouse_role": "Bình thường",
                                                      "name": ["not in", [self.store, self.dept]]})
         self._scope_to(other)
         frappe.set_user(STOREKEEPER)

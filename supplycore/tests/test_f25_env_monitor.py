@@ -12,7 +12,7 @@ from supplycore.utils import env_monitor as em
 class TestF25Env(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.wh = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
+        self.wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "sc_warehouse_role": "Bình thường"})
         self.p = frappe.get_doc({"doctype": "SC Monitoring Point", "point_name": "_T F25 Tủ lạnh", "warehouse": self.wh,
                                  "point_type": "Tủ lạnh 2–8 °C", "reading_times": "08:00, 15:00", "sensor_id": "_T-SENSOR-1",
                                  "responsible_user": "Administrator"}).insert()

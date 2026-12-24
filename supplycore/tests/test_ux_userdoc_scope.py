@@ -134,7 +134,7 @@ class TestUserDocScope(FrappeTestCase):
     def test_backdated_sle_updates_later_balances(self):
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry, repost_balances
         item = frappe.db.get_value("SC Item", {"has_batch_no": 0}, "name")
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         if not item or not wh:
             self.skipTest("no data")
         base = SCStockLedgerEntry.get_qty(item, wh)

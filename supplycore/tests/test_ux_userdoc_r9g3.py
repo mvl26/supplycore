@@ -253,7 +253,7 @@ class TestUxR9G3(FrappeTestCase):
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import (
             SCStockLedgerEntry, flush_cancel_reposts)
         its = _stock_items(1)
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         if not its or not wh:
             self.skipTest("Thiếu dữ liệu")
         it, batch = its[0], "R9G3-BATCH-T"

@@ -32,7 +32,7 @@ import { DETAIL_CONFIGS, wasReturned } from '../detail-configs'
 import { useToastStore } from '../stores/toast'
 import { useAuthStore } from '../stores/auth'
 import { askConfirm } from '../stores/confirm'
-import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today, LINK_NAME_FIELD, userFullName } from '../utils'
+import { fmtDate, fmtDateTime, fmtNumber, fmtQty, today, LINK_NAME_FIELD, userFullName, userFullNames } from '../utils'
 import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel, DR_STATUS_LABEL } from '../modules'
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
@@ -894,6 +894,8 @@ function displayField(value, key, type = null) {
   if (value == null || value === '') return type && NUM_TYPES.has(type) ? '0' : '—'
   // UX-V55-03: email người dùng (người duyệt, người lập…) → họ tên
   if (typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return userFullName(value)
+  // UX-R13-G4-05: danh sách email (Người nhận của cảnh báo) → họ tên
+  if (typeof value === 'string' && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+(\s*,\s*[^\s@,]+@[^\s@,]+\.[^\s@,]+)+$/.test(value)) return userFullNames(value)
   // UX-V12-04: độ giống (0–1) hiện phần trăm
   if (doctype.value === 'SC Item Request' && ['score', 'max_score'].includes(key) && typeof value === 'number') return `${Math.round(value * 100)}%`
   if (typeof value === 'string' && value.startsWith('Dispensing Request ')) return `Theo yêu cầu cấp phát ${value.slice(19)}`  // UX-V23-05

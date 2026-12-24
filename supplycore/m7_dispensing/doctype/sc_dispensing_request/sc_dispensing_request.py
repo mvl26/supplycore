@@ -278,7 +278,7 @@ class SCDispensingRequest(Document):
                 for m in check["mismatches"][:3]
             )
             neg = any(m.get("negative_batches") for m in check["mismatches"])
-            frappe.throw(_("SC-E-DR-STOCK-MISMATCH: {0} không đủ tồn dùng được để cấp phần còn lại ({1}). {2}").format(
+            frappe.throw(_("{0} không đủ tồn dùng được để cấp phần còn lại ({1}). {2} (Mã: SC-E-DR-STOCK-MISMATCH)").format(
                 self.from_warehouse, details,
                 _("Có lô âm trên sổ — thủ kho kiểm đếm thực tế; nếu lệch, Trưởng phòng VT lập Phiếu kiểm kê / điều chỉnh tồn "
                   "cho lô âm rồi lập lại phiếu xuất.") if neg else

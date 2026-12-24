@@ -86,7 +86,7 @@ class SCStockReconciliation(Document):
         # F26: phiếu sinh từ đợt kiểm kê đã qua hội đồng ký + duyệt F03
         if not (user_roles & allowed) and not self.flags.from_campaign:
             frappe.throw(_(
-                "SC-E-SR-MANAGER-REQUIRED: Chỉ Trưởng phòng VT hoặc Kế toán được ghi sổ phiếu điều chỉnh tồn"
+                "Chỉ Trưởng phòng VT hoặc Kế toán được ghi sổ phiếu điều chỉnh tồn (Mã: SC-E-SR-MANAGER-REQUIRED)"
             ), frappe.PermissionError)  # UX-R9-G2-08
         # UX-R3-G2-02: dòng có chênh lệch mà chưa có đơn giá → không ghi sổ (giá trị / bút toán sẽ bằng 0)
         zero = [f"{r.idx} ({r.item})" for r in self.items if abs(flt(r.difference)) > 0.01 and not flt(r.valuation_rate)]
@@ -97,7 +97,7 @@ class SCStockReconciliation(Document):
         for r in self.items:
             if flt(r.actual_qty) < 0:
                 frappe.throw(_(
-                    "SC-E-SR-NEGATIVE: Vật tư {0}: SL thực tế không được âm"
+                    "Vật tư {0}: SL thực tế không được âm (Mã: SC-E-SR-NEGATIVE)"
                 ).format(r.item))
         # UC-28 ngoại lệ: investigation reqd
         if self.requires_investigation:
@@ -105,8 +105,8 @@ class SCStockReconciliation(Document):
                 threshold = flt(frappe.db.get_single_value(
                     "SupplyCore Settings", "large_variance_threshold") or 10_000_000)
                 frappe.throw(_(
-                    "SC-E-SR-INVESTIGATION-REQUIRED: Chênh lệch giá trị > {0} — "
-                    "phải nhập \"Kết quả điều tra\" trước khi ghi sổ"
+                    "Chênh lệch giá trị > {0} — "
+                    "phải nhập \"Kết quả điều tra\" trước khi ghi sổ (Mã: SC-E-SR-INVESTIGATION-REQUIRED)"
                 ).format(frappe.format(threshold, {"fieldtype": "Currency"})))
             if not self.investigated_by:
                 self.investigated_by = frappe.session.user

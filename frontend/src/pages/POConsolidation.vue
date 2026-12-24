@@ -116,8 +116,8 @@ async function makePOs() {
     <template v-if="tab === 'merge'">
       <div class="sc-card overflow-x-auto">
         <table class="sc-table w-full text-sm">
-          <thead><tr><th><input v-model="allPicked" type="checkbox" /></th><th>Đề nghị</th><th>Khoa / kho</th><th>Vật tư</th>
-            <th class="text-right">Đề nghị</th><th class="text-right">Đã đặt</th><th class="text-right">Đặt lần này</th><th>Cần ngày</th><th>NCC</th><th>HĐ gợi ý</th><th class="text-right">HĐ còn</th></tr></thead>
+          <thead><tr><th><input v-model="allPicked" type="checkbox" /></th><th>Yêu cầu vật tư</th><th>Khoa / kho</th><th>Vật tư</th>
+            <th class="text-right">SL yêu cầu</th><th class="text-right">Đã đặt</th><th class="text-right">Đặt lần này</th><th>Cần ngày</th><th>NCC</th><th>HĐ gợi ý</th><th class="text-right">HĐ còn</th></tr></thead>
           <tbody>
             <tr v-if="loading"><td colspan="11" class="text-center py-6 text-sc-text-muted">Đang tải…</td></tr>
             <tr v-else-if="!rows.length"><td colspan="11" class="text-center py-6 text-sc-text-muted">Không có dòng đề nghị chờ đặt</td></tr>

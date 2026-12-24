@@ -93,7 +93,9 @@ const visible = computed(() => {
     && (props.doctype !== 'SC Recall Notice' || access.canDoctype(props.doctype, 'write')))
   // UX-V44-08: gói thầu thuộc kế hoạch đã hủy — chỉ còn nút xem / in
   const frozen = !!d.sc_plan_cancelled
-  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && allowedByScope(a, d) && writeOk(a) && (!frozen || viewOnly(a)))
+  // UX-R13-G1-05: action.needPerm = [doctype, quyền] — chỉ hiện khi người xem có quyền đó theo DocPerm (vd tạo SC Item)
+  const permOk = (a) => !a.needPerm || auth.user?.name === 'Administrator' || access.canDoctype(a.needPerm[0], a.needPerm[1] || 'read')
+  return list.filter(a => (!a.when || a.when(d, auth.user?.name)) && roleOk(a) && permOk(a) && allowedByScope(a, d) && writeOk(a) && (!frozen || viewOnly(a)))
 })
 
 const viewOnlyAction = (a) => !!a.download || !!a.route || (a.method && /^(print|preview|get_|view|download|export)/.test(a.method))

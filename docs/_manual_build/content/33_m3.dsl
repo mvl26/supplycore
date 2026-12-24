@@ -35,7 +35,7 @@ OL	Khi có tiêu chí Rejected, đặt **Hành động** phù hợp: **Return to
 OL	Với **Return to Supplier**: hệ thống chặn lô (blocked) và tự tạo một **Phiếu nhập trả hàng** ở dạng nháp (is_return = 1) để Kế toán rà soát. Với **Request Replacement**: lô bị chặn và ghi lý do. Với **Conditional Accept**: lô đặt qc_status = Conditional và vẫn được phép xuất dùng.
 OL	Trên Phiếu nhập trả hàng (nháp): mở phần **Trả hàng / Backorder**, kiểm tra danh sách vật tư, nhập **Lý do trả hàng** (bắt buộc), rồi **Nộp**. Khi nộp, hệ thống ghi Sổ kho giảm tồn, gửi email thông báo NCC, đặt **Trạng thái Return** = Pending Supplier Response và tự tạo **Debit Note**.
 OL	Theo dõi phản hồi NCC: Kế toán dùng **Tạo Credit Note** khi NCC hoàn tiền (đặt Trạng thái Return = Refunded); khi NCC giao hàng đổi, tạo Phiếu nhập mới rồi dùng **Link Replacement** để gắn **PR đổi hàng** (đặt Trạng thái Return = Replaced).
-WARN	Nếu NCC không phản hồi sau 7 ngày, hệ thống tự gửi email nhắc (escalate) cho Trưởng phòng Vật tư và đánh dấu mốc đã nhắc để không gửi trùng.
+WARN	Nếu NCC không phản hồi sau 7 ngày, hệ thống tự gửi email nhắc (chuyển cấp) cho Trưởng phòng Vật tư và đánh dấu mốc đã nhắc để không gửi trùng.
 H4	3.3.3.6	Tạo Backorder cho phần nhận thiếu
 OL	Khi nhận thiếu so với PO, mở Phiếu nhập đã nộp và dùng chức năng **Tạo Backorder**; hệ thống tạo một Phiếu nhập nháp mới cho phần còn thiếu, gắn **Backorder của PR** và cùng PO tham chiếu.
 OL	Tiếp nhận phần hàng còn lại theo Backorder như một Phiếu nhập bình thường (quay lại 3.3.3.2).

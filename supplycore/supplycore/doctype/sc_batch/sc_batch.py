@@ -92,8 +92,8 @@ class SCBatch(Document):
         from supplycore.utils.settings import min_shelf_life_months
 
         frappe.throw(_(
-            "SC-E-BATCH-SHORT-EXPIRY: Hạn dùng còn <{0} tháng — "
-            "Trưởng phòng VT xác nhận (đánh dấu \"Xác nhận nhập lô hạn ngắn\") trước khi tạo"
+            "Hạn dùng còn <{0} tháng — "
+            "Trưởng phòng VT xác nhận (đánh dấu \"Xác nhận nhập lô hạn ngắn\") trước khi tạo (Mã: SC-E-BATCH-SHORT-EXPIRY)"
         ).format(min_shelf_life_months()))
 
     def _compute_short_expiry(self):

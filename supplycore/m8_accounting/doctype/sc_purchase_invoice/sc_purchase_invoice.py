@@ -467,9 +467,11 @@ class SCPurchaseInvoice(Document):
         existing = find_duplicate_invoice(self.supplier, self.supplier_invoice_no, self.get("sc_invoice_series"),
                                           exclude=self.name)
         if existing:
+            # UX-R13-G3-05: mã lỗi đặt cuối câu "(Mã: …)" theo quy ước
             frappe.throw(_(
-                "SC-E-PI-DUPLICATE: HĐ NCC số '{0}' của NCC {1} đã có trong PI {2}"
-            ).format(self.supplier_invoice_no, self.supplier, existing))
+                "Số hóa đơn NCC \"{0}\" của nhà cung cấp {1} đã có trong hóa đơn mua {2} — kiểm tra lại, không nhập trùng."
+                " (Mã: SC-E-PI-DUPLICATE)"
+            ).format(self.supplier_invoice_no, self.supplier, existing), title=_("Trùng số hóa đơn"))
 
     def _set_payment_hold(self):
         """UC-24 6a: auto payment_hold khi Mismatch."""
@@ -946,7 +948,8 @@ def po_billed_by_line(pos, exclude=None):
             SELECT COALESCE(poi.parent, pr.purchase_order, pi.purchase_order) AS po,
                    SUM(pii.amount) AS subtotal,
                    SUM(pii.amount * pi.grand_total / NULLIF(pi.subtotal, 0)) AS grand_total,
-                   SUM(pii.amount * pi.paid_amount / NULLIF(pi.subtotal, 0)) AS paid
+                   -- UX-R13-G3-01: đã thanh toán gồm cả phần cấn giấy báo nợ (tổng − còn nợ)
+                   SUM(pii.amount * (pi.grand_total - IFNULL(pi.outstanding_amount, 0)) / NULLIF(pi.subtotal, 0)) AS paid
             FROM `tabSC PI Item` pii
             JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
             LEFT JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref
@@ -1000,7 +1003,7 @@ def make_invoice_from_pr(pr_name: str) -> str:
     """
     # UX-D11-02: chỉ vai được tạo hóa đơn mua (kế toán…) mới lập từ phiếu nhập
     if not frappe.has_permission("SC Purchase Invoice", "create"):  # UX-RT-G4-05: thông báo tiếng Việt
-        frappe.throw(_("Vai trò của bạn không được lập hóa đơn mua — nhờ Kế toán lập."), frappe.PermissionError,
+        frappe.throw(_("Vai trò của anh/chị không được lập hóa đơn mua — nhờ Kế toán lập."), frappe.PermissionError,
                      title=_("Không có quyền"))
     # UX-D12-01: khóa phiếu nhập để hai yêu cầu đồng thời không cùng lập hóa đơn
     frappe.db.sql("SELECT name FROM `tabSC Purchase Receipt` WHERE name = %s FOR UPDATE", pr_name)

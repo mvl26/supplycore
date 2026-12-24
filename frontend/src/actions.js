@@ -27,6 +27,7 @@ function _isKTT() {
 const FC_SIZE_ACTIONS = [
   { apiMethod: 'supplycore.utils.contract_rows.make_size_items', apiNameArg: 'framework_contract', label: 'Tạo mã cỡ cho dòng',
     icon: 'plus', variant: 'secondary', roles: ['SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],
+    needPerm: ['SC Item', 'create'],  // UX-R13-G1-05: máy chủ chặn vai không được tạo mã vật tư → ẩn nút theo DocPerm create SC Item
     // HDND-B-12: chỉ hợp đồng nháp chưa trình (đang chờ duyệt / đã duyệt thì nội dung đã khóa → thêm cỡ bằng phụ lục)
     when: (d) => d.docstatus === 0 && !d.__islocal && !['Approved', 'Manager Review', 'Executive Review'].includes(d.approval_stage)
       && !['Chờ duyệt', 'Đã duyệt'].includes(d.approval_status),
@@ -486,12 +487,12 @@ export const ACTIONS = {
 
   // === M2 Material Request — UC-07 ===
   'SC Material Request': [
-    // UX-V38-04: báo trước hệ thống tự chọn NCC / hợp đồng khung; muốn chọn NCC khác dùng "Gộp nhiều đề nghị"
+    // UX-V38-04: báo trước hệ thống tự chọn NCC / hợp đồng khung; muốn chọn NCC khác dùng "Gộp nhiều yêu cầu vật tư" (UX-R13-G4-02)
     { method: 'create_purchase_orders', label: 'Tạo Đơn mua (PO)', icon: 'shopping-cart', variant: 'primary',
       roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V39-01
       when: (d) => d.docstatus === 1 && d.status === 'Approved',
-      note: 'Hệ thống tạo đơn mua nháp theo hợp đồng khung còn hiệu lực, giá tốt nhất cho từng vật tư (NCC và giá theo hợp đồng). Muốn tự chọn NCC / nguồn, dùng "Gộp nhiều đề nghị thành PO". Đơn nháp tạo nhầm có thể xóa — đề nghị sẽ về Đã duyệt.' },
-    { route: () => '/po-consolidation', label: 'Gộp nhiều đề nghị thành PO', icon: 'layers', variant: 'secondary',
+      note: 'Hệ thống tạo đơn mua nháp theo hợp đồng khung còn hiệu lực, giá tốt nhất cho từng vật tư (NCC và giá theo hợp đồng). Muốn tự chọn NCC / nguồn, dùng "Gộp nhiều yêu cầu vật tư thành PO". Đơn nháp tạo nhầm có thể xóa — yêu cầu vật tư sẽ về Đã duyệt.' },
+    { route: () => '/po-consolidation', label: 'Gộp nhiều yêu cầu vật tư thành PO', icon: 'layers', variant: 'secondary',
       roles: ['SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'System Manager'],  // UX-V39-01
       when: (d) => d.docstatus === 1 && d.status === 'Approved' },
     { method: 'get_po_suggestion', label: 'Gợi ý PO', icon: 'star', variant: 'secondary',
@@ -702,7 +703,7 @@ export const ACTIONS = {
     { method: 'lock_user',           label: 'Khóa tài khoản (gian lận)', icon: 'lock', variant: 'danger',
       when: (d) => d.docstatus === 0,  // UX-R3-G2-13: đã ghi sổ thì không còn nút khóa
       args: [
-        { key: 'user', label: 'Email user cần khóa', type: 'text', required: true },
+        { key: 'user', label: 'Email tài khoản cần khóa', type: 'text', required: true },  // UX-R13-G4-05
         { key: 'reason', label: 'Lý do', type: 'textarea', required: true },
       ]},
     { method: 'create_system_error_adjustment', label: 'Tạo SR điều chỉnh',
@@ -734,7 +735,8 @@ export const ACTIONS = {
     { method: 'assign_alert', label: 'Phân công', icon: 'user', variant: 'secondary',
       when: (d) => !d.resolved && d.sc_can_act !== 0,  // UX-R6-R6-G4-06: máy chủ báo vai không thao tác được → ẩn
       args: [
-        { key: 'user', label: 'Email user', type: 'text', required: true },
+        // UX-R13-G4-05: chọn theo họ tên (máy chủ gửi danh sách sc_assignees), không gõ email
+        { key: 'user', label: 'Người được phân công', type: 'select', required: true, options: (d) => d.sc_assignees || [] },
         { key: 'note', label: 'Ghi chú',    type: 'textarea' },
       ],
       // UX-R6-R6-G4-05: giao xong mà người giao không còn quyền xem → về danh sách, không tải lại cảnh báo (tránh lỗi quyền)

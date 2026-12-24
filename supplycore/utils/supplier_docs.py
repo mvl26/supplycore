@@ -217,7 +217,7 @@ def confirm_bank(supplier):
     editor = bank_last_editor(supplier)
     if editor and editor == frappe.session.user and frappe.session.user != "Administrator":
         # UX-R2-G3-06: tách người — người nhập / đổi tài khoản không tự xác nhận (chống đổi TK nhận tiền)
-        frappe.throw(_("Bạn vừa nhập / đổi tài khoản ngân hàng của NCC này — cần kế toán khác hoặc Kế toán trưởng xác nhận."),
+        frappe.throw(_("Anh/chị vừa nhập / đổi tài khoản ngân hàng của NCC này — cần kế toán khác hoặc Kế toán trưởng xác nhận."),
                      frappe.PermissionError, title=_("Cần người thứ hai xác nhận"))
     frappe.db.set_value("SC Supplier", supplier, {"bank_verified": 1, "bank_verified_by": frappe.session.user,
                                                   "bank_verified_on": now()})
@@ -366,6 +366,6 @@ def expiring_report(days=60, doc_type=None, include_pending=1, include_all=0):
                     # UX-V11-02/07: người tải lên (kể cả quản trị) không tự xác minh; chưa có tệp thì không xác minh
                     "days_left": left, "can_verify": (admin or is_approver) and r.uploaded_by != frappe.session.user,
                     # UX-V19 (V11-02): nói rõ vì sao không có nút Xác minh
-                    "verify_block": (_("Bạn đã tải lên — người khác xác minh") if r.uploaded_by == frappe.session.user
+                    "verify_block": (_("Anh/chị đã tải lên — người khác xác minh") if r.uploaded_by == frappe.session.user
                                      else None if (admin or is_approver) else _("Cần vai trò Quản lý kho"))})
     return out

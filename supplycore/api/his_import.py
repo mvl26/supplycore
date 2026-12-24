@@ -138,7 +138,7 @@ def _process_extracted(data: dict, pdf_file_url=None, force_draft=False,
                        force_draft_note=None, overwrite=False) -> dict:
     slip_no = (data.get("slip_no") or "").strip()
     if not slip_no:
-        frappe.throw(_("SC-E-HIS-EXTRACT: Phiếu không có Số phiếu (slip_no)"),
+        frappe.throw(_("Phiếu không có Số phiếu (slip_no) (Mã: SC-E-HIS-EXTRACT)"),
                      title="SC-E-HIS-EXTRACT")
 
     # Idempotency — chống import trùng. Nếu phiếu cũ còn Draft và overwrite=True
@@ -152,13 +152,13 @@ def _process_extracted(data: dict, pdf_file_url=None, force_draft=False,
                               force=1, ignore_permissions=True)
         elif existing.docstatus == 0:
             frappe.throw(
-                _("SC-E-HIS-DUPLICATE: Phiếu {0} đã có phiếu nháp (TR {1}). "
-                  "Chọn 'Ghi đè phiếu nháp' để nhập lại, hoặc mở/xoá phiếu nháp đó.")
+                _("Phiếu {0} đã có phiếu nháp (TR {1}). "
+                  "Chọn 'Ghi đè phiếu nháp' để nhập lại, hoặc mở/xoá phiếu nháp đó. (Mã: SC-E-HIS-DUPLICATE)")
                 .format(slip_no, existing.name), title="SC-E-HIS-DUPLICATE")
         else:
             frappe.throw(
-                _("SC-E-HIS-DUPLICATE: Phiếu {0} đã được nhập & ghi nhận (TR {1}, đã submit). "
-                  "Không thể nhập lại.").format(slip_no, existing.name),
+                _("Phiếu {0} đã được nhập & ghi nhận (TR {1}, đã submit). "
+                  "Không thể nhập lại. (Mã: SC-E-HIS-DUPLICATE)").format(slip_no, existing.name),
                 title="SC-E-HIS-DUPLICATE")
 
     slip_date = _parse_date(data.get("slip_date"))
@@ -312,7 +312,7 @@ def _read_and_process(path: str, pdf_file_url=None, overwrite=False) -> dict:
     elif lower.endswith((".xlsx", ".xls")):
         data = read_xlsx_file(path)
     else:
-        frappe.throw(_("SC-E-HIS-EXTRACT: Chỉ nhận file .json hoặc .xlsx"),
+        frappe.throw(_("Chỉ nhận file .json hoặc .xlsx (Mã: SC-E-HIS-EXTRACT)"),
                      title="SC-E-HIS-EXTRACT")
     # Excel có thể được sửa tay (nguồn sự thật) → KHÔNG auto-submit, luôn Draft đối chiếu.
     force_draft = lower.endswith((".xlsx", ".xls"))
@@ -330,7 +330,7 @@ def import_slip_file(file_url: str, overwrite=False) -> dict:
     """
     _check_permission()
     if not file_url:
-        frappe.throw(_("SC-E-HIS-EXTRACT: Thiếu file_url"), title="SC-E-HIS-EXTRACT")
+        frappe.throw(_("Thiếu file_url (Mã: SC-E-HIS-EXTRACT)"), title="SC-E-HIS-EXTRACT")
     try:
         file_doc = frappe.get_doc("File", {"file_url": file_url})
     except frappe.DoesNotExistError:
@@ -356,7 +356,7 @@ def import_transfer_slip(file_url: str, backend: str = None, profile: str = None
     """
     _check_permission()
     if not file_url:
-        frappe.throw(_("SC-E-HIS-EXTRACT: Thiếu file_url"), title="SC-E-HIS-EXTRACT")
+        frappe.throw(_("Thiếu file_url (Mã: SC-E-HIS-EXTRACT)"), title="SC-E-HIS-EXTRACT")
     try:
         file_doc = frappe.get_doc("File", {"file_url": file_url})
     except frappe.DoesNotExistError:
@@ -378,8 +378,8 @@ def import_transfer_slip(file_url: str, backend: str = None, profile: str = None
             key = (frappe.conf.get("anthropic_api_key") or "").strip()
             if not key:
                 frappe.throw(
-                    _("SC-E-HIS-EXTRACT: backend 'vision' cần anthropic_api_key trong "
-                      "site_config (hoặc dùng backend 'ocr')"),
+                    _("Backend 'vision' cần anthropic_api_key trong "
+                      "site_config (hoặc dùng backend 'ocr') (Mã: SC-E-HIS-EXTRACT)"),
                     title="SC-E-HIS-EXTRACT")
             data = extract_vision(pdf_path, prof, key)
         else:
@@ -387,7 +387,7 @@ def import_transfer_slip(file_url: str, backend: str = None, profile: str = None
             data = extract_ocr(pdf_path, prof)
         validate(data)
     except ExtractError as e:
-        frappe.throw(_("SC-E-HIS-EXTRACT: {0}").format(str(e)), title="SC-E-HIS-EXTRACT")
+        frappe.throw(_("{0} (Mã: SC-E-HIS-EXTRACT)").format(str(e)), title="SC-E-HIS-EXTRACT")
 
     note = _("Nhận diện từ PDF (backend {0}) — đối chiếu với bản gốc rồi submit.").format(backend)
     return _process_extracted(data, pdf_file_url=file_url, force_draft=True,
@@ -398,5 +398,5 @@ def _check_permission():
     allowed = {"System Manager", "SupplyCore Manager", "SupplyCore Storekeeper",
                "Warehouse Officer"}
     if not (set(frappe.get_roles(frappe.session.user)) & allowed):
-        frappe.throw(_("Bạn không có quyền nhập phiếu chuyển kho HIS"),
+        frappe.throw(_("Anh/chị không có quyền nhập phiếu chuyển kho HIS"),
                      frappe.PermissionError)

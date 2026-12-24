@@ -78,16 +78,17 @@ def supplier_balance(supplier: str) -> dict:
     from supplycore.utils.guards import require as _guard, PROCUREMENT as _G
     _guard(_G, _("công nợ NCC"))  # UX-D11-03
     from frappe.utils import today, getdate
+    # UX-R13-G3-01: còn nợ = outstanding_amount (đã trừ phần cấn giấy báo nợ; giấy báo nợ ghi âm)
     payable = flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(grand_total - paid_amount), 0)
+        SELECT COALESCE(SUM(outstanding_amount), 0)
         FROM `tabSC Purchase Invoice`
         WHERE supplier = %s AND docstatus = 1 AND status != 'Cancelled'
     """, supplier)[0][0])
 
     overdue = flt(frappe.db.sql("""
-        SELECT COALESCE(SUM(grand_total - paid_amount), 0)
+        SELECT COALESCE(SUM(outstanding_amount), 0)
         FROM `tabSC Purchase Invoice`
-        WHERE supplier = %s AND docstatus = 1 AND due_date < %s
+        WHERE supplier = %s AND docstatus = 1 AND due_date < %s AND outstanding_amount > 0
           AND status NOT IN ('Paid', 'Cancelled')
     """, (supplier, today()))[0][0])
 

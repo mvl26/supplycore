@@ -45,12 +45,12 @@ class SCAlertRule(Document):
     def _validate_channels(self):
         if not (self.channel_email or self.channel_inapp or self.channel_sms):
             frappe.throw(_(
-                "SC-E-AR-NO-CHANNEL: Phải chọn ít nhất 1 kênh "
-                "(Email / In-app / SMS)"
+                "Phải chọn ít nhất 1 kênh "
+                "(Email / In-app / SMS) (Mã: SC-E-AR-NO-CHANNEL)"
             ))
         if self.channel_sms and not (self.sms_phones and str(self.sms_phones).strip()):
             frappe.throw(_(
-                "SC-E-AR-SMS-NO-PHONES: SMS bật nhưng chưa nhập sms_phones"
+                "SMS bật nhưng chưa nhập sms_phones (Mã: SC-E-AR-SMS-NO-PHONES)"
             ))
 
     def _validate_recipients(self):
@@ -61,8 +61,8 @@ class SCAlertRule(Document):
                           and str(self.sms_phones).strip())
         if not (has_role or has_email or has_phone):
             frappe.throw(_(
-                "SC-E-AR-NO-RECIPIENT: Phải có ít nhất 1 recipient "
-                "(roles / emails / sms_phones)"
+                "Phải có ít nhất 1 recipient "
+                "(roles / emails / sms_phones) (Mã: SC-E-AR-NO-RECIPIENT)"
             ))
 
     # ------------------------------------------------------------------

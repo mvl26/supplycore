@@ -20,7 +20,7 @@ def require(roles, what=None):
     if not w.startswith(("xem ", "lập ", "sửa ", "xác nhận", "xếp ", "đối soát", "nhập ", "lấy ", "duyệt", "ghi ", "gán ", "in ",
                          "tải ", "hủy ", "chạy ", "gửi ", "xuất ", "tạo ", "khóa ", "mở ")):
         w = _("xem {0}").format(w)
-    frappe.throw(_("Vai trò của bạn không được {0}").format(w), frappe.PermissionError)
+    frappe.throw(_("Vai trò của anh/chị không được {0}").format(w), frappe.PermissionError)
 
 
 _OP_EXTRA = {"Warehouse Officer", "QC Officer", "Pharmacy Officer", "Purchase Officer", "Department Requester", "System Manager"}
@@ -39,14 +39,14 @@ def need_create(doctype, what=None):
     """UX-R4-G4-02: hàm whitelisted tạo chứng từ với ignore_permissions phải tự kiểm quyền tạo của người gọi."""
     if frappe.session.user == "Administrator" or frappe.has_permission(doctype, "create"):
         return
-    frappe.throw(_("Vai trò của bạn không được lập {0}").format(what or _(doctype)), frappe.PermissionError)
+    frappe.throw(_("Vai trò của anh/chị không được lập {0}").format(what or _(doctype)), frappe.PermissionError)
 
 
 def need_write(doc, what=None):
     """UX-R4-G4 (Auditor): hàm whitelisted ghi qua db_set phải tự kiểm quyền ghi — câu báo tiếng Việt (UX-R4-G4-12b)."""
     if frappe.session.user == "Administrator" or frappe.has_permission(doc.doctype, "write", doc=doc):
         return
-    frappe.throw(_("Vai trò của bạn chỉ được xem {0} — không thực hiện được thao tác này").format(what or _(doc.doctype)),
+    frappe.throw(_("Vai trò của anh/chị chỉ được xem {0} — không thực hiện được thao tác này").format(what or _(doc.doctype)),
                  frappe.PermissionError)
 
 

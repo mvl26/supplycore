@@ -168,7 +168,7 @@
    "fieldname": "uom",
    "fieldtype": "Link",
    "options": "SC UOM",
-   "label": "Đơn vị tồn kho (stock UOM)",
+   "label": "Đơn vị tồn kho",
    "reqd": 1,
    "in_list_view": 1
   },

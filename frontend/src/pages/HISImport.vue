@@ -64,7 +64,7 @@ function openTR() {
       <p class="text-[13px] text-sc-text-soft mb-4">
         Chọn file <span class="font-medium">PDF</span> phiếu "PHIẾU XUẤT ĐIỀU CHUYỂN" từ HIS.
         Hệ thống nhận diện nội dung, đối chiếu vật tư (theo Mã HIS) và kho, rồi
-        <span class="font-medium">luôn tạo một phiếu chuyển kho dạng nháp</span> để bạn
+        <span class="font-medium">luôn tạo một phiếu chuyển kho dạng nháp</span> để anh/chị
         đối chiếu với bản gốc, sửa nếu cần, rồi bấm Ghi sổ.
       </p>
 

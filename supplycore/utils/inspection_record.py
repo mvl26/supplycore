@@ -384,7 +384,7 @@ def confirm(name, opinion=None, dissent=0):
         frappe.throw(_("Biên bản đã ký hoặc đã hủy"))
     row = next((m for m in doc.members if m.member == frappe.session.user), None)
     if not row:
-        frappe.throw(_("Bạn không có tên trong thành phần tham dự"), frappe.PermissionError)
+        frappe.throw(_("Anh/chị không có tên trong thành phần tham dự"), frappe.PermissionError)
     if doc.status != WAITING and council_mode():
         frappe.throw(_("Biên bản chưa gửi hội đồng xác nhận"))
     if row.role_in_council == CHAIR and council_mode():

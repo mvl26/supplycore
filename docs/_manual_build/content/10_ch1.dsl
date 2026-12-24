@@ -81,6 +81,20 @@ H3	1.2.7	Tài khoản cá nhân & đăng xuất
 OL	Mở menu tài khoản ở góc trên bên phải (ảnh đại diện / tên người dùng).
 OL	Xem thông tin phiên bản hệ thống khi cần báo lỗi cho bộ phận kỹ thuật.
 OL	Chọn **Đăng xuất** khi rời máy, đặc biệt trên máy dùng chung.
+# UX-R13-G4-01: xem nhanh bản ghi liên kết
+H3	1.2.8	Xem nhanh bản ghi liên kết (bấm vào mã)
+FIRST	Trong danh sách, màn hình chi tiết, bảng dòng hàng và mục Chứng từ liên quan, các mã có gạch chân (mã chứng từ, vật tư, nhà cung cấp, kho, lô, khoa, hợp đồng…) bấm được. Bấm vào mã sẽ mở **cửa sổ xem nhanh** ở bên phải màn hình để xem tóm tắt bản ghi mà không rời màn hình đang làm.
+OL	**Bấm vào mã** có gạch chân → cửa sổ xem nhanh trượt ra bên phải: loại chứng từ, tên / tiêu đề, mã, trạng thái và các thông tin chính (ngày dd/mm/yyyy, nhà cung cấp, kho, tổng tiền dạng 1.600.000 ₫…).
+OL	Với **vật tư**: cửa sổ hiện thêm **Tồn kho** và **Giá hợp đồng** thấp nhất đang hiệu lực kèm số hợp đồng; với **lô**: hạn dùng, trạng thái KCS và **Tồn của lô**.
+OL	Mã nằm trong cửa sổ (vd nhà cung cấp của đơn mua) cũng bấm được — nội dung cửa sổ đổi sang bản ghi đó.
+OL	Bấm **Xem chi tiết** ở cuối cửa sổ để mở màn hình đầy đủ của bản ghi (sửa, duyệt, in…); nút mũi tên bên cạnh mở bản ghi ở tab mới.
+OL	Đóng cửa sổ: nhấn **Esc**, bấm nút **X** ở góc trên, hoặc bấm ra ngoài cửa sổ.
+NOTE	Muốn mở thẳng chứng từ ở **tab mới** (để so sánh nhiều chứng từ): giữ **Ctrl** (máy Mac: **Cmd**) rồi bấm vào mã, hoặc bấm **chuột giữa**.
+BODY	**Trên điện thoại:** cửa sổ xem nhanh phủ toàn màn hình, nút **Xem chi tiết** ở đáy; bấm **X** để quay lại.
+BODY	**Quyền xem:** cửa sổ chỉ hiện bản ghi tài khoản được xem (cùng quyền với danh sách). Không có quyền thì cửa sổ ghi **Không có quyền xem**. Tồn kho tính theo phạm vi kho được giao; khi kho đang kiểm kê **đếm mù**, người đếm không thấy tồn sổ của kho đó.
+BODY	**Ô chọn mã:** ở các ô chọn Vật tư, Nhà cung cấp, Kho, Lô, Hợp đồng khung…, gõ một phần **mã hoặc tên** đều tìm được; danh sách gợi ý hiện cả mã và tên, kết quả khớp đúng đứng đầu.
+BODY	**Tên gọi Yêu cầu vật tư:** chứng từ kho / khoa đề xuất mua hàng gọi thống nhất là **Yêu cầu vật tư** (YCVT). Trên YCVT đã duyệt có nút **Tạo Đơn mua (PO)** và **Gộp nhiều yêu cầu vật tư thành PO** (xem 3.2.3.3).
+BODY	Xem thêm tài liệu Hướng dẫn xem nhanh chứng từ trong mục Tài liệu của Trợ lý.
 H2	1.3	Vai trò của bạn làm được gì
 H3	1.3.1	Bảng vai trò — việc làm được — chương nên đọc
 FIRST	SupplyCore phân quyền theo vai trò. Bảng dưới đây giúp bạn biết mình thuộc nhóm nào và nên đọc những mục nào.

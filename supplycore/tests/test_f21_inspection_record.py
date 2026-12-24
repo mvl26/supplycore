@@ -23,7 +23,7 @@ class TestF21InspectionRecord(FrappeTestCase):
                      "council_inspection": 1, "min_inspection_members": 3}.items():
             frappe.db.set_single_value("SupplyCore Settings", k, v)
         frappe.cache.delete_value("supplycore:settings")
-        self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
+        self.store = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
         # Cô lập khỏi hội đồng demo / người thử tạo trên site (rollback ở tearDown)
         frappe.db.sql("update `tabSC Council` set status = 'Hết hiệu lực', valid_to = DATE_SUB(CURDATE(), INTERVAL 1 DAY) where docstatus = 1 and status = 'Hiệu lực'")
         c = frappe.get_doc({"doctype": "SC Council", "council_type": "Kiểm nhập", "council_name": "HĐ kiểm nhập test",

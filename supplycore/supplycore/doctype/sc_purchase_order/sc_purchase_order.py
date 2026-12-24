@@ -522,6 +522,15 @@ def build_pr_from_po(po_name: str):
         frappe.throw(_("Đơn mua {0} không còn vật tư nào phải nhận (đã nhận đủ hoặc phần còn lại đã đóng vì NCC không giao)").format(po.name),
                       title="SC-E-PO-RECEIVED")
 
+    # UX-R13-G1-06: NCC đã xác nhận một phần → điền sẵn SL theo phần NCC xác nhận còn chưa nhận (po_qty vẫn là SL
+    # đơn còn được nhận — nhận vượt xác nhận chỉ cảnh báo ở phiếu nhập); không dòng nào còn phần xác nhận → giữ SL đơn
+    from supplycore.utils.po_dispatch import PARTIAL
+    if po.get("sc_supplier_ack") == PARTIAL:
+        conf = [(poi, remaining, min(remaining, max(0.0, flt(poi.get("sc_confirmed_qty")) - flt(poi.received_qty or 0))))
+                for poi, remaining in pending]
+        if any(c > 1e-9 for _p, _r, c in conf):
+            pending = [(poi, remaining, c) for poi, remaining, c in conf if c > 1e-9]
+    pending = [x if len(x) == 3 else (x[0], x[1], x[1]) for x in pending]
     first_wh = pending[0][0].warehouse or po.get("to_warehouse")  # UX-R3-G1-08: dòng trống kho → kho nhận đầu đơn
     pr = frappe.new_doc("SC Purchase Receipt")
     pr.supplier = po.supplier
@@ -530,10 +539,10 @@ def build_pr_from_po(po_name: str):
     pr.to_warehouse = first_wh
     pr.qc_required = 1
     pr.remarks = f"Auto từ PO {po.name}"
-    for poi, remaining in pending:
+    for poi, remaining, fill in pending:
         pr.append("items", {
             "item": poi.item,
-            "qty": remaining,
+            "qty": fill,
             "uom": poi.uom,
             "rate": flt(poi.rate),
             "warehouse": poi.warehouse or first_wh,

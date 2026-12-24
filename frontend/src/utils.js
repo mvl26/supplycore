@@ -121,14 +121,17 @@ export function userFullName(email) {
   if (_userNames[email]) return _userNames[email]
   if (!_pendingUsers.has(email)) {
     _pendingUsers.add(email)
-    fetch(`/api/method/frappe.client.get_value?doctype=User&filters=${encodeURIComponent(JSON.stringify({ name: email }))}&fieldname=full_name`,
+    // UX-R13-G4-05: endpoint riêng chỉ trả họ tên — vai nghiệp vụ không đọc được User qua frappe.client.get_value
+    fetch(`/api/method/supplycore.api.frontend.user_full_names?emails=${encodeURIComponent(JSON.stringify([email]))}`,
       { credentials: 'include', headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : null)
-      .then(j => { const n = j?.message?.full_name; if (n) _userNames[email] = n })
+      .then(j => { const n = j?.message?.[email]; if (n) _userNames[email] = n })
       .catch(() => {})
   }
   return email
 }
+// UX-R13-G4-05: danh sách email ngăn bởi dấu phẩy (người nhận cảnh báo…) → họ tên
+export const userFullNames = (list) => String(list || '').split(',').map(x => x.trim()).filter(Boolean).map(userFullName).join(', ')
 
 // UX-V31-D19-01: chống chèn công thức khi xuất CSV — ô chữ bắt đầu bằng = + - @ / tab / CR thêm tiền tố '.
 // Ô số (number) và chuỗi chỉ là con số ("-100") giữ nguyên.

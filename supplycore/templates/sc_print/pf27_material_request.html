@@ -1,0 +1,36 @@
+{#- UX-R13-G1-C04: PF-27 Phiếu yêu cầu vật tư (SC Material Request) — khoa / kho, ngày, người lập, bảng vật tư,
+    SL đã cấp = SL đã lên đơn mua đã duyệt theo dòng yêu cầu (bảng liên kết đơn mua ↔ yêu cầu vật tư) -#}
+{% from "templates/sc_print/_layout.html" import styles, header, signatures %}
+{{ styles() }}
+{% set type_vi = {"Purchase": "Mua hàng", "Internal Transfer": "Chuyển kho nội bộ", "Urgent": "Khẩn"} %}
+{% set row_names = doc.items | map(attribute='name') | select | list %}
+{% set links = frappe.get_all("SC PO Request Link", filters={"mr_item": ["in", row_names or [""]], "docstatus": 1},
+                              fields=["mr_item", "qty", "released_qty"]) %}
+{% set issued = {} %}
+{% for l in links %}{% set _ = issued.update({l.mr_item: (issued.get(l.mr_item) or 0) + (l.qty or 0) - (l.released_qty or 0)}) %}{% endfor %}
+{% set maker = doc.requested_by_name or (frappe.db.get_value('User', doc.requested_by or doc.owner, 'full_name') if (doc.requested_by or doc.owner) else '') or doc.requested_by or '' %}
+<div class="sc-print">
+{{ header(doc, "Phiếu yêu cầu vật tư", "", "Loại yêu cầu: " ~ (type_vi.get(doc.request_type) or doc.request_type or '')) }}
+<div class="meta">
+  <div><span class="k">Khoa / phòng yêu cầu:</span> {{ frappe.db.get_value('SC Department', doc.department, 'department_name') or doc.department or '' }}</div>
+  <div><span class="k">Kho nhận:</span> {{ frappe.db.get_value('SC Warehouse', doc.warehouse, 'warehouse_name') or doc.warehouse or '' }}</div>
+  <div><span class="k">Ngày yêu cầu:</span> {{ sc_fmt_date(doc.transaction_date) }}{% if doc.schedule_date %} — <span>Ngày cần:</span> {{ sc_fmt_date(doc.schedule_date) }}{% endif %}</div>
+  <div><span class="k">Người lập:</span> {{ maker }}</div>
+  {% if doc.reason %}<div><span class="k">Lý do:</span> {{ doc.reason | e }}</div>{% endif %}
+  {% if doc.remarks %}<div><span class="k">Ghi chú:</span> {{ doc.remarks | e }}</div>{% endif %}
+</div>
+<table class="lines">
+  <thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>ĐVT</th><th>SL yêu cầu</th><th>SL đã cấp</th><th>Ghi chú</th></tr></thead>
+  <tbody>
+  {% for r in doc.items %}
+  <tr><td class="c">{{ loop.index }}</td><td>{{ r.item }}</td>
+    <td>{{ r.item_name }}{% if r.sc_size_label and ('cỡ ' ~ r.sc_size_label) not in (r.item_name or '') %} — cỡ {{ r.sc_size_label }}{% endif %}</td>
+    <td class="c">{{ r.uom }}</td><td class="n">{{ sc_fmt_qty(r.qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(issued.get(r.name) or 0) }}</td><td>{{ r.remarks or '' }}</td></tr>
+  {% endfor %}
+  <tr class="total"><td colspan="4" class="n">Tổng cộng</td><td class="n">{{ sc_fmt_qty(doc.total_qty) }}</td>
+    <td class="n">{{ sc_fmt_qty(issued.values() | sum) }}</td><td></td></tr>
+  </tbody>
+</table>
+{{ signatures([("Người lập", maker), "Trưởng khoa", "Thủ kho"], doc.transaction_date) }}
+</div>

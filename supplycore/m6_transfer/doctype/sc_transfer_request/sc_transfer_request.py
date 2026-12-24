@@ -213,8 +213,8 @@ class SCTransferRequest(Document):
                                "(phiếu điều chỉnh tồn) rồi lập lại phiếu chuyển.").format(row.item, loose), title=_("Thiếu lô"))
             if shortfall > 0:
                 frappe.throw(_(
-                    "SC-E-TRANSFER-SHORTAGE: Item {0} — kho nguồn không đủ tồn để "
-                    "chuyển (còn thiếu {1})."
+                    "Item {0} — kho nguồn không đủ tồn để "
+                    "chuyển (còn thiếu {1}). (Mã: SC-E-TRANSFER-SHORTAGE)"
                 ).format(row.item, shortfall))
 
         se.flags.ignore_permissions = True

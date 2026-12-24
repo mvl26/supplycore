@@ -14,7 +14,18 @@ const route = useRoute()
 const panel = ref(null)
 const d = computed(() => peekState.data)
 const title = computed(() => d.value?.title || peekState.name)
-const statusText = computed(() => d.value?.status ? statusLabel(d.value.status, d.value.status_field) : '')
+// UX-R13-G3-03: bảng nhãn Vue không có giá trị → dùng nhãn tiếng Việt máy chủ trả về (status_display / display)
+const viSel = (value, field, fallback) => {
+  const t = statusLabel(value, field)
+  return (t && t !== value) ? t : (fallback || t)
+}
+// UX-R13-G2-04: loại chứng từ chưa có trong bảng nhãn Vue → nhãn tiếng Việt máy chủ trả về
+const dtLabel = computed(() => {
+  const dt = peekState.doctype || ''
+  const l = doctypeLabel(dt)
+  return (l === dt.replace(/^SC /, '') && d.value?.doctype_label) ? d.value.doctype_label : l
+})
+const statusText = computed(() => d.value?.status ? viSel(d.value.status, d.value.status_field, d.value.status_display) : '')
 const statusCls = computed(() => {
   const s = d.value?.status
   if (!s) return 'sc-badge-neutral'
@@ -29,7 +40,7 @@ const href = computed(() => peekState.doctype && peekState.name ? router.resolve
 
 // Nhãn tiếng Anh còn sót trong meta → nhãn của giao diện; giá trị lựa chọn → nhãn tiếng Việt
 const labelOf = (f) => (/^[A-Za-z][A-Za-z ()/]*$/.test(f.label || '') && fieldLabel(f.field) !== f.field.replace(/_/g, ' ')) ? fieldLabel(f.field) : f.label
-const displayOf = (f) => f.type === 'Select' ? statusLabel(f.value, f.field) || f.display : f.display
+const displayOf = (f) => f.type === 'Select' ? viSel(f.value, f.field, f.display) : f.display
 
 function goDetail() {
   const to = docRoute(peekState.doctype, peekState.name)
@@ -65,7 +76,7 @@ watch(() => peekState.open, (o) => { if (o) nextTick(() => panel.value?.querySel
              inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[400px] sm:max-w-[92vw]">
       <header class="flex items-start gap-3 px-4 py-3 border-b border-sc-border bg-sc-bg">
         <div class="min-w-0 flex-1">
-          <div class="text-[11px] uppercase tracking-wider text-sc-text-muted">{{ doctypeLabel(peekState.doctype) }}</div>
+          <div class="text-[11px] uppercase tracking-wider text-sc-text-muted">{{ dtLabel }}</div>
           <h2 class="font-semibold text-sc-navy leading-snug break-words">{{ title }}</h2>
           <div v-if="title !== peekState.name" class="text-xs font-mono text-sc-text-muted break-all">{{ peekState.name }}</div>
           <div v-if="statusText || docstatusText" class="mt-1.5 flex flex-wrap gap-1.5">

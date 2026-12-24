@@ -129,6 +129,22 @@ def requested_open(pi_name, exclude=None):
                                 (pi_name, OPEN_EXCLUDE, exclude or ""))[0][0])
 
 
+@frappe.whitelist()
+def busy_invoices(supplier, exclude=None):
+    """UX-R13-G3-04: hóa đơn của NCC không còn gì để đưa vào đề nghị mới — phần còn nợ đã nằm hết trên đề nghị đang mở
+    khác (nháp / chờ duyệt / đã duyệt chưa chi; bỏ đề nghị bị từ chối). Dùng để lọc dropdown dòng đề nghị thanh toán."""
+    if not supplier or not frappe.has_permission("SC Payment Request", "read"):
+        return []
+    return frappe.db.sql_list("""SELECT pi.name FROM `tabSC Purchase Invoice` pi
+        JOIN `tabSC Payment Request Invoice` i ON i.purchase_invoice = pi.name
+        JOIN `tabSC Payment Request` r ON r.name = i.parent
+        WHERE pi.supplier = %(s)s AND pi.docstatus = 1 AND r.docstatus < 2 AND r.status NOT IN %(ex)s AND r.name != %(me)s
+          AND IFNULL(r.approval_status, '') != 'Từ chối'
+        GROUP BY pi.name, pi.outstanding_amount
+        HAVING SUM(i.amount_to_pay + IFNULL(i.sc_credit_applied, 0) - i.paid_amount) >= pi.outstanding_amount - 0.5""",
+                              {"s": supplier, "ex": OPEN_EXCLUDE, "me": exclude or ""})
+
+
 def open_request_names(pi_name, exclude=None):
     """UX-P04: tên các đề nghị đang mở có hóa đơn này — để ghi chú "Đã nằm trên SC-DNTT-…"."""
     return frappe.db.sql_list("""SELECT DISTINCT r.name FROM `tabSC Payment Request Invoice` i

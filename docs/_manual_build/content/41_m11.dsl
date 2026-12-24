@@ -44,12 +44,12 @@ OL	Bấm **Save**. Quy tắc bật (**Đang sử dụng**) sẽ được bộ qu
 IMG	Màn hình SC Alert Rule với mục Ngưỡng, Kênh gửi và nút Test Alert.
 WARN	Phải bật ít nhất một kênh và có ít nhất một người nhận, nếu không hệ thống sẽ chặn lưu (SC-E-AR-NO-CHANNEL / SC-E-AR-NO-RECIPIENT). Bật SMS mà bỏ trống số điện thoại sẽ báo SC-E-AR-SMS-NO-PHONES.
 H3	3.11.4	Trạng thái & vòng đời cảnh báo
-FIRST	Cảnh báo (SC Alert) không có quy trình phê duyệt, nhưng có vòng đời từ lúc sinh ra tới lúc đóng. Một cảnh báo có thể được đẩy lên (escalate) tự động nếu để quá lâu, và có thể tự đóng khi điều kiện không còn.
+FIRST	Cảnh báo (SC Alert) không có quy trình phê duyệt, nhưng có vòng đời từ lúc sinh ra tới lúc đóng. Một cảnh báo có thể được chuyển cấp trên tự động nếu để quá lâu, và có thể tự đóng khi điều kiện không còn.
 TABLE	Trạng thái|Ý nghĩa|Ai/điều kiện chuyển
 ROW	Đang mở (resolved = 0)|Cảnh báo mới sinh, cần xử lý; tính vào "Cảnh báo đang mở" trên Dashboard.|Bộ quét theo lịch tạo tự động từ Quy tắc cảnh báo.
 ROW	Tạm ẩn (snooze)|Tạm ẩn khỏi danh sách "đang mở" đến thời điểm hết hạn ẩn, kèm lý do.|Người dùng bấm **Tạm ẩn**.
 ROW	Đã phân công|Đã giao cho một người phụ trách (tạo ToDo + email).|Người dùng bấm **Phân công**.
-ROW	Đã đẩy lên (escalated)|Cảnh báo Critical/Warning quá 48 giờ chưa xử lý: nâng mức lên Critical và gửi cho cấp trên (Executive/Manager).|Bộ lập lịch escalate_overdue_alerts chạy hằng ngày.
+ROW	Đã chuyển cấp trên|Cảnh báo Nghiêm trọng / Cảnh báo quá 48 giờ chưa xử lý: nâng mức lên Nghiêm trọng và gửi cho cấp trên (Giám đốc / Trưởng phòng Vật tư).|Hệ thống tự kiểm tra hằng ngày.
 ROW	Đã xử lý (resolved = 1)|Đã đóng; ghi người xử lý, thời điểm và hành động (Acknowledged / Acted Upon / Dismissed / Escalated).|Người dùng bấm **Xử lý**, hoặc hệ thống tự đóng (auto-resolve) khi điều kiện không còn.
 BODY	**Mức độ (severity):** Critical = **Nghiêm trọng** (đỏ), Warning = **Cảnh báo** (vàng), Info = **Thông tin** (xanh). Cảnh báo HĐ sắp hết hạn và PO quá hạn giao được tô đỏ trên Dashboard khi số lượng lớn hơn 0.
 H3	3.11.5	Kết quả & truy vết

@@ -52,6 +52,7 @@ class SCPurchaseReceipt(Document):
         self._validate_lines_on_save()  # UX-R2-G1 M23-06/07
         self._compute_over_receipt()
         self._check_over_receipt_ack()
+        self._warn_over_confirmed()  # UX-R13-G1-06
         self._warn_no_po()
         if self.docstatus == 0 and not self.qc_status:
             self.qc_status = "Pending"
@@ -240,6 +241,32 @@ class SCPurchaseReceipt(Document):
             frappe.msgprint(_("Đơn giá phiếu nhập lấy theo đơn mua {0}, không sửa trên phiếu nhập ({1}). "
                               "Giá khác đơn mua xử lý ở hóa đơn / đối chiếu ba chiều.").format(self.purchase_order, "; ".join(fixed)),
                             title=_("Đơn giá theo đơn mua"), indicator="orange", alert=True)
+
+    def _warn_over_confirmed(self):
+        """UX-R13-G1-06: đơn NCC xác nhận một phần — nhận vượt SL NCC xác nhận thì cảnh báo (không chặn; vượt SL đặt
+        vẫn theo quy tắc nhận vượt đơn ở before_submit)."""
+        if self.docstatus != 0 or self.is_return or not self.purchase_order:
+            return
+        from supplycore.utils.po_dispatch import PARTIAL
+        if frappe.db.get_value("SC Purchase Order", self.purchase_order, "sc_supplier_ack") != PARTIAL:
+            return
+        mine = {}
+        for r in self.items:
+            if r.get("po_item_ref"):
+                mine[r.po_item_ref] = mine.get(r.po_item_ref, 0) + flt(r.qty)
+        over = []
+        for ref, q in mine.items():
+            poi = frappe.db.get_value("SC Purchase Order Item", ref, ["item", "sc_confirmed_qty", "received_qty", "parent"], as_dict=True)
+            if not poi or poi.parent != self.purchase_order:
+                continue
+            left = max(0.0, flt(poi.sc_confirmed_qty) - flt(poi.received_qty))
+            if q > left + 1e-9:
+                over.append(_("{0}: nhận {1}, NCC xác nhận {2} (đã nhận {3})").format(
+                    poi.item, _n(q), _n(poi.sc_confirmed_qty), _n(poi.received_qty)))
+        if over:
+            frappe.msgprint(_("Nhận vượt SL nhà cung cấp đã xác nhận trên đơn {0}: {1}. Kiểm tra lại hàng thực giao "
+                              "(vẫn lưu / ghi nhập được nếu không vượt SL đặt).").format(self.purchase_order, "; ".join(over)),
+                            title=_("Vượt SL NCC xác nhận"), indicator="orange", alert=True)
 
     def _warn_no_po(self):
         """QAv3-BUG-M3-11: cảnh báo (không block) khi tạo PR không có PO.

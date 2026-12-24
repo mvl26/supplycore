@@ -66,12 +66,12 @@ class TestUxV7DisposalMessage(FrappeTestCase):
 
     def test_messages_say_what_to_do(self):
         item = frappe.db.get_value("SC Item", {"disabled": 0, "name": ["not like", "TEST-UX%"], "item_group": ["is", "set"]})
-        normal = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
+        normal = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "sc_warehouse_role": "Bình thường"})
         with self.assertRaises(frappe.ValidationError) as cm:
             dp.validate(self._doc(normal, item))
         self.assertIn("Đề xuất hủy", str(cm.exception))
         self.assertIn("Phiếu đổi trạng thái lô", str(cm.exception))
-        bad = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Chờ hủy"})
+        bad = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "sc_warehouse_role": "Chờ hủy"})
         with self.assertRaises(frappe.ValidationError) as cm:
             dp.validate(self._doc(bad, item, "LOT-KHONG-CO"))
         self.assertIn("chưa nằm trong kho Chờ hủy", str(cm.exception))

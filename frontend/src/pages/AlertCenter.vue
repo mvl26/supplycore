@@ -10,7 +10,7 @@ import Icon from '../components/Icon.vue'
 import Modal from '../components/Modal.vue'
 import FieldInput from '../components/FieldInput.vue'
 import Pagination from '../components/Pagination.vue'
-import { fmtDateTime } from '../utils'
+import { fmtDateTime, userFullName } from '../utils'  // UX-R13-G4-05
 
 const router = useRouter()
 const toast = useToastStore()
@@ -210,12 +210,12 @@ function openRef(a) {
             <span v-if="a.snooze_until && !a.resolved && new Date(a.snooze_until) > new Date()" class="sc-badge sc-badge-neutral">  <!-- UX-V46-08: hết hạn tạm ẩn thì bỏ nhãn -->
               <Icon name="alarm-clock" :size="14" /> Tạm ẩn <Icon name="arrow-right" :size="14" /> {{ fmt(a.snooze_until) }}
             </span>
-            <span v-if="a.assigned_to" class="sc-badge sc-badge-info" title="Người phụ trách"><Icon name="user" :size="14" /> {{ a.assigned_to }}</span>
+            <span v-if="a.assigned_to" class="sc-badge sc-badge-info" :title="'Người được phân công: ' + a.assigned_to"><Icon name="user" :size="14" /> {{ userFullName(a.assigned_to) }}</span>  <!-- UX-R13-G4-05: họ tên, email ở tooltip -->
           </div>
           <p class="text-sm text-sc-text-muted mt-1 whitespace-pre-line">{{ cleanTitle(a.message) }}</p>
           <!-- UX-B05: một cảnh báo cho một đối tượng, người nhận liệt kê trong thẻ -->
           <p v-if="recipients(a).length > 1" class="text-xs text-sc-text-muted mt-1">
-            <Icon name="users" :size="13" /> Gửi tới {{ recipients(a).length }} người: {{ recipients(a).join(', ') }}
+            <Icon name="users" :size="13" /> Gửi tới {{ recipients(a).length }} người: <span :title="recipients(a).join(', ')">{{ recipients(a).map(userFullName).join(', ') }}</span>
           </p>
           <div class="flex items-center gap-3 mt-2 text-xs text-sc-text-muted">
             <span><Icon name="calendar" :size="14" /> {{ fmt(a.alert_date) }}</span>

@@ -64,8 +64,8 @@ def quick_putaway(item: str = None, qty=None, uom: str = None, warehouse: str = 
     se.entry_type = "Material Receipt"
     se.posting_date = today()
     se.to_warehouse = warehouse
-    se.purpose = "Quick Putaway (UC-13)"
-    se.remarks = remarks or "Putaway via quick form (UC-13)"
+    se.purpose = "Xếp kệ nhanh"  # UX-R13-G2-04: nhãn Việt, không mã nội bộ
+    se.remarks = remarks or "Xếp kệ qua biểu mẫu nhanh"
     se.append("items", {
         "item": item,
         "qty": flt(qty),
@@ -92,8 +92,8 @@ def quick_picking(item: str = None, qty=None, uom: str = None, warehouse: str = 
     se.entry_type = "Material Issue"
     se.posting_date = today()
     se.from_warehouse = warehouse
-    se.purpose = "Quick Picking (UC-13)"
-    se.remarks = remarks or "Picking via quick form (UC-13)"
+    se.purpose = "Lấy hàng nhanh"  # UX-R13-G2-04
+    se.remarks = remarks or "Lấy hàng qua biểu mẫu nhanh"
     se.append("items", {
         "item": item,
         "qty": flt(qty),

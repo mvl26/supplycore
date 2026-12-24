@@ -101,7 +101,7 @@ class TestUserDocD21to23(FrappeTestCase):
         self.assertGreater(on_order_qty(r[0].item, r[0].wh), 0)
 
     def _urgent_dr(self, minutes_ago=60):
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         dept = frappe.db.get_value("SC Department", {}, "name")
         d = frappe.get_doc({"doctype": "SC Dispensing Request", "purpose": "Urgent", "urgent_reason": "QA cấp cứu",
                             "request_date": today(), "department": dept, "from_warehouse": wh, "status": "Pending",

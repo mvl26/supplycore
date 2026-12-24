@@ -16,7 +16,7 @@ class BatchExpiryAlert(Document):
         """UC-17 5a: tạo SC Stock Entry Material Issue purpose Expired Disposal."""
         wh = warehouse or self.warehouse
         if not wh:
-            frappe.throw(_("SC-E-DISPOSE-NO-WH: Phải truyền warehouse"))
+            frappe.throw(_("Phải truyền warehouse (Mã: SC-E-DISPOSE-NO-WH)"))
 
         if qty is None or flt(qty) <= 0:
             qty = flt(frappe.db.sql("""
@@ -27,7 +27,7 @@ class BatchExpiryAlert(Document):
 
         if flt(qty) <= 0:
             frappe.throw(_(
-                "SC-E-DISPOSE-ZERO: Không có tồn kho để hủy ({0} = 0)"
+                "Không có tồn kho để hủy ({0} = 0) (Mã: SC-E-DISPOSE-ZERO)"
             ).format(self.batch_no))
 
         item_uom = frappe.db.get_value("SC Item", self.item_code, "uom")

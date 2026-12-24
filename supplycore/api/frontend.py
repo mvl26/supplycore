@@ -175,6 +175,9 @@ def get_doc(doctype, name):
     if not frappe.db.exists(doctype, name):
         frappe.throw(_("Không tìm thấy chứng từ {0} (có thể đã bị xóa).").format(name), frappe.DoesNotExistError)
     if not frappe.has_permission(doctype, "read", doc=name):
+        if doctype in ("SC Stock Ledger Entry", "Batch Expiry Alert"):  # UX-R13-G2-01: kho đang đếm mù với người đếm
+            from supplycore.utils.stock_count import assert_not_blind
+            assert_not_blind(frappe.db.get_value(doctype, name, "warehouse"))
         if doctype == "SC Change Request":  # UX-V66-08: phiếu của người khác — không phải chuyện phạm vi kho/khoa
             frappe.throw(_("Phiếu {0} là đề nghị của người khác — anh/chị chỉ xem được phiếu do mình đề nghị.").format(name),
                          frappe.PermissionError)
@@ -195,6 +198,7 @@ def get_doc(doctype, name):
         try:
             _d._need_act()
             out["sc_can_act"] = 1
+            out["sc_assignees"] = _alert_assignees()  # UX-R13-G4-05: hộp Phân công chọn theo họ tên
         except frappe.PermissionError:
             out["sc_can_act"] = 0
             frappe.clear_last_message()
@@ -1848,3 +1852,42 @@ def _dt_vi(doctype):
         return ui_map().get("doctypes", {}).get(doctype, {}).get("label") or doctype
     except Exception:
         return doctype
+
+
+@frappe.whitelist()
+def user_full_names(emails=None):
+    """UX-R13-G4-05: họ tên hiển thị thay email người dùng (người được phân công, người nhận cảnh báo…).
+    Vai nghiệp vụ không có quyền đọc User nên frappe.client.get_value(User) bị chặn → SPA chỉ hiện email.
+    Chỉ trả họ tên (không trả trường nào khác), tối đa 100 email một lần; cần đăng nhập."""
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Cần đăng nhập"), frappe.PermissionError)
+    if isinstance(emails, str):
+        try:
+            emails = json.loads(emails)
+        except Exception:
+            emails = [e.strip() for e in emails.split(",")]
+    emails = [str(e).strip() for e in (emails or []) if e and isinstance(e, str) and "@" in e][:100]
+    if not emails:
+        return {}
+    rows = frappe.get_all("User", filters={"name": ["in", emails]}, fields=["name", "full_name"])
+    return {r.name: (r.full_name or r.name) for r in rows}
+
+
+def _alert_assignees():
+    """UX-R13-G4-05: người có thể được giao cảnh báo (tài khoản đang bật, có vai xem cảnh báo) — nhãn "Họ tên (email)".
+    Máy chủ vẫn kiểm lại khi giao (assign_alert)."""
+    from supplycore.api.access import FEATURE_ROLES
+    roles = [r for r in FEATURE_ROLES.get("alerts", []) if r != "System Manager"]
+    users = frappe.get_all("Has Role", filters={"role": ["in", roles], "parenttype": "User"}, pluck="parent", distinct=True)
+    if not users:
+        return []
+    rows = frappe.get_all("User", filters={"name": ["in", users], "enabled": 1, "user_type": "System User"},
+                          fields=["name", "full_name"], order_by="full_name asc", limit=500)
+    out = []
+    for r in rows:
+        if r.name in ("Administrator", "Guest"):
+            continue
+        if not frappe.has_permission("SC Alert", "read", user=r.name):
+            continue
+        out.append({"value": r.name, "label": f"{r.full_name} ({r.name})" if r.full_name and r.full_name != r.name else r.name})
+    return out

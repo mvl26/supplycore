@@ -55,7 +55,7 @@ class TestUserDocR12G2(FrappeTestCase):
     # ------------------------------------------------------------------
     def _campaign(self, blind=1, status="Đang đếm"):
         item, batch = _batch_item()
-        wh = frappe.db.get_value("SC Warehouse", {}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, }, "name")
         return frappe.get_doc({"doctype": CAMP, "name": "SC-DKK-R12G2-TEST", "title": "R12G2 đợt mù", "blind_count": blind,
                                "status": status, "campaign_type": frappe.get_meta(CAMP).get_field("campaign_type")
                                .options.split("\n")[0], "docstatus": 0,

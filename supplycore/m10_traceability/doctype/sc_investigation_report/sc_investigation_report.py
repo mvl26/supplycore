@@ -23,7 +23,7 @@ class SCInvestigationReport(Document):
     def _validate_scope(self):
         if not (self.item or self.warehouse or self.batch):
             frappe.throw(_(
-                "SC-E-INV-NO-SCOPE: Phải có ít nhất 1 trong: Vật tư / Kho / Batch"
+                "Phải có ít nhất 1 trong: Vật tư / Kho / Batch (Mã: SC-E-INV-NO-SCOPE)"
             ))
         if self.period_start and self.period_end \
            and getdate(self.period_start) > getdate(self.period_end):
@@ -97,7 +97,7 @@ class SCInvestigationReport(Document):
     def compare_stock(self):
         from supplycore.m10_traceability.api.investigation import compare_theoretical_vs_actual
         if not self.item:
-            frappe.throw(_("SC-E-INV-NO-SCOPE: Phải có item để so sánh tồn kho"))
+            frappe.throw(_("Phải có item để so sánh tồn kho (Mã: SC-E-INV-NO-SCOPE)"))
         res = compare_theoretical_vs_actual(self.item, self.warehouse, self.batch)
         self.db_set("theoretical_qty", flt(res["theoretical_qty"]))
         self.reload()
@@ -122,7 +122,7 @@ class SCInvestigationReport(Document):
             user=self.filter_user, large_qty_threshold=flt(large_qty_threshold),
         )
         if self.docstatus != 0:
-            frappe.throw(_("SC-E-INV-NOT-DRAFT: Chỉ detect anomalies khi Draft"))
+            frappe.throw(_("Chỉ detect anomalies khi Draft (Mã: SC-E-INV-NOT-DRAFT)"))
         self.findings = []
         for f in findings:
             self.append("findings", f)
@@ -150,16 +150,16 @@ class SCInvestigationReport(Document):
         if frappe.session.user != "Administrator" and not set(frappe.get_roles()) & {"SupplyCore Manager", "System Manager"}:
             frappe.throw(_("Chỉ Trưởng phòng Vật tư / quản trị hệ thống được khóa tài khoản"), frappe.PermissionError)
         if not user or not frappe.db.exists("User", user):
-            frappe.throw(_("SC-E-INV-USER-NOT-FOUND: User {0} không tồn tại").format(user))
+            frappe.throw(_("User {0} không tồn tại (Mã: SC-E-INV-USER-NOT-FOUND)").format(user))
         if user in ADMIN_USERS:
             frappe.throw(_(
-                "SC-E-INV-USER-IS-ADMIN: Không thể khóa user hệ thống {0}"
+                "Không thể khóa user hệ thống {0} (Mã: SC-E-INV-USER-IS-ADMIN)"
             ).format(user))
         # Check role protection
         user_roles = set(frappe.get_roles(user))
         if user_roles & PROTECTED_ROLES:
             frappe.throw(_(
-                "SC-E-INV-USER-IS-ADMIN: User {0} có role System Manager — không thể khóa qua investigation"
+                "User {0} có role System Manager — không thể khóa qua investigation (Mã: SC-E-INV-USER-IS-ADMIN)"
             ).format(user))
         if not reason or not str(reason).strip():
             frappe.throw(_("Phải nhập lý do khóa user"))
@@ -201,7 +201,7 @@ class SCInvestigationReport(Document):
             frappe.throw(_("Đã có phiếu điều chỉnh {0}").format(self.system_error_adjustment))
         if not self.item or not self.warehouse:
             frappe.throw(_(
-                "SC-E-INV-NO-SCOPE: Phải có item + warehouse để tạo SR"
+                "Phải có item + warehouse để tạo SR (Mã: SC-E-INV-NO-SCOPE)"
             ))
         if actual_qty is not None:
             self.actual_qty = flt(actual_qty)
@@ -209,7 +209,7 @@ class SCInvestigationReport(Document):
         self.compare_stock()
         if abs(flt(self.variance_qty)) < 0.01:
             frappe.throw(_(
-                "SC-E-INV-NO-VARIANCE: Không có chênh lệch — không cần điều chỉnh"
+                "Không có chênh lệch — không cần điều chỉnh (Mã: SC-E-INV-NO-VARIANCE)"
             ))
         sr = frappe.new_doc("SC Stock Reconciliation")
         sr.posting_date = frappe.utils.today()

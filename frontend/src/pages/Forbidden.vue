@@ -12,7 +12,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const access = useAccessStore()
 
-const reason = computed(() => route.query.r || 'Bạn không có phận sự để truy cập khu vực này')
+const reason = computed(() => route.query.r || 'Anh/chị không có phận sự để truy cập khu vực này')
 // UX-V40-08: hiện tên chứng từ tiếng Việt thay cho tên DocType trong đường dẫn
 const target = computed(() => {
   const t = decodeURIComponent(String(route.query.from || ''))

@@ -104,7 +104,7 @@ class TestUserDocWms(FrappeTestCase):
 
     # D5-14
     def test_no_bin_in_transit_warehouse(self):
-        wh = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Đang chuyển"}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Đang chuyển"}, "name")
         if not wh:
             self.skipTest("no transit wh")
         b = frappe.new_doc("Bin Location")

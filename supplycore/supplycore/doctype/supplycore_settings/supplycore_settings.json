@@ -878,6 +878,26 @@
    "fieldtype": "Percent",
    "label": "Ngưỡng B mặc định",
    "default": "95"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_anomaly",
+   "fieldtype": "Section Break",
+   "label": "Phát hiện bất thường (điều tra kho)"
+  },
+  {
+   "default": "20",
+   "description": "UX-R13-G2-05: chỉ báo \"Lặp lại theo người dùng\" khi số chứng từ giảm tồn của một người trong kỳ vượt mức này (và vượt hệ số × mức bình thường).",
+   "fieldname": "anomaly_repeat_min_vouchers",
+   "fieldtype": "Int",
+   "label": "Ngưỡng tối thiểu chứng từ giảm / người / kỳ"
+  },
+  {
+   "default": "3",
+   "description": "Báo khi số chứng từ giảm trong kỳ > hệ số × trung bình ngày của chính người đó trong 30 ngày trước × số ngày của kỳ.",
+   "fieldname": "anomaly_repeat_factor",
+   "fieldtype": "Float",
+   "label": "Hệ số so với mức bình thường (30 ngày)"
   }
  ],
  "issingle": 1,

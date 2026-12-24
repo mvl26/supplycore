@@ -118,7 +118,7 @@ class SCAlert(Document):
         except (TypeError, ValueError):
             hrs = 0
         if hrs <= 0:
-            frappe.throw(_("SC-E-ALERT-SNOOZE-HOURS: hours phải > 0"))
+            frappe.throw(_("Hours phải > 0 (Mã: SC-E-ALERT-SNOOZE-HOURS)"))
         if hrs > SNOOZE_MAX_HOURS:  # UX-D5-09: tạm ẩn tối đa 30 ngày
             frappe.throw(_("Tạm ẩn tối đa {0} giờ (30 ngày)").format(SNOOZE_MAX_HOURS))
         if not (reason or "").strip():
@@ -138,7 +138,7 @@ class SCAlert(Document):
         self._need_act()  # UX-R5-G4-01: vai nghiệp vụ xử lý được cảnh báo của mình; vai chỉ xem bị chặn
         if not user or not frappe.db.exists("User", user):
             frappe.throw(_(
-                "SC-E-ALERT-NO-USER: User {0} không tồn tại"
+                "User {0} không tồn tại (Mã: SC-E-ALERT-NO-USER)"
             ).format(user))
         if not frappe.db.get_value("User", user, "enabled"):  # UX-D5-09
             frappe.throw(_("Tài khoản {0} đã bị vô hiệu hóa — chọn người khác").format(user))
@@ -179,7 +179,7 @@ class SCAlert(Document):
         from supplycore.utils.alert_scope import ROLE_DOCTYPES
         act_roles = (set(ROLE_DOCTYPES) - {"BHYT Officer"}) | {"SupplyCore Manager", "SupplyCore Executive"}
         if not (roles & act_roles) or not frappe.has_permission("SC Alert", "read", doc=self):
-            frappe.throw(_("Vai trò của bạn chỉ được xem cảnh báo — không thực hiện được thao tác này"),
+            frappe.throw(_("Vai trò của anh/chị chỉ được xem cảnh báo — không thực hiện được thao tác này"),
                          frappe.PermissionError, title=_("Không có quyền"))
 
     def _need(self, doctype=None):
@@ -188,7 +188,7 @@ class SCAlert(Document):
             return
         self._need_act()  # UX-R5-G4-01: thay need_write (alert_scope chỉ cho QL/GĐ ghi) → vai nghiệp vụ bị chặn oan
         if doctype and not frappe.has_permission(doctype, "create"):
-            frappe.throw(_("Vai trò của bạn không được tạo {0} từ cảnh báo").format(_(doctype)), frappe.PermissionError)
+            frappe.throw(_("Vai trò của anh/chị không được tạo {0} từ cảnh báo").format(_(doctype)), frappe.PermissionError)
 
     @frappe.whitelist()  # UX-R4-G4-01: decorator bị tách khỏi hàm khi chèn _need
     def action_create_purchase_order(self, warehouse: str | None = None):

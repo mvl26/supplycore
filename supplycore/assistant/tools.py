@@ -239,6 +239,10 @@ def tool_screen_text(e):
             "(luôn đưa link này khi nhắc tới màn hình; vai không được dùng màn hình sẽ thấy trang \"Không có quyền\").")
 
 
+_USER_FIELDS = ("assigned_to", "escalated_to", "sc_recipients", "owner", "approved_by", "resolved_by", "requested_by",
+                "triggered_by", "in_charge", "head_user")  # UX-R13-G4-05
+
+
 def _vi_values(d):
     """Giá trị tiếng Anh (trạng thái, vai trò) → nhãn tiếng Việt như trên giao diện; thêm tên NCC cạnh mã."""
     st = kb.ui_map().get("status_labels", {})
@@ -256,6 +260,9 @@ def _vi_values(d):
         elif isinstance(v, str) and k in ("role", "approver_role"):
             v = kb.role_label(v)
         out[k] = v
+        # UX-R13-G4-05: người dùng (người được phân công, người nhận…) → họ tên kèm email, để trợ lý gọi bằng họ tên
+        if k in _USER_FIELDS and isinstance(v, str) and "@" in v:
+            out[k + "_name"] = ", ".join(frappe.utils.get_fullname(e.strip()) for e in v.split(",") if e.strip())
         if k == "supplier" and isinstance(v, str) and v and "supplier_name" not in d:
             out["supplier_name"] = frappe.get_cached_value("SC Supplier", v, "supplier_name")
     return out

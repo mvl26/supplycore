@@ -158,7 +158,7 @@ class TestUserDocR8G2(FrappeTestCase):
         from supplycore.api.frontend import fefo_pick_guide
         from supplycore.m4_wms.api.quick_stock import get_stock_balance, query_stock_position
         item = frappe.db.get_value("SC Item", {"disabled": 0}, "name")
-        wh = frappe.db.get_value("SC Warehouse", {}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, }, "name")
         frappe.set_user(INTEG)
         self.assertRaises(frappe.PermissionError, fefo_pick_guide, item, wh, 1)
         self.assertRaises(frappe.PermissionError, get_stock_balance, item=item)

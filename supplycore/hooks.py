@@ -313,6 +313,10 @@ permission_query_conditions["SC Consumption Record"] = "supplycore.utils.his_con
 has_permission["SC Consumption Record"] = "supplycore.utils.his_consumption.consumption_has_permission"
 # UX-R2-G2-04 (D4-12): sổ kho — thêm loại kho đang đếm mù (gồm cả phạm vi hết hạn)
 permission_query_conditions["SC Stock Ledger Entry"] = "supplycore.utils.stock_count.sle_query"
+# UX-R13-G2-01: client.get theo tên đi qua has_permission — người đếm không đọc SLE / cảnh báo hạn dùng của kho đang đếm mù
+has_permission["SC Stock Ledger Entry"] = "supplycore.utils.stock_count.sle_has_permission"
+permission_query_conditions["Batch Expiry Alert"] = "supplycore.utils.stock_count.blind_wh_query"
+has_permission["Batch Expiry Alert"] = "supplycore.utils.stock_count.blind_wh_has_permission"
 # UX-R9-G2-03: vị trí kệ (current_qty) — loại kho đang đếm mù với người đếm (gồm cả phạm vi hết hạn)
 permission_query_conditions["Bin Location"] = "supplycore.m4_wms.doctype.bin_location.bin_location.bin_location_query"
 # UX-R6-G2-05: đếm mù — get_list / get_value bảng con phiếu đếm không trả dòng mà người hỏi là người đếm lần 1 (lộ cờ Đếm lại)

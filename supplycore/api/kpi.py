@@ -182,11 +182,11 @@ def _executive_dashboard(period: str = "this_month", warehouse=None, department=
     """
     if period not in VALID_PERIODS:
         frappe.throw(_(
-            "SC-E-DSH-INVALID-PERIOD: period phải thuộc {0}"
+            "Period phải thuộc {0} (Mã: SC-E-DSH-INVALID-PERIOD)"
         ).format(sorted(VALID_PERIODS)))
     if warehouse and not frappe.db.exists("SC Warehouse", warehouse):
         frappe.throw(_(
-            "SC-E-DSH-INVALID-WAREHOUSE: Warehouse {0} không tồn tại"
+            "Warehouse {0} không tồn tại (Mã: SC-E-DSH-INVALID-WAREHOUSE)"
         ).format(warehouse))
 
     # F02-BR03: số liệu kho chỉ trong phạm vi người dùng; cache tách theo phạm vi
@@ -541,7 +541,7 @@ def get_warehouse_dashboard(warehouse: str) -> dict:
     from supplycore.utils.scope import allowed_warehouses  # UX-D6-04: chỉ kho trong phạm vi
     _whs = allowed_warehouses()
     if _whs is not None and warehouse not in _whs:
-        frappe.throw(_("{0} ngoài phạm vi của bạn").format(wh_label(warehouse)), frappe.PermissionError)
+        frappe.throw(_("{0} ngoài phạm vi của anh/chị").format(wh_label(warehouse)), frappe.PermissionError)
 
     qty_total = flt(frappe.db.sql("""
         SELECT COALESCE(SUM(qty_change), 0)

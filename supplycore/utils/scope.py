@@ -216,7 +216,7 @@ def assert_warehouse_scope(warehouse, action: str, user=None):
         return
     if warehouse not in whs:
         frappe.throw(
-            _("Bạn không phụ trách {0} nên không được {1}.").format(warehouse, action),
+            _("Anh/chị không phụ trách {0} nên không được {1}.").format(warehouse, action),
             frappe.PermissionError, title=_("Ngoài phạm vi kho"),
         )
 
@@ -371,7 +371,7 @@ def block_expired_scope_create(doc, method=None):
     if not _scope_expired(user):
         return
     scope = _get_scope(user)
-    frappe.throw(_("Phạm vi kho / khoa của bạn đã hết hiệu lực{0} — không lập được {1}. Liên hệ Trưởng phòng VT gia hạn phạm vi.").format(
+    frappe.throw(_("Phạm vi kho / khoa của anh/chị đã hết hiệu lực{0} — không lập được {1}. Liên hệ Trưởng phòng VT gia hạn phạm vi.").format(
         (_(" (đến {0})").format(getdate(scope.valid_to).strftime("%d/%m/%Y")) if scope and scope.get("valid_to") else ""),
         _dt_label(doc.doctype)), frappe.PermissionError, title=_("Phạm vi hết hạn"))  # UX-R2-G3-07
 
@@ -402,7 +402,7 @@ def validate_multi_side_scope(doc, method=None):
             return
         touched += [doc.get(f) for f in flds if doc.get(f)]
     if restricted and touched:
-        frappe.throw(_("Bạn không phụ trách kho / khoa {0} — không lập được chứng từ này.").format(", ".join(touched)),
+        frappe.throw(_("Anh/chị không phụ trách kho / khoa {0} — không lập được chứng từ này.").format(", ".join(touched)),
                      frappe.PermissionError, title=_("Ngoài phạm vi"))
 
 

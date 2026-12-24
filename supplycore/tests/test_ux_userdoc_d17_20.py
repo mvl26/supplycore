@@ -116,7 +116,7 @@ class TestD17Portals(FrappeTestCase):
 
     # D17-06
     def test_d17_06_unmapped_warehouse(self):
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         if not wh:
             self.skipTest("không có kho")
         frappe.db.delete("SC HIS Warehouse Map", {"his_warehouse_name": wh})

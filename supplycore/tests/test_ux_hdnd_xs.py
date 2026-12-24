@@ -214,7 +214,7 @@ class TestHdndXS(FrappeTestCase):
         frappe.cache.delete_value("supplycore:settings")
         frappe.db.sql("UPDATE `tabSC Item` SET sc_sds_file = IFNULL(sc_sds_file, '/private/files/_t_sds.pdf'), "
                       "sc_sds_version_date = CURDATE() WHERE sc_is_chemical = 1")
-        store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
+        store = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
         pr = frappe.copy_doc(last_pr_source())
         pr.posting_date, pr.to_warehouse, pr.qc_required, pr.docstatus = today(), store, 1, 0
         pr.items = pr.items[:1]
@@ -287,7 +287,7 @@ class TestHdndXS(FrappeTestCase):
     # ---------------- XS-11: báo cáo sử dụng theo khoa tính tiêu hao HIS ----------------
     def test_xs11_usage_includes_his_consumption(self):
         from supplycore.utils.stock_reports import usage_rows
-        wh = frappe.db.get_value("SC Warehouse", {"department": ["is", "set"], "is_group": 0}, ["name", "department"], as_dict=True)
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "department": ["is", "set"], "is_group": 0}, ["name", "department"], as_dict=True)
         it = _item()
         if not wh:
             self.skipTest("Thiếu kho khoa")

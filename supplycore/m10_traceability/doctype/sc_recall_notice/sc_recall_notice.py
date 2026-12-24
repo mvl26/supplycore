@@ -427,12 +427,12 @@ class SCRecallNotice(Document):
             frappe.throw(_("Lệnh thu hồi đã có phiếu trả NCC {0}").format(self.return_pr))  # UX-R8-G2-07
         if not self.supplier:
             # UX-R8-G2-07: câu tiếng Việt (giữ mã lỗi để tra cứu)
-            frappe.throw(_("SC-E-RCL-NO-SUPPLIER: Lô {0} chưa có nhà cung cấp — không lập phiếu trả NCC được. "
-                           "Ghi nhà cung cấp cho lệnh thu hồi (hoặc cho lô) rồi thử lại.").format(self.batch_no or ""))
+            frappe.throw(_("Lô {0} chưa có nhà cung cấp — không lập phiếu trả NCC được. "
+                           "Ghi nhà cung cấp cho lệnh thu hồi (hoặc cho lô) rồi thử lại. (Mã: SC-E-RCL-NO-SUPPLIER)").format(self.batch_no or ""))
         rows = [r for r in self.affected_items
                 if r.location_type == "Warehouse" and flt(r.recovered_qty) > 0]
         if not rows:
-            frappe.throw(_("SC-E-RCL-NO-AFFECTED: Chưa có số lượng thu hồi về kho để trả NCC — ghi số đã thu ở các dòng kho trước"))  # UX-R9-G2-08
+            frappe.throw(_("Chưa có số lượng thu hồi về kho để trả NCC — ghi số đã thu ở các dòng kho trước (Mã: SC-E-RCL-NO-AFFECTED)"))  # UX-R9-G2-08
         uom = frappe.db.get_value("SC Item", self.item, "uom")
         # UX-D4-03: xuất từ kho đang thực giữ lô (thường là kho Biệt trữ sau khi ban hành), đơn giá = giá vốn lô
         from supplycore.utils.disposal import _valuation
@@ -532,7 +532,7 @@ class SCRecallNotice(Document):
         if not todo:
             if self.write_off_entry:
                 frappe.throw(_("Đã lập phiếu hủy cho toàn bộ số hủy đã ghi ({0})").format(", ".join(self._write_off_list())))
-            frappe.throw(_("SC-E-RCL-NO-AFFECTED: Chưa có số lượng tiêu hủy ở các dòng kho để lập phiếu hủy — ghi số hủy trước"))  # UX-R9-G2-08
+            frappe.throw(_("Chưa có số lượng tiêu hủy ở các dòng kho để lập phiếu hủy — ghi số hủy trước (Mã: SC-E-RCL-NO-AFFECTED)"))  # UX-R9-G2-08
         by_wh, taken = {}, {}
         for r, q in todo:
             if r.warehouse:

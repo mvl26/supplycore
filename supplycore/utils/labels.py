@@ -29,3 +29,19 @@ def people_label(users):
         n = names[u]
         out.append(n if counts[n] == 1 and n != u else ("{0} ({1})".format(n, u) if n != u else u))
     return ", ".join(out)
+
+
+def doctype_label(dt):
+    """UX-R13-G4-06: nhãn tiếng Việt của loại chứng từ (SC Purchase Order → Đơn mua hàng) — không phụ thuộc ngôn ngữ của
+    phiên (yêu cầu HTTP có thể mang Accept-Language en)."""
+    from frappe import _
+    if not dt:
+        return dt
+    t = _(dt)
+    if t != dt:
+        return t
+    try:
+        from frappe.translate import get_all_translations
+        return get_all_translations("vi").get(dt) or dt
+    except Exception:
+        return dt

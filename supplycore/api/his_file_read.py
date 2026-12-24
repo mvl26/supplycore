@@ -22,8 +22,8 @@ NUM_COLS = {"tt", "qty", "unit_price", "amount"}
 
 def _check_version(v):
     if cint(v) != SUPPORTED_VERSION:
-        frappe.throw(_("SC-E-HIS-EXTRACT: schema_version {0} không hỗ trợ (cần {1}). "
-                       "Cập nhật tool/SupplyCore.").format(v, SUPPORTED_VERSION),
+        frappe.throw(_("Schema_version {0} không hỗ trợ (cần {1}). "
+                       "Cập nhật tool/SupplyCore. (Mã: SC-E-HIS-EXTRACT)").format(v, SUPPORTED_VERSION),
                      title="SC-E-HIS-EXTRACT")
 
 
@@ -38,14 +38,14 @@ def read_xlsx_file(path: str) -> dict:
     from openpyxl import load_workbook
     wb = load_workbook(path, data_only=True)
     if "header" not in wb.sheetnames or "lines" not in wb.sheetnames:
-        frappe.throw(_("SC-E-HIS-EXTRACT: Excel thiếu sheet 'header'/'lines'"),
+        frappe.throw(_("Excel thiếu sheet 'header'/'lines' (Mã: SC-E-HIS-EXTRACT)"),
                      title="SC-E-HIS-EXTRACT")
     hdr = {r[0].value: r[1].value for r in wb["header"].iter_rows() if len(r) > 1 and r[0].value}
     _check_version(hdr.get("schema_version"))
     ls = wb["lines"]
     cols = [c.value for c in ls[1]]
     if cols[:len(LINE_COLUMNS)] != LINE_COLUMNS:
-        frappe.throw(_("SC-E-HIS-EXTRACT: cột sheet 'lines' sai layout hợp đồng"),
+        frappe.throw(_("Cột sheet 'lines' sai layout hợp đồng (Mã: SC-E-HIS-EXTRACT)"),
                      title="SC-E-HIS-EXTRACT")
     lines = []
     for row in ls.iter_rows(min_row=2):

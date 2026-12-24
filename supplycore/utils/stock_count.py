@@ -118,6 +118,45 @@ def lot_bin_codes(warehouse, items=None):
     return out
 
 
+# UX-R13-G2-01: lớp chặn chung tầng quyền — frappe.client.get (theo tên) đi qua has_permission chứ không qua
+# permission_query_conditions → SLE / cảnh báo hạn dùng của kho đang đếm mù vẫn trả balance_qty / current_qty cho người đếm.
+# Người đếm (blind_warehouses_for khác rỗng) không đọc được bản ghi mang số dư của kho đang đếm; Quản lý / KTT / kế toán
+# (sees_book_during_blind) không bị ảnh hưởng.
+_BLIND_READ_PTYPES = {"read", "select", "print", "export", "report", "email", "share"}
+
+
+def blind_wh_has_permission(doc, ptype=None, user=None, debug=False):
+    if not doc or (ptype and ptype not in _BLIND_READ_PTYPES):
+        return True
+    try:
+        if doc.is_new():
+            return True
+    except AttributeError:
+        pass
+    wh = doc.get("warehouse")
+    if wh and wh in blind_warehouses_for(user):
+        return False
+    return True
+
+
+def sle_has_permission(doc, ptype=None, user=None, debug=False):
+    """UX-R13-G2-01: sổ kho — phạm vi hết hạn (D6-01) + kho đang đếm mù."""
+    from supplycore.utils.scope import expired_scope_has_permission
+    if not expired_scope_has_permission(doc, ptype, user):
+        return False
+    return blind_wh_has_permission(doc, ptype, user)
+
+
+def blind_wh_query(user=None, doctype=None):
+    """UX-R13-G2-01: danh sách / get_value của bản ghi mang số dư theo kho (vd Batch Expiry Alert) — loại kho đang đếm mù."""
+    from supplycore.utils.scope import expired_scope_query
+    exp = expired_scope_query(user, doctype) if doctype else ""
+    if exp:
+        return exp
+    cond = blind_condition("`tab{0}`.warehouse".format(doctype or "Batch Expiry Alert"), user)
+    return cond[len(" AND "):] if cond else ""
+
+
 def assert_not_blind(warehouse, user=None):
     """UX-D4-12: chặn xem tồn sổ một kho đang đếm mù (người không phải quản lý)."""
     if warehouse and warehouse in blind_warehouses_for(user):

@@ -24,7 +24,7 @@ const SUGGEST = [
     <p class="text-sc-text-muted mb-1">
       URL <code class="font-mono text-sc-danger">{{ route.fullPath }}</code> không tồn tại trong SupplyCore.
     </p>
-    <p class="text-sm text-sc-text-muted mb-5">Có thể bạn muốn tới một trong các mục dưới đây:</p>
+    <p class="text-sm text-sc-text-muted mb-5">Có thể anh/chị muốn tới một trong các mục dưới đây:</p>
 
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
       <router-link v-for="s in SUGGEST" :key="s.to" :to="s.to"

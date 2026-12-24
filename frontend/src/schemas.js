@@ -651,7 +651,7 @@ export const FORM_SCHEMAS = {
         columns: [
           // UX-V27-07: chỉ hóa đơn đã ghi sổ, còn nợ, của NCC đang chọn; chọn xong tự điền Số HĐ, Hạn, Còn nợ
           { name: 'purchase_invoice', label: 'Hóa đơn mua', type: 'Link', linkTo: 'SC Purchase Invoice', required: true, width: '16%',
-            filters: { docstatus: 1 }, scope: { supplierFromParent: 'supplier' } },
+            filters: { docstatus: 1 }, scope: { supplierFromParent: 'supplier', excludeOpenRequests: true } },  // UX-R13-G3-04
           { name: 'invoice_no', label: 'Số HĐ', type: 'Data', readonly: true, width: '14%', minWidth: '10rem',  // UX-V67-07
             fetchFrom: { source: 'purchase_invoice', target_doctype: 'SC Purchase Invoice', target_field: 'supplier_invoice_no' } },
           { name: 'due_date', label: 'Hạn', type: 'Date', readonly: true, width: '11%', minWidth: '8.5rem',
@@ -1138,7 +1138,7 @@ export const FORM_SCHEMAS = {
     tables: [
       { field: 'sc_mr_links', label: 'Yêu cầu vật tư đã gộp vào đơn', readonly: true,
         columns: [
-          { name: 'material_request', label: 'Đề nghị', type: 'Link', linkTo: 'SC Material Request', readonly: true, width: '30%' },
+          { name: 'material_request', label: 'Yêu cầu vật tư', type: 'Link', linkTo: 'SC Material Request', readonly: true, width: '30%' },
           { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '30%' },
           { name: 'qty', label: 'SL', type: 'Float', readonly: true, width: '20%' },
           { name: 'released_qty', label: 'Đã trả lại', type: 'Float', readonly: true, width: '20%' },

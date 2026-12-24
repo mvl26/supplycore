@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { getList, call } from '../api'
 import { doctypeLabel } from '../i18n'
-import { fmtDate, LINK_NAME_FIELD } from '../utils'
+import { fmtDate, fmtVND, LINK_NAME_FIELD } from '../utils'
 // "+ Tạo kho mới", "+ Tạo báo giá NCC mới" — hạ chữ đầu, giữ nguyên từ viết tắt
 const newLabel = (dt) => doctypeLabel(dt).replace(/^(\S)(\S*)/, (m, a, b) => (b && b === b.toLowerCase() ? a.toLowerCase() : a) + b)
 
@@ -117,6 +117,8 @@ async function doSearch(q) {
     const or_filters = q
       ? (nf ? [['name', 'like', `%${q}%`], [nf, 'like', `%${q}%`]] : [['name', 'like', `%${q}%`]])
       : []
+    // UX-R13-G3-04: hóa đơn mua — tìm cả theo số HĐ NCC
+    if (q && props.linkTo === 'SC Purchase Invoice') or_filters.push(['supplier_invoice_no', 'like', `%${q}%`])
     const fields = props.linkTo === 'SC Item' ? ['name', 'item_name', 'registration_status', 'sc_control_list']
                   : props.linkTo === 'SC Supplier' ? ['name', 'supplier_name']
                   : props.linkTo === 'SC Patient' ? ['name']
@@ -125,6 +127,7 @@ async function doSearch(q) {
                   : props.linkTo === 'Framework Contract' ? ['name', 'contract_number', 'supplier_name']
                   : props.linkTo === 'SC Warehouse' ? ['name', 'warehouse_name', 'sc_is_usable', 'sc_parent_store']
                   : props.linkTo === 'SC Department' ? ['name', 'department_name']
+                  : props.linkTo === 'SC Purchase Invoice' ? ['name', 'supplier_invoice_no', 'outstanding_amount', 'due_date']  // UX-R13-G3-04
                   : nf ? ['name', nf] : ['name']
     // U-06: kho dùng được trước, kho tạm sau; xếp theo tên để kho tạm đứng cạnh kho cha
     const order = props.linkTo === 'SC Batch' ? 'expiry_date asc'
@@ -249,6 +252,14 @@ const subLabel = (r) => {
   // Framework Contract: số HĐ làm chính → phụ hiện NCC
   if (props.linkTo === 'Framework Contract') {
     return r.supplier_name || ''
+  }
+  // UX-R13-G3-04: hóa đơn mua — số HĐ NCC · còn nợ · hạn
+  if (props.linkTo === 'SC Purchase Invoice') {
+    const parts = []
+    if (r.supplier_invoice_no) parts.push(`HĐ ${r.supplier_invoice_no}`)
+    if (r.outstanding_amount != null) parts.push(`Còn nợ ${fmtVND(r.outstanding_amount)}`)
+    if (r.due_date) parts.push(`Hạn ${fmtDate(r.due_date)}`)
+    return parts.join(' · ')
   }
   // SC Batch: hiện item + HSD
   if (props.linkTo === 'SC Batch' && (r.item || r.expiry_date)) {

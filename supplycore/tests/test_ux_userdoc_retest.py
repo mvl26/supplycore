@@ -44,13 +44,13 @@ class TestUserDocRetest(FrappeTestCase):
 
     # RT-G2-01 / RT-G2-07
     def test_bin_in_main_transit_store_allowed(self):
-        wh = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Transit",
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "warehouse_type": "Transit",
                                                   "sc_warehouse_role": ["in", ["Bình thường", "", None]]}, "name")
         if wh:
             b = frappe.new_doc("Bin Location")
             b.warehouse, b.bin_code = wh, "T-UX-RTG201"
             b.validate()  # kho chính loại Transit vẫn có bin
-        virt = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Đang chuyển"}, "name")
+        virt = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Đang chuyển"}, "name")
         if virt:
             b = frappe.new_doc("Bin Location")
             b.warehouse, b.bin_code = virt, "T-UX-RTG207"
@@ -137,7 +137,7 @@ class TestUserDocRetest(FrappeTestCase):
         from supplycore.utils import stock_count as sc
         frappe.set_user("test.ward@sc.local")
         orig = sc.blind_warehouses_for
-        wh = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": ["in", ["Bình thường", ""]]}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": ["in", ["Bình thường", ""]]}, "name")
         try:
             sc.blind_warehouses_for = lambda user=None: [wh]
             cond = sc.blind_condition("sle.warehouse")
@@ -227,7 +227,7 @@ class TestUserDocRetest(FrappeTestCase):
         self.assertIn("max(current, 0)", src)
         self.assertIn("math.ceil", src)
         pp = frappe.new_doc("Procurement Plan")
-        pp.warehouse = frappe.db.get_value("SC Warehouse", {}, "name")
+        pp.warehouse = frappe.db.get_value("SC Warehouse", {"disabled": 0, }, "name")
         pp._get_current_stock = lambda item, wh: -62
         pp.append("items", {})  # nạp controller dòng trước khi giả lập frappe.db.sql
         pp.items = []
@@ -281,7 +281,7 @@ class TestUserDocRetest(FrappeTestCase):
     # RT-G1-05 / D3-06
     def test_batch_item_variance_needs_batch(self):
         item = frappe.db.get_value("SC Item", {"has_batch_no": 1}, "name")
-        wh = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": ["in", ["Bình thường", ""]]}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": ["in", ["Bình thường", ""]]}, "name")
         if not item or not wh:
             self.skipTest("no batch item")
         sr = frappe.new_doc("SC Stock Reconciliation")

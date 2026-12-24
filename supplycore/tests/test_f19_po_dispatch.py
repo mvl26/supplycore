@@ -27,7 +27,7 @@ class TestF19PODispatch(FrappeTestCase):
         self.sent = self._mail.start()
         self._email_ok = patch.object(pd, "has_outgoing_email", return_value=True)  # UX-R6-G1-07: máy test không có email gửi đi
         self._email_ok.start()
-        self.wh = frappe.db.get_value("SC Warehouse", {"is_group": 0, "sc_warehouse_role": "Bình thường"})
+        self.wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "sc_warehouse_role": "Bình thường"})
         # vật tư hợp lệ pháp lý (F06), không phải mã người thử nghiệm HD26-…
         from supplycore.tests._safe_data import legal_items
         self.items = legal_items(3)

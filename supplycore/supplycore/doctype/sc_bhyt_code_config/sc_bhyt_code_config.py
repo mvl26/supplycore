@@ -48,6 +48,6 @@ class SCBHYTCodeConfig(Document):
         if overlap:
             o = overlap[0]
             frappe.throw(_(
-                "SC-E-BHYT-OVERLAP: Config trùng scope với {0} ({1}–{2}). "
-                "Close bản cũ trước (set effective_to)."
+                "Config trùng scope với {0} ({1}–{2}). "
+                "Close bản cũ trước (set effective_to). (Mã: SC-E-BHYT-OVERLAP)"
             ).format(o["name"], o["effective_from"], o["effective_to"] or "∞"))

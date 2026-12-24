@@ -44,7 +44,7 @@ class BinLocation(Document):
         qty = bin_qty(self.name)  # UX-R7-G2-01
         if qty > 0.001:
             frappe.throw(_(
-                "SC-E-BIN-NOT-EMPTY: Bin {0} đang có {1} đơn vị — chuyển hàng trước khi xóa"
+                "Bin {0} đang có {1} đơn vị — chuyển hàng trước khi xóa (Mã: SC-E-BIN-NOT-EMPTY)"
             ).format(self.bin_code, qty))
 
     @frappe.whitelist()

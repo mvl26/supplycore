@@ -136,6 +136,30 @@ def _if_owner_perm(meta, ptype, user):
         return False
 
 
+def _safe_feature(fn):
+    try:
+        return bool(fn())
+    except Exception:
+        return False
+
+
+def _dept_cost_ok():
+    """UX-R13-G4-04: cùng điều kiện supplycore.utils.dept_cost._require_access."""
+    from supplycore.utils.dept_cost import _require_access
+    return _require_access(soft=True) is not False
+
+
+def _his_consumption_ok():
+    """UX-R13-G4-04: cùng điều kiện supplycore.utils.his_consumption.queue (_his_guard + quyền đọc bản ghi tiêu hao)."""
+    from supplycore.utils import his_consumption as hc
+    if frappe.session.user == "Administrator":
+        return True
+    roles = set(frappe.get_roles())
+    if not roles & hc.HIS_OPERATORS:
+        return False
+    return bool(roles & hc.HIS_ADMIN) or frappe.has_permission(hc.VOUCHER, "read")
+
+
 @frappe.whitelist()
 def menu() -> dict:
     """Ma trận quyền cho user hiện tại. Gọi 1 lần tại boot, cache ở FE."""
@@ -156,6 +180,9 @@ def menu() -> dict:
     from supplycore.utils import settings as _sc_settings
     features["enforce_receipt_docs"] = bool(int(_sc_settings.get("enforce_receipt_docs") or 0))  # UX-B08
     features["procurement_law"] = apply_procurement_law()
+    # UX-R13-G4-04: trang /dept-cost, /his-consumption — cùng điều kiện máy chủ kiểm khi gọi API (sang /403 thay vì mở trang rồi báo lỗi)
+    features["dept_cost"] = _safe_feature(_dept_cost_ok)
+    features["his_consumption"] = _safe_feature(_his_consumption_ok)
 
     # F02: phạm vi kho/khoa của user (None = mọi) + cờ E1 "chưa được phân kho"
     from supplycore.utils.scope import user_scope_summary

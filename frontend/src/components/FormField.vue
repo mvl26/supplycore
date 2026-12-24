@@ -93,6 +93,14 @@ async function resolveScope() {
         if (invs.length) base.push(['name', 'in', invs])
       } catch (e) { /* không đọc được đề nghị → giữ lọc theo NCC; máy chủ vẫn chặn khi lưu */ }
     }
+    // UX-R13-G3-04: dòng đề nghị thanh toán — bỏ hóa đơn đã nằm hết trên đề nghị đang mở khác
+    if (scope.excludeOpenRequests && sup) {
+      try {
+        const busy = await call('supplycore.utils.payment_request.busy_invoices',
+          { supplier: sup, exclude: props.parentDoc?.name || '' })
+        if (busy && busy.length) base.push(['name', 'not in', busy])
+      } catch (e) { /* máy chủ vẫn chặn khi lưu */ }
+    }
     extraFilters.value = base
     return
   }

@@ -49,7 +49,7 @@
   {
    "fieldname": "posting_date",
    "fieldtype": "Date",
-   "label": "Ngày posting",
+   "label": "Ngày ghi sổ",
    "reqd": 1,
    "default": "Today",
    "in_list_view": 1
@@ -57,7 +57,7 @@
   {
    "fieldname": "posting_time",
    "fieldtype": "Time",
-   "label": "Giờ posting"
+   "label": "Giờ ghi sổ"
   },
   {
    "fieldname": "column_break_1",

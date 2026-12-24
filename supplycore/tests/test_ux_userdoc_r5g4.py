@@ -203,6 +203,6 @@ class TestUxR5G4(FrappeTestCase):
         self.assertIn("Not allowed to change {1} after submission", csv)
         js = open(os.path.join(os.path.dirname(APP), "frontend", "src", "api.js"), encoding="utf-8").read()
         self.assertIn("after submission", js)
-        self.assertTrue(re.search(r"Vai trò của bạn chỉ được xem cảnh báo",
+        self.assertTrue(re.search(r"Vai trò của anh/chị chỉ được xem cảnh báo",
                                   open(os.path.join(APP, "m11_dashboard", "doctype", "sc_alert", "sc_alert.py"),
                                        encoding="utf-8").read()))

@@ -1,7 +1,7 @@
 """Kho tri thức của trợ lý AI SupplyCore.
 
 Nguồn (tự gom khi dựng chỉ mục):
-  1. Tài liệu trong apps/supplycore/docs (*.md, *.docx, nội dung HDSD _manual_build/content/*.dsl)
+  1. Nội dung HDSD docs/_manual_build/content/*.dsl (UX-R13-G4-03: không nạp tài liệu dev / QA lịch sử trong docs/)
   2. Thư mục docs/kb/ — tài liệu BA / tài liệu kiểm thử anh bỏ thêm vào (md, txt, docx)
   3. Mô tả hệ thống sinh tự động từ phiên bản đang chạy: chứng từ, trường, trạng thái, nút thao tác, quyền theo vai
 
@@ -107,9 +107,22 @@ def _chunks(text, source, title=None):
     return out
 
 
+# UX-R13-G4-03: chỉ nạp tài liệu cho người dùng — docs/kb/ và nội dung HDSD (docs/_manual_build/content/*.dsl).
+# Tài liệu dev / QA / báo cáo kiểm thử lịch sử ở docs/ (E2E_*, *_QA_Report_*, PHAN_TICH_*, specs…) dùng tên gọi cũ
+# ("Yêu cầu mua") → không nạp. Bản .docx HDSD là bản dựng từ .dsl (có thể cũ) → dùng .dsl làm nguồn.
+DOC_SOURCE_DIRS = (KB_DIR, os.path.join(DOCS_DIR, "_manual_build", "content"))
+
+
 def _doc_files():
     files = []
-    for root, _dirs, names in os.walk(DOCS_DIR):
+    for base in DOC_SOURCE_DIRS:
+        files.extend(_walk_docs(base))
+    return files
+
+
+def _walk_docs(base):
+    files = []
+    for root, _dirs, names in os.walk(base):
         if "/img" in root or "/superpowers/plans" in root or "/bug" in root:
             continue
         for n in sorted(names):
@@ -347,6 +360,7 @@ def business_rules():
 # Dựng chỉ mục / tìm kiếm
 # ---------------------------------------------------------------------------
 def rebuild():
+    frappe.cache().delete_value("sc_assistant_ui_map")  # UX-R13-G4-02: nhãn giao diện mới sau khi build frontend
     chunks = []
     for path in _doc_files():
         text = _read(path)

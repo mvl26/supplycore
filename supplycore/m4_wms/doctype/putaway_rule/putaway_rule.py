@@ -10,7 +10,7 @@ class PutawayRule(Document):
     def validate(self):
         if not self.item and not self.item_group:
             frappe.throw(_(
-                "SC-E-PUTAWAY-RULE: Phải nhập 'Vật tư cụ thể' HOẶC 'Nhóm vật tư'"
+                "Phải nhập 'Vật tư cụ thể' HOẶC 'Nhóm vật tư' (Mã: SC-E-PUTAWAY-RULE)"
             ))
         if not self.title:
             self.title = self.name

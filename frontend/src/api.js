@@ -71,7 +71,7 @@ async function request(path, options = {}) {
   if (!res.ok) {
     // UX-R2-G3 RT-G3-10: lỗi quyền không có nội dung (403 trống) → câu tiếng Việt thay "HTTP 403"
     const msg = parseFrappeError(body) || (res.status === 403 || body.exc_type === 'PermissionError'
-      ? 'Bạn không có quyền thực hiện thao tác này (vai trò hiện tại không được lập / sửa loại chứng từ này). (Mã: SC-E106)'
+      ? 'Anh/chị không có quyền thực hiện thao tác này (vai trò hiện tại không được lập / sửa loại chứng từ này). (Mã: SC-E106)'
       : `HTTP ${res.status}`)
     const err = new Error(msg)
     err.status = res.status
@@ -123,7 +123,7 @@ const ERROR_MAP = [
     msg: 'Tham chiếu không hợp lệ — bản ghi liên kết không tồn tại.' },
   { re: /PermissionError|Not permitted|No permission|no permission/i,
     code: 'SC-E106',
-    msg: 'Bạn không có quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên.' },
+    msg: 'Anh/chị không có quyền thực hiện thao tác này. Vui lòng liên hệ quản trị viên.' },
   { re: /ValidationError|Invalid|không hợp lệ/i,
     code: 'SC-E107',
     msg: null /* giữ message gốc nếu là ValidationError có message rõ ràng */ },

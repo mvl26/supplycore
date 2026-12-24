@@ -43,7 +43,7 @@ class SCPrintTemplate(Document):
             frappe.throw(_("Đã có mẫu in tên \"{0}\" — chọn tên khác.").format(self.template_name))
         meta = frappe.get_meta(self.doc_type)
         if meta.istable or meta.issingle:
-            frappe.throw(_("Loại chứng từ {0} không dùng được cho mẫu in.").format(self.doc_type))
+            frappe.throw(_("Loại chứng từ {0} không dùng được cho mẫu in.").format(ptl._dt_vi(self.doc_type)))  # UX-R13-G4-06
         for f in _JSON_FIELDS:
             v = self.get(f)
             if isinstance(v, (list, dict)):
@@ -53,8 +53,15 @@ class SCPrintTemplate(Document):
                     json.loads(v)
                 except Exception:
                     frappe.throw(_("Dữ liệu cấu hình \"{0}\" không hợp lệ.").format(_(self.meta.get_label(f))))
-        if self.font_size and not (6 <= float(self.font_size) <= 30):
-            frappe.throw(_("Cỡ chữ phải trong khoảng 6–30."))
+        # UX-R13-G4-06: cỡ chữ không phải số (vd "12;}</style>…") → câu báo tiếng Việt, không lỗi Python thô
+        if self.font_size not in (None, ""):
+            try:
+                fs = float(str(self.font_size).strip().replace(",", "."))
+            except (TypeError, ValueError):
+                fs = None
+            if fs is None or fs != fs or not (6 <= fs <= 30):
+                frappe.throw(_("Cỡ chữ phải là số từ 6 đến 30."), title=_("Cỡ chữ không hợp lệ"))
+            self.font_size = fs
         for f in ("margin_top", "margin_right", "margin_bottom", "margin_left"):
             if (self.get(f) or 0) < 0 or (self.get(f) or 0) > 50:
                 frappe.throw(_("Lề trang phải trong khoảng 0–50 mm."))
@@ -73,7 +80,7 @@ class SCPrintTemplate(Document):
                 try:
                     ptl.render_quick(doc, ptl.cfg_from(self))
                 except Exception as e:
-                    frappe.throw(_("Mẫu in chưa dựng được với chứng từ {0}: {1}").format(doc.name, str(e)[:300]))
+                    frappe.throw(_("Mẫu in chưa dựng được với chứng từ {0}: {1}").format(doc.name, ptl.render_error_vi(e)))  # UX-R13-G3-02
 
     def _keep_unchanged_json(self):
         """UX-R12-G2-07: clean_quick_config ghi lại JSON chuẩn hóa (thêm khóa mặc định, đổi khoảng trắng) → bấm Tắt / Bật

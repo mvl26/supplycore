@@ -52,7 +52,7 @@ class TestStockLedgerCancel(_Base):
     def test_cancel_backdated_reverts_later_balances(self):
         from supplycore.supplycore.doctype.sc_stock_ledger_entry.sc_stock_ledger_entry import SCStockLedgerEntry as S
         item = frappe.db.get_value("SC Item", {"has_batch_no": 0}, "name") or frappe.db.get_value("SC Item", {}, "name")
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         frappe.flags.ignore_period_lock = True
         b = "__RT_D704__"
         d0 = add_days(today(), -400)
@@ -148,7 +148,7 @@ class TestPurchaseInvoiceRT(_Base):
         frappe.set_user(u)
         with self.assertRaises(frappe.PermissionError) as cm:
             make_invoice_from_pr("SC-PR-NOT-EXIST")
-        self.assertIn("Vai trò của bạn", str(cm.exception))
+        self.assertIn("Vai trò của anh/chị", str(cm.exception))
 
 
 class TestRolesRT(_Base):
@@ -287,7 +287,7 @@ class TestScopeExpiredRT(_Base):
         if not frappe.db.exists("User", u):
             frappe.get_doc({"doctype": "User", "email": u, "first_name": "Exp", "send_welcome_email": 0,
                             "roles": [{"role": "SupplyCore Storekeeper"}]}).insert(ignore_permissions=True)
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         if not frappe.db.exists("SC User Scope", u):
             frappe.get_doc({"doctype": "SC User Scope", "user": u, "all_warehouses": 0, "all_departments": 1,
                             "valid_from": add_days(today(), -30), "valid_to": add_days(today(), -1),

@@ -46,7 +46,7 @@ class TestUxHdndC(FrappeTestCase):
         frappe.db.set_single_value("SupplyCore Settings", "receiving_mode", "Nhập kho Chờ kiểm nhập")
         frappe.db.set_single_value("SupplyCore Settings", "require_supplier_docs", 0)
         frappe.cache.delete_value("supplycore:settings")
-        self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
+        self.store = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
 
     def tearDown(self):
         frappe.set_user("Administrator")
@@ -212,9 +212,9 @@ class TestUxHdndC(FrappeTestCase):
         from supplycore.utils.dept_cost import cost_rows
         it = _item()
         dept = frappe.db.get_value("SC Department", {}, "name")
-        wh_central = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "is_group": 0,
+        wh_central = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Bình thường", "is_group": 0,
                                                           "department": ["in", ["", None]]}, "name") or self.store
-        wh_dept = frappe.db.get_value("SC Warehouse", {"department": dept, "is_group": 0})
+        wh_dept = frappe.db.get_value("SC Warehouse", {"disabled": 0, "department": dept, "is_group": 0})
         _raw("SC Dispensing Request", "HDNDC-DR06", department=dept, request_date="2001-03-10", purpose="Normal", docstatus=1)
         _raw("SC Stock Entry", "HDNDC-SE06", entry_type="Material Issue", posting_date="2001-03-15", from_warehouse=wh_central,
              purpose="Dispensing Request HDNDC-DR06", docstatus=1)

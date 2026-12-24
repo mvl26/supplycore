@@ -67,7 +67,7 @@ class SCApprovalDelegation(Document):
             try:
                 frappe.get_doc({"doctype": "Notification Log", "for_user": self.delegator, "type": "Alert",
                                 "document_type": self.doctype, "document_name": self.name,
-                                "subject": _("{0} đã lập ủy quyền duyệt thay bạn cho {1} ({2} – {3})").format(
+                                "subject": _("{0} đã lập ủy quyền duyệt thay anh/chị cho {1} ({2} – {3})").format(
                                     # UX-R3-G4-12: họ tên + ngày theo định dạng hệ thống (dd/mm/yyyy)
                                     get_fullname(frappe.session.user), get_fullname(self.delegate),
                                     formatdate(self.from_date), formatdate(self.to_date))}).insert(ignore_permissions=True)

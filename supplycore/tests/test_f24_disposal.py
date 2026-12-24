@@ -30,7 +30,7 @@ class TestF24Disposal(FrappeTestCase):
         for k, v in {"receiving_mode": "Nhập kho Chờ kiểm nhập", "enforce_receipt_docs": 0, "require_supplier_docs": 0}.items():
             frappe.db.set_single_value("SupplyCore Settings", k, v)
         frappe.cache.delete_value("supplycore:settings")
-        self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0})
+        self.store = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Bình thường", "warehouse_type": "Sub", "is_group": 0, "disabled": 0})  # data-independent: skip disabled tester warehouses
         self.src = last_pr_source()
         self.item = self.src.items[0].item
         frappe.db.set_value("SC Item", self.item, {"item_type": "Vật tư khác", "is_hazardous": 0})

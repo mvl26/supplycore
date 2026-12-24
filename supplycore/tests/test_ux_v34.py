@@ -52,7 +52,7 @@ class TestUxV34(FrappeTestCase):
 
     def test_v34_03_receipt_needs_rate_and_transfer_uses_average(self):
         from supplycore.supplycore.doctype.sc_stock_entry.sc_stock_entry import _source_valuation
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0, "warehouse_type": "Sub"})
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0, "warehouse_type": "Sub"})
         item = frappe.db.get_value("SC Item", {"has_batch_no": 0, "disabled": 0}, "name") or frappe.db.get_value("SC Item", {}, "name")
         uom = frappe.db.get_value("SC Item", item, "uom")
         se = frappe.get_doc({"doctype": "SC Stock Entry", "entry_type": "Material Receipt", "to_warehouse": wh,
@@ -394,7 +394,7 @@ class TestUxV47(FrappeTestCase):
     def test_v47_01_cancel_blocked_when_batch_moved_on(self):
         from supplycore.utils.stock_guard import assert_reversible
         item = frappe.db.get_value("SC Item", {}, "name")
-        wh = frappe.db.get_value("SC Warehouse", {"is_group": 0}, "name")
+        wh = frappe.db.get_value("SC Warehouse", {"disabled": 0, "is_group": 0}, "name")
         b = "TA47-UNIT-" + frappe.generate_hash(length=6)
         self._sle("TA47-IN", wh, item, b, 5)
         assert_reversible("SC Stock Entry", "TA47-IN")          # còn đủ 5 → được

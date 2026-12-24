@@ -14,4 +14,11 @@ def last_pr_source():
         for f in ("po_item_ref", "po_qty", "over_received_qty"):
             if r.meta.has_field(f):
                 r.set(f, None if f == "po_item_ref" else 0)
+        # data-independent: tester PRs may use a purchase UOM (Hộp ×100) — tests assume stock UOM
+        if r.meta.has_field("uom"):
+            r.uom = frappe.db.get_value("SC Item", r.item, "uom") or r.uom
+        if r.meta.has_field("conversion_factor"):
+            r.conversion_factor = 1
+        if r.meta.has_field("stock_qty"):
+            r.stock_qty = r.qty
     return src

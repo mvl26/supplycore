@@ -54,7 +54,7 @@
       <MEmpty
         v-else-if="noPermission"
         icon="lock"
-        title="Bạn không có quyền tra cứu"
+        title="Anh/chị không có quyền tra cứu"
         sub="Hãy liên hệ quản trị viên để được cấp quyền đọc vật tư."
       />
 

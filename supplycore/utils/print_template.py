@@ -73,6 +73,14 @@ _LABEL_VI = {"PI": "Hóa đơn mua", "UOM": "ĐVT", "Status": "Trạng thái", "
              "PO Item ref": "Dòng đơn mua", "PR Item ref": "Dòng phiếu nhập",
              # UX-R12-G2-03: nhãn meta phiếu kho / lô / kiểm kê còn tiếng Anh
              "Ngày posting": "Ngày ghi sổ", "Giờ posting": "Giờ ghi sổ", "Loại giao dịch": "Loại phiếu",
+             "Đã sử dụng (PO submitted)": "Đã sử dụng (đơn mua đã duyệt)",  # UX-R13-G3-03
+             "Đang gọi (RO Approved)": "Đang gọi hàng (lệnh gọi hàng đã duyệt)",
+             # UX-R13-G2-04: nhãn còn tiếng Anh của sổ kho / ô kệ / vật tư (panel xem nhanh)
+             "Δ Qty": "SL thay đổi", "Δ Stock Value": "Giá trị tồn thay đổi", "Giá trị tồn sau GD": "Giá trị tồn sau giao dịch",
+             "Bin": "Ô kệ", "Mã bin": "Mã ô kệ", "Barcode bin": "Mã vạch ô kệ", "Zone (khu)": "Khu", "Aisle (lối)": "Lối",
+             "Rack (giá)": "Giá", "Shelf (kệ)": "Kệ", "Level (tầng)": "Tầng", "Nhiệt độ min (°C)": "Nhiệt độ thấp nhất (°C)",
+             "Nhiệt độ max (°C)": "Nhiệt độ cao nhất (°C)", "Đơn vị tồn kho (stock UOM)": "Đơn vị tồn kho",
+             "Tỷ lệ chiếm dụng (%)": "Tỷ lệ lấp đầy (%)", "Detail row name": "Dòng chi tiết",
              "Batch ID": "Mã lô", "Batch": "Lô", "Batch No": "Lô", "QC status": "Trạng thái KCS",
              "Source Bin": "Ô lấy hàng", "Target Bin": "Ô cất hàng", "Barcode lô": "Mã vạch lô", "NCC": "Nhà cung cấp",
              "Items": "Danh sách vật tư", "SC Transfer Request": "Yêu cầu chuyển kho",
@@ -111,7 +119,28 @@ _SELECT_VI = {
     "Destroy": "Tiêu hủy", "Destroyed": "Đã tiêu hủy", "Counting Error": "Lỗi đếm", "Receiving Error": "Lỗi nhận hàng",
     "Theft": "Mất cắp", "Stock Loss": "Hao hụt", "Write Off": "Xóa sổ", "Counted": "Đã đếm", "Resolved": "Đã xử lý",
     "Empty": "Trống", "In Use": "Đang dùng", "Full": "Đầy",
+    # UX-R13-G3-03: giá trị lựa chọn còn tiếng Anh trên cửa sổ xem nhanh (peek) của mọi loại chứng từ
+    "Return": "Trả hàng", "Pending Supplier Response": "Chờ NCC xử lý", "Refunded": "NCC đã hoàn tiền",
+    "Replaced": "NCC đã đổi hàng", "Sent to Supplier": "Đã gửi NCC", "Ordered": "Đã đặt hàng", "Converted": "Đã chuyển",
+    "Exhausted": "Đã dùng hết", "Liquidated": "Đã thanh lý", "Terminated": "Đã chấm dứt", "Generated": "Đã tạo",
+    "Reconciled": "Đã đối chiếu", "Review Requested": "Yêu cầu xem lại", "Dispensed": "Đã cấp phát",
+    "Investigating": "Đang điều tra", "On Hold": "Tạm giữ", "Conditional Accept": "Chấp nhận có điều kiện",
+    "Request Replacement": "Yêu cầu đổi hàng", "Manager Review": "Trưởng phòng duyệt",
+    "Executive Review": "Giám đốc duyệt", "Purchase": "Mua hàng", "Internal Transfer": "Chuyển nội bộ",
+    "Replenishment": "Bổ sung cơ số", "Return to Main": "Trả về kho chính", "Main": "Kho chính", "Sub": "Kho phụ",
+    "Department": "Kho khoa", "Transit": "Kho trung chuyển", "Critical": "Nghiêm trọng", "Warning": "Cảnh báo",
+    "Info": "Thông tin", "Mandatory": "Bắt buộc", "Voluntary": "Tự nguyện", "Precautionary": "Phòng ngừa",
+    "Class I (Critical)": "Loại I (nghiêm trọng)", "Class II (High)": "Loại II (cao)", "Class III (Low)": "Loại III (thấp)",
+    "Manual": "Nhập tay", "HIS Import": "Nhập từ HIS", "Monthly": "Hằng tháng", "Quarterly": "Hằng quý",
+    "Yearly": "Hằng năm", "Weekly": "Hằng tuần", "Daily": "Hằng ngày", "Adhoc": "Đột xuất",
+    "All Items": "Tất cả vật tư", "By Item Group": "Theo nhóm vật tư", "By Zone": "Theo khu",  # UX-R13-G2-04
+    "Weighted Average": "Bình quân gia quyền", "Patient-Specific": "Theo người bệnh", "Email": "Email",
 }
+# UX-R13-G3-03: giá trị lựa chọn có nghĩa riêng theo trường (ưu tiên hơn _SELECT_VI)
+_SELECT_FIELD_VI = {"qc_status": {"Conditional": "Đạt có điều kiện", "Accepted": "Đạt", "Rejected": "Không đạt",
+                                  "Pending": "Chờ KCS"},
+                    "overall_status": {"Conditional": "Đạt có điều kiện", "Accepted": "Đạt", "Rejected": "Không đạt",
+                                       "Pending": "Chờ KCS"}}
 _LAYOUT = {"Section Break", "Column Break", "Tab Break", "HTML", "Button", "Image", "Fold", "Heading"}
 _SKIP_HEADER = {"naming_series", "amended_from", "status", "docstatus", "workflow_state", "approval_steps", "attachments"}
 _MONEY_GUESS = ("grand_total", "rounded_total", "total_amount", "net_total", "total_value", "amount_total", "total",
@@ -146,15 +175,37 @@ def _json(v, default):
         return default
 
 
+_MIXED_VI = [(re.compile(r"\b" + re.escape(k) + r"\b"), v) for k, v in (
+    ("Stock Entry", "phiếu kho"), ("Return", "trả hàng"), ("PR", "phiếu nhập"), ("PO", "đơn mua"), ("PI", "hóa đơn mua"),
+    ("RO", "lệnh gọi hàng"), ("TR", "yêu cầu chuyển kho"), ("QC", "KCS"), ("Manager", "Trưởng phòng"), ("block", "khóa"),
+    ("Bin", "ô kệ"), ("qty", "SL"), ("submitted", "đã duyệt"), ("Approved", "đã duyệt"))]
+
+
 def _label(df):
-    lab = df.label or df.fieldname
+    return vi_label(df.label, df.fieldname)
+
+
+def vi_label(label, fieldname=None):
+    """UX-R13-G3-03: nhãn trường tiếng Việt dùng chung (mẫu in, cửa sổ xem nhanh)."""
+    lab = label or fieldname or ""
     if lab in _LABEL_VI:
         return _LABEL_VI[lab]  # UX-R12-G3-03
     t = _(lab)
     # UX-R12-G2-03: nhãn còn tiếng Anh / chữ "posting" (chưa có bản dịch vi) → nhãn theo tên trường
-    if df.fieldname in _FIELD_VI and (t == lab and (lab.isascii() or "posting" in lab.lower())):
-        return _FIELD_VI[df.fieldname]
+    if fieldname in _FIELD_VI and (t == lab and (lab.isascii() or "posting" in lab.lower())):
+        return _FIELD_VI[fieldname]
+    if not t.isascii():  # UX-R13-G3-03: nhãn tiếng Việt còn sót từ tiếng Anh / viết tắt ("Trạng thái Return", "Trả của PR")
+        for pat, vi in _MIXED_VI:
+            t = pat.sub(vi, t)
     return t
+
+
+def vi_select(value, fieldname=None):
+    """UX-R13-G3-03: giá trị Select lưu tiếng Anh → nhãn tiếng Việt (theo trường trước, rồi bảng chung, rồi bản dịch)."""
+    if value in (None, ""):
+        return ""
+    v = str(value)
+    return (_SELECT_FIELD_VI.get(fieldname) or {}).get(v) or _SELECT_VI.get(v) or _(v)
 
 
 # ---------------------------------------------------------------------------
@@ -310,9 +361,9 @@ _SPECS = {
                  ("counted_by", "Thủ kho đếm"), ("remarks", "Ghi chú")],
         "table": "items",
         "cols": [("__idx", "STT"), ("item", "Mã"), ("item_name", "Tên vật tư"), ("uom", "ĐVT"), ("batch", "Lô"),
-                 ("__expiry", "Hạn dùng"), ("system_qty", "Sổ sách"), ("actual_qty", "Thực tế"),
-                 ("difference", "Chênh"), ("reason", "Nguyên nhân")],
-        "signers": ["Người kiểm đếm", "Thủ kho", "Kế toán", "Trưởng khoa Dược"], "money": "", "totals": 0,
+                 ("__expiry", "Hạn dùng"), ("system_qty", "Sổ sách"), ("final_qty", "Thực tế"),  # UX-R13-G2-03: SL chốt
+                 ("difference", "Chênh"), ("variance_value", "Giá trị chênh"), ("reason", "Nguyên nhân")],
+        "signers": ["Người kiểm đếm", "Thủ kho", "Kế toán", "Trưởng khoa Dược"], "money": "", "totals": 1,
     },
     ("SC Stock Count Campaign", None): {
         "title": "Biên bản kiểm kê vật tư",
@@ -322,6 +373,16 @@ _SPECS = {
         "cols": [("__idx", "STT"), ("warehouse", "Kho"), ("item", "Mã"), ("batch", "Lô"), ("__expiry", "Hạn dùng"),
                  ("book_qty", "Tồn sổ tại thời điểm chốt")],
         "signers": ["Người kiểm đếm", "Thủ kho", "Kế toán", "Trưởng khoa Dược"], "money": "", "totals": 0,
+    },
+    # UX-R13-G1-C04: yêu cầu vật tư như PF-27 (cột SL đã cấp chỉ có ở mẫu chuẩn — tính từ đơn mua đã duyệt)
+    ("SC Material Request", None): {
+        "title": "Phiếu yêu cầu vật tư",
+        "head": [("department", "Khoa / phòng yêu cầu"), ("warehouse", "Kho nhận"), ("transaction_date", "Ngày yêu cầu"),
+                 ("schedule_date", "Ngày cần"), ("requested_by_name", "Người lập"), ("reason", "Lý do")],
+        "table": "items",
+        "cols": [("__idx", "STT"), ("item", "Mã vật tư"), ("item_name", "Tên vật tư"), ("uom", "ĐVT"), ("qty", "SL yêu cầu"),
+                 ("remarks", "Ghi chú")],
+        "signers": ["Người lập", "Trưởng khoa", "Thủ kho"], "money": "", "totals": 1,
     },
     ("SC Batch", None): {
         "title": "", "paper": "Nhãn 50×30 mm", "font_size": 9, "margins": (1, 1, 1, 1),
@@ -448,7 +509,7 @@ def _fmt(df, v, doc=None, link_title=False):
     if ft == "Check":
         return "Có" if cint(v) else ""
     if ft in ("Select",):
-        return escape_html(_SELECT_VI.get(str(v)) or _(str(v)))  # UX-R12-G3-03
+        return escape_html(vi_select(v, df.fieldname))  # UX-R12-G3-03 / UX-R13-G3-03
     if ft == "Link" and df.options == "User":  # UX-R12-G2-03: người đếm / người lập in họ tên, không in email
         return escape_html(frappe.db.get_value("User", v, "full_name") or str(v))
     if ft == "Link" and df.options == "SC Item":  # UX-R12-G2-03: "Mã VT" in mã (tên vật tư là trường riêng)
@@ -495,6 +556,12 @@ def _text(v, label, maxlen=140):
     return v
 
 
+def _dt_vi(dt):
+    """UX-R13-G4-06: nhãn tiếng Việt loại chứng từ trong câu báo mẫu in."""
+    from supplycore.utils.labels import doctype_label
+    return doctype_label(dt)
+
+
 def clean_quick_config(tpl):
     """UX-R12-G4-02/04: kiểm danh sách cho phép mọi giá trị cấu hình nhanh (cột, trường đầu phiếu, chữ ký, chữ) và
     ghi lại JSON chỉ gồm các khóa đã biết. Lỗi → câu báo tiếng Việt."""
@@ -511,13 +578,13 @@ def clean_quick_config(tpl):
             _bad_cfg(_("Danh sách trường đầu phiếu không hợp lệ."))
         fn = h.get("fieldname")
         if fn not in head_ok:
-            _bad_cfg(_("Trường đầu phiếu \"{0}\" không có trong {1}.").format(escape_html(str(fn)), _(tpl.doc_type)))
+            _bad_cfg(_("Trường đầu phiếu \"{0}\" không có trong {1}.").format(escape_html(str(fn)), _dt_vi(tpl.doc_type)))
         heads.append({"fieldname": fn, "label": _text(h.get("label"), _("Nhãn trường {0}").format(fn)),
                       "hidden": cint(h.get("hidden")), "show_empty": cint(h.get("show_empty"))})
     tpl.header_fields = json.dumps(heads, ensure_ascii=False)
     it = tpl.get("item_table") or ""
     if it and it not in tables:
-        _bad_cfg(_("Bảng dòng hàng \"{0}\" không có trong {1}.").format(escape_html(str(it)), _(tpl.doc_type)))
+        _bad_cfg(_("Bảng dòng hàng \"{0}\" không có trong {1}.").format(escape_html(str(it)), _dt_vi(tpl.doc_type)))
     col_ok = {f["fieldname"] for f in tables[it]["fields"]} | {"__idx"} if it else set()
     cols = []
     for c in _json(tpl.get("columns"), []) or []:
@@ -537,7 +604,7 @@ def clean_quick_config(tpl):
     tpl.columns = json.dumps(cols, ensure_ascii=False)
     if tpl.get("money_field") and tpl.money_field not in money_ok:
         _bad_cfg(_("Trường số tiền \"{0}\" không phải trường tiền của {1}.").format(escape_html(str(tpl.money_field)),
-                                                                                  _(tpl.doc_type)))
+                                                                                  _dt_vi(tpl.doc_type)))
     if tpl.get("paper") and tpl.paper not in _PAPER and tpl.paper not in LABEL_PAPER:
         _bad_cfg(_("Khổ giấy \"{0}\" không hợp lệ.").format(escape_html(str(tpl.paper))))
     signers = _json(tpl.get("signers"), []) or []
@@ -560,7 +627,7 @@ def clean_condition(tpl):
     opts = {f["fieldname"]: f for f in condition_fields(tpl.doc_type)}
     if fn not in opts:
         _bad_cfg(_("Trường điều kiện \"{0}\" không dùng được cho {1} (chỉ trường lựa chọn).").format(
-            escape_html(fn), _(tpl.doc_type)))
+            escape_html(fn), _dt_vi(tpl.doc_type)))
     ok = {o["value"] for o in opts[fn]["options"]}
     raw = tpl.get("condition_value") or ""
     vals = raw if isinstance(raw, list) else re.split(r"[\n,]", str(raw))
@@ -612,6 +679,21 @@ def condition_label(t):
     return "{0}: {1}".format(f["label"], ", ".join(labels.get(v, v) for v in sorted(_cond_vals(t))))
 
 
+# UX-R13-G2-02: dòng Tổng cộng theo DANH SÁCH trường cộng được (SL, thành tiền, giá trị, chênh lệch) thay vì loại trừ —
+# đơn giá (valuation_rate, rate, unit_price, price…), tỷ lệ, hệ số không bao giờ cộng.
+_SUM_QTY_RE = re.compile(r"(^|_)(qty|quantity)($|_)")
+_SUM_MONEY_RE = re.compile(r"(^|_)(amount|total|value|difference|subtotal)($|_)")
+_NO_SUM_RE = re.compile(r"rate|price|pct|percent|factor|ratio")
+
+
+def _summable(fn, df):
+    if not df or fn.startswith("__") or df.fieldtype not in ("Currency", "Float", "Int"):
+        return False
+    if _NO_SUM_RE.search(fn):
+        return False
+    return bool(_SUM_QTY_RE.search(fn) or _SUM_MONEY_RE.search(fn))
+
+
 def sc_cfg_table(doc, cfg):
     """Jinja: bảng dòng hàng theo cấu hình → {columns:[{label, align}], rows:[[html]], totals:[html|None]}."""
     from markupsafe import Markup
@@ -661,19 +743,24 @@ def sc_cfg_table(doc, cfg):
                 cells.append(Markup(pr.fmt_date(frappe.db.get_value("SC Batch", b, "expiry_date")) if b else ""))
                 continue
             v = row.get(fn)
+            if fn == "final_qty" and df.parent == "SC ICS Item" and not v:
+                v = row.get("actual_qty")  # UX-R13-G2-03: như PF-08 — SL chốt, chưa chốt thì số đếm
             if fn == "qty" and df.fieldtype == "Float":
                 cells.append(Markup(escape_html(pr.qty_with_conversion(row))))
             elif fn == "vat_rate" and row.get("vat_category") in ("KCT", "KKKNT"):
                 cells.append(Markup(escape_html(row.get("vat_category"))))  # UX-R12-G3-02
             else:
                 cells.append(Markup(_fmt(df, v, row)))
-            if df.fieldtype == "Currency" and fn not in ("rate", "price_list_rate", "unit_price", "fc_unit_price",
-                                                         "sc_contract_rate"):
-                sums[fn] = sums.get(fn, 0) + flt(v)
+            # UX-R13-G2-02: chỉ cộng trường tổng hợp được (SL, tiền), không cộng đơn giá; hóa đơn mua có khối tổng tiền
+            # riêng (_pi_summary — "Cộng tiền hàng") → chỉ cộng cột tiền, không chèn tổng SL vào hàng đó
+            if _summable(fn, df) and not (is_pi and df.fieldtype != "Currency"):
+                if v not in (None, ""):
+                    sums[fn] = sums.get(fn, 0) + flt(v)
         out.rows.append(cells)
     if cfg.get("show_totals") and sums:
         out.has_total = True
-        out.totals = [Markup(pr.fmt_money(sums[fn])) if fn in sums else None for fn, _d, _a in cols]
+        out.totals = [Markup(pr.fmt_money(sums[fn]) if d.fieldtype == "Currency" else pr.fmt_qty(sums[fn]))
+                      if fn in sums else None for fn, d, _a in cols]
         first = next(i for i, x in enumerate(out.totals) if x is not None)
         out.total_span, out.total_tail = first, out.totals[first:]
     if cfg.get("show_totals") and is_pi and cols:
@@ -1048,6 +1135,40 @@ def _template_lineno():
     return line
 
 
+def render_error_vi(e):
+    """UX-R13-G3-02: lỗi khi chạy mẫu (Jinja / Python) → câu tiếng Việt, không lộ tên lớp / đường dẫn Python,
+    không thoát HTML (frappe.throw / Vue tự hiển thị chữ). Chỉ trích tên trường / biến dạng định danh."""
+    from jinja2 import TemplateSyntaxError, UndefinedError
+    from jinja2.exceptions import SecurityError
+    msg = str(e) or ""
+    ident = lambda pat: (re.search(pat, msg) or [None, None])[1]
+    if isinstance(e, SecurityError):
+        a = ident(r"attribute '(\w+)'")
+        return (_("biểu thức bị chặn vì lý do an toàn (thuộc tính \"{0}\").").format(a) if a
+                else _("biểu thức bị chặn vì lý do an toàn."))
+    if isinstance(e, TemplateSyntaxError):
+        return _("lỗi cú pháp Jinja.")
+    if isinstance(e, UndefinedError):
+        a = ident(r"has no attribute '(\w+)'")
+        if a:
+            return _("chứng từ / biến không có trường hoặc bảng \"{0}\" — kiểm tra lại tên trường.").format(a)
+        a = ident(r"'(\w+)' is undefined")
+        if a:
+            return _("biến \"{0}\" chưa được định nghĩa trong mẫu.").format(a)
+        return _("mẫu dùng trường hoặc biến không tồn tại.")
+    if isinstance(e, ZeroDivisionError):
+        return _("phép chia cho 0.")
+    if isinstance(e, (TypeError, ValueError)):
+        return _("phép tính / định dạng dùng dữ liệu sai kiểu (ví dụ cộng số với chữ, hoặc giá trị trống).")
+    if isinstance(e, (KeyError, IndexError)):
+        return _("truy cập phần tử không tồn tại (khóa / chỉ số ngoài phạm vi).")
+    if isinstance(e, AttributeError):
+        a = ident(r"has no attribute '(\w+)'")
+        return (_("chứng từ / biến không có trường hoặc bảng \"{0}\" — kiểm tra lại tên trường.").format(a) if a
+                else _("mẫu dùng trường hoặc biến không tồn tại."))
+    return _("biểu thức trong mẫu không chạy được.")
+
+
 def _compile_advanced(html):
     from jinja2 import TemplateSyntaxError
     if not (html or "").strip():
@@ -1071,9 +1192,10 @@ def check_advanced(html, doctype, docname=None):
     except frappe.ValidationError:
         raise
     except Exception as e:
-        ln = _template_lineno()
+        ln = getattr(e, "lineno", None) or _template_lineno()
+        # UX-R13-G3-02: câu Việt, có số dòng, không "&apos;" / tên lớp Python
         frappe.throw(_("Mẫu in lỗi khi chạy thử với chứng từ {0}{1}: {2}").format(
-            doc.name, _(" (dòng {0})").format(ln) if ln else "", escape_html(str(e))[:300]),
+            doc.name, _(" (dòng {0})").format(ln) if ln else "", render_error_vi(e)),
             title=_("Lỗi chạy thử mẫu in"))
 
 
@@ -1093,7 +1215,9 @@ def _preview_advanced(doc, html, name=None):
     except frappe.ValidationError:
         raise
     except Exception as e:
-        frappe.throw(_("Mẫu in lỗi khi xem trước với chứng từ {0}: {1}").format(doc.name, escape_html(str(e))[:300]))
+        ln = getattr(e, "lineno", None) or _template_lineno()  # UX-R13-G3-02
+        frappe.throw(_("Mẫu in lỗi khi xem trước với chứng từ {0}{1}: {2}").format(
+            doc.name, _(" (dòng {0})").format(ln) if ln else "", render_error_vi(e)), title=_("Lỗi xem trước mẫu in"))
 
 
 def render_preview(doctype, docname, data=None, template=None):

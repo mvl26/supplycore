@@ -471,7 +471,10 @@ def amended_totals(fc_name, items, exclude_po=None, lock=False):
     Trước đây total_value = Σ SL × giá mới còn "đã sử dụng" theo giá cũ → vượt 100%, còn lại âm."""
     base = split_totals(items)[0]
     cur, at_order = used_at_current_price(fc_name, exclude_po, lock)
-    return base + (at_order - cur), at_order, base - cur
+    # UX-R13-G1-02: phần mua thêm theo % tùy chọn (sc_option_qty) nằm trong option_max_value, không ăn vào hạn mức gốc →
+    # còn lại = base − (đã dùng − phần tùy chọn); cùng cách _lock_and_check_fc (total − (đã dùng − option_value_used))
+    opt = option_value_used(fc_name, exclude_po, lock) if fc_name else 0.0
+    return base + (at_order - cur), at_order, base - cur + opt
 
 
 def amended_added_totals(fc_name, items, exclude_po=None, lock=False):
@@ -555,8 +558,12 @@ def recalc_fc(fc_name):
     # UX-R12-G1-04: dòng thêm theo phụ lục đổi giá → phần đã đặt giữ giá đã đặt
     added_total = amended_added_totals(fc_name, fc.items)[0]
     # FC-OPT-ADD: hạn mức gốc (total_value) không gồm giá trị dòng thêm theo phụ lục
-    upd = {"used_value": flt(used), "committed_value": flt(committed), "remaining_value": left, "total_value": total,
+    # UX-R13-G1-02: "đã dùng" hạn mức gốc không gồm phần mua thêm theo % tùy chọn — ghi riêng option_used_value
+    opt_used = option_value_used(fc_name)
+    upd = {"used_value": flt(used) - opt_used, "committed_value": flt(committed), "remaining_value": left, "total_value": total,
            "amendment_added_value": added_total, "option_max_value": opt_total}
+    if frappe.get_meta("Framework Contract").has_field("option_used_value"):
+        upd["option_used_value"] = opt_used
     frappe.db.set_value("Framework Contract", fc_name, upd, update_modified=False)
 
 

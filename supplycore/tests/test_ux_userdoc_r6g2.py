@@ -39,8 +39,8 @@ class TestUserDocR6G2(FrappeTestCase):
 
     # R6-G2-02: chặng nhận từ kho Đang chuyển → kiểm phạm vi kho nhận
     def test_02_receipt_leg_checks_destination_scope(self):
-        transit = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": "Đang chuyển"}, "name")
-        dest = frappe.db.get_value("SC Warehouse", {"sc_warehouse_role": ["in", ["Bình thường", "", None]], "is_group": 0}, "name")
+        transit = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": "Đang chuyển"}, "name")
+        dest = frappe.db.get_value("SC Warehouse", {"disabled": 0, "sc_warehouse_role": ["in", ["Bình thường", "", None]], "is_group": 0}, "name")
         if not (transit and dest):
             self.skipTest("thiếu kho")
         se = frappe.new_doc("SC Stock Entry")

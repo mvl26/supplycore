@@ -127,7 +127,7 @@ class TestUxR4G4(FrappeTestCase):
         try:
             with self.assertRaises(frappe.PermissionError) as cm:
                 doc._need(None)
-            self.assertIn("Vai trò của bạn", str(cm.exception))
+            self.assertIn("Vai trò của anh/chị", str(cm.exception))
         finally:
             frappe.set_user("Administrator")
 

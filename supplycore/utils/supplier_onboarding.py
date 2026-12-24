@@ -319,7 +319,7 @@ def set_blacklist_override(contract, value=1, reason=None):
                      title=_("Không có quyền"))
     doc = frappe.get_doc("Framework Contract", contract)
     if not frappe.has_permission("Framework Contract", "read", doc=doc):
-        frappe.throw(_("Bạn không xem được hợp đồng {0}").format(contract), frappe.PermissionError, title=_("Không có quyền"))
+        frappe.throw(_("Anh/chị không xem được hợp đồng {0}").format(contract), frappe.PermissionError, title=_("Không có quyền"))
     value = 1 if frappe.utils.cint(value) else 0
     reason = (reason or "").strip()
     if value and len(reason) < 5:

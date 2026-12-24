@@ -373,6 +373,7 @@ def contract_value_execution(supplier=None):
         args["s"] = supplier
     from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import line_vat_rate_sql
     _lv = line_vat_rate_sql()  # UX-R9-G3-02: thuế suất theo dòng với hóa đơn nhiều thuế suất
+    # UX-R13-G3-01: "đã thanh toán" = tổng − còn nợ của hóa đơn (gồm cả phần cấn giấy báo nợ), không chỉ tiền chi
     rows = frappe.db.sql(f"""SELECT fc.name framework_contract, fc.contract_number, fc.supplier, fc.supplier_name, fc.valid_to,
             fc.status, fc.total_value, IFNULL(fc.amendment_added_value, 0) amendment_added_value, IFNULL(fc.sc_advance_paid, 0) - IFNULL(fc.sc_advance_deducted, 0) advance_open,
             (SELECT COALESCE(SUM(pri.amount), 0) FROM `tabSC Purchase Receipt Item` pri
@@ -381,7 +382,7 @@ def contract_value_execution(supplier=None):
             (SELECT COALESCE(SUM(pii.amount * (1 + {_lv} / 100)), 0) FROM `tabSC PI Item` pii
                JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent AND pi.docstatus = 1
                JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref WHERE poi.sc_framework_contract = fc.name) invoiced,
-            (SELECT COALESCE(SUM(pii.amount * (1 + {_lv} / 100) * pi.paid_amount / NULLIF(pi.grand_total, 0)), 0)
+            (SELECT COALESCE(SUM(pii.amount * (1 + {_lv} / 100) * (pi.grand_total - IFNULL(pi.outstanding_amount, 0)) / NULLIF(pi.grand_total, 0)), 0)
                FROM `tabSC PI Item` pii JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent AND pi.docstatus = 1
                JOIN `tabSC Purchase Order Item` poi ON poi.name = pii.po_item_ref WHERE poi.sc_framework_contract = fc.name) paid
         FROM `tabFramework Contract` fc WHERE {cond} ORDER BY fc.valid_to, fc.name""", args, as_dict=True)

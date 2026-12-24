@@ -258,7 +258,7 @@
   {
    "fieldname": "escalated_at",
    "fieldtype": "Datetime",
-   "label": "Thời điểm escalate",
+   "label": "Thời điểm chuyển cấp trên",
    "read_only": 1,
    "depends_on": "escalated"
   },

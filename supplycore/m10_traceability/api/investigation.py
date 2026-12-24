@@ -262,18 +262,27 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
         if qty < 0 and owner and not is_cancelled:
             user_neg_count.setdefault(owner, set()).add((r.get("voucher_type"), r.get("voucher_no")))
 
-    # 7. Repeated User Pattern (>10 chứng từ giảm cùng user)
-    for u, vs in user_neg_count.items():
-        n = len(vs)
-        if n > 10:
-            findings.append({
-                "finding_type": "Repeated User Pattern",
-                "severity": "Medium",
-                "user_suspected": u,
-                "voucher_type": "(tổng hợp)",
-                "voucher_no": _("{0} chứng từ giảm").format(n),  # UX-R5-G2-06
-                "evidence": _("{0} lập {1} chứng từ giảm tồn trong kỳ").format(u, n),
-            })
+    # 7. Repeated User Pattern — UX-R13-G2-05: ngưỡng cấu hình (SupplyCore Settings) và so với mức bình thường của chính
+    # người đó: báo khi n > max(ngưỡng tối thiểu, hệ số × trung bình ngày 30 ngày trước kỳ × số ngày của kỳ).
+    # Trước đây cố định > 10 → thủ kho làm việc bình thường ở kho bận bị báo hằng ngày.
+    if user_neg_count:
+        dates = [getdate(r.get("posting_date")) for r in rows if r.get("posting_date")]
+        p_start = getdate(start_date) if start_date else (min(dates) if dates else getdate())
+        p_end = getdate(end_date) if end_date else (max(dates) if dates else getdate())
+        period_days = max(1, (p_end - p_start).days + 1)
+        for u, vs in user_neg_count.items():
+            n = len(vs)
+            limit = repeated_user_limit(u, p_start, period_days, warehouse)
+            if n > limit:
+                findings.append({
+                    "finding_type": "Repeated User Pattern",
+                    "severity": "Medium",
+                    "user_suspected": u,
+                    "voucher_type": "(tổng hợp)",
+                    "voucher_no": _("{0} chứng từ giảm").format(n),  # UX-R5-G2-06
+                    "evidence": _("{0} lập {1} chứng từ giảm tồn trong kỳ — vượt mức bình thường ({2})").format(
+                        u, n, int(limit)),
+                })
 
     # 8. Balance Mismatch — replay cumulative theo (item, warehouse, batch)
     findings.extend(_detect_balance_mismatch(item, warehouse, start_date, end_date))
@@ -281,6 +290,23 @@ def detect_anomalies(item=None, warehouse=None, start_date=None, end_date=None,
     findings.extend(_detect_stock_rules(item, warehouse, start_date, end_date))
 
     return _merge_by_voucher(findings)
+
+
+def repeated_user_limit(user, period_start, period_days, warehouse=None):
+    """UX-R13-G2-05: ngưỡng "Lặp lại theo người dùng" = max(ngưỡng tối thiểu, hệ số × TB ngày 30 ngày trước kỳ × số ngày kỳ).
+    Mặc định 20 chứng từ và hệ số 3 (SupplyCore Settings: anomaly_repeat_min_vouchers / anomaly_repeat_factor)."""
+    from frappe.utils import add_days, cint
+    s = frappe.get_cached_doc("SupplyCore Settings")
+    floor = cint(s.get("anomaly_repeat_min_vouchers")) or 20
+    factor = flt(s.get("anomaly_repeat_factor")) or 3
+    base_start = add_days(period_start, -30)
+    cond, args = "", {"u": user, "s": base_start, "e": add_days(period_start, -1)}
+    if warehouse:
+        cond, args["wh"] = " AND warehouse = %(wh)s", warehouse
+    n30 = frappe.db.sql(f"""SELECT COUNT(DISTINCT voucher_type, voucher_no) FROM `tabSC Stock Ledger Entry`
+        WHERE owner = %(u)s AND qty_change < 0 AND is_cancelled = 0
+          AND posting_date BETWEEN %(s)s AND %(e)s{cond}""", args)[0][0] or 0
+    return max(floor, factor * flt(n30) / 30.0 * max(1, cint(period_days)))
 
 
 def _canceller(r, cache):

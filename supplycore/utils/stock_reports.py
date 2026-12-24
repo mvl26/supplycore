@@ -129,8 +129,11 @@ def _describe(r):
         return _("Yêu cầu cấp phát {0}").format(p[len("Dispensing Request "):])
     if p.startswith("Write Off — Recall "):
         return _("Hủy theo lệnh thu hồi {0}").format(p[len("Write Off — Recall "):])
+    # UX-R13-G2-04: phiếu xếp kệ / lấy hàng nhanh cũ ghi "Quick Putaway (UC-13)" → nhãn Việt, bỏ mã nội bộ
     if p.startswith("Quick Putaway"):
-        return _("Cất hàng nhanh") + p[len("Quick Putaway"):]
+        return _("Xếp kệ nhanh")
+    if p.startswith("Quick Picking"):
+        return _("Lấy hàng nhanh")
     if p == "Material Issue":
         return _("Xuất kho")
     if p == "Đổi trạng thái lô" and r.remarks:
