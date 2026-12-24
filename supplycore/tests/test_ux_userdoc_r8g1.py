@@ -168,6 +168,6 @@ class TestR8G1Small(FrappeTestCase):
     def test_m2_descriptions_vietnamese(self):
         d = json.load(open(os.path.join(APP, "m2_planning", "doctype", "procurement_plan", "procurement_plan.json")))
         desc = {f["fieldname"]: f.get("description") for f in d["fields"]}
-        self.assertEqual(desc["required_by"], "Sẽ chuyển sang Đề nghị mua")
-        self.assertEqual(frappe.get_meta("Procurement Plan").get_field("required_by").description, "Sẽ chuyển sang Đề nghị mua")
+        self.assertEqual(desc["required_by"], "Sẽ chuyển sang Yêu cầu vật tư")
+        self.assertEqual(frappe.get_meta("Procurement Plan").get_field("required_by").description, "Sẽ chuyển sang Yêu cầu vật tư")
         self.assertEqual(frappe.get_meta("Procurement Plan Item").get_field("safety_stock_qty").label, "Tồn an toàn")

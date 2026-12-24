@@ -7,6 +7,7 @@ import { DT, MODULES } from '../modules'
 import PageHeader from '../components/PageHeader.vue'
 import Icon from '../components/Icon.vue'
 import DataTable from '../components/DataTable.vue'
+import { ensureLinkMeta, listLink } from '../linkPeek'  // UX-LINKPEEK
 import FieldInput from '../components/FieldInput.vue'
 import Pagination from '../components/Pagination.vue'
 import ListImportExport from '../components/ListImportExport.vue'
@@ -313,6 +314,12 @@ function clearAll() {
   loadAndSync()
 }
 
+// UX-LINKPEEK: cột là trường Link (NCC, kho, khoa, vật tư…) → bấm mở panel xem nhanh, không mở cả dòng
+watch(doctype, (dt) => { if (dt) ensureLinkMeta(dt) }, { immediate: true })
+function linkFor(r, c) {
+  return listLink(doctype.value, r, c.key)
+}
+
 // === Navigation ===
 function openRow(r) {
   router.push(`/doc/${encodeURIComponent(doctype.value)}/${encodeURIComponent(r.name)}`)
@@ -466,7 +473,7 @@ onMounted(() => {
       <Icon name="filter" :size="13" /> Đang lọc: {{ route.query.fl || 'theo thẻ Tổng quan' }}
       <button type="button" class="hover:underline" @click="clearPreset">Bỏ lọc</button>
     </div>
-    <DataTable :rows="rows" :columns="columns" :loading="loading"
+    <DataTable :rows="rows" :columns="columns" :loading="loading" :link-for="linkFor"
       empty="Chưa có bản ghi nào"
       :sortKey="sortKey" :sortDir="sortDir"
       @rowClick="openRow" @sort="onSort" />

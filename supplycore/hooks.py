@@ -111,7 +111,7 @@ for _dt in ("SC Purchase Order", "SC Material Request"):
     doc_events[_dt]["before_validate"] = ["supplycore.utils.item_master.set_stock_qty"]  # F08-BR03
     _v = doc_events[_dt]["validate"]
     doc_events[_dt]["validate"] = ["supplycore.utils.legal.block_lines"] + (
-        ["supplycore.utils.item_request.block_discontinued"]) + (  # HDND-A-06: cả Đề nghị mua
+        ["supplycore.utils.item_request.block_discontinued"]) + (  # HDND-A-06: cả Yêu cầu vật tư
         _v if isinstance(_v, list) else [_v])
 # F12-BR01/BR02: chỉ giao dịch với NCC Đã duyệt, vật tư thuộc nhóm NCC được phép — chạy trước bộ máy duyệt
 for _dt in ("SC Purchase Order", "SC Supplier Quotation", "Framework Contract"):
@@ -391,3 +391,11 @@ after_request = ["supplycore.utils.private_files.nosniff"]
 # Frappe v16: hook quyền của bảng con (SC ICS Item) — cài bản vá trước khi xử lý request / job
 before_request = ["supplycore.utils.v16_compat.install"]
 before_job = ["supplycore.utils.v16_compat.install"]
+
+# UX-R12-G4-01/05: mẫu in tự cấu hình (SC Print Template) chạy trong sandbox Jinja riêng khi in / PDF; Print Format sinh ra
+# bị sửa trực tiếp (desk/API) được kiểm lại danh sách chặn
+get_print_format_template = "supplycore.utils.print_template.get_print_format_template"
+_pfev = doc_events.setdefault("Print Format", {})
+_cur = _pfev.get("validate")
+_pfev["validate"] = ([] if not _cur else (_cur if isinstance(_cur, list) else [_cur])) + [
+    "supplycore.utils.print_template.validate_print_format"]

@@ -11,12 +11,12 @@
 | 1 | L03/T05 | Droplist/ô chọn hiển thị **Tên (mã)**, tên làm chính | ✅ Live (Playwright) |
 | 2 | L11 | Tìm HĐ khung theo **tên/mã NCC, số HĐ, mã/tên vật tư** (endpoint `search_framework_contract`) | ✅ Backend-proven; live cần reload |
 | 3 | L04 | HĐK chọn Ngày ký → tự điền Hiệu lực từ = ngày ký, Hết hạn = +1 năm | ✅ Live + backend |
-| 4 | L09/T13 | YC mua "+ Thêm dòng" → tự điền Ngày cần dòng = Ngày cần chung | ✅ Live |
+| 4 | L09/T13 | YC vật tư "+ Thêm dòng" → tự điền Ngày cần dòng = Ngày cần chung | ✅ Live |
 | 5 | T14 | Cảnh báo (mềm) khi Ngày cần < hôm nay | ✅ Live |
 | 6 | L07/T03 | Bảng/cột tiền dùng **đầy đủ + ₫**; rút gọn k/tr chỉ ở KPI (có tooltip) | ✅ Live ("5.000.000 ₫") |
 | 7 | T04 | Mọi hiển thị ngày → **dd/mm/yyyy** (số 0 đứng đầu) | ✅ Live |
 | 8 | L16 | "Gửi duyệt" chỉ hiện khi draft đã **Lưu (sạch)**; đang sửa → ẩn + nhắc "Lưu để hiện nút Gửi duyệt" | ✅ Live |
-| 9 | L10 | Bối cảnh duyệt YC mua: Người yêu cầu = **Tên (account)** (mặc định = người tạo), bỏ mục thừa | ✅ Backend + config; live cần reload |
+| 9 | L10 | Bối cảnh duyệt YC vật tư: Người yêu cầu = **Tên (account)** (mặc định = người tạo), bỏ mục thừa | ✅ Backend + config; live cần reload |
 
 **Cơ chế dùng chung đã thêm (tái sử dụng cho sau):** `derive` (DocForm), `inheritFrom` (ChildTable),
 `warnPastDate` (FormField), `or_filters` (list_docs), `_seq` chống race (LinkAutocomplete).

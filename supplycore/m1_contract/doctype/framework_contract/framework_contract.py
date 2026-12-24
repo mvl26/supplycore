@@ -555,12 +555,12 @@ class FrameworkContract(Document):
           warehouse: kho nhận (default: from Settings hoặc kho đầu tiên)
         """
         import json
-        # UX-V44-03: chỉ vai được lập yêu cầu mua (QL, thủ kho, khoa) — tránh phiếu bỏ dở không ai sửa được
+        # UX-V44-03: chỉ vai được lập yêu cầu vật tư (QL, thủ kho, khoa) — tránh phiếu bỏ dở không ai sửa được
         if not frappe.has_permission("SC Material Request", "create"):
-            frappe.throw(_("Vai trò của anh/chị không được lập yêu cầu mua — đề nghị Trưởng phòng VT / thủ kho / khoa lập."),
+            frappe.throw(_("Vai trò của anh/chị không được lập yêu cầu vật tư — đề nghị Trưởng phòng VT / thủ kho / khoa lập."),
                          frappe.PermissionError, title=_("Không có quyền"))
         if self.docstatus != 1 or self.status != "Active":
-            frappe.throw(_("Chỉ lập đề nghị mua từ hợp đồng đang hiệu lực (hiện: {0})").format(self.status),
+            frappe.throw(_("Chỉ lập yêu cầu vật tư từ hợp đồng đang hiệu lực (hiện: {0})").format(self.status),
                           title="SC-E-FC-MR-NOT-ACTIVE")
 
         if isinstance(items, str):
@@ -591,7 +591,7 @@ class FrameworkContract(Document):
                     warehouse = best[0][0] if best and best[0][1] and best[0][1] > 0 else None
                 warehouse = warehouse or (cands[0] if cands else None)
         if not warehouse:
-            frappe.throw(_("Chọn kho nhận cho yêu cầu mua hàng"))
+            frappe.throw(_("Chọn kho nhận cho yêu cầu vật tư"))
 
         sched = schedule_date or frappe.utils.add_days(today(), 14)
         mr = frappe.new_doc("SC Material Request")

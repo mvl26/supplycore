@@ -10,7 +10,8 @@ _EDITABLE = ("mode", "enabled", "is_default", "title", "subtitle", "form_no", "f
              "margin_top", "margin_right", "margin_bottom", "margin_left", "show_logo", "show_parent_agency",
              "show_hospital_name", "show_address", "show_tax_id", "show_watermark", "header_fields", "item_table",
              "columns", "show_totals", "show_money_words", "money_field", "signers", "show_signer_name",
-             "show_sign_hint", "show_date_line", "footer_note", "html")
+             "show_sign_hint", "show_date_line", "footer_note", "html",
+             "condition_field", "condition_value", "show_barcode", "show_ghs")  # UX-R12-G2-02/04
 
 
 def _doctypes():
@@ -36,11 +37,13 @@ def overview():
     from supplycore.utils.scope import _dt_label
     dts, std = _doctypes()
     tpls = frappe.get_all(DT, fields=["name", "template_name", "doc_type", "mode", "enabled", "is_default", "modified",
-                                      "modified_by", "based_on"], order_by="template_name asc")
+                                      "modified_by", "based_on", "condition_field", "condition_value"],
+                       order_by="template_name asc")
     users = {u: frappe.db.get_value("User", u, "full_name") or u for u in {t.modified_by for t in tpls}}
     by_dt = {}
     for t in tpls:
         t.modified_by_name = users.get(t.modified_by)
+        t.condition_label = ptl.condition_label(t)  # UX-R12-G2-02
         by_dt.setdefault(t.doc_type, []).append(t)
         if t.doc_type not in dts:
             dts.append(t.doc_type)
@@ -106,10 +109,10 @@ def save_template(data):
 def set_default(doctype, name=None):
     """Đặt mẫu tự cấu hình làm mặc định; name rỗng → dùng lại mẫu chuẩn làm mặc định."""
     ptl.check_manager()
-    for n in frappe.get_all(DT, filters={"doc_type": doctype, "is_default": 1}, pluck="name"):
-        if n != name:
+    if not name:
+        for n in frappe.get_all(DT, filters={"doc_type": doctype, "is_default": 1}, pluck="name"):
             frappe.db.set_value(DT, n, "is_default", 0)
-    if name:
+    if name:  # UX-R12-G2-02: on_update bỏ mặc định của mẫu có điều kiện chồng lấn (mỗi loại phiếu một mặc định)
         doc = frappe.get_doc(DT, name)
         if doc.doc_type != doctype:
             frappe.throw(_("Mẫu {0} không thuộc loại chứng từ này.").format(doc.template_name))
@@ -173,6 +176,14 @@ def history(name):
                             fields=["owner", "creation", "data"], order_by="creation desc", limit=30):
         d = frappe.parse_json(v.data) or {}
         changed = [c[0] for c in (d.get("changed") or [])]
+        # UX-R12-G2-07: chỉ bật / tắt (kèm bỏ mặc định) → ghi rõ "Tắt mẫu" / "Bật mẫu", không liệt kê như sửa nội dung
+        action = ""
+        en = next((c for c in (d.get("changed") or []) if c[0] == "enabled"), None)
+        if en and set(changed) <= {"enabled", "is_default"}:
+            action = _("Bật mẫu") if frappe.utils.cint(en[2]) else _("Tắt mẫu")
+        elif changed and set(changed) <= {"is_default"}:
+            df = next(c for c in d["changed"] if c[0] == "is_default")
+            action = _("Đặt làm mặc định") if frappe.utils.cint(df[2]) else _("Bỏ mặc định")
         out.append({"by": frappe.db.get_value("User", v.owner, "full_name") or v.owner, "at": str(v.creation),
-                    "fields": changed})
+                    "fields": [] if action else changed, "action": action})
     return out

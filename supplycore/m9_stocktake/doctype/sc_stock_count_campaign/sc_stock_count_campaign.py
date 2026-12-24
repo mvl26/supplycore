@@ -21,6 +21,11 @@ class SCStockCountCampaign(Document):
                 b["book_qty"] = None
         return d
 
+    def before_print(self, settings=None):
+        # UX-R12-G2-01: mọi Print Format (PF-08, mẫu tự cấu hình nhanh / nâng cao) đều che tồn sổ như as_dict
+        from supplycore.utils.stock_count import mask_blind_for_print
+        mask_blind_for_print(self)
+
     def validate(self):
         if not self.is_new() and self._mask_book():
             # bản gửi lên từ giao diện mang book_qty đã che — giữ số sổ sách đã chốt

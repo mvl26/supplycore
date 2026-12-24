@@ -32,7 +32,7 @@
    "fieldname": "material_request",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Đề nghị mua",
+   "label": "Yêu cầu vật tư",
    "options": "SC Material Request",
    "read_only": 1
   },

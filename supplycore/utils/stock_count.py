@@ -37,6 +37,29 @@ def sees_book_during_blind(user=None):
     return bool(MANAGER_ROLES & roles) or bool(BOOK_VIEW_ROLES & roles and not COUNTER_ROLES & roles)
 
 
+BLIND_PRINT_DOCTYPES = ("SC Stock Count Campaign", "SC Inventory Count Sheet")
+
+
+def mask_blind_for_print(doc):
+    """UX-R12-G2-01: hàm che chung cho MỌI đường in (mẫu chuẩn PF-08, mẫu tự cấu hình nhanh / nâng cao, xem trước,
+    Print Format bất kỳ) của đợt kiểm kê / phiếu đếm khi đang đếm mù — cùng quy tắc với as_dict của giao diện:
+    đợt: che tồn sổ (book_lines.book_qty) với người đếm (sees_book_during_blind); phiếu đếm: before_print sẵn có
+    (che tồn sổ, số đếm lần 1 của người khác, cờ / kết quả đếm lại của dòng mình). Chỉ sửa đối tượng trong bộ nhớ."""
+    if not doc or doc.get("doctype") not in BLIND_PRINT_DOCTYPES or getattr(doc, "flags", None) is None:
+        return doc
+    if doc.flags.get("sc_blind_masked"):
+        return doc
+    doc.flags.sc_blind_masked = True
+    if doc.doctype == "SC Stock Count Campaign":
+        if hasattr(doc, "_mask_book") and doc._mask_book():
+            for b in doc.get("book_lines") or []:
+                b.book_qty = None
+    elif doc.doctype == "SC Inventory Count Sheet" and doc.get("blind_active") and not _is_manager():
+        if hasattr(doc, "_mask_print_rows"):
+            doc._mask_print_rows()
+    return doc
+
+
 def blind_warehouses_for(user=None):
     """UX-D4-12: kho đang đếm mù (đợt Đang đếm / Đếm lại) — người đếm không xem tồn sổ của các kho này."""
     user = user or frappe.session.user

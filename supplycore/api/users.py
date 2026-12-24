@@ -181,7 +181,7 @@ ROLE_GUIDE: dict[str, dict] = {
         "vn_name": "Cán bộ mua hàng",
         "scope": "Lập kế hoạch & mua, đọc hợp đồng",
         "duties": [
-            "Tạo dự trù / yêu cầu mua, đơn mua",
+            "Tạo dự trù / yêu cầu vật tư, đơn mua",
             "Gửi đơn mua cho NCC (Gửi NCC)",
             "Đọc hợp đồng khung để khớp giá + giá trị còn lại",
             "Theo dõi tình trạng đơn mua",
@@ -261,7 +261,7 @@ ROLE_GUIDE: dict[str, dict] = {
         "vn_name": "Người yêu cầu (khoa/phòng)",
         "scope": "Tạo yêu cầu — không duyệt",
         "duties": [
-            "Tạo dự trù / yêu cầu mua từ phòng/khoa",
+            "Tạo dự trù / yêu cầu vật tư từ phòng/khoa",
             "Tạo yêu cầu chuyển kho liên khoa",
             "Đọc tình trạng yêu cầu của mình",
         ],

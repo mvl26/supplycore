@@ -345,3 +345,10 @@ html.dark .sc-hero { background: rgb(var(--c-surface)); border: 1px solid rgb(va
 @media print {
   .sc-no-print { display: none !important; }
 }
+
+/* UX-LINKPEEK: giá trị Link bấm được (mở panel xem nhanh) */
+.sc-peek-link { color: #1d4ed8; text-decoration: none; cursor: pointer; border-bottom: 1px dashed rgba(29, 78, 216, .35); }
+.sc-peek-link:hover { color: #0f2a5c; border-bottom-style: solid; }
+.sc-peek-link-active { background: rgba(29, 78, 216, .08); border-radius: 2px; }
+.sc-peek-field { min-height: 2.4rem; height: auto; }
+@media print { .sc-peek-link { color: inherit; border: 0; } }

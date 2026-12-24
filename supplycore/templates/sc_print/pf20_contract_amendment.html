@@ -31,15 +31,19 @@
 <p>Hai bên thống nhất thanh lý hợp đồng. Hợp đồng chấm dứt hiệu lực kể từ ngày {{ sc_fmt_date(doc.effective_date) }}.</p>
 {% elif doc.amendment_type == 'Thêm mặt hàng' %}{# FC-OPT-ADD #}
 <table class="lines">
-  <thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>VAT %</th><th>Thành tiền</th></tr></thead>
+  <thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Thuế suất</th><th>Thành tiền</th></tr></thead>
   <tbody>
   {% for l in doc.lines %}
   <tr><td class="c">{{ loop.index }}</td><td>{{ l.item_code }}</td><td>{{ sc_item(l.item_code, 'item_name') }}</td><td>{{ l.uom or '' }}</td>
     <td class="n">{{ sc_fmt_qty(l.qty) }}</td><td class="n">{{ sc_fmt_money(l.unit_price) }}</td>
-    <td class="n">{{ (l.vat_pct or 0)|int }}</td><td class="n">{{ sc_fmt_money((l.qty or 0) * (l.unit_price or 0)) }}</td></tr>
+    {#- UX-R12-G3-07: thuế suất đã chọn (KCT / KKKNT in đúng chữ); dữ liệu cũ VAT 0 chưa chọn → "Chưa xác định" #}
+    <td class="c">{{ l.vat_choice or (((l.vat_pct or 0) | int) ~ '%' if l.vat_pct else 'Chưa xác định') }}</td><td class="n">{{ sc_fmt_money((l.qty or 0) * (l.unit_price or 0)) }}</td></tr>
   {% endfor %}
+  {% set ns = namespace(t=0) %}{% for l in doc.lines %}{% set ns.t = ns.t + (l.qty or 0) * (l.unit_price or 0) %}{% endfor %}
+  <tr class="total"><td colspan="7" class="n">Tổng giá trị bổ sung (đã gồm thuế GTGT)</td><td class="n">{{ sc_fmt_money(ns.t) }}</td></tr>
   </tbody>
 </table>
+<div class="meta"><i>Tổng giá trị bổ sung (viết bằng chữ): <b>{{ sc_money_in_words(ns.t) }}</b></i></div>
 <p>Hai bên thống nhất bổ sung các mặt hàng trên vào hợp đồng. Giá trị bổ sung theo phụ lục này nằm ngoài giá trị (hạn mức) ban đầu của hợp đồng.
 Các điều khoản khác của hợp đồng giữ nguyên. Phụ lục là bộ phận không tách rời của hợp đồng.</p>
 {% else %}

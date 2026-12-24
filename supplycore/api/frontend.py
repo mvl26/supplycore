@@ -129,7 +129,7 @@ def search_framework_contract(q=None, limit=20, filters=None):
             params[f"f{i}"] = f[2]
             extra.append(f"fc.`{f[0]}` = %(f{i})s")
             explicit_status = explicit_status or f[0] in ("docstatus", "status")
-        # HDND-B-07 / HD-18: ô HĐ khung của đơn mua / đề nghị mua — chỉ hợp đồng đang hiệu lực hôm nay
+        # HDND-B-07 / HD-18: ô HĐ khung của đơn mua / yêu cầu vật tư — chỉ hợp đồng đang hiệu lực hôm nay
         elif isinstance(f, (list, tuple)) and len(f) >= 3 and f[0] == "valid_today" and cint(f[2]):
             params["today"] = frappe.utils.today()
             extra.append("IFNULL(fc.valid_from, %(today)s) <= %(today)s AND IFNULL(fc.valid_to, %(today)s) >= %(today)s")
@@ -218,7 +218,7 @@ def get_doc(doctype, name):
                     (r["item"], tuple(whs))) if flt(x[0]) > 0))
                 r["available_at_source"] = usable_qty_at(r["item"], out["from_warehouse"])
                 r["blocked_at_source"] = max(_all - r["available_at_source"], 0)
-    # UX-V44-07: đề nghị mua liệt kê đơn mua lập từ nó
+    # UX-V44-07: yêu cầu vật tư liệt kê đơn mua lập từ nó
     if doctype == "SC Material Request":
         pos = set(frappe.get_all("SC Purchase Order", filters={"material_request": name, "docstatus": ["<", 2]}, pluck="name"))
         pos |= {r[0] for r in frappe.db.sql("""SELECT DISTINCT l.parent FROM `tabSC PO Request Link` l JOIN `tabSC Purchase Order` po
@@ -275,6 +275,15 @@ def get_doc(doctype, name):
         # UX-V86-01: hóa đơn mua đã có → nút "Mở hóa đơn mua" thay cho "Tạo hóa đơn mua"
         out["sc_invoice"] = frappe.db.get_value("SC Purchase Invoice", {"purchase_receipt": name, "docstatus": ["!=", 2],
                                                 "is_debit_note": 0, "is_credit_note": 0}, "name")
+        if not out["sc_invoice"]:
+            # UX-R12-G3-05: HĐĐT gộp nhiều PO chỉ ghi phiếu nhập đầu ở đầu phiếu — tra theo dòng hóa đơn (pr_item_ref, như
+            # _billed_lines / _orig_invoice_of) → phiếu nhập thứ hai hiện "Mở hóa đơn mua", không hiện "Tạo hóa đơn mua"
+            out["sc_invoice"] = (frappe.db.sql("""SELECT pi.name FROM `tabSC PI Item` pii
+                JOIN `tabSC Purchase Invoice` pi ON pi.name = pii.parent
+                JOIN `tabSC Purchase Receipt Item` pri ON pri.name = pii.pr_item_ref
+                WHERE pri.parent = %s AND pi.docstatus < 2 AND COALESCE(pi.is_debit_note, 0) = 0
+                  AND COALESCE(pi.is_credit_note, 0) = 0
+                ORDER BY pi.docstatus DESC, pi.creation LIMIT 1""", name) or [[None]])[0][0]
         # UX-R3-G3-01: còn SL chưa lập hóa đơn → hiện nút "Lập hóa đơn bổ sung"
         if out.get("sc_invoice") and out.get("docstatus") == 1:
             from supplycore.m8_accounting.doctype.sc_purchase_invoice.sc_purchase_invoice import pr_remaining_qty
@@ -527,6 +536,14 @@ def _cancel_block(doctype, doc):
             return _("Báo giá đang được dùng ở {0} — hủy các chứng từ đó trước (đơn mua, phiếu so sánh).").format(refs)
     # UX-V44-04: phụ lục đã hiệu lực không hủy; hợp đồng có phụ lục hiệu lực → thanh lý bằng phụ lục loại Thanh lý
     if doctype == "SC Contract Amendment":
+        # UX-R12-G1-01: phụ lục "Thêm mặt hàng" hủy được khi các dòng thêm chưa có đơn / lệnh gọi hàng (như before_cancel)
+        from supplycore.utils.contract_amendment import ADD_TYPE, added_line_orders
+        if doc.get("amendment_type") == ADD_TYPE:
+            used = added_line_orders(doc)
+            if not used:
+                return None
+            return _("Các mặt hàng phụ lục {0} thêm đã được đặt hàng ({1}) — không hủy được phụ lục. Xóa / hủy các chứng từ đó trước, "
+                     "hoặc lập phụ lục \"Đổi số lượng\" để giảm khối lượng.").format(doc.get("amendment_no") or doc.name, ", ".join(used[:10]))
         return _("Phụ lục đã có hiệu lực không hủy được — lập phụ lục khác để điều chỉnh (hoặc phụ lục Thanh lý để chấm dứt hợp đồng).")
     if doctype == "Framework Contract":
         am = frappe.db.get_value("SC Contract Amendment", {"framework_contract": doc.name, "docstatus": 1}, "name")
@@ -1241,7 +1258,7 @@ def contract_items(contract=None):
 def framework_contracts_for_item(item=None):
     """Trả về danh sách Framework Contract (Active, đã duyệt) có chứa vật tư `item`.
 
-    Frontend dùng để filter dropdown 'HĐ khung' trong bảng chi tiết Yêu cầu mua —
+    Frontend dùng để filter dropdown 'HĐ khung' trong bảng chi tiết Yêu cầu vật tư —
     chỉ gợi ý HĐ khung nào thực sự có vật tư đang chọn ở dòng đó (scope theo mã VT).
     """
     if not item:
@@ -1674,7 +1691,7 @@ DOCTYPE_SEARCH_NAMES = {
     "SC Dispensing Request": ["Yêu cầu cấp phát", "Phiếu lĩnh"],
     "SC Transfer Request": ["Yêu cầu chuyển kho", "Chuyển kho"],
     "SC Stock Entry": ["Phiếu kho", "Phiếu xuất kho"],
-    "SC Material Request": ["Yêu cầu mua"],
+    "SC Material Request": ["Yêu cầu vật tư"],
     "Framework Contract": ["Hợp đồng khung", "Hợp đồng"],
     "SC Inventory Count Sheet": ["Phiếu kiểm kê", "Kiểm kê"],
     "SC Disposal Request": ["Đề nghị hủy", "Hủy vật tư"],
@@ -1814,7 +1831,7 @@ def _patch_auto_schema(doctype, sections, items=None):
 
 @frappe.whitelist()
 def pp_item_autofetch(item_code=None, warehouse=None):
-    """UX-R9-G1: dòng Kế hoạch mua sắm thêm tay — Tồn hiện tại + SL đang đặt (PO chưa nhận + đề nghị mua mở) như khi Nạp."""
+    """UX-R9-G1: dòng Kế hoạch mua sắm thêm tay — Tồn hiện tại + SL đang đặt (PO chưa nhận + yêu cầu vật tư mở) như khi Nạp."""
     if not item_code or not warehouse or not frappe.has_permission("Procurement Plan", "read"):
         return {}
     from supplycore.m2_planning.doctype.procurement_plan.procurement_plan import ProcurementPlan

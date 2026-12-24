@@ -244,7 +244,7 @@ const missingLabel = {
     <!-- Section 2: Origin -->
     <div class="sc-card p-5">
       <h3 class="font-semibold text-sc-navy mb-3 flex items-center gap-2">
-        <span class="text-xl"><Icon name="building-2" :size="18" /></span> Nguồn gốc (HĐ khung → đề nghị mua → đơn mua → phiếu nhập → kiểm tra chất lượng)
+        <span class="text-xl"><Icon name="building-2" :size="18" /></span> Nguồn gốc (HĐ khung → yêu cầu vật tư → đơn mua → phiếu nhập → kiểm tra chất lượng)
       </h3>
       <div v-if="!trace.origin" class="text-sc-text-muted text-sm">
         <Icon name="alert-triangle" :size="14" /> Không tìm thấy PR gốc — có thể là lô nhập từ kho khác hoặc data import
@@ -268,7 +268,7 @@ const missingLabel = {
           </div>
         </div>
         <div v-if="trace.origin.material_request" class="border-l-4 border-purple-500 pl-3">
-          <div class="text-xs text-sc-text-muted">Yêu cầu mua (YCMH)</div>
+          <div class="text-xs text-sc-text-muted">Yêu cầu vật tư (YCVT)</div>
           <div class="cursor-pointer text-sc-royal hover:underline font-mono text-sm"
             @click="goToDoc('SC Material Request', trace.origin.material_request)">
             {{ trace.origin.material_request }}

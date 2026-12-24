@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { FORM_SCHEMAS } from '../src/schemas.js'
 import { ACTIONS } from '../src/actions.js'
 import { DT, STATUS_LABEL, SUBMIT_LABELS } from '../src/modules.js'
-import { WORKSPACES } from '../src/workspaces.js'
+import { WORKSPACES, ADMIN_LINKS } from '../src/workspaces.js'
 import { doctypeLabel, roleLabel } from '../src/i18n.js'
 
 const txt = (v) => (typeof v === 'function' ? null : v)
@@ -43,6 +43,9 @@ for (const w of WORKSPACES) {
   out.menus.push({ menu: w.title, desc: w.desc, items: (w.items || []).map(i => DT[i.dt]?.label || doctypeLabel(i.dt)),
     tools: (w.tools || []).map(t => ({ label: t.label, route: t.to })) })
 }
+// UX-R12-G4-03: mục Quản trị cuối sidebar (Cấu hình hệ thống, Mẫu in, Người dùng…) → trợ lý có link màn hình
+out.menus.push({ menu: 'Quản trị', desc: 'Mục quản trị cuối thanh bên', items: [],
+  tools: ADMIN_LINKS.filter(t => !t.to.startsWith('/list/')).map(t => ({ label: t.label, route: t.to })) })
 for (const r of ['System Manager', 'SupplyCore Manager', 'SupplyCore Executive', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper',
   'Warehouse Officer', 'SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Ward Staff', 'Pharmacy Officer', 'QC Officer', 'BHYT Officer',
   'SupplyCore Tender Officer', 'SupplyCore Chemical Safety', 'SupplyCore Auditor', 'SupplyCore Item Master', 'SupplyCore Council Member', 'Department Requester'])

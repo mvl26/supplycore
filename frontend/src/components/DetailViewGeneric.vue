@@ -1,9 +1,11 @@
 <script setup>
 import { statusLabel } from '../modules'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import Icon from './Icon.vue'
 import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, userFullName } from '../utils'
 import { DETAIL_CONFIGS } from '../detail-configs'
+import PeekLink from './PeekLink.vue'  // UX-LINKPEEK
+import { ensureLinkMeta, linkTarget, canPeek, LINK_META, linkLabel } from '../linkPeek'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -11,6 +13,49 @@ const props = defineProps({
 })
 
 const cfg = computed(() => DETAIL_CONFIGS[props.doctype] || null)
+// UX-LINKPEEK: link "/doc/<Loại>/<mã>" của cấu hình → panel xem nhanh; ô bảng dòng là Link (theo meta) → bấm được
+watch(() => props.doctype, (dt) => { if (dt) ensureLinkMeta(dt) }, { immediate: true })
+function peekOf(link) {
+  const m = typeof link === 'string' && /^\/doc\/([^/?#]+)\/([^?#]+)$/.exec(link)
+  if (!m) return null
+  const dt = decodeURIComponent(m[1]), name = decodeURIComponent(m[2])
+  return canPeek(dt, name) && name !== 'new' ? { dt, name } : null
+}
+// Ô không khai báo link nhưng giá trị đúng bằng một trường Link của chứng từ (vd Kho = d.warehouse) → bấm được
+function peekByValue(v) {
+  if (!v || typeof v !== 'string') return null
+  const fields = LINK_META[props.doctype]?.fields || {}
+  for (const fn of Object.keys(fields)) {
+    if (props.doc?.[fn] === v) {
+      const t = linkTarget(props.doctype, fn, props.doc)
+      if (canPeek(t, v)) return { dt: t, name: v }
+    }
+  }
+  return null
+}
+// Chip ở đầu trang là tên / mã của một trường Link (vd tên NCC) → bấm được
+function chipPeek(text) {
+  if (!text || typeof text !== 'string') return null
+  const fields = LINK_META[props.doctype]?.fields || {}
+  for (const fn of Object.keys(fields)) {
+    const v = props.doc?.[fn]
+    if (!v || typeof v !== 'string') continue
+    const nm = props.doc?.[`${fn}_name`]
+    const hit = [nm, v].find(x => x && typeof x === 'string' && x.length >= 3 && text.endsWith(x))  // "Kho nhận <kho>", "NCC <tên>"
+    if (hit) {
+      const t = linkTarget(props.doctype, fn, props.doc)
+      if (canPeek(t, v)) return { dt: t, name: v, prefix: text.slice(0, text.length - hit.length), label: hit }
+    }
+  }
+  return null
+}
+function peekCol(row, col) {
+  if (typeof col.accessor !== 'string') return null
+  const v = row[col.accessor]
+  if (!v || typeof v !== 'string') return null
+  const t = linkTarget(props.doctype, col.accessor, row, cfg.value?.items?.field)
+  return canPeek(t, v) ? t : null
+}
 
 function call(fn, doc) {
   if (typeof fn === 'function') {
@@ -50,9 +95,11 @@ function fmt(value, kind) {
 
 const title = computed(() => call(cfg.value?.title, props.doc))
 const subtitleMono = computed(() => call(cfg.value?.subtitleMono, props.doc))
+const titlePeek = computed(() => chipPeek(title.value))  // UX-LINKPEEK: tiêu đề là tên NCC / vật tư… → bấm xem nhanh
 const metaChips = computed(() => {
   const items = cfg.value?.meta || []
   return items.map(m => ({ icon: m.icon, text: call(m.text, props.doc) })).filter(m => m.text)
+    .map(m => ({ ...m, peek: chipPeek(m.text) }))  // UX-LINKPEEK
 })
 // U-04: nhãn trạng thái luôn tiếng Việt (cấu hình có thể trả giá trị thô như 'Sent to Supplier')
 const status = computed(() => {
@@ -153,11 +200,13 @@ const tileCardClass = {
               </div>
               <div class="min-w-0 flex-1">
                 <h1 class="text-xl font-semibold text-sc-navy leading-tight truncate" :title="title">
-                  {{ title || '—' }}
+                  <template v-if="titlePeek && !titlePeek.prefix"><PeekLink :doctype="titlePeek.dt" :name="titlePeek.name" :label="title" /></template>
+                  <template v-else>{{ title || '—' }}</template>
                 </h1>
                 <div v-if="metaChips.length" class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-sc-text-muted">
                   <span v-for="(m, i) in metaChips" :key="i" class="inline-flex items-center gap-1.5">
-                    <Icon v-if="m.icon" :name="m.icon" :size="13" /> {{ m.text }}
+                    <Icon v-if="m.icon" :name="m.icon" :size="13" />
+                    <template v-if="m.peek">{{ m.peek.prefix }}<PeekLink :doctype="m.peek.dt" :name="m.peek.name" :label="m.peek.label" /></template><template v-else>{{ m.text }}</template>
                   </span>
                 </div>
               </div>
@@ -201,9 +250,15 @@ const tileCardClass = {
           <div v-for="(f, j) in s.fields" :key="j" class="flex gap-3">
             <dt class="w-32 text-sc-text-muted flex-shrink-0">{{ f.label }}</dt>
             <dd v-if="f.link" class="min-w-0 flex-1">
-              <router-link :to="f.link" class="text-sc-royal hover:text-sc-navy hover:underline break-all">
+              <PeekLink v-if="peekOf(f.link)" :doctype="peekOf(f.link).dt" :name="peekOf(f.link).name" class="break-all">
+                {{ f.value || '—' }}
+              </PeekLink>
+              <router-link v-else :to="f.link" class="text-sc-royal hover:text-sc-navy hover:underline break-all">
                 {{ f.value || '—' }}
               </router-link>
+            </dd>
+            <dd v-else-if="peekByValue(f.value)" class="text-sc-text font-medium break-all min-w-0 flex-1">
+              <PeekLink :doctype="peekByValue(f.value).dt" :name="f.value" :label="linkLabel(peekByValue(f.value).dt, f.value)" />
             </dd>
             <dd v-else-if="f.pre" class="text-sc-text whitespace-pre-line min-w-0 flex-1">{{ f.value || '—' }}</dd>
             <dd v-else class="text-sc-text font-medium break-all min-w-0 flex-1">{{ f.value || '—' }}</dd>
@@ -282,7 +337,9 @@ const tileCardClass = {
                   col.max ? 'max-w-[260px] truncate' : '',
                 ]"
                 :title="col.max ? cellValue(row, col) : ''">
-                {{ fmt(cellValue(row, col), col.fmt) }}
+                <PeekLink v-if="peekCol(row, col)" :doctype="peekCol(row, col)" :name="row[col.accessor]"
+                  :label="fmt(cellValue(row, col), col.fmt)" />
+                <template v-else>{{ fmt(cellValue(row, col), col.fmt) }}</template>
               </td>
             </tr>
           </tbody>

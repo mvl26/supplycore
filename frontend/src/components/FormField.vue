@@ -3,6 +3,8 @@ import { ref, watch, computed } from 'vue'
 import LinkAutocomplete from './LinkAutocomplete.vue'
 import Icon from './Icon.vue'
 import DateInput from './DateInput.vue'
+import PeekLink from './PeekLink.vue'  // UX-LINKPEEK
+import { canPeek, linkLabel } from '../linkPeek'
 import NumberInput from './NumberInput.vue'
 import { call, friendlyError } from '../api'
 import { QUICK_CREATE } from '../schemas'
@@ -323,6 +325,10 @@ function removeAttachAt(idx) {
     <!-- UX-V52-12: người dùng chỉ đọc → họ tên (email ở chú thích) -->
     <div v-if="field.type === 'Link' && field.linkTo === 'User' && isReadonly() && modelValue"
       class="sc-input bg-sc-bg" :title="modelValue">{{ userFullName(modelValue) }}</div>
+    <!-- UX-LINKPEEK: ô Link chỉ đọc → link bấm được (panel xem nhanh bên phải; Ctrl+bấm mở tab mới) -->
+    <div v-else-if="field.type === 'Link' && isReadonly() && modelValue && canPeek(field.linkTo, String(modelValue))"
+      :class="[inputClass, 'bg-gray-50 sc-peek-field flex items-center break-all']">
+      <PeekLink :doctype="field.linkTo" :name="String(modelValue)" :label="linkLabel(field.linkTo, modelValue)" /></div>
     <!-- Link → autocomplete -->
     <LinkAutocomplete v-else-if="field.type === 'Link'"
       :model-value="modelValue" :link-to="field.linkTo" :required="field.required" :placeholder="field.placeholder"
@@ -335,7 +341,8 @@ function removeAttachAt(idx) {
     <div v-else-if="field.type === 'MultiLink'">
       <div class="flex flex-wrap gap-1.5 mb-1.5">
         <span v-for="(r, i) in (modelValue || [])" :key="i" class="sc-pill b">
-          {{ r[field.childField] }}
+          <PeekLink v-if="isReadonly()" :doctype="field.linkTo" :name="r[field.childField]" :label="linkLabel(field.linkTo, r[field.childField])" />
+          <template v-else>{{ r[field.childField] }}</template>
           <button v-if="!isReadonly()" type="button" :aria-label="`Bỏ ${r[field.childField]}`"
             @click="update((modelValue || []).filter((_, j) => j !== i))">×</button>
         </span>

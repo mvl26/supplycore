@@ -30,7 +30,7 @@ SNOOZE_MAX_HOURS = 720
 
 
 def _dt_label(doctype):
-    """HDND-A-08: tên loại chứng từ tiếng Việt trong câu báo (Đề nghị mua…), không "SC Material Request"."""
+    """HDND-A-08: tên loại chứng từ tiếng Việt trong câu báo (Yêu cầu vật tư…), không "SC Material Request"."""
     from supplycore.api.frontend import _dt_vi
     return _dt_vi(doctype) if doctype else ""
 
@@ -219,11 +219,11 @@ class SCAlert(Document):
                 WHERE i.item = %s AND po.docstatus = 1 ORDER BY po.transaction_date DESC, po.creation DESC LIMIT 1""", item_code)
             supplier = r[0][0] if r else None
         if not supplier:
-            frappe.throw(_("Vật tư chưa có NCC mặc định, hợp đồng khung hay đơn mua trước — không lập được đơn mua khẩn. Lập yêu cầu mua rồi chọn NCC trên đơn mua."))
+            frappe.throw(_("Vật tư chưa có NCC mặc định, hợp đồng khung hay đơn mua trước — không lập được đơn mua khẩn. Lập yêu cầu vật tư rồi chọn NCC trên đơn mua."))
         if self.action_doctype == "SC Material Request" and self.action_name:
             mr_name = self.action_name
         else:
-            # UX-R5-G4-02: chưa có yêu cầu mua → tự lập yêu cầu mua rồi lập đơn mua khẩn (một bước)
+            # UX-R5-G4-02: chưa có yêu cầu vật tư → tự lập yêu cầu vật tư rồi lập đơn mua khẩn (một bước)
             mr_name = self._make_mr(warehouse)
         mr = frappe.get_doc("SC Material Request", mr_name)
         po = frappe.new_doc("SC Purchase Order")
@@ -239,17 +239,17 @@ class SCAlert(Document):
                 "schedule_date": r.schedule_date or add_days(today(), 7),
                 "sc_fc_item": self._urgent_fc_row(r.item, supplier, flt(r.qty), fc),  # UX-R10-FIX
             })
-        po.remarks = f"Tự lập từ cảnh báo {self.name}: đơn mua khẩn từ yêu cầu mua {mr.name}"
-        po.material_request = mr.name  # UX-R6-R6-G4-02: gắn yêu cầu mua vào đơn mua khẩn
+        po.remarks = f"Tự lập từ cảnh báo {self.name}: đơn mua khẩn từ yêu cầu vật tư {mr.name}"
+        po.material_request = mr.name  # UX-R6-R6-G4-02: gắn yêu cầu vật tư vào đơn mua khẩn
         po.flags.ignore_permissions = True
         po.insert()
-        # UX-R6-R6-G4-02: liên kết dòng (BR02) để yêu cầu mua không bị gộp đặt hàng lần nữa; yêu cầu mua → Đã đặt hàng
+        # UX-R6-R6-G4-02: liên kết dòng (BR02) để yêu cầu vật tư không bị gộp đặt hàng lần nữa; yêu cầu vật tư → Đã đặt hàng
         for row, r in zip(po.items, mr.items):
             po.append("sc_mr_links", {"po_item": row.name, "item": r.item, "material_request": mr.name,
                                       "mr_item": r.name, "qty": flt(r.qty)})
         po.save()
         if mr.docstatus == 0:
-            # UX-R7-G4-05: yêu cầu mua còn nháp KHÔNG gán thẳng "Đã đặt hàng" (chưa qua duyệt) — giữ Nháp, ghi nhận đơn mua khẩn;
+            # UX-R7-G4-05: yêu cầu vật tư còn nháp KHÔNG gán thẳng "Đã đặt hàng" (chưa qua duyệt) — giữ Nháp, ghi nhận đơn mua khẩn;
             # liên kết dòng (sc_mr_links) khóa gộp đặt hàng lại, before_submit chặn trình duyệt trùng
             note = _("Đã đặt hàng khẩn bằng đơn mua {0} (từ cảnh báo {1}) — không trình duyệt / gộp đặt hàng lại yêu cầu này").format(
                 po.name, self.name)
@@ -416,19 +416,19 @@ class SCAlert(Document):
         self._need("SC Material Request")  # UX-R3-G4-04: vai chỉ đọc (BHYT / Khoa) không chạy hành động tạo chứng từ
         """low_stock alert → tạo SC Material Request draft với item này, qty = safety_stock × 2."""
         if self.alert_type != "low_stock":
-            frappe.throw(_("Chỉ lập yêu cầu mua từ cảnh báo tồn thấp"),
+            frappe.throw(_("Chỉ lập yêu cầu vật tư từ cảnh báo tồn thấp"),
                           title="SC-E-ALERT-ACTION")
         if self.action_taken:
             frappe.throw(_("Cảnh báo đã có chứng từ xử lý: {0} {1}").format(
                 _dt_label(self.action_doctype), self.action_name),
                 title="SC-E-ALERT-ACTION")
         mr_name = self._make_mr(warehouse)
-        # UX-R5-G4-02: chỉ gắn yêu cầu mua, KHÔNG đóng cảnh báo — còn bấm "Tạo PO khẩn" được; đóng khi lập đơn mua
+        # UX-R5-G4-02: chỉ gắn yêu cầu vật tư, KHÔNG đóng cảnh báo — còn bấm "Tạo PO khẩn" được; đóng khi lập đơn mua
         self.db_set({"action_taken": 1, "action_doctype": "SC Material Request", "action_name": mr_name})
         return mr_name
 
     def _urgent_qty(self, item_code):
-        """UX-R10-FIX: SL đơn mua khẩn sẽ đặt — theo yêu cầu mua đã lập từ cảnh báo, chưa có thì như _make_mr (tồn an toàn × 2)."""
+        """UX-R10-FIX: SL đơn mua khẩn sẽ đặt — theo yêu cầu vật tư đã lập từ cảnh báo, chưa có thì như _make_mr (tồn an toàn × 2)."""
         if not item_code:
             return 0
         if self.action_doctype == "SC Material Request" and self.action_name:
@@ -452,7 +452,7 @@ class SCAlert(Document):
     def _make_mr(self, warehouse=None):
         """Lập SC Material Request nháp cho vật tư của cảnh báo tồn thấp (qty = tồn an toàn × 2)."""
         if self.reference_doctype != "SC Item" or not self.reference_name:
-            frappe.throw(_("Cảnh báo không gắn vật tư — không lập được yêu cầu mua"), title="SC-E-ALERT-ACTION")
+            frappe.throw(_("Cảnh báo không gắn vật tư — không lập được yêu cầu vật tư"), title="SC-E-ALERT-ACTION")
 
         item = frappe.db.get_value("SC Item", self.reference_name,
                                      ["safety_stock", "uom", "item_name"], as_dict=True)
@@ -470,7 +470,7 @@ class SCAlert(Document):
         mr.warehouse = wh
         mr.remarks = f"Tự lập từ cảnh báo {self.name}: bổ sung {item.item_name} dưới tồn an toàn"
         row = {"item": self.reference_name, "qty": suggested_qty, "uom": item.uom, "schedule_date": add_days(today(), 7)}
-        try:  # UX-R6-R6-G4-02: lấy giá từ HĐ khung còn hiệu lực (nếu có) để yêu cầu mua có đơn giá ước tính
+        try:  # UX-R6-R6-G4-02: lấy giá từ HĐ khung còn hiệu lực (nếu có) để yêu cầu vật tư có đơn giá ước tính
             from supplycore.utils.po_dispatch import _suggest
             fc = _suggest(self.reference_name, suggested_qty)[1]
             if fc:
@@ -479,7 +479,7 @@ class SCAlert(Document):
             pass
         mr.append("items", row)
         mr.flags.ignore_permissions = True
-        mr.flags.sc_from_alert = True  # UX-R6-R6-G4-02: không hiện toast "Thiếu đơn giá" của yêu cầu mua lập ngầm
+        mr.flags.sc_from_alert = True  # UX-R6-R6-G4-02: không hiện toast "Thiếu đơn giá" của yêu cầu vật tư lập ngầm
         mr.insert()
         return mr.name
 

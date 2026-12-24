@@ -95,7 +95,7 @@ class SCQualityInspection(Document):
         if pri.batch_no:
             self.batch = pri.batch_no
         self.received_qty = pri.qty
-        # F10: gắn mắt xích truy xuất PO/HĐK/YCMH (read-only) từ phiếu nhập
+        # F10: gắn mắt xích truy xuất PO/HĐK/YCVT (read-only) từ phiếu nhập
         po = frappe.db.get_value("SC Purchase Receipt", self.purchase_receipt, "purchase_order")
         if po:
             self.purchase_order = po

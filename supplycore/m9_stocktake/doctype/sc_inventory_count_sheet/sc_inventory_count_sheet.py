@@ -71,11 +71,11 @@ class SCInventoryCountSheet(Document):
     def before_print(self, settings=None):
         """UX-R9-G2-02 (R7-G2-03): bản in / printview đi thẳng từ đối tượng phiếu (không qua as_dict) → che như as_dict:
         đang đếm mù, người không phải quản lý không thấy số đếm lần 1 của người khác, cờ / kết quả đếm lại của dòng mình."""
-        if not self.get("blind_active"):
-            return
-        from supplycore.utils.stock_count import _is_manager
-        if _is_manager():
-            return
+        # UX-R12-G2-01: dùng hàm che chung (cũng gọi từ render mẫu tự cấu hình / xem trước)
+        from supplycore.utils.stock_count import mask_blind_for_print
+        mask_blind_for_print(self)
+
+    def _mask_print_rows(self):
         rows, hide1 = self._mask_rows_for(), self._hide_first_count_rows()
         for r in self.items:
             if r.name in rows:
@@ -85,6 +85,7 @@ class SCInventoryCountSheet(Document):
                 r.difference = r.variance_pct = r.variance_value = None
             r.system_qty = None  # tồn sổ chưa mở
         self.total_variance_qty = self.total_variance_value = None
+        self.mismatched_items = None  # UX-R12-G2-01: số dòng chênh cũng lộ tồn sổ
 
     def _hide_first_count_rows(self):
         """UX-R7-G2-03: dòng đã có số đếm lần 1 của NGƯỜI KHÁC trong lúc đếm mù → che số lần 1 với người dùng hiện tại."""

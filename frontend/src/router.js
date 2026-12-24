@@ -48,7 +48,7 @@ const router = createRouter({
     { path: '/putaway', name: 'putaway', component: Putaway, meta: { title: 'Phiếu xếp hàng', requireFeature: 'putaway' } },
     { path: '/list/:dt', name: 'docList', component: DocList, meta: { title: 'Danh sách', requireDoctype: true } },
     { path: '/doc/:dt/:name', name: 'docView', component: DocView, meta: { title: 'Chi tiết', requireDoctype: true } },
-    { path: '/contract-execution', name: 'contractExecution', component: () => import('./pages/ContractExecution.vue'), meta: { title: 'Tình hình thực hiện hợp đồng' } },
+    { path: '/contract-execution', name: 'contractExecution', component: () => import('./pages/ContractExecution.vue'), meta: { title: 'Tình hình thực hiện hợp đồng', requireDoctypeRead: 'Framework Contract' } },  // UX-R12-G4-07
     { path: '/abc-analysis', name: 'abcAnalysis', component: () => import('./pages/AbcAnalysis.vue'), meta: { title: 'Phân tích ABC-VEN' } },
     { path: '/chemical-register', name: 'chemicalRegister', component: () => import('./pages/ChemicalRegister.vue'), meta: { title: 'Sổ theo dõi hóa chất' } },
     { path: '/account-mapping', name: 'accountMapping', component: () => import('./pages/AccountMapping.vue'), meta: { title: 'Ánh xạ tài khoản kế toán' } },
@@ -59,11 +59,11 @@ const router = createRouter({
     { path: '/payment-schedule', name: 'paymentSchedule', component: () => import('./pages/PaymentSchedule.vue'), meta: { title: 'Lịch thanh toán',
       // UX-R4-G4-12: cùng nhóm vai với API schedule (guards.PAYMENT) — vai khác vào thẳng URL thấy trang "Không có quyền"
       requireRoles: ['SupplyCore Accountant', 'SupplyCore Chief Accountant', 'SupplyCore Executive', 'SupplyCore Manager', 'System Manager'] } },
-    { path: '/einvoice', name: 'einvoice', component: () => import('./pages/EInvoiceInbox.vue'), meta: { title: 'Hóa đơn điện tử đầu vào' } },
+    { path: '/einvoice', name: 'einvoice', component: () => import('./pages/EInvoiceInbox.vue'), meta: { title: 'Hóa đơn điện tử đầu vào', requireDoctypeRead: 'SC E-Invoice Inbox' } },  // UX-R12-G4-07
     { path: '/dept-cost', name: 'deptCost', component: () => import('./pages/DeptCost.vue'), meta: { title: 'Chi phí vật tư theo khoa' } },
     { path: '/ward-cabinets', name: 'wardCabinets', component: () => import('./pages/WardCabinets.vue'), meta: { title: 'Tủ trực tại khoa' } },
     { path: '/env-monitoring', name: 'envMonitoring', component: () => import('./pages/EnvMonitoring.vue'), meta: { title: 'Nhiệt độ, độ ẩm kho' } },
-    { path: '/po-consolidation', name: 'poConsolidation', component: () => import('./pages/POConsolidation.vue'), meta: { title: 'Gộp đề nghị mua' } },
+    { path: '/po-consolidation', name: 'poConsolidation', component: () => import('./pages/POConsolidation.vue'), meta: { title: 'Gộp yêu cầu vật tư' } },
     { path: '/forecast-matrix', name: 'forecastMatrix', component: () => import('./pages/ForecastMatrix.vue'), meta: { title: 'Bảng tổng hợp dự trù' } },
     { path: '/award-prices', name: 'awardPrices', component: () => import('./pages/AwardPrices.vue'), meta: { title: 'So sánh giá trúng thầu' } },
     { path: '/tender-plans', name: 'tenderPlans', component: () => import('./pages/TenderPlans.vue'), meta: { title: 'Kế hoạch lựa chọn nhà thầu' } },
@@ -150,6 +150,12 @@ router.beforeEach(async (to, from, next) => {
       from: to.fullPath,
       r: `Tính năng "${to.meta.title}" không nằm trong phạm vi quyền của bạn`,
     }})
+  }
+
+  // UX-R12-G4-07: trang công cụ dựa trên một loại chứng từ — không có quyền đọc thì sang trang 403 (không hiện trang trống)
+  const _rd = to.meta.requireDoctypeRead
+  if (_rd && !access.canDoctype(_rd, 'read')) {
+    return next({ name: 'forbidden', query: { from: to.fullPath, r: `Vai trò của bạn không được xem "${to.meta.title}"` } })
   }
 
   // UX-R4-G4-12: trang chỉ dành cho một số vai

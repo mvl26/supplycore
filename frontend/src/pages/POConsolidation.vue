@@ -1,5 +1,5 @@
 <script setup>
-// F19 — Gộp đề nghị mua thành đơn hàng (mỗi NCC + kho nhận một PO, cộng cùng vật tư) và báo cáo đơn chưa giao đúng hẹn.
+// F19 — Gộp yêu cầu vật tư thành đơn hàng (mỗi NCC + kho nhận một PO, cộng cùng vật tư) và báo cáo đơn chưa giao đúng hẹn.
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { call, getList } from '../api'
@@ -91,7 +91,7 @@ async function makePOs() {
 
 <template>
   <div>
-    <PageHeader title="Gộp đề nghị mua" icon="layers"
+    <PageHeader title="Gộp yêu cầu vật tư" icon="layers"
       subtitle="Dòng đề nghị đã duyệt chưa đặt hàng. Chọn dòng, kiểm tra NCC gợi ý rồi tạo PO: mỗi NCC và kho nhận một đơn, cùng vật tư được cộng dồn.">
       <template #actions><button class="sc-btn-secondary text-sm" @click="load"><Icon name="rotate-cw" :size="14" /> Tải lại</button></template>
     </PageHeader>

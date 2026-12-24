@@ -324,11 +324,11 @@ DISCONTINUED_CHECK_ALL = {"SC Purchase Order", "SC Material Request"}
 
 
 def block_discontinued(doc, method=None):
-    """E2: chặn đặt hàng mới vật tư ngừng sử dụng / đã vô hiệu (PO, đề nghị mua, báo giá, hợp đồng, lệnh gọi hàng)."""
+    """E2: chặn đặt hàng mới vật tư ngừng sử dụng / đã vô hiệu (PO, yêu cầu vật tư, báo giá, hợp đồng, lệnh gọi hàng)."""
     dt = doc.get("doctype")
     if (doc.get("docstatus") or 0) != 0 and dt != "SC Purchase Order":
         return
-    # HDND-A-06: đề nghị chuyển kho nội bộ được dùng nốt tồn của mã ngừng — chỉ chặn đề nghị mua (thường / khẩn)
+    # HDND-A-06: đề nghị chuyển kho nội bộ được dùng nốt tồn của mã ngừng — chỉ chặn yêu cầu vật tư (thường / khẩn)
     if dt == "SC Material Request" and doc.get("request_type") == "Internal Transfer":
         return
     old = set()

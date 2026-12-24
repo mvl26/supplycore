@@ -1,5 +1,5 @@
 """Retest lượt 2 nhóm G1: phiếu cấp người bệnh từ yêu cầu cấp phát, phiếu nhập SL 0 / NSX, HĐ khung khi duyệt
-đề nghị mua, phiếu trả khi chưa có email, thử lại khi deadlock."""
+yêu cầu vật tư, phiếu trả khi chưa có email, thử lại khi deadlock."""
 
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -79,7 +79,7 @@ class TestUserDocR2G1(FrappeTestCase):
             JOIN `tabSC Material Request Item` i ON i.parent = mr.name
             WHERE IFNULL(i.framework_contract, '') != '' LIMIT 1""", as_dict=True)
         if not row:
-            self.skipTest("không có đề nghị mua theo HĐ khung")
+            self.skipTest("không có yêu cầu vật tư theo HĐ khung")
         mr = frappe.get_doc("SC Material Request", row[0].name)
         frappe.db.set_value("Framework Contract", row[0].framework_contract,
                             {"docstatus": 1, "status": "Active", "valid_from": add_days(today(), -60),

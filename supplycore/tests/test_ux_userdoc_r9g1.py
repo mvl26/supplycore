@@ -21,7 +21,7 @@ def _ins(doctype, **kw):
 
 
 class TestR9G1MRWithdraw(FrappeTestCase):
-    """R9-G1-01: thủ kho (không có quyền Cancel Đề nghị mua) rút lại / sửa để trình lại MR của mình."""
+    """R9-G1-01: thủ kho (không có quyền Cancel Yêu cầu vật tư) rút lại / sửa để trình lại MR của mình."""
 
     def setUp(self):
         frappe.set_user("Administrator")
@@ -45,7 +45,7 @@ class TestR9G1MRWithdraw(FrappeTestCase):
         api.submit_for_approval("SC Material Request", mr.name)
         mr.reload()
         if mr.docstatus != 1 or mr.approval_status != "Chờ duyệt":
-            self.skipTest("Không có quy tắc duyệt khớp cho đề nghị mua thử")
+            self.skipTest("Không có quy tắc duyệt khớp cho yêu cầu vật tư thử")
         return mr
 
     def test_withdraw_pending(self):

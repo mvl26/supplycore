@@ -54,7 +54,7 @@ User sau khi nhận email mở Draft MR → review qty → Submit → workflow c
 
 ### 1b — Tạo MR từ Hợp đồng khung — gọi hàng theo HĐ (`Framework Contract.make_material_request`)
 
-Trên Framework Contract (đã submit, `status=Active`) → ActionPanel **"Tạo Yêu cầu mua hàng"**
+Trên Framework Contract (đã submit, `status=Active`) → ActionPanel **"Tạo Yêu cầu vật tư"**
 gọi `make_material_request(items=None, schedule_date=None, warehouse=None)`:
 
 1. Guard: FC phải `docstatus=1` và `status=Active`, ngược lại throw `SC-E-FC-MR-NOT-ACTIVE`.
@@ -93,7 +93,7 @@ gọi `make_material_request(items=None, schedule_date=None, warehouse=None)`:
 
 - **Vật tư không có NCC** (chỉ áp dụng `request_type ∈ {Purchase, Urgent}`):
   - Check mỗi item: `SC Item.default_supplier` OR exists Framework Contract Item active liên kết item OR exists SC Supplier có item_group khớp item.item_group qua supplied_item_groups
-  - Không có → throw `SC-E-NO-SUPPLIER: Vật tư {item} chưa có NCC. Vui lòng cấu hình NCC trước khi đề nghị mua.`
+  - Không có → throw `SC-E-NO-SUPPLIER: Vật tư {item} chưa có NCC. Vui lòng cấu hình NCC trước khi yêu cầu vật tư.`
 - **qty ≤ 0** → throw `SC-E-QTY: Số lượng phải > 0`
 - **schedule_date < transaction_date** → throw `SC-E-DATE: Ngày cần phải ≥ ngày yêu cầu`
 
@@ -119,7 +119,7 @@ gọi `make_material_request(items=None, schedule_date=None, warehouse=None)`:
 |---|---|---|
 | `SC-E-QTY` | row.qty ≤ 0 | "Số lượng phải > 0" |
 | `SC-E-DATE` | schedule_date < transaction_date | "Ngày cần phải ≥ ngày yêu cầu" |
-| `SC-E-NO-SUPPLIER` | Purchase/Urgent + item không có NCC | "Vật tư {item} chưa có NCC. Vui lòng cấu hình NCC trước khi đề nghị mua." |
+| `SC-E-NO-SUPPLIER` | Purchase/Urgent + item không có NCC | "Vật tư {item} chưa có NCC. Vui lòng cấu hình NCC trước khi yêu cầu vật tư." |
 | `SC-E-MR-NOT-APPROVED` | create_purchase_orders khi status≠Approved | "MR phải Approved trước khi tạo PO" |
 | `SC-E-REJECT-REASON` | reject() không có reason | "Phải nhập lý do từ chối" |
 
@@ -213,7 +213,7 @@ def _validate_suppliers(self):
         if not self._item_has_supplier(r.item):
             frappe.throw(_(
                 "SC-E-NO-SUPPLIER: Vật tư {0} chưa có NCC. "
-                "Vui lòng cấu hình NCC trước khi đề nghị mua."
+                "Vui lòng cấu hình NCC trước khi yêu cầu vật tư."
             ).format(r.item))
 
 @staticmethod

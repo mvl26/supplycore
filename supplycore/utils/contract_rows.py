@@ -135,7 +135,7 @@ def row_info(fc_item):
 _ACTIVE_ROW = "(fc.status = 'Active' OR (fc.status = 'Exhausted' AND IFNULL(fi.added_by_amendment, 0) = 1))"
 
 
-def resolve_fc_row(item, supplier=None, on_date=None, fc=None, need_left=True, active=True):
+def resolve_fc_row(item, supplier=None, on_date=None, fc=None, need_left=True, active=True, option=False):
     """Dòng hợp đồng (name FC Item) cho mã `item` (mã gốc hoặc mã cỡ): cùng NCC, hợp đồng đã ký đang hiệu lực tại ngày,
     còn số lượng (hoặc có tùy chọn mua thêm); nhiều hợp đồng → hết hạn sớm hơn trước (F17 luồng chính)."""
     if not item:
@@ -144,7 +144,10 @@ def resolve_fc_row(item, supplier=None, on_date=None, fc=None, need_left=True, a
     params = {"item": item, "d": getdate(on_date or nowdate()), "sup": supplier, "fc": fc}
     if active:
         # FC-OPT-ADD: hết hạn mức gốc (Exhausted) vẫn đặt được dòng thêm theo phụ lục
-        cond += [_ACTIVE_ROW, "fc.valid_from <= %(d)s", "fc.valid_to >= %(d)s"]
+        # UX-R12-G1-02: dòng đơn tích "Dùng tùy chọn mua thêm" — hết hạn mức gốc vẫn dùng được phần tùy chọn còn lại
+        act = (f"({_ACTIVE_ROW} OR (fc.status = 'Exhausted' AND IFNULL(fi.option_remaining_qty, 0) > 0))" if option
+               else _ACTIVE_ROW)
+        cond += [act, "fc.valid_from <= %(d)s", "fc.valid_to >= %(d)s"]
     if supplier:
         cond.append("fc.supplier = %(sup)s")
     if fc:

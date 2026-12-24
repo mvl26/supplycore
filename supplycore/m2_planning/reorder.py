@@ -46,7 +46,7 @@ def get_reorder_thresholds(item: str, warehouse: str = None) -> dict:
 
 def on_order_qty(item: str, warehouse: str) -> float:
     """UX-V31-D22-02 (Q17: có trừ hàng đang về): hàng đang về của (vật tư, kho), theo ĐVT kho:
-    đơn mua chưa nhận hết (trừ phần đã đóng) + phần đề nghị mua đang mở chưa lên đơn mua
+    đơn mua chưa nhận hết (trừ phần đã đóng) + phần yêu cầu vật tư đang mở chưa lên đơn mua
     (đã trình / đã duyệt, hoặc nháp tự sinh từ ngưỡng).
     UX-R7-G1-01: đơn mua còn nháp / chờ duyệt cũng tính (trước chỉ tính đơn đã ghi sổ → đề nghị đã gộp vào đơn nháp
     bị rơi khỏi cả hai phần, gợi ý đặt trùng). Đơn hủy (docstatus 2) / bị từ chối không tính; phần đề nghị đã gộp vào
@@ -87,7 +87,7 @@ PURCHASE_WH_TYPES = ("Main", "Sub", "Transit")
 
 
 def purchase_warehouse_issue(warehouse: str):
-    """UX-R6-G1-03: chỉ kho tổng / kho mua hàng sinh đề nghị mua theo ngưỡng. Trả None nếu kho hợp lệ,
+    """UX-R6-G1-03: chỉ kho tổng / kho mua hàng sinh yêu cầu vật tư theo ngưỡng. Trả None nếu kho hợp lệ,
     hoặc câu lý do (tiếng Việt) nếu là kho vai trò đặc biệt (Biệt trữ, Chờ kiểm nhập, Chờ hủy, Đang chuyển, Cách ly QC),
     kho khoa / tủ trực (bù qua cấp phát / yêu cầu chuyển kho / bù cơ số), kho nhóm hoặc kho ngừng dùng."""
     if not warehouse:
@@ -98,11 +98,11 @@ def purchase_warehouse_issue(warehouse: str):
         return None
     role = w.sc_warehouse_role or "Bình thường"
     if role != "Bình thường" or (w.sc_is_usable is not None and not int(w.sc_is_usable or 0)) or w.warehouse_type == "Quarantine":
-        return frappe._("{0} là kho {1} — không dùng để lập kế hoạch / đề nghị mua").format(
+        return frappe._("{0} là kho {1} — không dùng để lập kế hoạch / yêu cầu vật tư").format(
             _wh_label(warehouse), role if role != "Bình thường" else frappe._("biệt trữ / không dùng được"))
     if w.sc_is_ward_cabinet or w.warehouse_type == "Department":
         return frappe._("{0} là kho khoa / tủ trực — bổ sung qua yêu cầu cấp phát, yêu cầu chuyển kho hoặc bù cơ số tủ trực, "
-                        "không lập đề nghị mua").format(_wh_label(warehouse))
+                        "không lập yêu cầu vật tư").format(_wh_label(warehouse))
     if int(w.is_group or 0) or int(w.disabled or 0):
         return frappe._("{0} là kho nhóm hoặc đã ngừng dùng — chọn kho con nhận hàng").format(_wh_label(warehouse))
     if w.warehouse_type not in PURCHASE_WH_TYPES:
@@ -141,7 +141,7 @@ def reorder_items_for_warehouse(warehouse: str, limit: int = None) -> list:
           AND i.is_purchase_item = 1
           AND (
               -- ngưỡng cấp vật tư chỉ áp cho kho mặc định của vật tư hoặc kho đã từng có phát sinh vật tư đó,
-              -- tránh sinh đề nghị mua ở mọi kho mua hàng (kể cả Kho Trung chuyển)
+              -- tránh sinh yêu cầu vật tư ở mọi kho mua hàng (kể cả Kho Trung chuyển)
               (i.reorder_level > 0 AND (i.default_warehouse = %(warehouse)s OR EXISTS (
                   SELECT 1 FROM `tabSC Stock Ledger Entry` s WHERE s.item = i.name AND s.warehouse = %(warehouse)s LIMIT 1)))
               OR EXISTS (

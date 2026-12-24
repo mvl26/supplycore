@@ -1,4 +1,4 @@
-"""UX vòng 7 — V7-01 gộp đề nghị mua (gợi ý NCC đặt được, số lượng theo HĐ, đơn lỗi không chặn đơn khác), V7-04 thông báo hủy.
+"""UX vòng 7 — V7-01 gộp yêu cầu vật tư (gợi ý NCC đặt được, số lượng theo HĐ, đơn lỗi không chặn đơn khác), V7-04 thông báo hủy.
 bench --site <site> run-tests --module supplycore.tests.test_ux_v7"""
 
 from unittest.mock import patch

@@ -282,7 +282,7 @@ class ProcurementPlan(Document):
             if not candidates:
                 why = _("không có vật tư nào đặt mức tái đặt hàng cho kho {0}").format(self.warehouse)
             else:
-                why = _("{0} vật tư còn đủ tồn trên mức tái đặt hàng, {1} vật tư đã có hàng đang về (đơn mua chưa nhận / đề nghị mua đang mở) đủ bù").format(
+                why = _("{0} vật tư còn đủ tồn trên mức tái đặt hàng, {1} vật tư đã có hàng đang về (đơn mua chưa nhận / yêu cầu vật tư đang mở) đủ bù").format(
                     skipped_stock, skipped_on_order)
             msg = _("Không nạp được vật tư nào: {0}.").format(why)
         else:
@@ -295,13 +295,13 @@ class ProcurementPlan(Document):
     @frappe.whitelist()
     def make_material_request(self):
         if self.docstatus != 1:
-            frappe.throw(_("Kế hoạch phải được duyệt xong trước khi tạo đề nghị mua"))  # UX-R6-G1-05
+            frappe.throw(_("Kế hoạch phải được duyệt xong trước khi tạo yêu cầu vật tư"))  # UX-R6-G1-05
         if self.material_request:
-            frappe.throw(_("Kế hoạch đã tạo đề nghị mua {0}").format(self.material_request))
+            frappe.throw(_("Kế hoạch đã tạo yêu cầu vật tư {0}").format(self.material_request))
 
         valid_items = [r for r in self.items if flt(r.planned_qty) > 0]
         if not valid_items:
-            frappe.throw(_("Kế hoạch chưa có vật tư nào có SL kế hoạch lớn hơn 0 — không tạo được đề nghị mua"))
+            frappe.throw(_("Kế hoạch chưa có vật tư nào có SL kế hoạch lớn hơn 0 — không tạo được yêu cầu vật tư"))
 
         required_date = self.required_by or add_days(today(), 7)
 

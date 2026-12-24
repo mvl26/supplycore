@@ -126,6 +126,12 @@ def signer(chuc_danh, fallback_user=None) -> str:
 
 def watermark(doc) -> str:
     """F04-BR02."""
+    # UX-R12-G2-04: chỉ chứng từ có ghi sổ (submittable) mới có trạng thái NHÁP / ĐÃ HỦY (lô, vật tư… docstatus luôn 0)
+    try:
+        if doc.get("doctype") and not frappe.get_meta(doc.get("doctype")).is_submittable:
+            return ""
+    except Exception:
+        pass
     ds = cint(doc.get("docstatus"))
     return "NHÁP" if ds == 0 else ("ĐÃ HỦY" if ds == 2 else "")
 
@@ -368,4 +374,30 @@ def sc_pi_links(doc):
         if pr:
             _add(prs, pr.parent)
             _add(pos, pr_po.get(pr.parent))
-    return frappe._dict(pos=pos, prs=prs)
+    return frappe._dict(pos=pos, prs=prs, **pi_vat_summary(doc))  # UX-R12-G3-06: + nhãn / chi tiết thuế GTGT
+
+
+def pi_vat_summary(doc):
+    """UX-R12-G3-02/06: nhãn dòng "Thuế GTGT" của hóa đơn mua — VAT theo từng dòng (sc_vat_by_line) thì liệt kê theo
+    thuế suất. → {"vat_label": str, "vat_lines": [{"rate": "5%"|"KCT", "base": số, "vat": số}], "vat_by_line": bool}."""
+    by_line = bool(doc.get("sc_vat_by_line"))
+    if not by_line:
+        cat = doc.get("vat_category")
+        lab = f"Thuế GTGT ({cat})" if cat in ("KCT", "KKKNT") else f"Thuế GTGT {fmt_qty(doc.get('vat_rate') or 0)}%"
+        return {"vat_label": lab, "vat_lines": [], "vat_by_line": False}
+    groups = {}
+    for r in doc.get("items") or []:
+        cat = r.get("vat_category")
+        key = cat if cat in ("KCT", "KKKNT") else f"{fmt_qty(r.get('vat_rate') or 0)}%"
+        g = groups.setdefault(key, {"rate": key, "base": 0.0, "vat": 0.0,
+                                    "_o": 1000 if cat in ("KCT", "KKKNT") else flt(r.get("vat_rate"))})
+        g["base"] += flt(r.get("amount"))
+        g["vat"] += 0 if cat in ("KCT", "KKKNT") else flt(r.get("vat_amount"))
+    lines = sorted(groups.values(), key=lambda g: g["_o"])
+    for g in lines:
+        g.pop("_o")
+    if len(lines) == 1:
+        lab = f"Thuế GTGT ({lines[0]['rate']})" if lines[0]["rate"] in ("KCT", "KKKNT") else f"Thuế GTGT {lines[0]['rate']}"
+    else:
+        lab = "Thuế GTGT: theo từng dòng (nhiều thuế suất: " + ", ".join(g["rate"] for g in lines) + ")"
+    return {"vat_label": lab, "vat_lines": lines, "vat_by_line": True}

@@ -45,7 +45,7 @@ def get_batch_trace(batch_no: str) -> dict:
         qi = frappe.db.get_value("SC Quality Inspection",
             {"purchase_receipt": p["pr"], "batch": batch_no},
             ["name", "overall_status", "inspection_date", "inspected_by"], as_dict=True)
-        # F09: bổ sung mắt xích HĐK → YCMH + người thực hiện từng bước
+        # F09: bổ sung mắt xích HĐK → YCVT + người thực hiện từng bước
         po = None
         if p["purchase_order"]:
             po = frappe.db.get_value("SC Purchase Order", p["purchase_order"],

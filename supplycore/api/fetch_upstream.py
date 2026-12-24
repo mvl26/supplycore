@@ -82,7 +82,7 @@ MAPPINGS: dict[tuple[str, str], dict] = {
 
     # ===== M2 MR → M2 PO =====
     ("SC Material Request", "SC Purchase Order"): {
-        "description": "Lấy items từ Yêu cầu mua đã duyệt",
+        "description": "Lấy items từ Yêu cầu vật tư đã duyệt",
         "source_link_field": "material_request",
         "header_map": {
             "schedule_date": "schedule_date",

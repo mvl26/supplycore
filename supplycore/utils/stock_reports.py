@@ -153,6 +153,36 @@ def his_remark_vi(rm):
     return his_remark(m.group(1), m.group(2))
 
 
+def _merge_bin_rows(rows):
+    """UX-R12-G2-06: một dòng phiếu xuất / chuyển ghi sổ thành nhiều dòng sổ kho theo ô kệ (UX-R11-G2-01) → thẻ kho gộp lại
+    theo dòng chứng từ (voucher_detail_no + kho + lô, cùng chiều nhập / xuất), ô liệt kê ở cột "Ô kệ": "B-01: 5, B-02: 1"."""
+    merged, order = {}, []
+    for r in rows:
+        code = (frappe.get_cached_value("Bin Location", r.bin_location, "bin_code") or r.bin_location) if r.get("bin_location") else ""
+        k = (r.voucher_type, r.voucher_no, r.voucher_detail_no, r.warehouse, r.batch, flt(r.qty_change) < 0) \
+            if r.get("voucher_detail_no") else id(r)
+        if k not in merged:
+            merged[k] = frappe._dict(r, qty_change=0, stock_value_difference=0, _bins=[])
+            order.append(k)
+        m = merged[k]
+        m.qty_change += flt(r.qty_change)
+        m.stock_value_difference += flt(r.stock_value_difference)
+        m._bins.append((code, abs(flt(r.qty_change))))
+    out = []
+    for k in order:
+        m = merged[k]
+        if any(c for c, _q in m._bins):
+            m.bins = ", ".join(f"{c or _('chưa xếp ô')}: {_fq_vi(q)}" for c, q in m._bins) if len(m._bins) > 1 \
+                else (m._bins[0][0] or "")
+        out.append(m)
+    return out
+
+
+def _fq_vi(v):
+    from supplycore.utils.printing import fmt_qty
+    return fmt_qty(v)
+
+
 @frappe.whitelist()
 def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, merge_temp=0):
     _check()
@@ -170,11 +200,13 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
     o = frappe.db.sql(f"""SELECT COALESCE(SUM(qty_change), 0), COALESCE(SUM(stock_value_difference), 0)
         FROM `tabSC Stock Ledger Entry` sle WHERE {base} AND sle.posting_date < %(f)s""", params)[0]
     rows = frappe.db.sql(f"""SELECT sle.posting_date, sle.posting_time, sle.voucher_type, sle.voucher_no, sle.warehouse, sle.batch,
-            sle.qty_change, sle.valuation_rate, sle.stock_value_difference, sle.remarks, se.purpose, se.entry_type
+            sle.qty_change, sle.valuation_rate, sle.stock_value_difference, sle.remarks, se.purpose, se.entry_type,
+            sle.voucher_detail_no, sle.bin_location
         FROM `tabSC Stock Ledger Entry` sle LEFT JOIN `tabSC Stock Entry` se
             ON sle.voucher_type = 'SC Stock Entry' AND se.name = sle.voucher_no
         WHERE {base} AND sle.posting_date BETWEEN %(f)s AND %(t)s
         ORDER BY sle.posting_date, sle.posting_time, sle.creation, sle.name""", params, as_dict=True)  # UX-R7-G3-05: thứ tự ổn định
+    rows = _merge_bin_rows(rows)  # UX-R12-G2-06
     if cint(merge_temp):
         # UX-V53-06: gộp kho tạm vào kho chính — bút toán chuyển nội bộ kho chính ↔ kho con triệt tiêu, kho hiện là kho chính
         parent = {w.name: (w.sc_parent_store or w.name) for w in frappe.get_all(
@@ -195,6 +227,7 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
         bal_v += flt(r.stock_value_difference)
         out.append({"date": r.posting_date, "voucher_type": r.voucher_type, "voucher_no": r.voucher_no,
                     "type": voucher_label(r.voucher_type), "warehouse": r.warehouse, "batch": r.batch,
+                    "bins": r.get("bins") or "",  # UX-R12-G2-06: cột "Ô kệ" — "B-01: 5, B-02: 1"
                     "description": _describe(r), "in_qty": flt(r.qty_change) if r.qty_change > 0 else 0,
                     "out_qty": -flt(r.qty_change) if r.qty_change < 0 else 0, "balance_qty": bal_q,
                     "rate": flt(r.valuation_rate), "value": flt(r.stock_value_difference), "balance_value": bal_v})
@@ -381,11 +414,13 @@ def export_xlsx(report, **filters):
         d = stock_card(**filters)
         ws.title = "The kho"
         ws.append([f"THẺ KHO — {d['item']} {d['item_name'] or ''}", "", "", f"Kho: {d['warehouse'] or 'Tất cả'}"])
-        ws.append(["Ngày", "Loại", "Số chứng từ", "Kho", "Lô", "Diễn giải", "Nhập", "Xuất", "Tồn", "Đơn giá", "Giá trị PS", "Giá trị tồn"])
+        ws.append(["Ngày", "Loại", "Số chứng từ", "Kho", "Lô", "Diễn giải", "Nhập", "Xuất", "Tồn", "Đơn giá", "Giá trị PS", "Giá trị tồn",
+                   "Ô kệ"])  # UX-R12-G2-06
         ws.append(["", "", "", "", "", "Tồn đầu kỳ", "", "", d["opening_qty"], "", "", _vnd(d["opening_value"])])
         for r in d["rows"]:
             ws.append([_xdate(r["date"]), r["type"], r["voucher_no"], r["warehouse"], r["batch"] or "", r["description"],
-                       r["in_qty"], r["out_qty"], r["balance_qty"], _vnd(r["rate"]), _vnd(r["value"]), _vnd(r["balance_value"])])
+                       r["in_qty"], r["out_qty"], r["balance_qty"], _vnd(r["rate"]), _vnd(r["value"]), _vnd(r["balance_value"]),
+                       r.get("bins") or ""])
     elif report == "stock_movement":
         ws.title = "Nhap xuat ton"
         head = ["Mã", "Tên", "ĐVT", "Kho", "Lô", "Tồn đầu SL", "Tồn đầu GT", "Nhập mua SL", "Nhập chuyển SL", "Nhập khác SL",

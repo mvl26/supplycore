@@ -6,6 +6,8 @@ import { fmtDate, fmtNumber, fmtShort, fmtVND } from '../utils'
 import { fieldLabel, doctypeLabel } from '../i18n'
 import { statusLabel } from '../modules'
 import Icon from './Icon.vue'
+import PeekLink from './PeekLink.vue'  // UX-LINKPEEK
+import { canPeek } from '../linkPeek'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -33,7 +35,7 @@ onMounted(load)
 
 const SECTION_LABELS = {
   purchase_orders:      { title: 'Đơn mua hàng (PO)', icon: 'shopping-cart', dt: 'SC Purchase Order' },
-  material_requests:    { title: 'Yêu cầu mua (MR)',  icon: 'file-text', dt: 'SC Material Request' },
+  material_requests:    { title: 'Yêu cầu vật tư',  icon: 'file-text', dt: 'SC Material Request' },
   purchase_receipts:    { title: 'Phiếu nhập',   icon: 'package', dt: 'SC Purchase Receipt' },
   linked_receipts:      { title: 'Phiếu trả / hàng đổi liên quan', icon: 'link', dt: 'SC Purchase Receipt' },  // HDND-C-09
   quality_inspections:  { title: 'Kiểm tra QC (QI)',  icon: 'flask-conical', dt: 'SC Quality Inspection' },
@@ -110,6 +112,20 @@ function colLabel(c) {
   if (c === 'relation') return 'Liên quan'  // HDND-C-09
   return fieldLabel(c)
 }
+// UX-LINKPEEK: số chứng từ và các ô tham chiếu (vật tư, lô, NCC, kho, chứng từ gốc) bấm được → panel xem nhanh;
+// bấm phần còn lại của dòng vẫn mở thẳng chứng từ như trước
+const KEY_DT = { item: 'SC Item', item_code: 'SC Item', batch: 'SC Batch', batch_no: 'SC Batch', supplier: 'SC Supplier',
+  warehouse: 'SC Warehouse', from_warehouse: 'SC Warehouse', to_warehouse: 'SC Warehouse', department: 'SC Department',
+  purchase_order: 'SC Purchase Order', material_request: 'SC Material Request', purchase_receipt: 'SC Purchase Receipt',
+  framework_contract: 'Framework Contract' }
+function peekDt(key, r, c) {
+  const v = r[c]
+  if (!v || typeof v !== 'string') return null
+  let dt = c === 'name' ? SECTION_LABELS[key]?.dt : KEY_DT[c]
+  if (c === 'voucher_no' && r.voucher_type) dt = r.voucher_type
+  if (c === 'reference_name' && r.reference_doctype) dt = r.reference_doctype
+  return canPeek(dt, v) ? dt : null
+}
 function cell(r, c) {
   // UX-V86-05: phiếu KCS không có bước ghi sổ — đã kết luận thì ghi "Đã kết luận (khóa)" thay vì "Nháp"
   if (c === 'docstatus' && r.docstatus === 0 && ['Accepted', 'Rejected', 'Conditional'].includes(r.overall_status)) return 'Đã kết luận (khóa)'
@@ -146,6 +162,7 @@ function cell(r, c) {
                   :class="[typeof r[c] === 'number' ? 'font-mono text-right' : '',
                             c === 'name' ? 'font-mono text-xs' : '']">
                   <span v-if="c === 'docstatus' && r.docstatus === 2" class="text-sc-danger font-medium">Đã hủy</span>
+                  <PeekLink v-else-if="peekDt(key, r, c)" :doctype="peekDt(key, r, c)" :name="r[c]" :label="cell(r, c)" />
                   <template v-else>{{ cell(r, c) }}</template>
                 </td>
                 <td v-if="SECTION_LABELS[key]?.dt && r.name" class="text-right">

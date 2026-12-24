@@ -37,6 +37,8 @@ import { statusLabel, isSubmittable, SUBMIT_LABELS, submitLabel, DR_STATUS_LABEL
 import { bhytOn, stripBhytSchema } from '../features'
 import { useAccessStore } from '../stores/access'
 import { fieldLabel } from '../i18n'
+import PeekLink from '../components/PeekLink.vue'  // UX-LINKPEEK
+import { ensureLinkMeta, linkTarget, canPeek, linkLabel } from '../linkPeek'
 
 const route = useRoute()
 const router = useRouter()
@@ -411,7 +413,7 @@ const statusBadge = computed(() => {
     if (st === 'Đã khóa') return { text: 'Đã khóa', cls: 'sc-badge-critical' }
     if (st) return { text: statusLabel(st, 'status') || st, cls: 'sc-badge-neutral' }
   }
-  // UX-V23-04: Yêu cầu mua duyệt sau khi gửi — hiện trạng thái duyệt, không "Đã ghi sổ"
+  // UX-V23-04: Yêu cầu vật tư duyệt sau khi gửi — hiện trạng thái duyệt, không "Đã ghi sổ"
   if (ds === 1 && doctype.value === 'SC Material Request') {
     const a = doc.value.approval_status
     if (a === 'Chờ duyệt') return { text: 'Chờ duyệt', cls: 'sc-badge-warning' }
@@ -966,6 +968,25 @@ function displayCell(child, row, k) {
   if (opt && opt.label) return opt.label
   return displayField(v, k, col?.type)
 }
+// UX-LINKPEEK: ô Link ở chế độ xem → link bấm được (panel xem nhanh). Header: theo meta DocType; bảng con: theo cột schema hoặc meta
+watch(doctype, (dt) => { if (dt) ensureLinkMeta(dt) }, { immediate: true })
+function peekHead(key) {
+  const v = doc.value?.[key]
+  if (!v || typeof v !== 'string') return null
+  const t = linkTarget(doctype.value, key, doc.value)
+  return canPeek(t, v) ? t : null
+}
+function headLabel(f) {
+  const d = displayField(f.value, f.key)
+  return d === f.value ? linkLabel(peekHead(f.key), f.value) : d
+}
+function peekCell(child, row, k) {
+  const v = row?.[k]
+  if (!v || typeof v !== 'string') return null
+  const col = childCol(child, k)
+  const t = (col?.type === 'Link' && col.linkTo) || linkTarget(doctype.value, k, row, child.key)
+  return canPeek(t, v) ? t : null
+}
 // UX-V37-07: cột "row" của bảng Tồn sổ (đợt kiểm kê) là mã dòng nội bộ — không hiện
 const childKeys = (child) => childCols(child)?.map(c => c.name)
   || Object.keys(child.value[0] || {}).filter(k => !CHILD_SKIP.includes(k) && !(child.key === 'book_lines' && k === 'row')).slice(0, 8)
@@ -1181,6 +1202,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
                 <!-- UX-V43-03: tệp đính kèm hiện thành liên kết mở được (người có quyền xem chứng từ) -->
                 <template v-if="fileLinks(f.value)"><a v-for="(fl, k) in fileLinks(f.value)" :key="k" :href="fl.url" target="_blank" rel="noopener"
                   class="text-sc-royal hover:underline block"><Icon name="paperclip" :size="12" /> {{ fl.name }}</a></template>
+                <PeekLink v-else-if="peekHead(f.key)" :doctype="peekHead(f.key)" :name="f.value" :label="headLabel(f)" />
                 <template v-else>{{ displayField(f.value, f.key) }}</template>
               </dd>
             </div>
@@ -1196,6 +1218,7 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
                 <!-- UX-V43-03: tệp đính kèm hiện thành liên kết mở được (người có quyền xem chứng từ) -->
                 <template v-if="fileLinks(f.value)"><a v-for="(fl, k) in fileLinks(f.value)" :key="k" :href="fl.url" target="_blank" rel="noopener"
                   class="text-sc-royal hover:underline block"><Icon name="paperclip" :size="12" /> {{ fl.name }}</a></template>
+                <PeekLink v-else-if="peekHead(f.key)" :doctype="peekHead(f.key)" :name="f.value" :label="headLabel(f)" />
                 <template v-else>{{ displayField(f.value, f.key) }}</template>
               </dd>
             </div>
@@ -1221,7 +1244,8 @@ const NUMERIC_KEYS = new Set(['step_no', 'priority', 'sla_hours', 'current_step'
                 <td class="text-sc-text-muted">{{ idx + 1 }}</td>
                 <td v-for="k in childKeys(child)" :key="k"
                   :class="typeof row[k] === 'number' ? 'font-mono text-right' : ''">
-                  {{ displayCell(child, row, k) }}
+                  <PeekLink v-if="peekCell(child, row, k)" :doctype="peekCell(child, row, k)" :name="row[k]" :label="displayCell(child, row, k)" />
+                  <template v-else>{{ displayCell(child, row, k) }}</template>
                 </td>
               </tr>
             </tbody>

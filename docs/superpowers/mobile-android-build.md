@@ -34,7 +34,7 @@ Lần đầu quét mã, Android sẽ hỏi quyền camera — chọn Cho phép.
 
 - [ ] **Cấu hình + đăng nhập**: nhập URL + user/pwd → vào tab Tra cứu. Sai mật khẩu → báo lỗi rõ.
 - [ ] **Tra cứu tồn/lô**: tìm 1 vật tư có thật → hiện tồn/lô/HSD (FEFO). Quét 1 barcode → ra kết quả.
-- [ ] **Duyệt phiếu**: thấy phiếu chờ duyệt thật (HĐ khung / Đơn mua / YCMH) → Duyệt/Từ chối → kiểm tra trạng thái đổi trên web.
+- [ ] **Duyệt phiếu**: thấy phiếu chờ duyệt thật (HĐ khung / Đơn mua / YCVT) → Duyệt/Từ chối → kiểm tra trạng thái đổi trên web.
 - [ ] **Tiếp nhận**: mở 1 phiếu nhập Draft → nhập SL (`qty`) + quét lô NCC → Xác nhận → kiểm tra web đã nhập kho.
 - [ ] **Dashboard**: KPI (sắp hết hạn/tồn thấp/PO chờ) + cảnh báo khớp web; "Làm mới" hoạt động; "Đăng xuất" về màn cấu hình.
 - [ ] **Không lỗi CORS/CSRF** trong Logcat (token auth + CapacitorHttp).

@@ -14,6 +14,16 @@ class SCContractAmendment(Document):
         from supplycore.utils.contract_amendment import before_approval_start
         before_approval_start(self)
 
+    def approval_warnings(self):
+        # UX-R12-G1-03 (Q3): người duyệt thấy mặt hàng thêm ngoài nhóm hàng NCC
+        from supplycore.utils.contract_amendment import approval_warnings
+        return approval_warnings(self)
+
+    def after_approval_set(self):
+        # UX-R12-G1-05: status "Chờ duyệt" / "Nháp" theo approval_status (danh sách phụ lục)
+        from supplycore.utils.contract_amendment import after_approval_set
+        after_approval_set(self)
+
     def before_submit(self):
         from supplycore.utils.contract_amendment import before_submit
         before_submit(self)

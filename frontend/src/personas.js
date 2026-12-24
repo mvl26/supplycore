@@ -109,7 +109,7 @@ export const PERSONAS = {
       { to: '/list/SC Supplier',         icon: 'building-2', label: 'Danh sách NCC',          requireDoctype: 'SC Supplier' },
       { to: '/list/Framework Contract',  icon: 'file-text',  label: 'Hợp đồng Khung',         requireDoctype: 'Framework Contract' },
       { group: 'Mua sắm' },
-      { to: '/list/SC Material Request', icon: 'clipboard-plus', label: 'Yêu cầu mua',            requireDoctype: 'SC Material Request' },
+      { to: '/list/SC Material Request', icon: 'clipboard-plus', label: 'Yêu cầu vật tư',            requireDoctype: 'SC Material Request' },
       { to: '/list/SC Purchase Order',   icon: 'clipboard-list', label: 'Đơn đặt hàng (PO)',      requireDoctype: 'SC Purchase Order' },
       { to: '/m2',                       icon: 'shopping-cart',  label: 'M2 · Kế hoạch & Mua',    requireModule: 'm2' },
       { group: 'Theo dõi' },
@@ -287,7 +287,7 @@ export const PERSONA_QUICK_ACTIONS = {
     { to: '/warehouse-map',            icon: 'map',           label: 'Bản đồ kho',       variant: 'ghost' },
   ],
   mai: [
-    // UX-V30-03: khoa lĩnh vật tư = Yêu cầu cấp phát (không phải Yêu cầu mua)
+    // UX-V30-03: khoa lĩnh vật tư = Yêu cầu cấp phát (không phải Yêu cầu vật tư)
     { to: '/doc/SC Dispensing Request/new', icon: 'clipboard-plus', label: 'Tạo yêu cầu cấp phát', variant: 'primary' },
     { to: '/list/SC Dispensing Request',  icon: 'syringe',        label: 'Yêu cầu cấp phát của khoa', variant: 'ghost' },
     { to: '/stock-balance',               icon: 'package',        label: 'Tồn kho khoa',       variant: 'ghost' },

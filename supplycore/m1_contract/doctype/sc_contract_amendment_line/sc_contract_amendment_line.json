@@ -15,7 +15,8 @@
   "qty",
   "uom",
   "unit_price",
-  "vat_pct"
+  "vat_pct",
+  "vat_choice"
  ],
  "fields": [
   {
@@ -98,10 +99,18 @@
    "fieldname": "vat_pct",
    "fieldtype": "Percent",
    "label": "Thuế suất VAT (%)"
+  },
+  {
+   "fieldname": "vat_choice",
+   "fieldtype": "Select",
+   "label": "Thuế suất GTGT (thêm mặt hàng)",
+   "options": "\n0%\n5%\n8%\n10%\nKCT\nKKKNT",
+   "in_list_view": 0,
+   "description": "UX-R12-G3-07: bắt buộc chọn khi trình phụ lục \"Thêm mặt hàng\" (KCT / KKKNT = không chịu thuế / không kê khai, ghi VAT 0)"
   }
  ],
  "istable": 1,
- "modified": "2026-12-24 10:00:00.000000",
+ "modified": "2026-12-24 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Contract Amendment Line",

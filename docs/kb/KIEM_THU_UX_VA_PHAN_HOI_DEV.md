@@ -27,7 +27,7 @@ Mức độ dùng trong tài liệu: **Cao** = sai nghiệp vụ hoặc chặn n
 
 **Vòng 6 (16/12/2026, chiều).** Hoàn tất biên bản kiểm nhập BBKN-2026-0001 bằng tài khoản mới test.quanly2@sc.local và một hội đồng thay thế. Luồng hội đồng và kiểm nhập đạt: F05 (hội đồng mới thay hội đồng cũ), F21-E1, F21-E2, F21-AC02, F21-AC04. Bốn vấn đề mới mức trung bình và thấp (S-01 đến S-04), nặng nhất là S-01: thay một thành viên hội đồng phải nhập lại cả hội đồng và sửa tay biên bản đang dở. T-06 đã thấy sửa. Chi tiết ở mục “Kết quả vòng 6”.
 
-**Vòng 7 (16/12/2026, 14:20–14:35).** Thử đề nghị hủy, cấp phát từ kho biệt trữ và gộp đề nghị mua bằng Administrator. Lỗi đáng sửa nhất là V7-01: màn hình Gộp đề nghị mua gợi ý NCC và hợp đồng mà bước tạo PO sau đó từ chối, nên không tạo được đơn nào. Đạt: F24-BR01 và quy tắc không cấp phát từ kho Biệt trữ. P-09 của vòng 4 là nhận định sai, đã rút lại. Chi tiết ở mục “Kết quả vòng 7”.
+**Vòng 7 (16/12/2026, 14:20–14:35).** Thử đề nghị hủy, cấp phát từ kho biệt trữ và gộp yêu cầu vật tư bằng Administrator. Lỗi đáng sửa nhất là V7-01: màn hình Gộp yêu cầu vật tư gợi ý NCC và hợp đồng mà bước tạo PO sau đó từ chối, nên không tạo được đơn nào. Đạt: F24-BR01 và quy tắc không cấp phát từ kho Biệt trữ. P-09 của vòng 4 là nhận định sai, đã rút lại. Chi tiết ở mục “Kết quả vòng 7”.
 
 **Vòng 8 (16/12/2026, 14:35–14:50).** Thử tủ trực và xem lại quy tắc duyệt. Đạt F29-AC01. P-02 đã thấy sửa (bậc 1 của Đề nghị thanh toán nay là Kế toán trưởng). Vấn đề mới: V8-01 ô chọn liên kết không dùng được bàn phím; V8-02 ô Vật tư trên Phiếu bù tủ trực lập tay không nhận chữ gõ. V7-03 gặp thêm lần thứ năm. Danh sách mục BA chưa kiểm nằm ở cuối mục “Kết quả vòng 8”.
 
@@ -43,15 +43,15 @@ Mức độ dùng trong tài liệu: **Cao** = sai nghiệp vụ hoặc chặn n
 
 **Vòng 14 (16/12/2026, 16:22–16:57): kết quả trúng thầu (F15), định mức tiêu hao (F30), mẫu in (F04).** Hai lỗi mức cao ở F15. V14-01: sau khi hợp đồng sinh từ kết quả trúng thầu được duyệt, kết quả và hợp đồng khóa chéo nhau nên không hủy được cái nào. V14-02: nhập và ghi nhận được kết quả cho gói còn “Dự kiến” thuộc kế hoạch còn “Nháp”, rồi sinh hợp đồng có hiệu lực. Các ràng buộc số liệu của F15 và F30 đều đạt: F15-AC02, F15-AC03, F15-BR01, F15-BR02, F30-BR01, F30-AC02. Mẫu in mở được 10 mẫu, có ba vấn đề chính: chứng từ đã hủy không in được, mọi mẫu đều khổ dọc, ba mẫu có tổng tiền thiếu dòng “Bằng chữ”.
 
-**Vòng 20 (17/12/2026, 11:13–11:36): đi luồng của khoa và người mua hàng.** Hai lỗi mức cao chặn ngay bước đầu của luồng. V20-01: Yêu cầu mua không có nút “Trình duyệt”, nên không gửi duyệt được. V20-02: Yêu cầu cấp phát không qua bước duyệt nào, người lập bấm “Ghi sổ” là thành “Đã duyệt”, kể cả khi SL duyệt lớn hơn SL yêu cầu. 53 màn hình chính đều mở được, không màn nào báo lỗi. Sáu vấn đề cũ đã thấy sửa. Chi tiết ở mục “Kết quả vòng 20”.
+**Vòng 20 (17/12/2026, 11:13–11:36): đi luồng của khoa và người mua hàng.** Hai lỗi mức cao chặn ngay bước đầu của luồng. V20-01: Yêu cầu vật tư không có nút “Trình duyệt”, nên không gửi duyệt được. V20-02: Yêu cầu cấp phát không qua bước duyệt nào, người lập bấm “Ghi sổ” là thành “Đã duyệt”, kể cả khi SL duyệt lớn hơn SL yêu cầu. 53 màn hình chính đều mở được, không màn nào báo lỗi. Sáu vấn đề cũ đã thấy sửa. Chi tiết ở mục “Kết quả vòng 20”.
 
 **Vòng 21 (17/12/2026, 14:05–14:28): duyệt hai bậc bằng ba tài khoản.** Luồng duyệt Kế hoạch lựa chọn nhà thầu chạy đúng từ trình đến “Đã phê duyệt”. Hai lỗi mức cao. V21-01: gói thầu vẫn sửa được số tiền sau khi kế hoạch đã trình và đã có chữ duyệt bậc 1. V21-02: kế hoạch bị từ chối và gói thầu khóa lẫn nhau, không trình lại được. Q-01 và Q-02 đã thấy sửa. Chi tiết ở mục “Kết quả vòng 21”.
 
-**Vòng 22 (17/12/2026, 14:31–14:38): lập đơn mua hàng bằng tài khoản mua hàng thường.** Một lỗi mức cao. V22-01: người mua hàng không có quyền đọc danh mục Kho, nên không lập được đơn từ hợp đồng khung và màn Gộp đề nghị mua bị trống ô chọn. Lỗi này không thấy được khi thử bằng Administrator. Lập đơn từ Yêu cầu mua, kiểm soát số lượng và giá theo hợp đồng, trình duyệt và rút lại đều chạy đúng. Chi tiết ở mục “Kết quả vòng 22”.
+**Vòng 22 (17/12/2026, 14:31–14:38): lập đơn mua hàng bằng tài khoản mua hàng thường.** Một lỗi mức cao. V22-01: người mua hàng không có quyền đọc danh mục Kho, nên không lập được đơn từ hợp đồng khung và màn Gộp yêu cầu vật tư bị trống ô chọn. Lỗi này không thấy được khi thử bằng Administrator. Lập đơn từ Yêu cầu vật tư, kiểm soát số lượng và giá theo hợp đồng, trình duyệt và rút lại đều chạy đúng. Chi tiết ở mục “Kết quả vòng 22”.
 
 **Vòng 23 (17/12/2026, 14:42–15:01): kiểm lại lỗi đã sửa và rà quyền của 13 vai trò.** Bốn lỗi mức cao của vòng 20 và 21 (V20-01, V20-02, V21-01, V21-02) đã thấy sửa. V22-01 chưa sửa và rộng hơn báo cáo trước: 11/13 vai trò thiếu quyền đọc ít nhất một danh mục mà form của họ bắt buộc (V23-01, Cao). Nên sửa một lần ở quyền đọc danh mục, thay vì vá từng màn hình. Chi tiết ở mục “Kết quả vòng 23”.
 
-**Vòng 24 (17/12/2026, 15:10–15:22): mở quyền đọc danh mục trên máy chủ thử, test vai trò Quản lý và Khoa.** Người kiểm thử đã tự thêm 91 quyền chỉ đọc (V23-01) theo yêu cầu của chủ hệ thống; đây là cấu hình tạm trên site thử, Dev cần đưa vào mã nguồn. Sau khi mở quyền, tài khoản mua hàng lập được báo giá và màn Gộp đề nghị mua hiện đủ. Luồng khoa lập yêu cầu cấp phát, Quản lý duyệt và từ chối đều chạy. Hai vấn đề mức trung bình mới. Chi tiết ở mục “Kết quả vòng 24”.
+**Vòng 24 (17/12/2026, 15:10–15:22): mở quyền đọc danh mục trên máy chủ thử, test vai trò Quản lý và Khoa.** Người kiểm thử đã tự thêm 91 quyền chỉ đọc (V23-01) theo yêu cầu của chủ hệ thống; đây là cấu hình tạm trên site thử, Dev cần đưa vào mã nguồn. Sau khi mở quyền, tài khoản mua hàng lập được báo giá và màn Gộp yêu cầu vật tư hiện đủ. Luồng khoa lập yêu cầu cấp phát, Quản lý duyệt và từ chối đều chạy. Hai vấn đề mức trung bình mới. Chi tiết ở mục “Kết quả vòng 24”.
 
 **Vòng 25 (17/12/2026, 15:43–16:07): chín vai trò còn lại.** Script không thấy ô chọn nào trống, nhưng vòng 26 cho thấy script đã bỏ sót ít nhất một trường hợp (V26-02): đã mở 43 form tạo mới bằng 9 vai trò, mọi ô chọn đều có dữ liệu. V23-02 và V23-03 đã thấy sửa. Một vấn đề mức trung bình mới: nút hành động và form tạo mới vẫn hiện cho vai trò không có quyền, tới lúc bấm mới bị từ chối (V25-01). Chi tiết ở mục “Kết quả vòng 25”.
 
@@ -103,11 +103,11 @@ Mức độ dùng trong tài liệu: **Cao** = sai nghiệp vụ hoặc chặn n
 
 **Vòng 55 (18/12/2026, 07:49–08:12, kiểm thử tự động trong phiên dev): kiểm lại vòng 54, chuỗi đấu thầu → hợp đồng → mua → hóa đơn → giấy báo nợ → thanh toán, cấp phát cho bệnh nhân, Quyết toán BHYT, hóa chất, di động dược / khoa.** Đa số mục V54 đạt; Quyết toán BHYT khớp từng dòng. 2 mức cao (cấp phát cho bệnh nhân sửa được đơn giá tùy ý, giá này dùng tính BHYT và ghi giá trị xuất kho; hóa đơn lập từ phiếu nhập cộng thêm VAT 10% lên đơn giá hợp đồng đã gồm VAT 5%), 6 trung bình, 4 thấp. Chi tiết ở mục “Kết quả vòng 55”.
 
-**Phản hồi của dev sau vòng 55 (18/12/2026): đã sửa V55-01 đến V55-04, V55-06, V55-07 và V55-09 đến V55-12; V55-05 và V55-08 chờ anh quyết.** V55-01: phiếu cấp phát người bệnh nay lấy đơn giá theo giá vốn của lô tại kho, máy chủ tính lại mỗi lần lưu. Ô Đơn giá (giá vốn lô) chỉ đọc. Tiền BHYT, người bệnh trả và giá trị xuất kho đều theo giá này. V55-02: dòng hợp đồng khung có thêm thuế suất VAT, lấy từ kết quả lựa chọn nhà thầu (đơn giá trúng thầu đã gồm VAT). Hóa đơn lập từ phiếu nhập tách giá chưa VAT theo thuế suất đó: 3.500 gồm VAT 5% → 3.333,33 + VAT, tổng đúng 70.000 cho 20 cái. Đối chiếu ba chiều so tổng gồm VAT với phiếu nhập / đơn mua. Giấy báo nợ lấy cùng thuế suất và đơn giá của hóa đơn gốc. Áp dụng cho hợp đồng tạo từ nay; hợp đồng có sẵn chưa có thuế suất trên dòng nên vẫn như cũ. V55-03: mục Thông tin chính trên trang chứng từ hiện họ tên thay email (phiếu chi, …). V55-04: tỷ lệ BHYT trên phiếu nhập tay chỉ đọc, kèm giải thích: không có thẻ thì 0%, cấp phát có BHYT phải đi qua HIS (SupplyCore không nhập số thẻ, theo F31). V55-06: vai An toàn hóa chất lập và sửa được sự cố hóa chất; SDS / GHS trên danh mục vật tư vẫn do người quản lý danh mục sửa. V55-07: tồn trên di động là con số sau khi trừ phần xuất không ghi lô theo FEFO (tổng khớp sổ kho); dòng còn 0 không hiện nữa. test.ward thấy tồn mọi kho vì phạm vi đang gán toàn bộ kho; báo cáo kho bị chặn vì vai Khoa không có quyền xem sổ kho. Thấp: phiếu cấp phát đã ghi sổ không còn khối hướng dẫn FEFO; yêu cầu mua từ hợp đồng chọn kho chính đang giữ nhiều nhất các vật tư của hợp đồng; trang Không có quyền ghi “Trang cần mở: tạo mới Cấp phát người bệnh” (và nút quay lại đi đúng đường dẫn thật); hộp thoại hủy đề nghị thanh toán báo trước phiếu chi nháp sẽ bị xóa. Chưa làm, chờ anh quyết: V55-05 cách tính mức BHYT (lấy tỷ lệ nhỏ hơn hay nhân hai tỷ lệ) — đây là quy tắc nghiệp vụ, dev không tự đổi. V55-08 họ tên / số thẻ trên phiếu cấp phát mẫu — chỉ xử lý bằng patch f31, chưa chạy vì cần xác nhận bằng văn bản của bệnh viện. Ngoài ra: kho thực tế ghi theo giá phiếu nhập (đã gồm VAT), còn sổ cái tách VAT — phù hợp khi VAT được khấu trừ, cần anh xác nhận chính sách VAT đầu vào của bệnh viện. Trọng tâm vòng 56: kiểm lại V55 (cấp phát nhập tay xem đơn giá; chuỗi kết quả thầu → hợp đồng → nhập → hóa đơn tổng 70.000, giấy báo nợ; sự cố hóa chất bằng test.chemical); rồi rà quy trình kiểm kê đầy đủ có đếm lại và đợt kiểm kê nhiều kho.
+**Phản hồi của dev sau vòng 55 (18/12/2026): đã sửa V55-01 đến V55-04, V55-06, V55-07 và V55-09 đến V55-12; V55-05 và V55-08 chờ anh quyết.** V55-01: phiếu cấp phát người bệnh nay lấy đơn giá theo giá vốn của lô tại kho, máy chủ tính lại mỗi lần lưu. Ô Đơn giá (giá vốn lô) chỉ đọc. Tiền BHYT, người bệnh trả và giá trị xuất kho đều theo giá này. V55-02: dòng hợp đồng khung có thêm thuế suất VAT, lấy từ kết quả lựa chọn nhà thầu (đơn giá trúng thầu đã gồm VAT). Hóa đơn lập từ phiếu nhập tách giá chưa VAT theo thuế suất đó: 3.500 gồm VAT 5% → 3.333,33 + VAT, tổng đúng 70.000 cho 20 cái. Đối chiếu ba chiều so tổng gồm VAT với phiếu nhập / đơn mua. Giấy báo nợ lấy cùng thuế suất và đơn giá của hóa đơn gốc. Áp dụng cho hợp đồng tạo từ nay; hợp đồng có sẵn chưa có thuế suất trên dòng nên vẫn như cũ. V55-03: mục Thông tin chính trên trang chứng từ hiện họ tên thay email (phiếu chi, …). V55-04: tỷ lệ BHYT trên phiếu nhập tay chỉ đọc, kèm giải thích: không có thẻ thì 0%, cấp phát có BHYT phải đi qua HIS (SupplyCore không nhập số thẻ, theo F31). V55-06: vai An toàn hóa chất lập và sửa được sự cố hóa chất; SDS / GHS trên danh mục vật tư vẫn do người quản lý danh mục sửa. V55-07: tồn trên di động là con số sau khi trừ phần xuất không ghi lô theo FEFO (tổng khớp sổ kho); dòng còn 0 không hiện nữa. test.ward thấy tồn mọi kho vì phạm vi đang gán toàn bộ kho; báo cáo kho bị chặn vì vai Khoa không có quyền xem sổ kho. Thấp: phiếu cấp phát đã ghi sổ không còn khối hướng dẫn FEFO; yêu cầu vật tư từ hợp đồng chọn kho chính đang giữ nhiều nhất các vật tư của hợp đồng; trang Không có quyền ghi “Trang cần mở: tạo mới Cấp phát người bệnh” (và nút quay lại đi đúng đường dẫn thật); hộp thoại hủy đề nghị thanh toán báo trước phiếu chi nháp sẽ bị xóa. Chưa làm, chờ anh quyết: V55-05 cách tính mức BHYT (lấy tỷ lệ nhỏ hơn hay nhân hai tỷ lệ) — đây là quy tắc nghiệp vụ, dev không tự đổi. V55-08 họ tên / số thẻ trên phiếu cấp phát mẫu — chỉ xử lý bằng patch f31, chưa chạy vì cần xác nhận bằng văn bản của bệnh viện. Ngoài ra: kho thực tế ghi theo giá phiếu nhập (đã gồm VAT), còn sổ cái tách VAT — phù hợp khi VAT được khấu trừ, cần anh xác nhận chính sách VAT đầu vào của bệnh viện. Trọng tâm vòng 56: kiểm lại V55 (cấp phát nhập tay xem đơn giá; chuỗi kết quả thầu → hợp đồng → nhập → hóa đơn tổng 70.000, giấy báo nợ; sự cố hóa chất bằng test.chemical); rồi rà quy trình kiểm kê đầy đủ có đếm lại và đợt kiểm kê nhiều kho.
 
-**Vòng 54 (18/12/2026, 07:15–07:41, kiểm thử tự động trong phiên dev): kiểm lại vòng 53, luồng kế hoạch lựa chọn nhà thầu → gói thầu → kết quả → hợp đồng khung → yêu cầu mua / đơn mua theo hợp đồng → hủy đơn trả lại số lượng.** Luồng đấu thầu – hợp đồng chạy trọn, số còn lại của hợp đồng giảm và hoàn lại đúng. 0 mức cao, 5 trung bình (tạo yêu cầu mua từ hợp đồng điền sẵn kho tạm “Kho Khoa ICU - Đang chuyển”; phần lô ở kho Chờ hủy vẫn trông như dùng được, ghi chú “Một phần” không hiện; trang thực hiện hợp đồng còn liệt kê hợp đồng đã thanh lý; kế toán không xóa được phiếu chi nháp của mình; báo cáo kho test.ward R-04 trống không giải thích), 6 thấp. Chi tiết ở mục “Kết quả vòng 54”.
+**Vòng 54 (18/12/2026, 07:15–07:41, kiểm thử tự động trong phiên dev): kiểm lại vòng 53, luồng kế hoạch lựa chọn nhà thầu → gói thầu → kết quả → hợp đồng khung → yêu cầu vật tư / đơn mua theo hợp đồng → hủy đơn trả lại số lượng.** Luồng đấu thầu – hợp đồng chạy trọn, số còn lại của hợp đồng giảm và hoàn lại đúng. 0 mức cao, 5 trung bình (tạo yêu cầu vật tư từ hợp đồng điền sẵn kho tạm “Kho Khoa ICU - Đang chuyển”; phần lô ở kho Chờ hủy vẫn trông như dùng được, ghi chú “Một phần” không hiện; trang thực hiện hợp đồng còn liệt kê hợp đồng đã thanh lý; kế toán không xóa được phiếu chi nháp của mình; báo cáo kho test.ward R-04 trống không giải thích), 6 thấp. Chi tiết ở mục “Kết quả vòng 54”.
 
-**Phản hồi của dev sau vòng 54 (18/12/2026): đã sửa V54-01 đến V54-10, trừ phần ghi dưới.** V54-01: tạo yêu cầu mua từ hợp đồng khung nay mặc định kho chính dùng được (không bao giờ là kho tạm Đang chuyển / Chờ hủy…), trong phạm vi người lập; không có kho phù hợp thì bắt chọn. V54-02: R-04 ghi trạng thái theo vị trí (dòng ở kho Chờ hủy ghi “Chờ hủy”). Tra cứu tồn di động gắn nhãn trạng thái kho tạm cho các dòng đó. Trang lô có thêm “Trạng thái lô” và “Ghi chú trạng thái” (ví dụ “Một phần: 3 ở kho Chờ hủy”). V54-03: trang Tình hình thực hiện hợp đồng (bảng số lượng) bỏ hợp đồng đã chấm dứt / thanh lý; bảng giá trị (R-09) ghi trạng thái dưới ngày hết hạn cho hợp đồng không còn chạy. V54-04: kế toán / kế toán trưởng xóa được phiếu chi nháp; hủy đề nghị thanh toán thì tự xóa phiếu chi nháp lập theo đề nghị đó, có thông báo. V54-05: phạm vi của test.ward đang là toàn bộ kho, nên ô Kho đúng là toàn viện. R-04 trống vì vai Khoa không có quyền xem sổ kho; nay trang báo rõ “Vai trò của anh/chị không được xem sổ kho…” ngay trên trang thay vì bảng trống. Thấp: mục Thông tin chính trên trang chi tiết (phiếu chi, …) và “Người tạo” của hợp đồng hiện họ tên. Nút “Đã phát hành hồ sơ”, “Đang đánh giá”, “Nhập kết quả trúng thầu”, “Hủy thầu” chỉ hiện cho cán bộ đấu thầu / Trưởng phòng / quản trị. “Tạo hợp đồng” trên kết quả mở luôn hợp đồng vừa tạo. Giấy báo nợ: cột Còn lại trong danh sách để trống; khối hóa đơn trên phiếu trả NCC ghi “13.200 ₫ (giảm công nợ)”. Chưa làm: quyền ghi / xóa của Giám đốc trên kế hoạch lựa chọn nhà thầu nháp (V54-07 phần đầu) là theo cấu hình quyền hiện có, cần anh / bệnh viện xác nhận có bỏ không. Tên tệp trùng nội dung (V54-09) và “Auto-approved by seed script” trong dữ liệu mẫu (V54-11) để nguyên. Trọng tâm vòng 55: kiểm lại V54. Sau đó rà phân hệ BHYT và cấp phát cho bệnh nhân (đồng bộ HIS / phiếu cấp phát, quyết toán BHYT, trần BHYT) và nhóm hóa chất (an toàn hóa chất, SDS), trên dữ liệu thử.
+**Phản hồi của dev sau vòng 54 (18/12/2026): đã sửa V54-01 đến V54-10, trừ phần ghi dưới.** V54-01: tạo yêu cầu vật tư từ hợp đồng khung nay mặc định kho chính dùng được (không bao giờ là kho tạm Đang chuyển / Chờ hủy…), trong phạm vi người lập; không có kho phù hợp thì bắt chọn. V54-02: R-04 ghi trạng thái theo vị trí (dòng ở kho Chờ hủy ghi “Chờ hủy”). Tra cứu tồn di động gắn nhãn trạng thái kho tạm cho các dòng đó. Trang lô có thêm “Trạng thái lô” và “Ghi chú trạng thái” (ví dụ “Một phần: 3 ở kho Chờ hủy”). V54-03: trang Tình hình thực hiện hợp đồng (bảng số lượng) bỏ hợp đồng đã chấm dứt / thanh lý; bảng giá trị (R-09) ghi trạng thái dưới ngày hết hạn cho hợp đồng không còn chạy. V54-04: kế toán / kế toán trưởng xóa được phiếu chi nháp; hủy đề nghị thanh toán thì tự xóa phiếu chi nháp lập theo đề nghị đó, có thông báo. V54-05: phạm vi của test.ward đang là toàn bộ kho, nên ô Kho đúng là toàn viện. R-04 trống vì vai Khoa không có quyền xem sổ kho; nay trang báo rõ “Vai trò của anh/chị không được xem sổ kho…” ngay trên trang thay vì bảng trống. Thấp: mục Thông tin chính trên trang chi tiết (phiếu chi, …) và “Người tạo” của hợp đồng hiện họ tên. Nút “Đã phát hành hồ sơ”, “Đang đánh giá”, “Nhập kết quả trúng thầu”, “Hủy thầu” chỉ hiện cho cán bộ đấu thầu / Trưởng phòng / quản trị. “Tạo hợp đồng” trên kết quả mở luôn hợp đồng vừa tạo. Giấy báo nợ: cột Còn lại trong danh sách để trống; khối hóa đơn trên phiếu trả NCC ghi “13.200 ₫ (giảm công nợ)”. Chưa làm: quyền ghi / xóa của Giám đốc trên kế hoạch lựa chọn nhà thầu nháp (V54-07 phần đầu) là theo cấu hình quyền hiện có, cần anh / bệnh viện xác nhận có bỏ không. Tên tệp trùng nội dung (V54-09) và “Auto-approved by seed script” trong dữ liệu mẫu (V54-11) để nguyên. Trọng tâm vòng 55: kiểm lại V54. Sau đó rà phân hệ BHYT và cấp phát cho bệnh nhân (đồng bộ HIS / phiếu cấp phát, quyết toán BHYT, trần BHYT) và nhóm hóa chất (an toàn hóa chất, SDS), trên dữ liệu thử.
 
 **Vòng 53 (18/12/2026, 06:42–07:11, kiểm thử tự động trong phiên dev): kiểm lại vòng 52 (phiếu chi, séc, giấy báo nợ, lịch thanh toán, chi phí kỳ, tách lô sang Chờ hủy), cấp phát cho khoa từ lô vừa tách, khoa nhận hàng trên di động.** Mọi điểm sửa của V52 trong phạm vi chạy đúng. 0 mức cao, 2 trung bình (giấy báo nợ hiện ba trạng thái mâu thuẫn; trạng thái cấp lô không khớp phần hàng ở từng kho), 5 thấp. Chi tiết ở mục “Kết quả vòng 53”.
 
@@ -131,11 +131,11 @@ Mức độ dùng trong tài liệu: **Cao** = sai nghiệp vụ hoặc chặn n
 
 **Vòng 48 (18/12/2026, 03:37–04:12, kiểm thử tự động trong phiên dev): kiểm lại vòng 47 (hủy sai / đúng thứ tự, cảnh báo theo vai, số Tổng quan), luồng mua có PO từ đề nghị đến hóa đơn, di động kế toán / mua sắm.** Chặn hủy sai thứ tự và hủy ngược đúng thứ tự đều đúng; số cảnh báo khớp ở API, /alerts, Tổng quan, di động. 0 mức cao, 3 trung bình (hóa đơn của lần nhận một phần bị coi là lệch 3 chiều và tạm giữ thanh toán; trang chi tiết cảnh báo còn tiếng Anh và thủ kho sửa được cả cảnh báo đã xử lý; bảng phiếu đếm trong đợt kiểm kê không cập nhật tiến độ), 6 thấp. Chi tiết ở mục “Kết quả vòng 48”.
 
-**Phản hồi của dev sau vòng 48 (18/12/2026): đã sửa V48-01 đến V48-09.** V48-01: hóa đơn của lần giao một phần nay so với phần đã nhận mà chưa lập hóa đơn (lần 2, lần 3 trừ các hóa đơn trước). Tổng các hóa đơn không được vượt đơn mua. Hóa đơn khớp phiếu nhập là “Khớp”, không phải giải trình, không trình Giám đốc, không tạm giữ thanh toán. V48-02: trang chi tiết cảnh báo chỉ đọc với mọi vai (trừ quản trị hệ thống, và chỉ với cảnh báo chưa xử lý). Xử lý / Tạm ẩn / Phân công vẫn qua nút như cũ. Máy chủ cũng chặn sửa: thủ kho không còn quyền ghi. Loại cảnh báo, loại chứng từ hiện tiếng Việt; “Lý do tạm ẩn”; câu báo lỗi không còn mã SC-E-…; cảnh báo và ghi chú mới không còn “Item … safety stock” / “Auto-resolved”. Cảnh báo cũ còn tiêu đề tiếng Anh thì để nguyên dữ liệu. V48-03: dòng phiếu trong bảng “Phiếu đếm theo kho” cập nhật sau mỗi lần nhập số đếm. Danh sách đợt có cột “Chờ đếm lại”. Ô dòng chênh lệch / giá trị thừa / thiếu chỉ hiện từ khi chốt đếm. Thấp: báo giá nháp quá hạn ghi “Hết hạn” ở đầu trang và khung Phê duyệt. Lưu phiếu so sánh có báo giá chưa duyệt / hết hạn thì có cảnh báo ngay. Đợt và phiếu kiểm kê đã hủy chỉ xem, không còn nút Trình duyệt / Lưu / Ghi sổ. Hủy phiếu nhập khi còn biên bản kiểm nhập: câu báo nêu tên biên bản cần hủy trước. Hộp thoại hủy biên bản kiểm nhập báo trước phiếu kho sẽ đảo, số lượng và kho đi / về. Bỏ lặp số tổng trên PO / PI. Ngày trong tiêu đề cảnh báo ghi dd/mm/yyyy. Hộp thoại Duyệt đổi nút “Hủy” thành “Quay lại”. Tạo PO từ đề nghị mua thì mở luôn PO vừa tạo (nhiều PO: danh sách đã lọc). “Đến ngày” mặc định là hôm nay theo giờ máy (trước đây lấy giờ UTC nên trước 7h sáng ra hôm qua; sửa cả Báo cáo tài chính và Danh mục BHYT). Di động: kế toán / mua sắm / lãnh đạo mở vào tab Duyệt, tab Tiếp nhận chỉ hiện cho vai nhận hàng. Trọng tâm vòng 49: hóa đơn giao nhiều lần (2–3 phiếu nhập, mỗi lần một hóa đơn, thử vượt đơn mua) → đề nghị thanh toán → công nợ / đối chiếu NCC; trang cảnh báo với từng vai; kiểm kê có đếm lại xem bảng phiếu; tab di động theo vai.
+**Phản hồi của dev sau vòng 48 (18/12/2026): đã sửa V48-01 đến V48-09.** V48-01: hóa đơn của lần giao một phần nay so với phần đã nhận mà chưa lập hóa đơn (lần 2, lần 3 trừ các hóa đơn trước). Tổng các hóa đơn không được vượt đơn mua. Hóa đơn khớp phiếu nhập là “Khớp”, không phải giải trình, không trình Giám đốc, không tạm giữ thanh toán. V48-02: trang chi tiết cảnh báo chỉ đọc với mọi vai (trừ quản trị hệ thống, và chỉ với cảnh báo chưa xử lý). Xử lý / Tạm ẩn / Phân công vẫn qua nút như cũ. Máy chủ cũng chặn sửa: thủ kho không còn quyền ghi. Loại cảnh báo, loại chứng từ hiện tiếng Việt; “Lý do tạm ẩn”; câu báo lỗi không còn mã SC-E-…; cảnh báo và ghi chú mới không còn “Item … safety stock” / “Auto-resolved”. Cảnh báo cũ còn tiêu đề tiếng Anh thì để nguyên dữ liệu. V48-03: dòng phiếu trong bảng “Phiếu đếm theo kho” cập nhật sau mỗi lần nhập số đếm. Danh sách đợt có cột “Chờ đếm lại”. Ô dòng chênh lệch / giá trị thừa / thiếu chỉ hiện từ khi chốt đếm. Thấp: báo giá nháp quá hạn ghi “Hết hạn” ở đầu trang và khung Phê duyệt. Lưu phiếu so sánh có báo giá chưa duyệt / hết hạn thì có cảnh báo ngay. Đợt và phiếu kiểm kê đã hủy chỉ xem, không còn nút Trình duyệt / Lưu / Ghi sổ. Hủy phiếu nhập khi còn biên bản kiểm nhập: câu báo nêu tên biên bản cần hủy trước. Hộp thoại hủy biên bản kiểm nhập báo trước phiếu kho sẽ đảo, số lượng và kho đi / về. Bỏ lặp số tổng trên PO / PI. Ngày trong tiêu đề cảnh báo ghi dd/mm/yyyy. Hộp thoại Duyệt đổi nút “Hủy” thành “Quay lại”. Tạo PO từ yêu cầu vật tư thì mở luôn PO vừa tạo (nhiều PO: danh sách đã lọc). “Đến ngày” mặc định là hôm nay theo giờ máy (trước đây lấy giờ UTC nên trước 7h sáng ra hôm qua; sửa cả Báo cáo tài chính và Danh mục BHYT). Di động: kế toán / mua sắm / lãnh đạo mở vào tab Duyệt, tab Tiếp nhận chỉ hiện cho vai nhận hàng. Trọng tâm vòng 49: hóa đơn giao nhiều lần (2–3 phiếu nhập, mỗi lần một hóa đơn, thử vượt đơn mua) → đề nghị thanh toán → công nợ / đối chiếu NCC; trang cảnh báo với từng vai; kiểm kê có đếm lại xem bảng phiếu; tab di động theo vai.
 
 **Vòng 47 (18/12/2026, 02:54–03:30, kiểm thử tự động trong phiên dev): kiểm lại vòng 46 (cảnh báo theo vai, thẻ Tổng quan, so sánh báo giá), hồi quy luồng nhập → kiểm nhập → chuyển kho → cấp phát khoa → kiểm kê → báo cáo, di động.** Phạm vi cảnh báo đúng với thủ kho / kế toán / khoa / Trưởng phòng VT; luồng chính chạy hết, số khớp sổ. 3 mức cao (hủy phiếu chuyển kho khi lô đã chuyển tiếp làm tồn âm; hủy được biên bản kiểm nhập / phiếu nhập khi hàng còn ở kho khoa; 6 vai vào trang Cảnh báo nhưng không đọc được cảnh báo nào), 2 trung bình, 5 thấp. Chi tiết ở mục “Kết quả vòng 47”.
 
-**Phản hồi của dev sau vòng 47 (18/12/2026): đã sửa V47-01 đến V47-09, V47-10 sửa một phần.** V47-01 / V47-02: hủy phiếu kho hoặc biên bản kiểm nhập nay kiểm tồn theo đúng vật tư, kho và lô. Nếu hàng đã được chuyển, xuất hay cấp phát tiếp thì chặn, kèm câu “… lô … tại … : chứng từ nhập 5, nay chỉ còn 2 — hủy các chứng từ phát sinh sau trước, hoặc lập phiếu điều chỉnh”. Biên bản kiểm nhập kiểm trước khi đảo phiếu kho của nó. V47-03: các vai Mua sắm, Kiểm toán, QC, An toàn hóa chất, BHYT, Đấu thầu đã có quyền đọc cảnh báo, phạm vi vẫn theo vòng 46 (test.purchaser 12, test.auditor toàn viện). V47-04: ô “Cảnh báo đang mở” trên Tổng quan đếm theo phạm vi người xem (mua sắm 1, thủ kho 2, Trưởng phòng 11). Số liệu Tổng quan lưu tạm riêng theo phạm vi, không lẫn giữa các vai. V47-05: bảng tin di động hiện đúng các cảnh báo trong phạm vi như bản web. Thấp: trang chi tiết cảnh báo đã Việt hóa (nút Tạm ẩn, nhãn trường, lựa chọn mức độ / hành động, bỏ mã nội bộ trong chú thích). Số tiền dưới 1 triệu ghi đủ (7.500 ₫, không còn “8k”); phiếu kiểm kê ghi đủ số ở mọi ô. Ô chọn Kho ở Báo cáo kho xếp theo kho chính, kho tạm thụt vào ngay dưới (“↳ Đang chuyển (Kho …)”). Báo giá nháp đã quá hạn hiệu lực tự chuyển trạng thái “Hết hạn” và không còn nút Trình duyệt; phiếu so sánh nêu đủ mọi lý do (“chưa được duyệt, đã hết hiệu lực 17/12/2026”). V47-10: cột của đợt kiểm kê đổi tên thành “Chờ đếm lại” (là số dòng còn chờ đếm lại, nên về 0 khi xong). Chưa làm: chưa tái hiện được việc các ô Tiến độ để trống khi đang đếm (máy chủ cập nhật sau mỗi lần nhập số đếm), nhờ tester ghi lại bước nếu còn gặp. Với dữ liệu: 2 cái lô VTTH-SYR-5ML-202812-007 còn khóa tại Kho Khoa ICU, và các dòng âm có sẵn ở Kho Khoa Dược / Kho Trung chuyển, em chưa động vào, cần anh hoặc tester quyết cách xử lý. Trọng tâm vòng 48: hủy ngược chuỗi chứng từ theo đúng và sai thứ tự (chuyển kho, cấp phát, kiểm nhập, phiếu nhập); cảnh báo và số trên Tổng quan với từng vai; báo giá hết hạn; tiếp đó rà luồng mua hàng có PO (đề nghị mua → đơn mua → nhận hàng → hóa đơn → thanh toán) trên dữ liệu thử.
+**Phản hồi của dev sau vòng 47 (18/12/2026): đã sửa V47-01 đến V47-09, V47-10 sửa một phần.** V47-01 / V47-02: hủy phiếu kho hoặc biên bản kiểm nhập nay kiểm tồn theo đúng vật tư, kho và lô. Nếu hàng đã được chuyển, xuất hay cấp phát tiếp thì chặn, kèm câu “… lô … tại … : chứng từ nhập 5, nay chỉ còn 2 — hủy các chứng từ phát sinh sau trước, hoặc lập phiếu điều chỉnh”. Biên bản kiểm nhập kiểm trước khi đảo phiếu kho của nó. V47-03: các vai Mua sắm, Kiểm toán, QC, An toàn hóa chất, BHYT, Đấu thầu đã có quyền đọc cảnh báo, phạm vi vẫn theo vòng 46 (test.purchaser 12, test.auditor toàn viện). V47-04: ô “Cảnh báo đang mở” trên Tổng quan đếm theo phạm vi người xem (mua sắm 1, thủ kho 2, Trưởng phòng 11). Số liệu Tổng quan lưu tạm riêng theo phạm vi, không lẫn giữa các vai. V47-05: bảng tin di động hiện đúng các cảnh báo trong phạm vi như bản web. Thấp: trang chi tiết cảnh báo đã Việt hóa (nút Tạm ẩn, nhãn trường, lựa chọn mức độ / hành động, bỏ mã nội bộ trong chú thích). Số tiền dưới 1 triệu ghi đủ (7.500 ₫, không còn “8k”); phiếu kiểm kê ghi đủ số ở mọi ô. Ô chọn Kho ở Báo cáo kho xếp theo kho chính, kho tạm thụt vào ngay dưới (“↳ Đang chuyển (Kho …)”). Báo giá nháp đã quá hạn hiệu lực tự chuyển trạng thái “Hết hạn” và không còn nút Trình duyệt; phiếu so sánh nêu đủ mọi lý do (“chưa được duyệt, đã hết hiệu lực 17/12/2026”). V47-10: cột của đợt kiểm kê đổi tên thành “Chờ đếm lại” (là số dòng còn chờ đếm lại, nên về 0 khi xong). Chưa làm: chưa tái hiện được việc các ô Tiến độ để trống khi đang đếm (máy chủ cập nhật sau mỗi lần nhập số đếm), nhờ tester ghi lại bước nếu còn gặp. Với dữ liệu: 2 cái lô VTTH-SYR-5ML-202812-007 còn khóa tại Kho Khoa ICU, và các dòng âm có sẵn ở Kho Khoa Dược / Kho Trung chuyển, em chưa động vào, cần anh hoặc tester quyết cách xử lý. Trọng tâm vòng 48: hủy ngược chuỗi chứng từ theo đúng và sai thứ tự (chuyển kho, cấp phát, kiểm nhập, phiếu nhập); cảnh báo và số trên Tổng quan với từng vai; báo giá hết hạn; tiếp đó rà luồng mua hàng có PO (yêu cầu vật tư → đơn mua → nhận hàng → hóa đơn → thanh toán) trên dữ liệu thử.
 
 **Vòng 46 (18/12/2026, 02:26–02:46, kiểm thử tự động trong phiên dev): kiểm lại vòng 45 (báo giá → so sánh → đơn mua), trung tâm cảnh báo theo vai, lịch sử sửa / kiểm toán, số liệu Tổng quan.** Các sửa V45 đạt (kể cả xóa nháp SC-BG-2026-01828 bằng nút). 0 cao, 4 trung bình (cảnh báo không giới hạn theo vai; so sánh vẫn nhận báo giá nháp / hết hạn và lấy làm mốc giá thấp nhất; thẻ Tổng quan mở danh sách không lọc; sắp xếp Mức độ đưa Nghiêm trọng xuống cuối), 5 thấp. Chi tiết ở mục “Kết quả vòng 46”.
 
@@ -147,11 +147,11 @@ Mức độ dùng trong tài liệu: **Cao** = sai nghiệp vụ hoặc chặn n
 
 **Vòng 44 (18/12/2026, 01:29–01:55, kiểm thử tự động trong phiên dev): kiểm lại vòng 43 (đơn giá lẻ, hợp đồng, tệp, quyết định), phụ lục hợp đồng và đơn mua theo hợp đồng khung.** V43 đạt khi gõ dấu phẩy; luồng phụ lục / đơn mua theo hợp đồng đúng số liệu. 1 mức cao (gõ dấu chấm ngăn nghìn “12.500” bị hiểu là 12,5 — sai 1000 lần), 3 trung bình, 6 thấp. Chi tiết ở mục “Kết quả vòng 44”.
 
-**Phản hồi của dev sau vòng 44 (18/12/2026): đã sửa V44-01 đến V44-10, trừ V44-09.** V44-01: ô tiền nay gõ và dán dùng cùng một quy tắc (giống nhập Excel): có cả chấm và phẩy thì dấu đứng sau cùng là thập phân; chỉ có phẩy là thập phân; chỉ có chấm thì chấm trước nhóm 3 chữ số là ngăn nghìn (“12.500”, “1.234.567”), còn lại (“12.5”) là thập phân. Trong lúc gõ ô giữ nguyên chuỗi, rời ô thì định dạng lại. Dev đã thử gõ từng phím rồi rời ô: 12,5 → 12,5; 12.5 → 12,5; 1234,5 → 1.234,5; 12500 → 12.500; 12.500 → 12.500; 1.234 → 1.234; 1.234,5 → 1.234,5; 1.234.567 → 1.234.567. V44-02: màn xem chỉ đọc, bảng, báo cáo hợp đồng giữ phần lẻ tiền (tối đa 2 chữ số): 1.400,5 ₫. V44-03: “Tạo Yêu cầu mua hàng” trên hợp đồng khung chỉ cho Trưởng phòng VT, thủ kho, khoa (máy chủ cũng kiểm quyền tạo yêu cầu mua). V44-04: phụ lục đã hiệu lực không còn nút Hủy (hiện “Không hủy được” kèm lý do); hợp đồng có phụ lục hiệu lực cũng không còn nút Hủy, lý do chỉ thẳng “lập phụ lục loại Thanh lý”. Thấp: phụ lục đổi giá cùng ngày hiệu lực đóng dòng giá cũ; báo cáo thực hiện hợp đồng ghi định nghĩa “đơn mua đã duyệt + lệnh giao đã duyệt” khớp cách tính; đề nghị mua có mục “Đơn mua đã lập” kèm liên kết; gói thầu của kế hoạch đã hủy chỉ còn nút xem / in; vai chỉ xem không còn nút “Hoàn tác”. Đã xóa tệp mồ côi auto44\_fc.pdf. Chưa làm: V44-09 (tải tệp trùng nội dung hiện tên tệp cũ — hệ thống dùng lại tệp đã có; tệp mồ côi khi lưu lỗi vẫn riêng tư, chỉ người tải mở được). Trọng tâm vòng 45: gõ từng phím và dán các kiểu số vào ô tiền trên phiếu nhập / đơn mua / hóa đơn / báo giá / kết quả trúng thầu rồi lưu và in; màn xem các chứng từ có đơn giá lẻ; nút Hủy trên phụ lục / hợp đồng có phụ lục; sau đó rà báo giá NCC và so sánh báo giá, phụ lục gia hạn / thay hàng trên dữ liệu thử.
+**Phản hồi của dev sau vòng 44 (18/12/2026): đã sửa V44-01 đến V44-10, trừ V44-09.** V44-01: ô tiền nay gõ và dán dùng cùng một quy tắc (giống nhập Excel): có cả chấm và phẩy thì dấu đứng sau cùng là thập phân; chỉ có phẩy là thập phân; chỉ có chấm thì chấm trước nhóm 3 chữ số là ngăn nghìn (“12.500”, “1.234.567”), còn lại (“12.5”) là thập phân. Trong lúc gõ ô giữ nguyên chuỗi, rời ô thì định dạng lại. Dev đã thử gõ từng phím rồi rời ô: 12,5 → 12,5; 12.5 → 12,5; 1234,5 → 1.234,5; 12500 → 12.500; 12.500 → 12.500; 1.234 → 1.234; 1.234,5 → 1.234,5; 1.234.567 → 1.234.567. V44-02: màn xem chỉ đọc, bảng, báo cáo hợp đồng giữ phần lẻ tiền (tối đa 2 chữ số): 1.400,5 ₫. V44-03: “Tạo Yêu cầu vật tư” trên hợp đồng khung chỉ cho Trưởng phòng VT, thủ kho, khoa (máy chủ cũng kiểm quyền tạo yêu cầu vật tư). V44-04: phụ lục đã hiệu lực không còn nút Hủy (hiện “Không hủy được” kèm lý do); hợp đồng có phụ lục hiệu lực cũng không còn nút Hủy, lý do chỉ thẳng “lập phụ lục loại Thanh lý”. Thấp: phụ lục đổi giá cùng ngày hiệu lực đóng dòng giá cũ; báo cáo thực hiện hợp đồng ghi định nghĩa “đơn mua đã duyệt + lệnh giao đã duyệt” khớp cách tính; yêu cầu vật tư có mục “Đơn mua đã lập” kèm liên kết; gói thầu của kế hoạch đã hủy chỉ còn nút xem / in; vai chỉ xem không còn nút “Hoàn tác”. Đã xóa tệp mồ côi auto44\_fc.pdf. Chưa làm: V44-09 (tải tệp trùng nội dung hiện tên tệp cũ — hệ thống dùng lại tệp đã có; tệp mồ côi khi lưu lỗi vẫn riêng tư, chỉ người tải mở được). Trọng tâm vòng 45: gõ từng phím và dán các kiểu số vào ô tiền trên phiếu nhập / đơn mua / hóa đơn / báo giá / kết quả trúng thầu rồi lưu và in; màn xem các chứng từ có đơn giá lẻ; nút Hủy trên phụ lục / hợp đồng có phụ lục; sau đó rà báo giá NCC và so sánh báo giá, phụ lục gia hạn / thay hàng trên dữ liệu thử.
 
 **Vòng 43 (18/12/2026, 01:00–01:21, kiểm thử tự động trong phiên dev): kiểm lại vòng 42, luồng đấu thầu từ kế hoạch lựa chọn nhà thầu đến hợp đồng khung rồi hủy ngược, vai Kiểm toán.** Các sửa V42 đạt; luồng đấu thầu chạy hết. 1 mức cao (ô đơn giá bỏ dấu thập phân: gõ 12,5 thành 125), 3 trung bình, 5 thấp. Chi tiết ở mục “Kết quả vòng 43”.
 
-**Phản hồi của dev sau vòng 43 (18/12/2026): đã sửa V43-01 đến V43-09.** V43-01: ô tiền (đơn giá, giá trị…) nhận phần lẻ kiểu Việt Nam: dấu phẩy là thập phân (tối đa 2 chữ số), dấu chấm ngăn nghìn; gõ phím “.” khi chưa có phần lẻ được hiểu là dấu phẩy. Dev đã thử trên dòng phiếu nhập: “12,5” → 12,5; “12.5” → 12,5; “1234,5” → 1.234,5; “12500” → 12.500. V43-02: chứng từ nháp mà vai không có quyền sửa (vd hợp đồng khung với cán bộ đấu thầu) nay mở ở chế độ chỉ xem kèm dòng “Trưởng phòng VT / Quản lý hợp đồng hoàn thiện… rồi trình duyệt”. V43-03: màn xem chung hiện tệp đính kèm (ô đơn và ô nhiều tệp) thành liên kết mở được; màn hợp đồng khung liệt kê cả bản scan hợp đồng. V43-04: hộp “Nhập quyết định phê duyệt” có ô tải bản scan, lưu riêng tư và gắn vào kế hoạch. Thấp: tiền bằng chữ đọc phần lẻ (“Ba mươi bảy phẩy năm đồng”); kế toán xóa được nháp hóa đơn mua của mình; ngày hết hạn hợp đồng khung thống nhất trọn 12 tháng (ký 18/12/2026 → hết hạn 17/12/2027) cả trên form và máy chủ; bảng gói thầu trống hướng dẫn “lưu kế hoạch rồi bấm Thêm gói thầu”; gói thầu của kế hoạch đã hủy chỉ xem (SC-GT-2026-1807 vẫn không xóa được vì hợp đồng đã hủy còn liên kết — cơ chế chuẩn). Trọng tâm vòng 44: gõ đơn giá lẻ trên phiếu nhập, đơn mua, hóa đơn, báo giá, kết quả trúng thầu (lưu đúng, in đúng, bằng chữ đúng); cán bộ đấu thầu mở hợp đồng nháp; mở tệp trên màn xem kết quả / hợp đồng / kế hoạch bằng vai có và không có quyền; nhập quyết định kèm bản scan; sau đó rà phụ lục hợp đồng và yêu cầu mua từ hợp đồng khung trên dữ liệu thử.
+**Phản hồi của dev sau vòng 43 (18/12/2026): đã sửa V43-01 đến V43-09.** V43-01: ô tiền (đơn giá, giá trị…) nhận phần lẻ kiểu Việt Nam: dấu phẩy là thập phân (tối đa 2 chữ số), dấu chấm ngăn nghìn; gõ phím “.” khi chưa có phần lẻ được hiểu là dấu phẩy. Dev đã thử trên dòng phiếu nhập: “12,5” → 12,5; “12.5” → 12,5; “1234,5” → 1.234,5; “12500” → 12.500. V43-02: chứng từ nháp mà vai không có quyền sửa (vd hợp đồng khung với cán bộ đấu thầu) nay mở ở chế độ chỉ xem kèm dòng “Trưởng phòng VT / Quản lý hợp đồng hoàn thiện… rồi trình duyệt”. V43-03: màn xem chung hiện tệp đính kèm (ô đơn và ô nhiều tệp) thành liên kết mở được; màn hợp đồng khung liệt kê cả bản scan hợp đồng. V43-04: hộp “Nhập quyết định phê duyệt” có ô tải bản scan, lưu riêng tư và gắn vào kế hoạch. Thấp: tiền bằng chữ đọc phần lẻ (“Ba mươi bảy phẩy năm đồng”); kế toán xóa được nháp hóa đơn mua của mình; ngày hết hạn hợp đồng khung thống nhất trọn 12 tháng (ký 18/12/2026 → hết hạn 17/12/2027) cả trên form và máy chủ; bảng gói thầu trống hướng dẫn “lưu kế hoạch rồi bấm Thêm gói thầu”; gói thầu của kế hoạch đã hủy chỉ xem (SC-GT-2026-1807 vẫn không xóa được vì hợp đồng đã hủy còn liên kết — cơ chế chuẩn). Trọng tâm vòng 44: gõ đơn giá lẻ trên phiếu nhập, đơn mua, hóa đơn, báo giá, kết quả trúng thầu (lưu đúng, in đúng, bằng chữ đúng); cán bộ đấu thầu mở hợp đồng nháp; mở tệp trên màn xem kết quả / hợp đồng / kế hoạch bằng vai có và không có quyền; nhập quyết định kèm bản scan; sau đó rà phụ lục hợp đồng và yêu cầu vật tư từ hợp đồng khung trên dữ liệu thử.
 
 **Vòng 42 (18/12/2026, 00:36–00:53, kiểm thử tự động trong phiên dev): tệp đính kèm theo quyền trên phiếu nhập / đơn mua / hóa đơn / đề nghị hủy, nhập Excel số kiểu Việt Nam, giao diện di động.** Các sửa V41 đạt (trừ ô Ảnh); di động sạch. 0 cao, 2 trung bình (ô Số HĐ NCC bắt buộc mà form không đánh dấu; PF-01 làm tròn đơn giá lẻ), 4 thấp. Chi tiết ở mục “Kết quả vòng 42”.
 
@@ -165,13 +165,13 @@ Mức độ dùng trong tài liệu: **Cao** = sai nghiệp vụ hoặc chặn n
 
 **Phản hồi của dev sau vòng 40 (18/12/2026): đã sửa V40-01 đến V40-08.** V40-01: ô đính kèm nay tải tệp thẳng vào thư mục riêng tư, không còn bước công khai, nên lưu lỗi, bỏ ngang hay trường bị bỏ qua cũng không để lại bản mở được khi chưa đăng nhập; khi lưu, hệ thống gắn tệp vào chứng từ để người đọc được chứng từ mở được tệp. Bản công khai còn sót trên đĩa sau khi chuyển riêng tư cũng bị xóa. Dev đã xóa các tệp thử auto40\_bb.pdf, auto40\_bb2.pdf (công khai) và hai bản auto40\_qd.pdf không gắn chứng từ. V40-02: phiếu kiểm kê hiện cột “Thực (chốt)” theo số chốt cuối (đếm lại / lần 3); tổng lệch giá trị tính theo số chốt, cùng đơn vị ₫. V40-03: “+ Tạo lô mới” mở hộp thoại tạo nhanh ngay trên phiếu, điền sẵn mã lô đã gõ và vật tư của dòng, không rời phiếu. Thấp: yêu cầu chuyển kho có ô “Cách chuyển” (để trống thì tự chọn) và “Kho đang chuyển”; màn xem hiện cách chuyển, kho đang chuyển, kết quả nhận; nhãn đầu trang theo bước (Đã duyệt / Đang chuyển / Đã nhận đủ / Nhận có chênh lệch). Bảng chọn tồn ghi “Chờ KCS”, “Khóa”; phiếu kiểm kê ghi “Phạm vi toàn bộ vật tư”; nhóm chức năng phiếu kho đổi tên “Xuất nhập chuyển kho”. Chứng từ đã ghi sổ bị chặn hủy theo thiết kế (kho nhận đã xác nhận, phiếu điều chỉnh của đợt kiểm kê…) không còn nút Hủy, thay bằng “Không hủy được” kèm lý do khi di chuột; với yêu cầu chuyển đã nhận, câu hướng dẫn chỉ cách lập yêu cầu chuyển ngược. Nút “Nhập” trên danh sách chỉ hiện khi vai có quyền nhập. Trang “Không có quyền truy cập” ghi tên chứng từ tiếng Việt. Còn để lại (dữ liệu thử, chặn hủy theo thiết kế): chuỗi chuyển kho SC-TR-2026-01771, đợt kiểm kê SC-DKK-2026-1786, lô TESTAUTO-V40-LOT1. Trọng tâm vòng 41: tải tệp vào các ô đính kèm (biên bản hủy, quyết định hội đồng, chứng từ nhận hàng, hóa đơn) rồi mở đường dẫn khi chưa đăng nhập (phải không mở được) và bằng vai khác có quyền đọc chứng từ (phải mở được); tạo nhanh lô trên phiếu kho; nút Hủy trên chứng từ bị chặn; sau đó rà nhập dữ liệu từ tệp Excel (danh mục vật tư, phiếu kho) và in các mẫu biểu chính (PF-01, PF-02, PF-03, PF-09) trên dữ liệu thử.
 
-**Vòng 39 (17/12/2026, 22:54–23:29, kiểm thử tự động trong phiên dev): kiểm lại vòng 38, luồng mua tới nút hóa đơn, cấp phát cho khoa, hủy vật tư tới ghi sổ rồi hủy ngược.** Các bản sửa V38 đạt. 1 mức cao (thủ kho tự tạo được đơn mua nháp từ đề nghị mua dù không có quyền), 4 trung bình, 5 thấp. Chi tiết ở mục “Kết quả vòng 39”.
+**Vòng 39 (17/12/2026, 22:54–23:29, kiểm thử tự động trong phiên dev): kiểm lại vòng 38, luồng mua tới nút hóa đơn, cấp phát cho khoa, hủy vật tư tới ghi sổ rồi hủy ngược.** Các bản sửa V38 đạt. 1 mức cao (thủ kho tự tạo được đơn mua nháp từ yêu cầu vật tư dù không có quyền), 4 trung bình, 5 thấp. Chi tiết ở mục “Kết quả vòng 39”.
 
-**Phản hồi của dev sau vòng 39 (17/12/2026): đã sửa V39-01 đến V39-10, trừ phần ghi dưới.** V39-01: tạo đơn mua từ đề nghị mua nay máy chủ kiểm quyền tạo Đơn mua (thủ kho, khoa… bị chặn kèm câu “chuyển đề nghị cho bộ phận mua sắm”); các nút “Tạo Đơn mua (PO)”, “Gộp nhiều đề nghị thành PO”, “Gợi ý PO” chỉ hiện với Mua sắm, Trưởng phòng VT, Kế toán. V39-02: không hủy được đề nghị mua khi còn đơn mua (nháp hoặc đã phát hành) lập từ nó — báo số đơn cần xử lý trước. V39-03: tệp đính kèm của biên bản hủy, quyết định hội đồng, báo giá NCC, biên bản kiểm nhập, hóa đơn / đề nghị thanh toán / đối chiếu công nợ, kế hoạch và gói thầu, đợt kiểm kê, sự cố hóa chất / nhiệt độ được lưu riêng tư; patch đã chuyển 9 tệp cũ (gồm /files/auto39\_bb\_huy.pdf) sang riêng tư, đường dẫn công khai cũ không còn mở được. V39-04: đề nghị hủy lập từ /disposal tự suy lý do theo lô — chỉ “Hết hạn” khi lô đã quá hạn, KCS không đạt thì “Kém chất lượng”, còn lại “Khác”. V39-05: đề nghị hủy bị hủy chứng từ ghi “Hủy chứng từ”, đã ghi sổ tiêu hủy ghi “Đã tiêu hủy” (danh sách và đầu trang). Thấp: phiếu kho ghi “Xuất kho / Nhập kho / Chuyển kho” và “Yêu cầu cấp phát …”; phiếu đổi trạng thái lô không còn nút Hủy; câu chặn trình PO có dấu chấm, xuống dòng; hộp kết quả tạo PO hiện tên NCC; “Tạo phiếu nhập”, “Xếp hàng lên kệ” chỉ cho kho / Trưởng phòng VT; “Ghi nhận NCC xác nhận đủ”, “Đóng phần NCC không giao” chỉ cho Mua sắm / Trưởng phòng VT; “Điều chỉnh SL duyệt” chỉ cho người duyệt. Chưa làm: ô “Sang trạng thái” của phiếu đổi trạng thái lô vẫn liệt kê mọi trạng thái (máy chủ chặn khi Lưu); Giám đốc vẫn thấy Ghi sổ / Lưu trên đề nghị hủy đã duyệt (vai có quyền theo bảng quyền — cần BA xác nhận); khoa chưa có bước xác nhận nhận hàng khi cấp phát; phiếu cấp phát cho khoa không sinh bút toán (xuất nội bộ, theo thiết kế hiện tại — cần BA xác nhận). Lô thử TESTAUTO-V33-LOT1 còn 3 Cái ở kho Chờ hủy. Trọng tâm vòng 40: thủ kho / khoa không tạo được đơn mua; hủy đề nghị mua khi còn PO (phải bị chặn); tải tệp vào biên bản hủy, quyết định hội đồng rồi mở đường dẫn khi chưa đăng nhập (phải không mở được); lập đề nghị hủy cho lô còn hạn / hết hạn; sau đó rà luồng chuyển kho hai bước (yêu cầu → xuất → nhận trên di động) và kiểm kê đếm mù trên dữ liệu thử.
+**Phản hồi của dev sau vòng 39 (17/12/2026): đã sửa V39-01 đến V39-10, trừ phần ghi dưới.** V39-01: tạo đơn mua từ yêu cầu vật tư nay máy chủ kiểm quyền tạo Đơn mua (thủ kho, khoa… bị chặn kèm câu “chuyển đề nghị cho bộ phận mua sắm”); các nút “Tạo Đơn mua (PO)”, “Gộp nhiều đề nghị thành PO”, “Gợi ý PO” chỉ hiện với Mua sắm, Trưởng phòng VT, Kế toán. V39-02: không hủy được yêu cầu vật tư khi còn đơn mua (nháp hoặc đã phát hành) lập từ nó — báo số đơn cần xử lý trước. V39-03: tệp đính kèm của biên bản hủy, quyết định hội đồng, báo giá NCC, biên bản kiểm nhập, hóa đơn / đề nghị thanh toán / đối chiếu công nợ, kế hoạch và gói thầu, đợt kiểm kê, sự cố hóa chất / nhiệt độ được lưu riêng tư; patch đã chuyển 9 tệp cũ (gồm /files/auto39\_bb\_huy.pdf) sang riêng tư, đường dẫn công khai cũ không còn mở được. V39-04: đề nghị hủy lập từ /disposal tự suy lý do theo lô — chỉ “Hết hạn” khi lô đã quá hạn, KCS không đạt thì “Kém chất lượng”, còn lại “Khác”. V39-05: đề nghị hủy bị hủy chứng từ ghi “Hủy chứng từ”, đã ghi sổ tiêu hủy ghi “Đã tiêu hủy” (danh sách và đầu trang). Thấp: phiếu kho ghi “Xuất kho / Nhập kho / Chuyển kho” và “Yêu cầu cấp phát …”; phiếu đổi trạng thái lô không còn nút Hủy; câu chặn trình PO có dấu chấm, xuống dòng; hộp kết quả tạo PO hiện tên NCC; “Tạo phiếu nhập”, “Xếp hàng lên kệ” chỉ cho kho / Trưởng phòng VT; “Ghi nhận NCC xác nhận đủ”, “Đóng phần NCC không giao” chỉ cho Mua sắm / Trưởng phòng VT; “Điều chỉnh SL duyệt” chỉ cho người duyệt. Chưa làm: ô “Sang trạng thái” của phiếu đổi trạng thái lô vẫn liệt kê mọi trạng thái (máy chủ chặn khi Lưu); Giám đốc vẫn thấy Ghi sổ / Lưu trên đề nghị hủy đã duyệt (vai có quyền theo bảng quyền — cần BA xác nhận); khoa chưa có bước xác nhận nhận hàng khi cấp phát; phiếu cấp phát cho khoa không sinh bút toán (xuất nội bộ, theo thiết kế hiện tại — cần BA xác nhận). Lô thử TESTAUTO-V33-LOT1 còn 3 Cái ở kho Chờ hủy. Trọng tâm vòng 40: thủ kho / khoa không tạo được đơn mua; hủy yêu cầu vật tư khi còn PO (phải bị chặn); tải tệp vào biên bản hủy, quyết định hội đồng rồi mở đường dẫn khi chưa đăng nhập (phải không mở được); lập đề nghị hủy cho lô còn hạn / hết hạn; sau đó rà luồng chuyển kho hai bước (yêu cầu → xuất → nhận trên di động) và kiểm kê đếm mù trên dữ liệu thử.
 
-**Vòng 38 (17/12/2026, 22:15–22:50, kiểm thử tự động trong phiên dev): hủy chuỗi trả NCC vòng 37, đối chiếu công nợ có giấy báo nợ, luồng mua đầy đủ đề nghị mua → đơn mua → nhập → kiểm nhập → hóa đơn → đề nghị thanh toán → phiếu chi.** Các bản sửa V37 đạt; luồng mua chạy hết và hủy ngược sạch. 1 mức cao (xóa đơn mua nháp tạo từ đề nghị mua làm đề nghị kẹt “Đã đặt mua”), 3 trung bình, 4 thấp. Chi tiết ở mục “Kết quả vòng 38”.
+**Vòng 38 (17/12/2026, 22:15–22:50, kiểm thử tự động trong phiên dev): hủy chuỗi trả NCC vòng 37, đối chiếu công nợ có giấy báo nợ, luồng mua đầy đủ yêu cầu vật tư → đơn mua → nhập → kiểm nhập → hóa đơn → đề nghị thanh toán → phiếu chi.** Các bản sửa V37 đạt; luồng mua chạy hết và hủy ngược sạch. 1 mức cao (xóa đơn mua nháp tạo từ yêu cầu vật tư làm đề nghị kẹt “Đã đặt mua”), 3 trung bình, 4 thấp. Chi tiết ở mục “Kết quả vòng 38”.
 
-**Phản hồi của dev sau vòng 38 (17/12/2026): đã sửa V38-01 đến V38-08, trừ một điểm ghi dưới.** V38-01: xóa hoặc hủy đơn mua (kể cả nháp tạo từ nút “Tạo Đơn mua (PO)”) thì đề nghị mua tự về “Đã duyệt” khi không còn dòng nào được đặt, nên lại hiện nút tạo / gộp PO và hiện ở màn gộp. V38-02: “Tạo Hoá đơn mua (PI)” và “Xếp hàng lên kệ” hiện khi biên bản kiểm nhập đã ký (Đạt / Đạt một phần), không chỉ “Accepted”. V38-03: dòng đơn mua thiếu nguồn bị chặn ngay khi bấm Trình duyệt, câu báo hướng dẫn chọn hợp đồng / báo giá hoặc đổi sang Khẩn cấp kèm lý do. V38-04: nút “Tạo Đơn mua (PO)” mở hộp báo trước rằng hệ thống tự chọn hợp đồng khung giá tốt nhất và chỉ cách tự chọn NCC (“Gộp nhiều đề nghị thành PO”); thủ mua / Trưởng phòng VT xóa được nháp đơn mua do mình lập. Thấp: nút “Phát hành đơn” chỉ hiện với vai có quyền ghi sổ đơn mua; mô tả tab Tiếp nhận trên di động sửa lại; bậc Giám đốc bật vì đơn khẩn cấp / ngoài hợp đồng ghi “bắt buộc theo loại đơn, không theo số tiền”; thống nhất tên “Phiếu chi”; hóa đơn “Lấy từ Phiếu nhập” điền kho, lô, tham chiếu dòng phiếu nhập / đơn mua; giấy báo nợ trong bảng tuổi nợ nằm ở “Chưa đến hạn”. Chưa làm: thẻ “Đơn mua đang chờ” trên Dashboard giữ nghĩa “đã phát hành, chờ giao” (đơn chờ duyệt nằm ở “Chờ tôi duyệt”) — cần BA quyết có tách thẻ hay không. Trọng tâm vòng 39: tạo PO từ đề nghị rồi xóa nháp và tạo lại; nút hóa đơn sau kiểm nhập; PO thiếu nguồn bị chặn khi trình; sau đó rà luồng cấp phát cho khoa (yêu cầu cấp phát → duyệt → xuất kho → khoa nhận) và luồng hủy vật tư hết hạn tới ghi sổ trên dữ liệu thử.
+**Phản hồi của dev sau vòng 38 (17/12/2026): đã sửa V38-01 đến V38-08, trừ một điểm ghi dưới.** V38-01: xóa hoặc hủy đơn mua (kể cả nháp tạo từ nút “Tạo Đơn mua (PO)”) thì yêu cầu vật tư tự về “Đã duyệt” khi không còn dòng nào được đặt, nên lại hiện nút tạo / gộp PO và hiện ở màn gộp. V38-02: “Tạo Hoá đơn mua (PI)” và “Xếp hàng lên kệ” hiện khi biên bản kiểm nhập đã ký (Đạt / Đạt một phần), không chỉ “Accepted”. V38-03: dòng đơn mua thiếu nguồn bị chặn ngay khi bấm Trình duyệt, câu báo hướng dẫn chọn hợp đồng / báo giá hoặc đổi sang Khẩn cấp kèm lý do. V38-04: nút “Tạo Đơn mua (PO)” mở hộp báo trước rằng hệ thống tự chọn hợp đồng khung giá tốt nhất và chỉ cách tự chọn NCC (“Gộp nhiều đề nghị thành PO”); thủ mua / Trưởng phòng VT xóa được nháp đơn mua do mình lập. Thấp: nút “Phát hành đơn” chỉ hiện với vai có quyền ghi sổ đơn mua; mô tả tab Tiếp nhận trên di động sửa lại; bậc Giám đốc bật vì đơn khẩn cấp / ngoài hợp đồng ghi “bắt buộc theo loại đơn, không theo số tiền”; thống nhất tên “Phiếu chi”; hóa đơn “Lấy từ Phiếu nhập” điền kho, lô, tham chiếu dòng phiếu nhập / đơn mua; giấy báo nợ trong bảng tuổi nợ nằm ở “Chưa đến hạn”. Chưa làm: thẻ “Đơn mua đang chờ” trên Dashboard giữ nghĩa “đã phát hành, chờ giao” (đơn chờ duyệt nằm ở “Chờ tôi duyệt”) — cần BA quyết có tách thẻ hay không. Trọng tâm vòng 39: tạo PO từ đề nghị rồi xóa nháp và tạo lại; nút hóa đơn sau kiểm nhập; PO thiếu nguồn bị chặn khi trình; sau đó rà luồng cấp phát cho khoa (yêu cầu cấp phát → duyệt → xuất kho → khoa nhận) và luồng hủy vật tư hết hạn tới ghi sổ trên dữ liệu thử.
 
 **Vòng 37 (17/12/2026, 21:45–22:10, kiểm thử tự động trong phiên dev): đợt kiểm kê có chênh lệch tới cuối, trả NCC + giấy báo nợ, chặn hủy phiếu nhập, BHYT, di động.** V36-01, 02/03, 06, 07, 08, 09 đạt; V36-05 một phần. 2 mức cao (báo cáo Công nợ NCC cộng giấy báo nợ thành tiền phải trả; phiếu trả và giấy báo nợ đã ghi sổ chặn hủy lẫn nhau), 2 trung bình, 5 thấp. Chi tiết ở mục “Kết quả vòng 37”.
 
@@ -240,7 +240,7 @@ Có 8 lỗi đã xác nhận trên app và 4 điểm cần dev xác minh trong m
 **Bước tái hiện**
 
 1. Đăng nhập Administrator. Vào Dự trù & gọi hàng → Đơn mua hàng → Tạo mới.
-2. Bấm “Lấy từ Hợp đồng khung / Yêu cầu mua”, chọn một hợp đồng còn số lượng.
+2. Bấm “Lấy từ Hợp đồng khung / Yêu cầu vật tư”, chọn một hợp đồng còn số lượng.
 3. Nhập Ngày giao DK, chọn Kho cho từng dòng, bấm Lưu.
 4. Bấm Trình duyệt, rồi bấm Duyệt, xác nhận trong hộp “Duyệt chứng từ”.
 
@@ -378,7 +378,7 @@ Có 13 vấn đề, không vấn đề nào đòi đổi quy tắc nghiệp vụ
 **Bước tái hiện**
 
 1. Mở Đơn mua hàng → Tạo mới ở cửa sổ rộng khoảng 1.100 px.
-2. Bấm “Lấy từ Hợp đồng khung / Yêu cầu mua”, chọn một hợp đồng.
+2. Bấm “Lấy từ Hợp đồng khung / Yêu cầu vật tư”, chọn một hợp đồng.
 3. Cuộn xuống khối “Chi tiết (2)”.
 4. Bấm vào ô Kho của một dòng và gõ “Kho Khoa D”.
 
@@ -413,7 +413,7 @@ Có 13 vấn đề, không vấn đề nào đòi đổi quy tắc nghiệp vụ
 
 | Màn hình | Chữ đang hiện | Gợi ý |
 | --- | --- | --- |
-| Đơn mua hàng, khối lấy nguồn | “Lấy dữ liệu từ doc upstream”; “Đã lấy 2 dòng + 4 trường” | “Lấy từ hợp đồng hoặc yêu cầu mua”; “Đã điền 2 dòng hàng từ hợp đồng” |
+| Đơn mua hàng, khối lấy nguồn | “Lấy dữ liệu từ doc upstream”; “Đã lấy 2 dòng + 4 trường” | “Lấy từ hợp đồng hoặc yêu cầu vật tư”; “Đã điền 2 dòng hàng từ hợp đồng” |
 | Đơn mua hàng đã duyệt | “Approved” | “Đã duyệt” |
 | Tồn kho | “Pending” | “Chờ QC” |
 | Yêu cầu cấp phát | “Routine”; “Bệnh nhân (Patient-Specific)” | “Thường quy”; bỏ phần trong ngoặc |
@@ -905,17 +905,17 @@ Ghi nhận thêm: dòng VTPT-COND-70 có “Đủ chứng từ: Không” và b�
 - Tồn kho thay đổi: 10 chai VTPT-COND-70 vào Kho Khoa Dược (khả dụng), 5 chai VTPT-IODINE vào Kho Khoa Dược - Biệt trữ.
 - SC-PR-2026-01417: nháp phiếu trả NCC, để nguyên.
 
-## Kết quả vòng 7 (16/12/2026, 14:20–14:35): hủy vật tư, cấp phát, gộp đề nghị mua
+## Kết quả vòng 7 (16/12/2026, 14:20–14:35): hủy vật tư, cấp phát, gộp yêu cầu vật tư
 
 Thử bằng Administrator, cửa sổ rộng khoảng 1.100 px. Không lưu chứng từ nào trong vòng này.
 
 ### Vấn đề
 
-**V7-01. Gộp đề nghị mua gợi ý NCC và hợp đồng mà bước tạo PO từ chối (F19-AC01). Mức: cao.**
+**V7-01. Gộp yêu cầu vật tư gợi ý NCC và hợp đồng mà bước tạo PO từ chối (F19-AC01). Mức: cao.**
 
 Cách tái hiện:
 
-1. Vào Dự trù & gọi hàng, mở “Gộp đề nghị mua” (`/supplycore/po-consolidation`).
+1. Vào Dự trù & gọi hàng, mở “Gộp yêu cầu vật tư” (`/supplycore/po-consolidation`).
 2. Tick bốn dòng đầu: DTRC-GLU5, DTRC-NACL09 (SC-MR-2026-00729), DTRC-RL và VTPT-COND-70 (SC-MR-2026-00730). Cột NCC đã điền sẵn B. Braun Vietnam cho ba dòng đầu (HĐ gợi ý SC-FC-2026-00809) và Công ty CP Traphaco cho dòng thứ tư (SC-FC-2026-00727). Dòng tóm tắt ghi “Đã chọn 4 dòng → sẽ tạo 2 đơn hàng”.
 3. Bấm “Tạo PO”.
 
@@ -927,9 +927,9 @@ Ba điểm cần sửa:
 - Cột “Đặt lần này” mặc định 150 trong khi hợp đồng chỉ còn 90, và màn hình không hiện số còn lại của hợp đồng. Nên hiện số còn lại và mặc định bằng số nhỏ hơn.
 - Một đơn lỗi làm cả hai đơn không tạo được. Thông báo dồn ghi chú và lỗi chặn vào một khối, các dòng dính liền nhau (“…đã nhậpDòng 2…”), dùng mã NCC thay cho tên, và hiện ở góc màn hình rồi tự tắt.
 
-**V7-02. Ô chọn kho đưa ra cả kho con không dùng được. Mức: thấp.** Ô “Kho cấp” của Yêu cầu cấp phát liệt kê Kho Khoa Dược - Biệt trữ, - Chờ hủy, - Chờ kiểm nhập, - Đang chuyển; chọn kho Biệt trữ thì tới lúc Lưu mới bị chặn. Bộ lọc “Kho nhận” của Gộp đề nghị mua có hơn 40 lựa chọn vì gồm mọi kho con. Nên ẩn các kho con này ở những ô chỉ nhận kho dùng được.
+**V7-02. Ô chọn kho đưa ra cả kho con không dùng được. Mức: thấp.** Ô “Kho cấp” của Yêu cầu cấp phát liệt kê Kho Khoa Dược - Biệt trữ, - Chờ hủy, - Chờ kiểm nhập, - Đang chuyển; chọn kho Biệt trữ thì tới lúc Lưu mới bị chặn. Bộ lọc “Kho nhận” của Gộp yêu cầu vật tư có hơn 40 lựa chọn vì gồm mọi kho con. Nên ẩn các kho con này ở những ô chỉ nhận kho dùng được.
 
-**V7-03. Bấm lần đầu vào thẻ trong nhóm “Màn hình chức năng” không mở trang. Mức: trung bình, cần dev kiểm tra.** Ở ba trang phân hệ (Thanh toán & công nợ, Kho, Dự trù & gọi hàng), lần bấm đầu tiên vào thẻ “Lịch thanh toán”, “Nhiệt độ, độ ẩm kho”, “Hủy vật tư: đề xuất, giá trị hủy”, “Gộp đề nghị mua” đều không chuyển trang; bấm lại lần hai thì mở. Bốn trên bốn lần thử đều như vậy, nhưng các lần bấm do công cụ tự động thực hiện nên cần một người bấm tay để xác nhận.
+**V7-03. Bấm lần đầu vào thẻ trong nhóm “Màn hình chức năng” không mở trang. Mức: trung bình, cần dev kiểm tra.** Ở ba trang phân hệ (Thanh toán & công nợ, Kho, Dự trù & gọi hàng), lần bấm đầu tiên vào thẻ “Lịch thanh toán”, “Nhiệt độ, độ ẩm kho”, “Hủy vật tư: đề xuất, giá trị hủy”, “Gộp yêu cầu vật tư” đều không chuyển trang; bấm lại lần hai thì mở. Bốn trên bốn lần thử đều như vậy, nhưng các lần bấm do công cụ tự động thực hiện nên cần một người bấm tay để xác nhận.
 
 **V7-04. Form Đề nghị hủy không chỉ cách đưa hàng vào kho Chờ hủy. Mức: thấp.** Lập đề nghị bằng tay cho lô chưa nằm ở kho Chờ hủy thì bị chặn đúng quy tắc, nhưng thông báo không nói phải làm gì tiếp (lập từ danh sách Đề xuất hủy hay dùng Phiếu đổi trạng thái lô).
 
@@ -1549,7 +1549,7 @@ Vòng này thử F16 trên hợp đồng thử SC-FC-2026-01431 và xem F31 trê
 - F31: gửi trùng bản ghi (AC01) và từ chối payload có patient\_name (AC02) phải gọi API nên chưa thử; nhập file CSV/Excel; HIS hủy chỉ định (E4); log tích hợp 90 ngày (BR03).
 - Còn lại: F19-AC02/AC03, F37, 11 mẫu in chưa mở (PF-07, 08, 12–15, 17, 18, 22–24), và các mục “Chưa kiểm” của vòng 10–14.
 
-## Kết quả vòng 16 (16/12/2026, 17:28–17:41): hóa chất, gộp đề nghị mua, mẫu in
+## Kết quả vòng 16 (16/12/2026, 17:28–17:41): hóa chất, gộp yêu cầu vật tư, mẫu in
 
 Vòng này thử F37 bằng một vật tư hóa chất thử, xem F19 trên dữ liệu có sẵn và mở thêm ba mẫu in. Không có vấn đề mức cao; có 3 mức trung bình và 1 nhóm mức thấp. Chỉ dùng tài khoản Administrator.
 
@@ -1557,7 +1557,7 @@ Vòng này thử F37 bằng một vật tư hóa chất thử, xem F19 trên d�
 
 **V16-01 (Trung bình) – Hợp đồng thử bị kẹt đang được gợi ý để đặt hàng thật**
 
-- Màn hình Gộp đề nghị mua, dòng SC-MR-2026-00729 (Glucose 5%, 100 chai): NCC gợi ý là Công ty TNHH Vật tư Y tế Sài Gòn, hợp đồng gợi ý SC-FC-2026-01431, còn 100.
+- Màn hình Gộp yêu cầu vật tư, dòng SC-MR-2026-00729 (Glucose 5%, 100 chai): NCC gợi ý là Công ty TNHH Vật tư Y tế Sài Gòn, hợp đồng gợi ý SC-FC-2026-01431, còn 100.
 - Đây là hợp đồng thử của vòng 14, đơn giá 4.000 ₫, không gỡ được vì V14-01. Người mua hàng có thể tạo đơn theo hợp đồng này.
 - Cần dev xóa ba chứng từ kẹt của vòng 14 sớm.
 
@@ -1597,7 +1597,7 @@ Vòng này thử F37 bằng một vật tư hóa chất thử, xem F19 trên d�
 | F37, R-12 | Mở tab R-12 | Ethanol tồn 62,216 kg trên ngưỡng 100 kg; Kho Khoa Dược 57 trên tối đa 60 (95%) |
 | F37, quản lý lô | Lưu vật tư loại hóa chất | Tự bật quản lý lô: “Vật tư loại Hóa chất khử khuẩn bắt buộc quản lý lô và hạn dùng” |
 | F19, trang xác nhận | Mở trang xác nhận đơn hàng với mã không tồn tại | “Không mở được đơn hàng — Link xác nhận đã hết hiệu lực hoặc không đúng. Vui lòng liên hệ bệnh viện để được gửi lại.”; không lộ dữ liệu khác |
-| F19, màn hình | Xem Gộp đề nghị mua và danh sách đơn mua | 6 dòng chờ đặt có NCC và hợp đồng gợi ý; danh sách đơn có cột Phản hồi NCC và NCC hẹn giao; báo cáo Đơn hàng chưa giao đúng hẹn mở được |
+| F19, màn hình | Xem Gộp yêu cầu vật tư và danh sách đơn mua | 6 dòng chờ đặt có NCC và hợp đồng gợi ý; danh sách đơn có cột Phản hồi NCC và NCC hẹn giao; báo cáo Đơn hàng chưa giao đúng hẹn mở được |
 | F04, PF-08 | In biên bản kiểm kê SC-ICS-2026-00794 | Khổ ngang đúng BA, mẫu số C24-HD, có cột sổ sách, thực tế, chênh lệch, nguyên nhân |
 
 ### Đã thấy sửa
@@ -1707,7 +1707,7 @@ Vòng này không thử mục BA mới. Em thử lại các lỗi mức cao còn
 | Mã | Cách kiểm lại | Kết quả |
 | --- | --- | --- |
 | V14-01 (Cao) | Xóa nháp SC-FC-2026-01432; hủy SC-FC-2026-01431; hủy SC-KQLCNT-2026-1430 | Cả ba làm được. Hộp thoại hủy hợp đồng ghi rõ “Gỡ hợp đồng khỏi kết quả SC-KQLCNT-2026-1430 (có thể tạo lại hợp đồng từ kết quả)” và bắt nhập lý do. Gói thầu SC-GT-2026-1409 về “Đang đánh giá” |
-| V16-01 (Trung bình) | Mở Gộp đề nghị mua | Dòng Glucose của SC-MR-2026-00729 nay gợi ý SC-FC-2026-00803, còn 400. Hợp đồng thử không còn xuất hiện |
+| V16-01 (Trung bình) | Mở Gộp yêu cầu vật tư | Dòng Glucose của SC-MR-2026-00729 nay gợi ý SC-FC-2026-00803, còn 400. Hợp đồng thử không còn xuất hiện |
 | V15-01 (Cao) | Trên SC-FC-2026-01431: Lập phụ lục loại “Đổi giá”, bấm “Lấy dòng hợp đồng”, nhập giá mới, lưu | Tạo được nháp SC-PLHD-2026-1439; nạp đủ 2 dòng, giữ nguyên loại phụ lục; lưu được giá giảm 4.000 → 3.800 |
 | V15-05 (Trung bình) | Xem trang hợp đồng | Có mục “Phụ lục hợp đồng (0)” và “Lịch sử giá” |
 | V14-03 (Trung bình, một phần) | Xem hợp đồng và hợp đồng nháp | Hiện “Mua thêm tối đa 10%”; dòng hợp đồng có Tên thương mại, Hãng, Nước SX; quy tắc duyệt hiện 2 bậc (Quản lý, Giám đốc từ 100.000.000 ₫) |
@@ -1810,20 +1810,20 @@ Lưu ý cho V11-02: với tài khoản Administrator, cả 25 giấy tờ có s�
 - Hai tệp PDF giả (1 KB) đã tải lên máy chủ: GT-TEST-UX-19.pdf và QD-TEST-UX-19.pdf. Có thể còn trong kho tệp sau khi bản ghi bị xóa hoặc hủy.
 - Không gửi email, không tải file về.
 
-## Kết quả vòng 20 (17/12/2026, 11:13–11:36): luồng của khoa, luồng yêu cầu mua, quét toàn bộ màn hình
+## Kết quả vòng 20 (17/12/2026, 11:13–11:36): luồng của khoa, luồng yêu cầu vật tư, quét toàn bộ màn hình
 
-Vòng này có 2 vấn đề mức cao, 4 mức trung bình và 1 nhóm mức thấp. Chỉ dùng tài khoản Administrator trên Chrome của người yêu cầu thử. Đã quét 53 màn hình ở bề rộng 1.280 px và 63 màn hình ở 390 px (cỡ điện thoại), sau đó lập thử một Yêu cầu cấp phát, một Phiếu bù tủ trực và một Yêu cầu mua.
+Vòng này có 2 vấn đề mức cao, 4 mức trung bình và 1 nhóm mức thấp. Chỉ dùng tài khoản Administrator trên Chrome của người yêu cầu thử. Đã quét 53 màn hình ở bề rộng 1.280 px và 63 màn hình ở 390 px (cỡ điện thoại), sau đó lập thử một Yêu cầu cấp phát, một Phiếu bù tủ trực và một Yêu cầu vật tư.
 
 ### Vấn đề mức cao
 
-**V20-01 (Cao) – Yêu cầu mua không có nút “Trình duyệt” (F03-BR03)**
+**V20-01 (Cao) – Yêu cầu vật tư không có nút “Trình duyệt” (F03-BR03)**
 
-1. Dự trù & gọi hàng → Yêu cầu mua → Tạo mới. Nhập Ngày cần, Kho nhận, một dòng vật tư SL 10, bấm Lưu.
+1. Dự trù & gọi hàng → Yêu cầu vật tư → Tạo mới. Nhập Ngày cần, Kho nhận, một dòng vật tư SL 10, bấm Lưu.
 2. Xem khối “Phê duyệt” và thanh nút. Tải lại trang rồi xem lại.
 
 - Thực tế: khối Phê duyệt ghi “Nháp”, bậc 1 “Quản lý (QL) · SLA 24 giờ”, nhưng cả trang chỉ có Danh sách, Hoàn tác, Lưu, Xóa nháp. Đã thử với SC-MR-2026-01450, trước và sau khi tải lại, kết quả như nhau.
-- So sánh: Phiếu đánh giá NCC SC-DGNCC-2026-01218 có “Trình duyệt”, Kế hoạch SC-KHLCNT-2026-1408 có “Trình lại”. Lỗi nằm riêng ở Yêu cầu mua.
-- Hậu quả: yêu cầu mua mới không đi tiếp được. 13 yêu cầu “Đã duyệt” đang có đều là dữ liệu cũ, nên lỗi dễ bị bỏ qua.
+- So sánh: Phiếu đánh giá NCC SC-DGNCC-2026-01218 có “Trình duyệt”, Kế hoạch SC-KHLCNT-2026-1408 có “Trình lại”. Lỗi nằm riêng ở Yêu cầu vật tư.
+- Hậu quả: yêu cầu vật tư mới không đi tiếp được. 13 yêu cầu “Đã duyệt” đang có đều là dữ liệu cũ, nên lỗi dễ bị bỏ qua.
 
 **V20-02 (Cao) – Yêu cầu cấp phát không qua duyệt, SL duyệt lớn hơn SL yêu cầu vẫn được (F02-BR01, F03-BR03)**
 
@@ -1856,7 +1856,7 @@ Khả năng cao là tác vụ định kỳ 06:00 không chạy trên máy chủ 
 ### Vấn đề nhỏ (V20-07, Thấp)
 
 - Lỗi thiếu tồn ghi “Giảm SL DUYỆT hoặc tạo Stock Reconciliation”: khuyên người dùng điều chỉnh tồn kho để xin được hàng. Nên ghi “Giảm số lượng hoặc chọn kho khác”. Số hiện “9999.0”, “41.0”.
-- Yêu cầu mua chặn Ngày cần trong quá khứ ở đầu phiếu, nhưng ngày quá khứ ở từng dòng vẫn lưu được. Sửa ngày đầu phiếu thì các dòng không đổi theo.
+- Yêu cầu vật tư chặn Ngày cần trong quá khứ ở đầu phiếu, nhưng ngày quá khứ ở từng dòng vẫn lưu được. Sửa ngày đầu phiếu thì các dòng không đổi theo.
 - Phiếu bù tủ trực báo vật tư ngoài cơ số nhưng con trỏ nhảy về ô Tủ trực, không về dòng vật tư sai. Chọn tủ xong Kho cấp không tự điền.
 - Thẻ lỗi còn hiện sau khi ô lỗi đã được điền. Trên màn hình rộng, thẻ nằm góc dưới bên phải, xa vùng đang nhập.
 - Màn hình rộng: nội dung dừng ở khoảng 63% bề ngang, phần bên phải bỏ trống trong khi tên thẻ bị cắt (“Phiếu chuyển k…”, “Danh mục hóa c…”).
@@ -1883,7 +1883,7 @@ Khả năng cao là tác vụ định kỳ 06:00 không chạy trên máy chủ 
 | --- | --- | --- |
 | F29-AC02 | Phiếu bù Tủ trực Khoa ICU 01, thêm Bông y tế, Lưu | Chặn: “VTTH-COTTON không có trong cơ số đang hiệu lực của tủ Tủ trực Khoa ICU 01” |
 | Kiểm soát tồn khi cấp phát | Ghi sổ yêu cầu 9.999 | Chặn, nêu số còn lại 41 |
-| Nhập liệu Yêu cầu mua | Bỏ trống SL; SL −5; Ngày cần 01/12/2026 | Đều bị chặn. Ô thiếu SL được tô đỏ; ô ngày quá khứ có chữ cảnh báo ngay bên dưới |
+| Nhập liệu Yêu cầu vật tư | Bỏ trống SL; SL −5; Ngày cần 01/12/2026 | Đều bị chặn. Ô thiếu SL được tô đỏ; ô ngày quá khứ có chữ cảnh báo ngay bên dưới |
 | F03, khóa khi chờ duyệt | Mở SC-PI-2026-01200 đang Chờ duyệt | Không còn nút Lưu, Xóa nháp; có “Rút lại để sửa” |
 
 ### Dữ liệu thử
@@ -1985,21 +1985,21 @@ Vòng này có 1 vấn đề mức cao, 2 mức trung bình và 1 nhóm mức th
 **V22-01 (Cao) – Người mua hàng không đọc được danh mục Kho (F17)**
 
 1. Đăng nhập test.purchaser, mở Đơn mua hàng → Tạo mới.
-2. Bấm “Lấy từ Hợp đồng khung / Yêu cầu mua”, chọn SC-FC-2026-00804.
+2. Bấm “Lấy từ Hợp đồng khung / Yêu cầu vật tư”, chọn SC-FC-2026-00804.
 3. Nhập SL và Ngày giao, mở ô Kho nhận.
-4. Mở màn hình Gộp đề nghị mua.
+4. Mở màn hình Gộp yêu cầu vật tư.
 
 - Thực tế bước 3: ô Kho nhận báo “Không có kết quả”. Kho nhận của dòng là bắt buộc, nên không lưu được đơn. Gõ “kho” thì hiện “+ Tạo kho mới”, dễ khiến người dùng tạo nhầm kho.
 - Thực tế bước 4: bộ lọc Kho, Nhóm vật tư, NCC và ô NCC của cả 6 dòng đều trống. Cùng màn hình đó, Administrator thấy đủ danh sách và NCC được gợi ý sẵn.
-- Nguyên nhân thấy được: máy chủ trả 403 khi đọc SC Warehouse và SC Department bằng tài khoản này. Ở màn Gộp đề nghị mua, có vẻ một danh mục bị từ chối làm các danh mục còn lại cũng không hiện.
-- Đường vòng hiện có: lập đơn từ Yêu cầu mua, vì kho đi theo phiếu.
+- Nguyên nhân thấy được: máy chủ trả 403 khi đọc SC Warehouse và SC Department bằng tài khoản này. Ở màn Gộp yêu cầu vật tư, có vẻ một danh mục bị từ chối làm các danh mục còn lại cũng không hiện.
+- Đường vòng hiện có: lập đơn từ Yêu cầu vật tư, vì kho đi theo phiếu.
 - Mong đợi: vai trò mua hàng được đọc Kho và Khoa. Danh mục nào bị từ chối thì báo rõ, không để trống, và không ảnh hưởng ô khác. Dev nên rà quyền đọc danh mục cho mọi vai trò.
 
 ### Vấn đề mức trung bình
 
 **V22-02 – Ô HĐ khung liệt kê cả hợp đồng đã chấm dứt và không gợi ý theo vật tư.** TEST-UX-HD-14 (SC-FC-2026-01431, Kết thúc) đứng đầu danh sách ở form Đơn mua hàng. Khi đơn đã có sẵn vật tư, danh sách vẫn hiện mọi hợp đồng, người mua phải tự nhớ hợp đồng nào có vật tư đó. Hộp “Lấy từ chứng từ nguồn” thì lọc đúng.
 
-**V22-03 – Vượt số lượng hợp đồng chỉ biết khi bấm Lưu.** Cột “Còn lại HĐ” ghi 90, nhập 95 không có cảnh báo tại ô. Với đơn lấy từ Yêu cầu mua, sau khi chọn hợp đồng thì các dòng chưa nhận Nguồn, Còn lại và giá hợp đồng cho tới khi lưu; Thành tiền tạm hiện theo giá cũ.
+**V22-03 – Vượt số lượng hợp đồng chỉ biết khi bấm Lưu.** Cột “Còn lại HĐ” ghi 90, nhập 95 không có cảnh báo tại ô. Với đơn lấy từ Yêu cầu vật tư, sau khi chọn hợp đồng thì các dòng chưa nhận Nguồn, Còn lại và giá hợp đồng cho tới khi lưu; Thành tiền tạm hiện theo giá cũ.
 
 ### Vấn đề nhỏ (V22-04, Thấp)
 
@@ -2016,15 +2016,15 @@ Vòng này có 1 vấn đề mức cao, 2 mức trung bình và 1 nhóm mức th
 | --- | --- | --- |
 | F17-AC01 | Đặt 600 Glucose 5% theo SC-FC-2026-00803 | Chặn: “hợp đồng HD-2026-DHG-001 còn 400, đặt 600” |
 | F17-AC03 | Lấy dòng từ hợp đồng khung | Đơn giá tự điền và bị khóa |
-| F17-BR02 | Lấy từ Yêu cầu mua với giá 20.000 | Hệ thống thay bằng giá hợp đồng 38.000 và báo rõ |
-| Liên kết nguồn | Lưu đơn từ SC-MR-2026-00729 | Đơn gắn đúng hợp đồng và yêu cầu mua |
+| F17-BR02 | Lấy từ Yêu cầu vật tư với giá 20.000 | Hệ thống thay bằng giá hợp đồng 38.000 và báo rõ |
+| Liên kết nguồn | Lưu đơn từ SC-MR-2026-00729 | Đơn gắn đúng hợp đồng và yêu cầu vật tư |
 | F03, trình và rút lại | Trình duyệt, rồi Rút lại để sửa | Chờ duyệt thì khóa sửa; rút lại về Nháp, có ghi lịch sử |
 | Báo thiếu ô bắt buộc | Lưu khi thiếu ngày, kho, SL | Liệt kê đủ 4 ô và tô đỏ từng ô |
 
 ### Dữ liệu thử
 
 - SC-PO-2026-01453: đơn nháp 4.880.000 ₫, Điều khoản giao ghi “TEST UX vong 22 - xoa duoc”, đã rút lại, còn trên hệ thống.
-- Màn Gộp đề nghị mua: chỉ tích chọn, không tạo đơn.
+- Màn Gộp yêu cầu vật tư: chỉ tích chọn, không tạo đơn.
 
 ### Chưa kiểm
 
@@ -2051,7 +2051,7 @@ Bảng dưới suy ra từ cấu hình quyền, chưa thử trên màn hình v�
 | Vai trò | Danh mục không đọc được | Form bị ảnh hưởng |
 | --- | --- | --- |
 | Mua hàng | Kho, Khoa, Đơn vị tính, Nhóm vật tư, Nhóm nguy cơ GHS | Dự trù của khoa, Báo giá NCC, Đơn mua hàng, Đề nghị mã vật tư, Nhà cung cấp |
-| Khoa (Ward Staff) | Đơn vị tính, Nhóm vật tư, GHS, Nguồn tích hợp | Yêu cầu cấp phát, Cấp phát BN, Yêu cầu mua, Phiếu xin chuyển, Tiêu hao |
+| Khoa (Ward Staff) | Đơn vị tính, Nhóm vật tư, GHS, Nguồn tích hợp | Yêu cầu cấp phát, Cấp phát BN, Yêu cầu vật tư, Phiếu xin chuyển, Tiêu hao |
 | Thủ kho | Khoa, Mẫu chấm điểm NCC, Nguồn tích hợp | Đề nghị mã vật tư, Phiếu đánh giá NCC, Tiêu hao |
 | Nhân viên kho | Nhà cung cấp | Phiếu nhập, Biên bản kiểm nhập |
 | Dược | Đơn vị tính, Nhóm vật tư, GHS | Yêu cầu cấp phát, Cấp phát BN, Phiếu kho, Phiếu xin chuyển |
@@ -2071,7 +2071,7 @@ Bảng dưới suy ra từ cấu hình quyền, chưa thử trên màn hình v�
 
 **V23-03 – Xuất nhầm thì phải hủy luôn yêu cầu đã duyệt.** Hủy phiếu xuất bị chặn vì phiếu lĩnh đang liên kết. Hủy phiếu lĩnh trước thì được, dù hàng đã ra khỏi kho và hộp xác nhận không nhắc điều đó; sau đó mới hủy được phiếu xuất. Mong đợi: hủy phiếu xuất thì phiếu lĩnh tự về “Đã duyệt” để xuất lại.
 
-**V23-04 – Yêu cầu mua khi trình duyệt.** Thiếu đơn giá thì lưu vẫn được, tới lúc trình mới bị chặn bằng “SC-E023 ZERO\_MR\_COST: … MR loại Purchase phải có đơn giá > 0”. Ô Đơn giá ƯT không có dấu bắt buộc. Nên ghi “Dòng 1: nhập Đơn giá ước tính hoặc chọn hợp đồng khung” và báo khi lưu. Trình xong, phiếu ghi “Đã ghi sổ” trong khi đang “Chờ duyệt”, và không có nút “Rút lại để sửa” như các chứng từ khác.
+**V23-04 – Yêu cầu vật tư khi trình duyệt.** Thiếu đơn giá thì lưu vẫn được, tới lúc trình mới bị chặn bằng “SC-E023 ZERO\_MR\_COST: … MR loại Purchase phải có đơn giá > 0”. Ô Đơn giá ƯT không có dấu bắt buộc. Nên ghi “Dòng 1: nhập Đơn giá ước tính hoặc chọn hợp đồng khung” và báo khi lưu. Trình xong, phiếu ghi “Đã ghi sổ” trong khi đang “Chờ duyệt”, và không có nút “Rút lại để sửa” như các chứng từ khác.
 
 ### Vấn đề nhỏ (V23-05, Thấp)
 
@@ -2079,7 +2079,7 @@ Bảng dưới suy ra từ cấu hình quyền, chưa thử trên màn hình v�
 - Người bấm Trình duyệt vẫn duyệt được nếu không phải người lập ban đầu. Đã thử: test.purchaser lập đơn, Administrator trình rồi tự duyệt. Cần BA xác nhận.
 - Kế hoạch đang chờ duyệt thì gói thầu vẫn cho gõ và hiện nút Lưu, Xóa; tới lúc lưu mới bị chặn. Nên khóa form và hiện sẵn lý do.
 - Đơn vừa duyệt ghi “chưa gửi NCC” nhưng nút lại là “Gửi lại đơn cho NCC”.
-- Phiếu xuất kho có tiêu đề “Phiếu chuyển kho” và còn chữ “Material Issue”, “Posting”, “Dispensing Request”. Yêu cầu cấp phát còn “Routine”, Yêu cầu mua còn “Purchase”.
+- Phiếu xuất kho có tiêu đề “Phiếu chuyển kho” và còn chữ “Material Issue”, “Posting”, “Dispensing Request”. Yêu cầu cấp phát còn “Routine”, Yêu cầu vật tư còn “Purchase”.
 - Cảnh báo tồn ghi “Kho Kho Khoa Dược”.
 - Có lúc trang trắng khoảng 9 giây khi tải, không có dấu hiệu đang tải.
 - Form Dự trù và Kế hoạch không điền sẵn Năm.
@@ -2097,14 +2097,14 @@ Bảng dưới suy ra từ cấu hình quyền, chưa thử trên màn hình v�
 | V21-02 (Cao) | Bổ sung căn cứ giá SC-GT-2026-1409, trình lại SC-KHLCNT-2026-1408 | Lưu và trình lại được |
 | V21-03 | Ô Số tham chiếu | Có dòng “Bắt buộc nếu gói chưa đính kèm tài liệu căn cứ giá” |
 | V21-05 (một phần) | Xem kế hoạch, danh sách người dùng | Năm, Trạng thái, tên vai trò và test.chemical đã đúng; ẩn “Thêm gói thầu” khi chờ duyệt |
-| V20-07, V22-04 (một phần) | Form Yêu cầu mua, Đơn mua hàng | Có “Áp dụng Ngày cần cho tất cả dòng”; “Import”, “Export” đã đổi sang tiếng Việt |
+| V20-07, V22-04 (một phần) | Form Yêu cầu vật tư, Đơn mua hàng | Có “Áp dụng Ngày cần cho tất cả dòng”; “Import”, “Export” đã đổi sang tiếng Việt |
 
 ### Đạt
 
 | Mục BA | Cách thử | Kết quả |
 | --- | --- | --- |
 | F17-AC04 | Duyệt rồi hủy SC-PO-2026-01453 (10 Glucose 5%) | Hợp đồng còn 400, duyệt xuống 390, hủy về 400 |
-| Yêu cầu mua chưa duyệt | Tìm SC-MR-2026-01466 ở Gộp đề nghị mua và form Đơn mua hàng | Không xuất hiện |
+| Yêu cầu vật tư chưa duyệt | Tìm SC-MR-2026-01466 ở Gộp yêu cầu vật tư và form Đơn mua hàng | Không xuất hiện |
 | Hủy kế hoạch đã duyệt | Hủy SC-KHLCNT-2026-1451 | Gói tự về “Dự kiến”, bắt nhập lý do |
 
 ### Dữ liệu thử
@@ -2134,7 +2134,7 @@ Vòng này có 2 vấn đề mức trung bình và 1 nhóm mức thấp. Không 
 
 ### Vấn đề mức trung bình
 
-**V24-01 – Yêu cầu mua bị từ chối thì người lập chỉ còn nút Hủy.** SC-MR-2026-01466 bị Quản lý từ chối, có lý do. Người lập mở lại chỉ thấy “Hủy”, không có “Sửa” hay “Trình lại” như Kế hoạch lựa chọn nhà thầu. Nguyên nhân thấy được: phiếu đã ghi sổ ngay lúc trình (V23-04). Người lập phải hủy và nhập lại từ đầu.
+**V24-01 – Yêu cầu vật tư bị từ chối thì người lập chỉ còn nút Hủy.** SC-MR-2026-01466 bị Quản lý từ chối, có lý do. Người lập mở lại chỉ thấy “Hủy”, không có “Sửa” hay “Trình lại” như Kế hoạch lựa chọn nhà thầu. Nguyên nhân thấy được: phiếu đã ghi sổ ngay lúc trình (V23-04). Người lập phải hủy và nhập lại từ đầu.
 
 **V24-02 – Người duyệt không điều chỉnh được số lượng duyệt.** Khi duyệt SC-DR-2026-01463, Quản lý chỉ có Duyệt hoặc Từ chối cả phiếu; cột Duyệt không sửa được. Trang duyệt cũng không cho biết kho cấp còn bao nhiêu. Nên cho sửa SL duyệt (không vượt SL yêu cầu) và hiện tồn kho ngay cạnh.
 
@@ -2151,7 +2151,7 @@ Vòng này có 2 vấn đề mức trung bình và 1 nhóm mức thấp. Không 
 
 | Mã | Cách kiểm lại | Kết quả |
 | --- | --- | --- |
-| V22-01 (Cao) | test.purchaser mở Gộp đề nghị mua sau khi mở quyền | Bộ lọc đủ; NCC được gợi ý sẵn ở cả 6 dòng. Sửa bằng cấu hình tạm, chưa phải bằng mã nguồn |
+| V22-01 (Cao) | test.purchaser mở Gộp yêu cầu vật tư sau khi mở quyền | Bộ lọc đủ; NCC được gợi ý sẵn ở cả 6 dòng. Sửa bằng cấu hình tạm, chưa phải bằng mã nguồn |
 | V23-01 (một phần) | test.purchaser lập Báo giá NCC SC-BG-2026-01467 | Chọn được Đơn vị tính, lưu và trình duyệt được |
 
 ### Đạt
@@ -2191,7 +2191,7 @@ Vòng này có 1 vấn đề mức trung bình và 1 nhóm mức thấp. Tài kh
 
 | Vai trò | Form đã mở | Ô chọn trống |
 | --- | --- | --- |
-| Thủ kho | 12: Phiếu nhập, Phiếu kho, Phiếu xin chuyển, Yêu cầu mua, Đề nghị mã vật tư, Đề nghị hủy, Phiếu kiểm kê, Đổi trạng thái lô, Biên bản kiểm nhập, Phiếu đánh giá NCC, Tiêu hao, Sự cố môi trường | Không |
+| Thủ kho | 12: Phiếu nhập, Phiếu kho, Phiếu xin chuyển, Yêu cầu vật tư, Đề nghị mã vật tư, Đề nghị hủy, Phiếu kiểm kê, Đổi trạng thái lô, Biên bản kiểm nhập, Phiếu đánh giá NCC, Tiêu hao, Sự cố môi trường | Không |
 | Nhân viên kho | 6: Phiếu nhập, Biên bản kiểm nhập, Phiếu kho, Phiếu xin chuyển, Đề nghị hủy, Đổi trạng thái lô | Không |
 | Dược | 6: Yêu cầu cấp phát, Cấp phát BN, Phiếu kho, Phiếu xin chuyển, Đề nghị mã vật tư, Bệnh nhân | Không |
 | QC | 5: Đổi trạng thái lô, Kiểm tra QC, Biên bản kiểm nhập, Phiếu đánh giá NCC, Sự cố môi trường | Không |
@@ -2615,7 +2615,7 @@ Vòng này có 1 vấn đề mức cao, 5 mức trung bình và 1 nhóm mức th
 
 **V30-03 – Lối tắt trên Tổng quan dẫn sai chỗ.**
 
-- Điều dưỡng bấm “Tạo yêu cầu vật tư” thì tới danh sách Yêu cầu mua (14 phiếu của mọi kho), không phải form Yêu cầu cấp phát.
+- Điều dưỡng bấm “Tạo yêu cầu vật tư” thì tới danh sách Yêu cầu vật tư (14 phiếu của mọi kho), không phải form Yêu cầu cấp phát.
 - Thủ kho bấm “Cấp phát FEFO” thì tới danh sách Phiếu kho chung (29 phiếu). Thủ kho không có danh sách “yêu cầu đã duyệt, chờ xuất”; phải tự vào Yêu cầu cấp phát và dò từng phiếu.
 
 **V30-04 – Yêu cầu cấp phát không gắn với khoa của người lập (cần BA xác nhận).** Ô “Khoa yêu cầu” để trống và cho chọn bất kỳ khoa nào trong danh mục, kể cả Ban Giám đốc hay Phòng CNTT. Danh sách Yêu cầu cấp phát của Điều dưỡng hiện phiếu của mọi khoa. Mong đợi: điền sẵn khoa của người lập và chỉ hiện phiếu của khoa đó.
@@ -3090,7 +3090,7 @@ Sổ cái trên giao diện; R-01 theo lô; nhận chuyển kho hai bước trê
 
 ### Vấn đề mức cao
 
-**V38-01 — Xóa đơn mua nháp tạo từ đề nghị mua thì đề nghị kẹt “Đã đặt mua”.** SC-MR-2026-01701 (test.nguoilap lập, test.manager duyệt) → test.purchaser “Tạo Đơn mua (PO)” → SC-PO-2026-01702 nháp → Administrator “Xóa nháp”. MR vẫn Ordered, không còn nút tạo / gộp PO, màn /po-consolidation không liệt kê dòng của MR. Mong đợi: xóa / hủy PO nháp thì MR về Approved.
+**V38-01 — Xóa đơn mua nháp tạo từ yêu cầu vật tư thì đề nghị kẹt “Đã đặt mua”.** SC-MR-2026-01701 (test.nguoilap lập, test.manager duyệt) → test.purchaser “Tạo Đơn mua (PO)” → SC-PO-2026-01702 nháp → Administrator “Xóa nháp”. MR vẫn Ordered, không còn nút tạo / gộp PO, màn /po-consolidation không liệt kê dòng của MR. Mong đợi: xóa / hủy PO nháp thì MR về Approved.
 
 ### Vấn đề mức trung bình
 
@@ -3098,7 +3098,7 @@ Sổ cái trên giao diện; R-01 theo lô; nhận chuyển kho hai bước trê
 
 **V38-03 — Đơn mua có dòng chưa có nguồn chỉ bị chặn sau khi đã duyệt xong** (SC-PO-2026-01705: “Đã duyệt nhưng chưa ghi sổ được: Dòng 1 … chưa có nguồn”), phải rút lại và trình lại từ bậc 1.
 
-**V38-04 — “Tạo Đơn mua (PO)” từ đề nghị mua tự gán NCC / HĐ khung không hỏi** (Boston Scientific, SC-FC-2026-00807, giá 3.000), ô NCC / HĐ khung bị khóa, không có “Đặt lại”, thủ mua không có “Xóa nháp”.
+**V38-04 — “Tạo Đơn mua (PO)” từ yêu cầu vật tư tự gán NCC / HĐ khung không hỏi** (Boston Scientific, SC-FC-2026-00807, giá 3.000), ô NCC / HĐ khung bị khóa, không có “Đặt lại”, thủ mua không có “Xóa nháp”.
 
 ### Vấn đề nhỏ (Thấp)
 
@@ -3121,7 +3121,7 @@ Sổ cái trên giao diện; R-01 theo lô; nhận chuyển kho hai bước trê
 
 ### Đạt
 
-Đối chiếu công nợ SC-DCCN-2026-01695 (cột Trả hàng = 26.400, tính lại về 0 sau khi hủy); đề nghị mua → duyệt; đơn mua khẩn cấp duyệt 2 bậc; phiếu nhập từ PO, sinh lô và phiếu KCS; biên bản kiểm nhập ký đủ; hóa đơn khớp 3 chiều ghi sổ 152/1331/331; đề nghị thanh toán chặn khi thiếu chứng từ, gom hồ sơ, Kế toán trưởng và Giám đốc duyệt; phiếu chi Nợ 331 / Có 1121, hóa đơn về Đã thanh toán; hủy ngược toàn chuỗi sạch sổ kho và sổ cái.
+Đối chiếu công nợ SC-DCCN-2026-01695 (cột Trả hàng = 26.400, tính lại về 0 sau khi hủy); yêu cầu vật tư → duyệt; đơn mua khẩn cấp duyệt 2 bậc; phiếu nhập từ PO, sinh lô và phiếu KCS; biên bản kiểm nhập ký đủ; hóa đơn khớp 3 chiều ghi sổ 152/1331/331; đề nghị thanh toán chặn khi thiếu chứng từ, gom hồ sơ, Kế toán trưởng và Giám đốc duyệt; phiếu chi Nợ 331 / Có 1121, hóa đơn về Đã thanh toán; hủy ngược toàn chuỗi sạch sổ kho và sổ cái.
 
 ### Dữ liệu thử (TEST AUTO v38)
 
@@ -3129,7 +3129,7 @@ Sổ cái trên giao diện; R-01 theo lô; nhận chuyển kho hai bước trê
 
 ### Chưa kiểm
 
-Sổ cái trên giao diện; đối chiếu các số Dashboard; nút Gửi NCC (cố ý không bấm); xuất ủy nhiệm chi; màn “Lấy từ HĐ khung / Yêu cầu mua” trên PO mới.
+Sổ cái trên giao diện; đối chiếu các số Dashboard; nút Gửi NCC (cố ý không bấm); xuất ủy nhiệm chi; màn “Lấy từ HĐ khung / Yêu cầu vật tư” trên PO mới.
 
 ## Kết quả vòng 39 (17/12/2026, 22:54–23:29): kiểm thử tự động — mua, cấp phát, hủy vật tư
 
@@ -3139,7 +3139,7 @@ Sổ cái trên giao diện; đối chiếu các số Dashboard; nút Gửi NCC 
 
 ### Vấn đề mức trung bình
 
-**V39-02** — Hủy được đề nghị mua SC-MR-2026-01763 khi vẫn còn PO nháp SC-PO-2026-01764 lập từ nó; PO nháp trỏ về đề nghị đã hủy.
+**V39-02** — Hủy được yêu cầu vật tư SC-MR-2026-01763 khi vẫn còn PO nháp SC-PO-2026-01764 lập từ nó; PO nháp trỏ về đề nghị đã hủy.
 
 **V39-03** — Biên bản hủy đã ký (PF-09) tải lên ở BBH-2026-0003 thành tệp công khai (/files/…, mở không cần đăng nhập). Theo dữ liệu, tệp báo giá NCC, quyết định trúng thầu, quyết định thành lập hội đồng cũng đang công khai.
 
@@ -3364,7 +3364,7 @@ Lập kế hoạch và gói thầu, tự sinh mốc tiến độ; duyệt kế h
 
 ### Chưa kiểm
 
-Xuất file công khai kết quả; phụ lục hợp đồng; yêu cầu mua từ hợp đồng khung; hủy thầu từng phần; nhà thầu mới; mua sắm tập trung; giải trình giá trúng phần cao hơn dự toán; hội đồng; đấu thầu trên di động; in kế hoạch.
+Xuất file công khai kết quả; phụ lục hợp đồng; yêu cầu vật tư từ hợp đồng khung; hủy thầu từng phần; nhà thầu mới; mua sắm tập trung; giải trình giá trúng phần cao hơn dự toán; hội đồng; đấu thầu trên di động; in kế hoạch.
 
 ## Kết quả vòng 44 (18/12/2026, 01:29–01:55): kiểm thử tự động — đơn giá lẻ, phụ lục, đơn mua theo hợp đồng
 
@@ -3374,9 +3374,9 @@ Xuất file công khai kết quả; phụ lục hợp đồng; yêu cầu mua t�
 
 ### Vấn đề mức trung bình
 
-**V44-02** — Màn xem chỉ đọc làm tròn đơn giá lẻ: hợp đồng SC-FC-2026-01816 hiện 1.471 / 1.401 ₫ (thật 1.470,5 / 1.400,5), lịch sử giá, yêu cầu mua, đơn mua SC-PO-2026-01820 (1.401 × 100 ≠ 140.050), báo cáo /contract-execution. Chế độ sửa, PF-20 và CSDL đúng.
+**V44-02** — Màn xem chỉ đọc làm tròn đơn giá lẻ: hợp đồng SC-FC-2026-01816 hiện 1.471 / 1.401 ₫ (thật 1.470,5 / 1.400,5), lịch sử giá, yêu cầu vật tư, đơn mua SC-PO-2026-01820 (1.401 × 100 ≠ 140.050), báo cáo /contract-execution. Chế độ sửa, PF-20 và CSDL đúng.
 
-**V44-03** — Nút “Tạo Yêu cầu mua hàng” trên hợp đồng khung hiện với Mua sắm / Đấu thầu dù không có quyền tạo yêu cầu mua; SC-MR-2026-01819 do test.purchaser tạo bị bỏ dở (chỉ xem, thiếu Loại, Kho nhận).
+**V44-03** — Nút “Tạo Yêu cầu vật tư” trên hợp đồng khung hiện với Mua sắm / Đấu thầu dù không có quyền tạo yêu cầu vật tư; SC-MR-2026-01819 do test.purchaser tạo bị bỏ dở (chỉ xem, thiếu Loại, Kho nhận).
 
 **V44-04** — Hợp đồng đã có phụ lục hiệu lực không hủy được, thông báo dẫn vòng tròn (“xử lý phụ lục trước” → phụ lục “không hủy được”); nút Hủy trên phụ lục hiệu lực vẫn hiện. Lối ra: phụ lục Thanh lý (SC-PLHD-2026-1822).
 
@@ -3386,7 +3386,7 @@ Xuất file công khai kết quả; phụ lục hợp đồng; yêu cầu mua t�
 
 **V44-06** — Báo cáo thực hiện hợp đồng: định nghĩa “Đã đặt (PO đã gửi + lệnh giao đã duyệt)” nhưng tính cả PO đã duyệt chưa gửi.
 
-**V44-07** — Tạo đơn mua từ yêu cầu mua: ở lại trang, không có liên kết tới đơn mua SC-PO-2026-01820.
+**V44-07** — Tạo đơn mua từ yêu cầu vật tư: ở lại trang, không có liên kết tới đơn mua SC-PO-2026-01820.
 
 **V44-08** — Gói thầu của kế hoạch đã hủy (SC-GT-2026-1807): ô khóa nhưng vẫn còn nút “Lấy giá…”, “Hủy thầu”.
 
@@ -3407,7 +3407,7 @@ Xuất file công khai kết quả; phụ lục hợp đồng; yêu cầu mua t�
 
 ### Đạt
 
-Kế hoạch → gói → kết quả (đơn giá lẻ) → hợp đồng khung hiệu lực (duyệt 2 bậc); phụ lục đổi giá và đổi số lượng cập nhật hợp đồng đúng; yêu cầu mua / đơn mua lấy giá hợp đồng (khóa), số còn lại giảm đúng; hủy đơn mua trả lại số lượng; phụ lục Thanh lý; báo cáo hợp đồng đúng số (trừ V44-02, 06).
+Kế hoạch → gói → kết quả (đơn giá lẻ) → hợp đồng khung hiệu lực (duyệt 2 bậc); phụ lục đổi giá và đổi số lượng cập nhật hợp đồng đúng; yêu cầu vật tư / đơn mua lấy giá hợp đồng (khóa), số còn lại giảm đúng; hủy đơn mua trả lại số lượng; phụ lục Thanh lý; báo cáo hợp đồng đúng số (trừ V44-02, 06).
 
 ### Dữ liệu thử (TEST AUTO v44)
 
@@ -3415,7 +3415,7 @@ Kế hoạch → gói → kết quả (đơn giá lẻ) → hợp đồng khung 
 
 ### Chưa kiểm
 
-Báo giá NCC nháp; gõ / dán nhiều giá trị trên đơn mua / hóa đơn / kết quả; test.tender bấm “Tạo Yêu cầu mua hàng”; áp giá mới cho hàng chưa giao và các loại phụ lục khác; phụ lục đổi giá khi có đơn mua mở; di động.
+Báo giá NCC nháp; gõ / dán nhiều giá trị trên đơn mua / hóa đơn / kết quả; test.tender bấm “Tạo Yêu cầu vật tư”; áp giá mới cho hàng chưa giao và các loại phụ lục khác; phụ lục đổi giá khi có đơn mua mở; di động.
 
 ## Kết quả vòng 45 (18/12/2026, 02:02–02:21): kiểm thử tự động — ô tiền, báo giá và so sánh báo giá
 
@@ -3446,7 +3446,7 @@ Không có.
 | V44-01 / 02 | Đạt: gõ, dán, insertText 8 chuỗi trên phiếu nhập, đơn mua, hóa đơn, báo giá, kết quả trúng thầu — cùng kết quả; CSDL 1234.5; PF-01 / PF-05 và bằng chữ khớp; màn chỉ đọc 1.234,5 |
 | V44-03 | Đạt: purchaser / tender không còn nút, API 403 |
 | V44-04 / 05 / 06 | Đạt: phụ lục và hợp đồng có phụ lục hiện “Không hủy được” |
-| V44-07 | Đạt: đề nghị mua có “Đơn mua đã lập” |
+| V44-07 | Đạt: yêu cầu vật tư có “Đơn mua đã lập” |
 | V44-08 | Đạt: SC-GT-2026-1807 chỉ còn Danh sách, Lịch sử sửa |
 | V44-10 | Đạt: vai chỉ xem không còn “Hoàn tác” |
 
@@ -3603,7 +3603,7 @@ Không có.
 
 ### Đạt
 
-Nhập không PO → kiểm nhập; đề nghị mua → duyệt; PO từ đề nghị theo HĐ khung → duyệt; nhận một phần (PO 33,3%); hóa đơn ghi sổ; hủy ngược chuỗi PO (trả 30 đơn vị về HĐ khung); di động kế toán / mua sắm không tràn, không tiếng Anh.
+Nhập không PO → kiểm nhập; yêu cầu vật tư → duyệt; PO từ đề nghị theo HĐ khung → duyệt; nhận một phần (PO 33,3%); hóa đơn ghi sổ; hủy ngược chuỗi PO (trả 30 đơn vị về HĐ khung); di động kế toán / mua sắm không tràn, không tiếng Anh.
 
 ### Dữ liệu thử (TEST AUTO v48)
 
@@ -3839,7 +3839,7 @@ Không có.
 
 ### Vấn đề mức trung bình
 
-**V54-01 — Tạo yêu cầu mua từ hợp đồng khung điền sẵn kho nhận là kho tạm “Kho Khoa ICU - Đang chuyển”** (SC-FC-2026-02291 → SC-MR-2026-02298; vẫn duyệt và lên được SC-PO-2026-02299).
+**V54-01 — Tạo yêu cầu vật tư từ hợp đồng khung điền sẵn kho nhận là kho tạm “Kho Khoa ICU - Đang chuyển”** (SC-FC-2026-02291 → SC-MR-2026-02298; vẫn duyệt và lên được SC-PO-2026-02299).
 
 **V54-02 — Phần lô ở kho Chờ hủy vẫn trông như hàng dùng được; ghi chú “Một phần” không hiện.** Lô VTTH-SYR-5ML-202811-015: 3 cái sang Chờ hủy (SC-DTL-2026-02301 / 02305); R-04 dòng kho Chờ hủy ghi “Khả dụng”; di động không có nhãn Khoá; ghi chú không hiện ở trang lô / danh sách / Truy xuất lô.
 
@@ -3867,7 +3867,7 @@ Không có.
 
 ### Đạt
 
-Kế hoạch lựa chọn nhà thầu duyệt hai bậc; gói thầu phát hành → đánh giá → kết quả; tạo hợp đồng khung, duyệt, “Đang hiệu lực”; yêu cầu mua → đơn mua theo hợp đồng, còn lại 100 → 40; hủy đơn mua hoàn lại 100; quyền theo vai (mua sắm không đọc kế hoạch, tự duyệt bị chặn); tra cứu tồn di động “Khả dụng 13 / Tổng 16”; Truy xuất lô đủ nguồn gốc; trả NCC một phần.
+Kế hoạch lựa chọn nhà thầu duyệt hai bậc; gói thầu phát hành → đánh giá → kết quả; tạo hợp đồng khung, duyệt, “Đang hiệu lực”; yêu cầu vật tư → đơn mua theo hợp đồng, còn lại 100 → 40; hủy đơn mua hoàn lại 100; quyền theo vai (mua sắm không đọc kế hoạch, tự duyệt bị chặn); tra cứu tồn di động “Khả dụng 13 / Tổng 16”; Truy xuất lô đủ nguồn gốc; trả NCC một phần.
 
 ### Dữ liệu thử (TEST AUTO v54)
 
@@ -3891,7 +3891,7 @@ Cảnh báo hợp đồng (scheduler tắt); lệnh gọi hàng; Giám đốc b�
 
 ### Vấn đề nhỏ (Thấp)
 
-**V55-09** — Phiếu cấp phát đã ghi sổ vẫn hiện “Hướng dẫn lấy hàng (FEFO) ⚠ THIẾU 1”. **V55-10** — Yêu cầu mua từ hợp đồng mặc định Kho Dịch truyền cho bơm tiêm (kho đầu bảng chữ cái). **V55-11** — Trang “Không có quyền truy cập” ghi đường dẫn sai. **V55-12** — Hộp thoại hủy đề nghị thanh toán không báo trước sẽ xóa phiếu chi nháp; test.chemical thấy nút thao tác trên cảnh báo tồn không liên quan.
+**V55-09** — Phiếu cấp phát đã ghi sổ vẫn hiện “Hướng dẫn lấy hàng (FEFO) ⚠ THIẾU 1”. **V55-10** — Yêu cầu vật tư từ hợp đồng mặc định Kho Dịch truyền cho bơm tiêm (kho đầu bảng chữ cái). **V55-11** — Trang “Không có quyền truy cập” ghi đường dẫn sai. **V55-12** — Hộp thoại hủy đề nghị thanh toán không báo trước sẽ xóa phiếu chi nháp; test.chemical thấy nút thao tác trên cảnh báo tồn không liên quan.
 
 ### Đã thấy sửa
 
@@ -4096,7 +4096,7 @@ Không có.
 
 ### Đạt
 
-Yêu cầu mua → đơn mua theo hợp đồng (hợp đồng tăng / hoàn đúng); nhập + kiểm nhập; hóa đơn 70.000 Khớp, trả NCC, giấy báo nợ; đề nghị 59.500 → phiếu chi, hóa đơn Paid; công nợ / R-08 khớp ở từng bước hủy; cấp phát cho khoa hai bước, khoa nhận trên di động; kiểm kê chốt rồi hủy; hủy ngược toàn chuỗi, tồn lô khớp từng bước.
+Yêu cầu vật tư → đơn mua theo hợp đồng (hợp đồng tăng / hoàn đúng); nhập + kiểm nhập; hóa đơn 70.000 Khớp, trả NCC, giấy báo nợ; đề nghị 59.500 → phiếu chi, hóa đơn Paid; công nợ / R-08 khớp ở từng bước hủy; cấp phát cho khoa hai bước, khoa nhận trên di động; kiểm kê chốt rồi hủy; hủy ngược toàn chuỗi, tồn lô khớp từng bước.
 
 ### Dữ liệu thử (TEST AUTO v60)
 

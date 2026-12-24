@@ -67,7 +67,7 @@ const FIELD_LABEL = {
   contract_number: 'Số HĐ',
   // PO/PR/MR
   purchase_order: 'Đơn mua', purchase_receipt: 'Phiếu nhập',
-  material_request: 'YC mua', request_type: 'Loại YC',
+  material_request: 'YC vật tư', request_type: 'Loại YC',
   is_return: 'Là trả hàng',
   // QC
   qc_required: 'Cần KCS', qc_status: 'KCS', overall_status: 'Kết quả',
@@ -167,7 +167,7 @@ const DOCTYPE_LABEL = {
   'SC Supplier': 'Nhà cung cấp', 'Framework Contract': 'Hợp đồng khung',
   'SC Item': 'Vật tư', 'SC Code Format Rule': 'Quy tắc định dạng mã', 'SC Storage Condition': 'Điều kiện bảo quản', 'SC Supplier Doc Type': 'Loại giấy tờ NCC', 'SC Supplier Quotation': 'Báo giá NCC', 'SC Quotation Comparison': 'So sánh báo giá', 'SC Batch Status Change': 'Phiếu đổi trạng thái lô', 'SC Receipt Doc Type': 'Loại chứng từ nhận hàng', 'SC Receiving Inspection Record': 'Biên bản kiểm nhập', 'SC Disposal Request': 'Đề nghị hủy', 'SC Period Closing': 'Khóa kỳ', 'SC Transfer Receipt': 'Xác nhận nhận chuyển kho', 'SC Item Request': 'Đề nghị mã vật tư', 'SC Transfer Request': 'Yêu cầu chuyển kho', 'SC Dispensing Request': 'Yêu cầu cấp phát', 'SC Patient Dispensing': 'Cấp phát người bệnh', 'SC Stock Entry': 'Phiếu kho', 'SC Supplier Onboarding': 'Thẩm định NCC', 'SC Tender Plan': 'Kế hoạch lựa chọn nhà thầu', 'SC Tender Package': 'Gói thầu', 'SC Award Decision': 'Kết quả lựa chọn nhà thầu', 'SC Contract Amendment': 'Phụ lục hợp đồng', 'SC Department Forecast': 'Dự trù của khoa', 'SC Scan Log': 'Nhật ký quét mã', 'SC Stock Count Campaign': 'Đợt kiểm kê', 'SC Cabinet Par Level': 'Cơ số tủ trực', 'SC E-Invoice Inbox': 'Hóa đơn điện tử đầu vào', 'SC Payment Request': 'Đề nghị thanh toán', 'SC Supplier Reconciliation': 'Biên bản đối chiếu công nợ', 'SC VEN Review': 'Đợt rà soát VEN', 'SC Supplier Scorecard': 'Phiếu đánh giá NCC', 'SC Medical Service': 'Dịch vụ kỹ thuật', 'SC Consumption Norm': 'Định mức tiêu hao', 'SC Consumption Record': 'Tiêu hao theo lượt khám (HIS)', 'SC Journal Export': 'Phiếu xuất bút toán', 'SC Chemical Incident': 'Sự cố hóa chất', 'SC ABC Analysis': 'Phân tích ABC-VEN', 'SC Chemical Regulation List': 'Danh mục hóa chất theo văn bản', 'SC GHS Class': 'Nhóm nguy hại GHS', 'SC Account Mapping': 'Ánh xạ tài khoản kế toán', 'SC Integration Source': 'Nguồn tích hợp HIS', 'SC Integration Log': 'Nhật ký tích hợp HIS', 'SC Supplier Scorecard Template': 'Mẫu đánh giá NCC', 'SC Supplier Item Alias': 'Ánh xạ tên hàng NCC', 'SC Cabinet Replenishment': 'Phiếu bù tủ trực', 'SC Monitoring Point': 'Điểm đo nhiệt độ', 'SC Environment Reading': 'Lần đo nhiệt độ, độ ẩm', 'SC Environment Incident': 'Sự cố nhiệt độ, độ ẩm', 'SC Forecast Consolidation': 'Tổng hợp dự trù', 'SC Item Group': 'Nhóm vật tư', 'SC UOM': 'Đơn vị tính',
   'SC Warehouse': 'Kho', 'SC Batch': 'Lô', 'SC Department': 'Khoa phòng',
-  'SC Patient': 'Bệnh nhân', 'SC Material Request': 'Yêu cầu mua',
+  'SC Patient': 'Bệnh nhân', 'SC Material Request': 'Yêu cầu vật tư',
   'SC Purchase Order': 'Đơn mua hàng', 'SC Purchase Receipt': 'Phiếu nhập',
   'SC Quality Inspection': 'Phiếu KCS', 'SC Purchase Invoice': 'Hoá đơn mua',
   'SC Payment Entry': 'Phiếu chi', 'Procurement Plan': 'Kế hoạch mua sắm',
@@ -199,13 +199,14 @@ export function humanizeDoctypes(txt) {
 }
 
 // UX-R8-G2-05: Frappe v16 escape câu báo (">" → "&gt;") — câu hiện bằng {{ }} (văn bản) nên giải mã lại thực thể HTML
-const _ENT = { '&gt;': '>', '&lt;': '<', '&amp;': '&', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&#34;': '"', '&nbsp;': ' ' }
+// UX-R12-G3-06: thêm &apos; (frappe escape_html dùng &apos; cho dấu ') — trước đây hiện nguyên "&apos;"
+const _ENT = { '&gt;': '>', '&lt;': '<', '&amp;': '&', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&#34;': '"', '&nbsp;': ' ', '&apos;': "'" }
 export function decodeEntities(txt) {
   if (!txt) return txt
   // hai lượt: "&amp;gt;" (escape hai lần) → "&gt;" → ">"
   let s = String(txt)
-  for (let i = 0; i < 2 && /&(?:gt|lt|amp|quot|nbsp|#39|#x27|#34);/.test(s); i++) {
-    s = s.replace(/&(?:gt|lt|amp|quot|nbsp|#39|#x27|#34);/g, (m) => _ENT[m])
+  for (let i = 0; i < 2 && /&(?:gt|lt|amp|quot|nbsp|apos|#39|#x27|#34);/.test(s); i++) {
+    s = s.replace(/&(?:gt|lt|amp|quot|nbsp|apos|#39|#x27|#34);/g, (m) => _ENT[m])
   }
   return s
 }

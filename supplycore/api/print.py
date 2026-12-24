@@ -28,10 +28,23 @@ def formats(doctype, name=None):
     # PRINT-CFG: mẫu tự cấu hình đang bật được đặt "mặc định" → lên đầu danh sách và là mẫu in mặc định
     custom, default = [], None
     try:
-        tpls = frappe.get_all("SC Print Template", filters={"doc_type": doctype, "enabled": 1},
-                              fields=["print_format", "is_default"], order_by="is_default desc, template_name asc")
+        tpls = frappe.get_all("SC Print Template", filters={"doc_type": doctype},
+                              fields=["print_format", "is_default", "enabled", "condition_field", "condition_value"],
+                              order_by="is_default desc, template_name asc")
+        # UX-R12-G2-02: mẫu có điều kiện áp dụng (vd entry_type = Material Issue) chỉ hiện / làm mặc định cho chứng từ khớp;
+        # mẫu tắt không hiện. Mặc định có điều kiện khớp được ưu tiên hơn mặc định không điều kiện.
+        from supplycore.utils.print_template import condition_matches
+        hide = {t.print_format for t in tpls if not t.enabled}
+        if name:
+            fields = list({t.condition_field for t in tpls if t.condition_field})
+            vals = frappe.db.get_value(doctype, name, fields, as_dict=True) if fields else {}
+            hide |= {t.print_format for t in tpls if t.condition_field and not condition_matches(t, vals or {})}
+        names = [n for n in names if n not in hide]
+        tpls = [t for t in tpls if t.print_format not in hide]
         custom = [t.print_format for t in tpls if t.print_format in names]
-        default = next((t.print_format for t in tpls if t.is_default and t.print_format in names), None)
+        defaults = [t for t in tpls if t.is_default and t.print_format in names]
+        default = next((t.print_format for t in defaults if t.condition_field), None) \
+            or next((t.print_format for t in defaults), None)
     except Exception:  # bảng chưa migrate
         pass
     if default:
@@ -93,11 +106,27 @@ def batch_labels_html(purchase_receipt=None, batches=None):
     names = list(dict.fromkeys(names))
     if not names:
         frappe.throw(_("Phiếu chưa có lô nào để in nhãn"))
+    # UX-R12-G2-04: dùng mẫu in mặc định của Lô (mẫu tự cấu hình đặt mặc định) nếu có, không thì PF-14
+    pf = label_format()
     pages = []
     for b in names:
         _check("SC Batch", b)
-        html = frappe.get_print("SC Batch", b, "PF-14 Nhãn lô nội bộ", no_letterhead=1)
+        html = frappe.get_print("SC Batch", b, pf, no_letterhead=1)
         pages.append(f'<div style="page-break-after: always">{html}</div>')
     if purchase_receipt:
-        log_print("SC Purchase Receipt", purchase_receipt, "PF-14 Nhãn lô nội bộ")
+        log_print("SC Purchase Receipt", purchase_receipt, pf)
     return "".join(pages)
+
+
+PF14 = "PF-14 Nhãn lô nội bộ"
+
+
+def label_format():
+    """UX-R12-G2-04: mẫu nhãn lô dùng cho in hàng loạt — mẫu tự cấu hình mặc định (đang bật) của SC Batch, không thì PF-14."""
+    try:
+        pf = frappe.db.get_value("SC Print Template", {"doc_type": "SC Batch", "enabled": 1, "is_default": 1}, "print_format")
+    except Exception:
+        pf = None
+    if pf and frappe.db.get_value("Print Format", pf, "disabled") == 0:
+        return pf
+    return PF14

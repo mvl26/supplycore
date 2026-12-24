@@ -1,7 +1,7 @@
 """Finalize seed E2E: duyệt MR còn Pending + xếp hàng lên kệ (putaway).
 
 Sau khi chạy seed_10_full_flow, các MR đang ở status Pending (đã submit nhưng
-chưa được Manager Duyệt YCMH theo UC-07) và 42 SLE +qty (PR + SE Material
+chưa được Manager Duyệt YCVT theo UC-07) và 42 SLE +qty (PR + SE Material
 Transfer) chưa có bin_location. Script này xử lý cả 2:
 
 1. **MR approval** — gọi `mr.approve()` để chuyển Pending → Approved

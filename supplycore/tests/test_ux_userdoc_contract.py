@@ -1,4 +1,4 @@
-"""Tài liệu test người dùng (Test-Supplycore_V2): HĐ khung, đề nghị mua, NCC, gia hạn."""
+"""Tài liệu test người dùng (Test-Supplycore_V2): HĐ khung, yêu cầu vật tư, NCC, gia hạn."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase

@@ -12,7 +12,7 @@ H3	4.1.2	Kế hoạch & Mua sắm
 TABLE	Tôi muốn…|Vào đâu|Mục
 ROW	Đặt tồn an toàn / điểm tái đặt|M0 → Vật tư (hoặc M2)|3.2
 ROW	Lập kế hoạch mua theo kỳ|M2 → Kế hoạch mua sắm|3.2
-ROW	Tạo yêu cầu mua (MR)|M2 → Yêu cầu mua → Tạo mới|3.2
+ROW	Tạo yêu cầu vật tư (MR)|M2 → Yêu cầu vật tư → Tạo mới|3.2
 ROW	Tạo & trình duyệt đơn hàng (PO)|M2 → Đơn đặt hàng → Tạo mới|3.2
 H3	4.1.3	Tiếp nhận & Chất lượng
 TABLE	Tôi muốn…|Vào đâu|Mục
@@ -66,7 +66,7 @@ ROW	Lô (Batch)|Một lượng vật tư cùng số lô, cùng hạn dùng, cùn
 ROW	Sổ kho (Stock Ledger)|Nhật ký bất biến mọi biến động tồn kho, sinh tự động
 ROW	PR — Phiếu nhập|Phiếu ghi nhận hàng nhận về (SC-PR-…)
 ROW	PO — Đơn đặt hàng|Đơn mua gửi nhà cung cấp (SC-PO-…)
-ROW	MR — Yêu cầu mua|Đề nghị mua nội bộ (SC-MR-…)
+ROW	MR — Yêu cầu vật tư|Yêu cầu vật tư nội bộ (SC-MR-…)
 ROW	QC — Kiểm tra chất lượng|Kiểm tra lô hàng trước khi cho phép sử dụng (SC-QI-…)
 ROW	Đối chiếu 3 bên|So khớp PO – PR – Hóa đơn trước khi thanh toán
 ROW	BHYT|Bảo hiểm y tế; mã nhóm N01–N09 quyết định phần chi trả

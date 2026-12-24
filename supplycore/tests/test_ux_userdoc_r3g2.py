@@ -241,7 +241,7 @@ class TestUxR3G2(FrappeTestCase):
         with open(os.path.join(app, "frontend/src/App.vue")) as f:
             self.assertIn("'Tin nhắn'", f.read())
         with open(os.path.join(app, "frontend/src/modules.js")) as f:
-            self.assertIn("Generated: 'Đã tạo đề nghị mua'", f.read())
+            self.assertIn("Generated: 'Đã tạo yêu cầu vật tư'", f.read())
         with open(os.path.join(app, "frontend/src/components/ActionPanel.vue")) as f:
             self.assertIn("UX-R3-G2-13", f.read())
 

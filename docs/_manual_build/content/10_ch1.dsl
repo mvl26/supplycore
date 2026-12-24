@@ -13,7 +13,7 @@ H3	1.1.2	Vòng đời vật tư trong SupplyCore
 FIRST	Mỗi vật tư đi qua sáu giai đoạn chính. SupplyCore đồng hành và ghi nhận xuyên suốt từng giai đoạn.
 TABLE	Giai đoạn|Ý nghĩa|Tác vụ trong hệ thống
 ROW	Hợp đồng & Kế hoạch|Chốt nhà cung cấp, giá khung; dự trù nhu cầu|Hợp đồng khung, Kế hoạch mua sắm (M1, M2)
-ROW	Mua sắm|Tạo yêu cầu mua, đặt hàng, theo dõi giao hàng|Yêu cầu mua, Đơn đặt hàng (M2)
+ROW	Mua sắm|Tạo yêu cầu vật tư, đặt hàng, theo dõi giao hàng|Yêu cầu vật tư, Đơn đặt hàng (M2)
 ROW	Tiếp nhận|Nhận hàng, kiểm tra chất lượng, tạo lô|Phiếu nhập, Kiểm tra chất lượng (M3)
 ROW	Lưu kho|Xếp vị trí, theo dõi tồn theo lô & hạn dùng|Quản lý kho, Lô & FEFO (M4, M5)
 ROW	Cấp phát|Chuyển kho nội bộ, cấp cho khoa/người bệnh|Chuyển kho, Cấp phát & BHYT (M6, M7)
@@ -33,7 +33,7 @@ FIRST	SupplyCore gồm một nhóm Dữ liệu nền (M0) và mười một modu
 TABLE	Nhóm|Module|Dùng để
 ROW	Thiết lập|M0 · Dữ liệu nền|Khai báo vật tư, kho, nhà cung cấp, khoa, đơn vị tính, mã BHYT (xem Chương 2)
 ROW	Chiến lược|M1 · Hợp đồng khung|Quản lý nhà cung cấp và hợp đồng khung
-ROW	Chiến lược|M2 · Kế hoạch & Mua|Dự trù, yêu cầu mua, đơn đặt hàng
+ROW	Chiến lược|M2 · Kế hoạch & Mua|Dự trù, yêu cầu vật tư, đơn đặt hàng
 ROW	Vận hành|M3 · Tiếp nhận|Phiếu nhập và kiểm tra chất lượng
 ROW	Vận hành|M4 · Quản lý kho|Tồn kho, vị trí kệ, bản đồ kho, xếp hàng
 ROW	Vận hành|M5 · Quản lý lô vật tư|Lô, hạn dùng, FEFO, cảnh báo hết hạn

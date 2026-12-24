@@ -161,7 +161,7 @@ export const ACTIONS = {
     { route: () => '/doc/SC Item Request/new', label: 'Đề nghị vật tư ngoài danh mục', icon: 'tag', variant: 'secondary', when: (d) => d.docstatus === 0,
       roles: ['SupplyCore Ward Staff', 'SupplyCore Purchaser', 'SupplyCore Manager', 'SupplyCore Storekeeper', 'Pharmacy Officer', 'BHYT Officer', 'SupplyCore Item Master', 'SupplyCore Council Member', 'Purchase Officer', 'System Manager'] },  // UX-V78-10: vai chỉ xem không thấy nút
   ],
-  // UX-R2-G2-03: Kế hoạch mua sắm — nạp vật tư tự động và tạo đề nghị mua trên giao diện
+  // UX-R2-G2-03: Kế hoạch mua sắm — nạp vật tư tự động và tạo yêu cầu vật tư trên giao diện
   'Procurement Plan': [
     { method: 'auto_load_items', label: 'Nạp vật tư theo tiêu hao', icon: 'bar-chart', variant: 'secondary',
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
@@ -170,7 +170,7 @@ export const ACTIONS = {
       successMsg: (r) => r?.message || `Đã nạp ${r?.items_loaded ?? 0} vật tư`,  // UX-R6-G1-05: nạp 0 dòng thì nêu lý do
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
       when: (d) => d.docstatus === 0 && !d.__islocal && (!d.approval_status || ['Nháp', 'Từ chối'].includes(d.approval_status)) },
-    { method: 'make_material_request', label: 'Tạo đề nghị mua', icon: 'file-text', variant: 'primary',
+    { method: 'make_material_request', label: 'Tạo yêu cầu vật tư', icon: 'file-text', variant: 'primary',
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Storekeeper', 'System Manager'],
       when: (d) => d.docstatus === 1 && !d.material_request,
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'result' } },
@@ -388,13 +388,15 @@ export const ACTIONS = {
       when: (d) => d.docstatus < 2 && !!d.executive_override_blacklist,  // UX-R4-G3-05
       args: [{ key: 'value', label: 'Giá trị', type: 'select', options: [{ value: '0', label: 'Bỏ cho phép' }], default: '0' },
              { key: 'reason', label: 'Lý do', type: 'textarea' }] },
-    { method: 'make_material_request', label: 'Tạo Yêu cầu mua hàng', icon: 'file-text', variant: 'primary',
+    { method: 'make_material_request', label: 'Tạo Yêu cầu vật tư', icon: 'file-text', variant: 'primary',
       roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'SupplyCore Ward Staff', 'System Manager'],  // UX-V44-03
       when: (d) => d.docstatus === 1 && d.status === 'Active',
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'material_request' } },
     // F16: mọi thay đổi hợp đồng đã ký (gia hạn, đổi giá, số lượng, mua thêm, thay hàng, thanh lý) qua phụ lục có duyệt
     { apiMethod: 'supplycore.utils.contract_amendment.make_amendment', apiNameArg: 'framework_contract', label: 'Lập phụ lục',
       icon: 'file-text', variant: 'secondary', when: (d) => d.docstatus === 1 && !['Liquidated', 'Terminated'].includes(d.status),
+      // UX-R12-G1-05: chỉ vai được tạo Phụ lục hợp đồng (DocPerm create) thấy nút
+      roles: ['SupplyCore Purchaser', 'Purchase Officer', 'SupplyCore Tender Officer', 'SupplyCore Manager', 'SupplyCore Executive', 'System Manager'],
       navigateOnSuccess: { type: 'doc', dt: 'SC Contract Amendment', from: 'result' },
       args: [
         { key: 'amendment_type', label: 'Loại phụ lục', type: 'select', required: true,
@@ -743,7 +745,7 @@ export const ACTIONS = {
     // Low stock → tạo PO khẩn
     { method: 'action_create_purchase_order',
       label: 'Tạo PO khẩn', icon: 'shopping-cart', variant: 'primary',
-      // UX-R5-G4-02: chỉ vai lập được đơn mua; chưa có yêu cầu mua thì máy chủ tự lập rồi lập đơn mua
+      // UX-R5-G4-02: chỉ vai lập được đơn mua; chưa có yêu cầu vật tư thì máy chủ tự lập rồi lập đơn mua
       roles: ['SupplyCore Manager', 'SupplyCore Purchaser', 'System Manager'],
       when: (d) => !d.resolved && d.alert_type === 'low_stock' && !(d.action_taken && d.action_doctype !== 'SC Material Request'),
       navigateOnSuccess: { type: 'doc', dt: 'SC Purchase Order', from: 'po' },
@@ -751,8 +753,8 @@ export const ACTIONS = {
       args: [{ key: 'warehouse', label: 'Kho nhận (để trống: hệ thống tự chọn theo lịch sử nhập)', type: 'link', linkTo: 'SC Warehouse' }] },
     // Low stock → tạo MR (chậm hơn)
     { method: 'action_create_material_request',
-      label: 'Tạo Yêu cầu mua (MR)', icon: 'file-text', variant: 'secondary',
-      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'System Manager'],  // UX-R5-G4-02: vai lập được yêu cầu mua
+      label: 'Tạo Yêu cầu vật tư', icon: 'file-text', variant: 'secondary',
+      roles: ['SupplyCore Manager', 'SupplyCore Storekeeper', 'System Manager'],  // UX-R5-G4-02: vai lập được yêu cầu vật tư
       when: (d) => !d.resolved && d.alert_type === 'low_stock' && !d.action_taken,
       navigateOnSuccess: { type: 'doc', dt: 'SC Material Request', from: 'mr' },
       // UX-R7-G4-05: chọn kho nhận (để trống = máy chủ tự chọn kho tổng theo lịch sử nhập vật tư / nhóm vật tư)

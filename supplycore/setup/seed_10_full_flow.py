@@ -3,7 +3,7 @@
 Phải chạy `supplycore.setup.seed_10_framework_contracts.run` trước.
 
 Mỗi FC sẽ sinh:
-    YCMH (MR) → ĐM (PO) → Phiếu nhập (PR) → Lô + Phiếu KCS (auto)
+    YCVT (MR) → ĐM (PO) → Phiếu nhập (PR) → Lô + Phiếu KCS (auto)
     → YCCK (TR) → Phiếu chuyển kho (SE)
     → Cấp phát BN (PD) → Hoá đơn (PI) → Phiếu thanh toán (PE)
 
@@ -124,7 +124,7 @@ def run() -> dict:
 def _process_one_fc(fc, idx, patients, result):
     fc_doc = frappe.get_doc("Framework Contract", fc.name)
 
-    # --- Bước 2: YCMH ---
+    # --- Bước 2: YCVT ---
     mr_items = []
     for r in fc_doc.items:
         qty = min(flt(r.contract_qty), QTY_CAP_PER_ITEM)
@@ -154,7 +154,7 @@ def _process_one_fc(fc, idx, patients, result):
     po.to_warehouse = MAIN_WH
     po.payment_terms = fc_doc.payment_terms
     po.delivery_terms = fc_doc.delivery_terms
-    po.remarks = f"Đơn mua auto từ YCMH {mr_name} (HĐ {fc.contract_number})"
+    po.remarks = f"Đơn mua auto từ YCVT {mr_name} (HĐ {fc.contract_number})"
     fc_price = {r.item_code: flt(r.unit_price) for r in fc_doc.items}
     fc_uom = {r.item_code: r.uom for r in fc_doc.items}
     for it in mr_items:

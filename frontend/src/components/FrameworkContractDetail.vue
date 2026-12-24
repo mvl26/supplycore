@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
+import PeekLink from './PeekLink.vue'  // UX-LINKPEEK
 import { call } from '../api'
 import { fmtNumber, fmtVND, fmtVNDShort, fmtDate, fmtDateTime, fmtPct, userFullName } from '../utils'
 
@@ -64,7 +65,13 @@ const added = computed(() => {
     value += (Number(r.contract_qty) || 0) * (Number(r.unit_price) || 0)
     ordered += (Number(r.ordered_qty) || 0) * (Number(r.unit_price) || 0)
   }
-  if (Number(props.doc.amendment_added_value) > 0) value = Number(props.doc.amendment_added_value)
+  if (Number(props.doc.amendment_added_value) > 0) {
+    value = Number(props.doc.amendment_added_value)
+    // UX-R12-G1-04: giá trị bổ sung = đã đặt theo giá đã đặt + SL còn lại × giá hiện hành → "đã đặt" theo giá trên đơn
+    let left = 0
+    for (const r of rows) left += Math.max(0, (Number(r.contract_qty) || 0) - (Number(r.ordered_qty) || 0)) * (Number(r.unit_price) || 0)
+    ordered = Math.max(0, value - left)
+  }
   return { rows: rows.length, value, ordered }
 })
 
@@ -122,6 +129,16 @@ const statusMeta = computed(() => {
   return { label: 'Bản nháp', cls: 'sc-badge-neutral', icon: 'file' }
 })
 
+// UX-R12-G1-05: người / lúc kích hoạt = dòng "Duyệt" (hoặc "Trình duyệt" khi tự duyệt) cuối trong lịch sử duyệt hợp đồng
+const activation = computed(() => {
+  const d = props.doc
+  if (d.docstatus !== 1) return { by: null, at: null }
+  const log = (Array.isArray(d.approval_log) ? d.approval_log : []).filter(x => ['Duyệt', 'Trình duyệt'].includes(x.action) && x.at)
+  const last = log.length ? log.reduce((a, b) => (String(b.at) >= String(a.at) ? b : a)) : null
+  if (last) return { by: last.user, at: last.at }
+  return { by: d.executive_approved_by || d.manager_approved_by || d.owner, at: d.executive_approved_at || d.manager_approved_at || null }
+})
+
 // Approval timeline — 3 mốc: Manager, Executive, Activate
 const approvalSteps = computed(() => {
   const d = props.doc
@@ -142,7 +159,9 @@ const approvalSteps = computed(() => {
     {
       key: 'activate',
       title: 'Kích hoạt hợp đồng',
-      by: d.modified_by, at: d.docstatus === 1 ? d.modified : null,
+      // UX-R12-G1-05: mốc kích hoạt theo lần duyệt cuối của chính hợp đồng (lịch sử duyệt), không theo người sửa sau cùng
+      // (duyệt phụ lục cập nhật hợp đồng → modified_by đổi); mốc phụ lục xem ở khung "Phụ lục hợp đồng"
+      ...activation.value,
       done: d.docstatus === 1,
     },
   ]
@@ -207,7 +226,7 @@ const fcFiles = computed(() => {
                   {{ doc.supplier_name || doc.supplier || '—' }}
                 </h1>
                 <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-sc-text-muted">
-                  <span v-if="doc.supplier" class="font-mono text-xs">{{ doc.supplier }}</span>
+                  <PeekLink v-if="doc.supplier" doctype="SC Supplier" :name="doc.supplier" class="font-mono text-xs" />
                   <span v-if="doc.contract_date" class="inline-flex items-center gap-1.5">
                     <Icon name="calendar" :size="13" /> Ký {{ fmtDate(doc.contract_date) }}
                   </span>
@@ -486,7 +505,7 @@ const fcFiles = computed(() => {
           <tbody>
             <tr v-for="(row, idx) in items" :key="idx">
               <td class="text-center text-sc-text-muted font-mono">{{ idx + 1 }}</td>
-              <td class="font-mono text-sc-navy">{{ row.item_code || '—' }}</td>
+              <td class="font-mono text-sc-navy"><PeekLink v-if="row.item_code" doctype="SC Item" :name="row.item_code" /><template v-else>—</template></td>
               <td class="max-w-[260px] truncate" :title="row.item_name">{{ row.item_name || '—' }}</td>
               <td class="text-xs">{{ [row.trade_name, row.brand, row.origin].filter(Boolean).join(' · ') || '—' }}<span v-if="isAdded(row)" class="block mt-0.5"><span class="sc-badge sc-badge-warning text-[10px]" :title="row.source_amendment ? `Phụ lục ${row.source_amendment} — ngoài hạn mức giá trị gốc` : ''">Thêm theo phụ lục</span></span></td>
               <td class="text-center text-sc-text-muted">{{ row.uom || '—' }}</td>
@@ -553,7 +572,7 @@ const fcFiles = computed(() => {
           <thead><tr class="text-left text-xs text-sc-text-muted"><th class="py-1">Vật tư</th><th class="text-right">Đơn giá</th><th>Từ ngày</th><th>Đến ngày</th><th>Phụ lục</th></tr></thead>
           <tbody>
             <tr v-for="(r, i) in rateHistory" :key="i" class="border-t border-sc-border">
-              <td class="py-1.5">{{ r.item_code }}</td><td class="text-right font-mono">{{ fmtMoney(r.rate) }}</td>
+              <td class="py-1.5"><PeekLink doctype="SC Item" :name="r.item_code" /></td><td class="text-right font-mono">{{ fmtMoney(r.rate) }}</td>
               <td>{{ fmtDate(r.valid_from) }}</td><td>{{ r.valid_to ? fmtDate(r.valid_to) : '—' }}</td><td>{{ r.amendment || 'Gốc' }}</td>
             </tr>
           </tbody>

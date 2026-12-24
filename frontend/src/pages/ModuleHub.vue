@@ -6,6 +6,7 @@ import { getList, count } from '../api'
 import { useAccessStore } from '../stores/access'
 import PageHeader from '../components/PageHeader.vue'
 import DataTable from '../components/DataTable.vue'
+import { ensureLinkMeta, listLink } from '../linkPeek'  // UX-LINKPEEK
 import Icon from '../components/Icon.vue'
 
 const access = useAccessStore()
@@ -25,6 +26,8 @@ const doctypes = computed(() => {
 })
 
 const activeDt = ref(null)
+watch(activeDt, (dt) => { if (dt) ensureLinkMeta(dt) })
+const linkFor = (r, c) => listLink(activeDt.value, r, c.key)
 const activeMeta = computed(() => doctypes.value.find(d => d.dt === activeDt.value))
 const rows = ref([])
 const counts = ref({})
@@ -156,7 +159,7 @@ function newDoc(dt) {
             Danh sách đầy đủ <Icon name="arrow-right" :size="14" /></button>
         </div>
       </div>
-      <DataTable :rows="rows" :columns="DT[activeDt].listColumns"
+      <DataTable :rows="rows" :columns="DT[activeDt].listColumns" :link-for="linkFor"
         :loading="loading" empty="Chưa có dữ liệu" @rowClick="openRow"
         class="!shadow-none !rounded-none !border-0" />
     </div>

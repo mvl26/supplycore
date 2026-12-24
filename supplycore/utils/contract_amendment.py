@@ -10,6 +10,7 @@ VAT_TYPE = "Đổi thuế suất"  # HDND-D HT-24: luật thuế đổi — cậ
 LINE_TYPES = {"Đổi giá": "Đơn giá", "Đổi số lượng": "Số lượng", "Tùy chọn mua thêm": "Tùy chọn mua thêm", "Thay hàng": "Thay hàng",
               VAT_TYPE: "Thuế suất"}
 VALID_VAT = (0, 5, 8, 10)
+VAT_CHOICES = ("0%", "5%", "8%", "10%", "KCT", "KKKNT")  # UX-R12-G3-07
 ADD_TYPE = "Thêm mặt hàng"  # FC-OPT-ADD: thêm vật tư mới vào hợp đồng đã ký — ngoài hạn mức giá trị gốc
 
 
@@ -192,11 +193,16 @@ def _validate_line(doc, fc, r, l):
         if flt(l.new_value) < flt(r.ordered_qty):
             frappe.throw(_("Dòng {0}: SL mới ({1:g}) nhỏ hơn SL đã đặt ({2:g}, tính mọi cỡ của dòng)").format(
                 l.idx, flt(l.new_value), flt(r.ordered_qty)))
+        # UX-R12-G1-06: dòng thêm theo phụ lục "Thêm mặt hàng" — ngoài hạn mức gốc, tăng được (không áp trần SL gốc)
+        if cint(r.get("added_by_amendment")):
+            return
         # Trần tạm (chờ BA): SL mới không vượt SL gốc × (1 + tùy chọn mua thêm %) của dòng
         base = flt(r.original_qty) or flt(r.contract_qty)
         cap = base * (1 + flt(r.option_pct) / 100)
         if flt(l.new_value) > cap + 1e-9:
-            frappe.throw(_("Dòng {0}: SL mới {1:g} vượt trần {2:g} (SL gốc {3:g} + tùy chọn mua thêm {4:g}%) — tăng nhiều hơn cần hợp đồng mới.")
+            frappe.throw(_("Dòng {0}: SL mới {1:g} vượt trần {2:g} (SL gốc {3:g} + tùy chọn mua thêm {4:g}%) — dòng gốc của hợp đồng "
+                           "không tăng quá trần; cần thêm nhiều hơn thì lập hợp đồng mới. (Mặt hàng thêm theo phụ lục \"Thêm mặt hàng\" "
+                           "tăng được bằng phụ lục \"Đổi số lượng\".)")
                          .format(l.idx, flt(l.new_value), cap, base, flt(r.option_pct)), title=_("Vượt trần điều chỉnh khối lượng"))
     elif t == "Tùy chọn mua thêm":
         # HDND-B-08: cùng cách tính với kiểm đơn / báo cáo (% × SL sau phụ lục, không vượt trần gốc)
@@ -285,13 +291,30 @@ def _validate_add_lines(doc, fc, strict=False):
         seen[l.item_code] = l.idx
         row = find_row_doc(fc, l.item_code)
         if row:
-            frappe.throw(_("Dòng {0}: vật tư {1} đã có ở dòng {2} của hợp đồng {3} — muốn tăng / giảm khối lượng dùng phụ lục "
-                           "\"Đổi số lượng\" (hoặc \"Tùy chọn mua thêm\"), không thêm dòng mới.").format(
-                l.idx, l.item_code, row.idx, fc.contract_number or fc.name), title=_("Vật tư đã có trong hợp đồng"))
+            # UX-R12-G1-06: hướng dẫn khớp với nhánh "Đổi số lượng" (dòng thêm theo phụ lục tăng được, dòng gốc theo trần)
+            how = (_("dùng phụ lục \"Đổi số lượng\" để tăng / giảm khối lượng (mặt hàng thêm theo phụ lục không bị trần SL gốc)")
+                   if cint(row.get("added_by_amendment")) else
+                   _("dùng phụ lục \"Đổi số lượng\" (tối đa SL gốc + tùy chọn mua thêm %) hoặc \"Tùy chọn mua thêm\"; "
+                     "tăng nhiều hơn cần hợp đồng mới"))
+            frappe.throw(_("Dòng {0}: vật tư {1} đã có ở dòng {2} của hợp đồng {3} — không thêm dòng mới; {4}.").format(
+                l.idx, l.item_code, row.idx, fc.contract_number or fc.name, how), title=_("Vật tư đã có trong hợp đồng"))
         l.uom = l.uom or it.uom
         if l.uom != it.uom and l.uom not in (conversion_map(l.item_code) or {}):
             frappe.throw(_("Dòng {0} ({1}): ĐVT {2} không thuộc vật tư (ĐVT gốc {3}).").format(l.idx, l.item_code, l.uom, it.uom or "—"),
                          title=_("Sai đơn vị tính"))
+        # UX-R12-G3-07: thuế suất phải được CHỌN (0/5/8/10%, KCT, KKKNT) — để trống không tự thành 0%
+        ch = (l.get("vat_choice") or "").strip()
+        if not ch and l.vat_pct not in (None, "") and flt(l.vat_pct) in (5, 8, 10):
+            ch = f"{flt(l.vat_pct):g}%"  # dữ liệu cũ / API đã ghi thuế suất > 0
+        if ch:
+            if ch not in VAT_CHOICES:
+                frappe.throw(_("Dòng {0}: thuế suất \"{1}\" không hợp lệ — chọn 0, 5, 8, 10%, KCT hoặc KKKNT.").format(
+                    l.idx, ch), title=_("Thuế suất không hợp lệ"))
+            l.vat_choice = ch
+            l.vat_pct = 0 if ch in ("KCT", "KKKNT") else flt(ch.rstrip("%"))
+        elif strict:
+            frappe.throw(_("Dòng {0} ({1}): chưa chọn thuế suất GTGT — chọn 0, 5, 8, 10%, KCT hoặc KKKNT theo hồ sơ "
+                           "trúng thầu (không tự ghi 0%).").format(l.idx, l.item_code), title=_("Chưa chọn thuế suất"))
         if l.vat_pct is None or l.vat_pct == "":
             l.vat_pct = 0
         if flt(l.vat_pct) not in VALID_VAT:
@@ -336,7 +359,7 @@ def before_cancel(doc):
         frappe.throw(_("Phụ lục đã có hiệu lực không hủy được — lập phụ lục khác để điều chỉnh"))
     used = added_line_orders(doc)
     if used:
-        frappe.throw(_("Các mặt hàng phụ lục {0} thêm đã được đặt hàng ({1}) — không hủy được phụ lục. Hủy các chứng từ đó trước, "
+        frappe.throw(_("Các mặt hàng phụ lục {0} thêm đã được đặt hàng ({1}) — không hủy được phụ lục. Xóa / hủy các chứng từ đó trước, "
                        "hoặc lập phụ lục \"Đổi số lượng\" để giảm khối lượng.").format(doc.amendment_no or doc.name, ", ".join(used[:10])),
                      title=_("Không hủy được phụ lục"))
 
@@ -408,7 +431,47 @@ def _require_liquidation_minutes(doc):
 
 def _strict_add_check(doc):
     if doc.amendment_type == ADD_TYPE:
-        _validate_add_lines(doc, frappe.get_doc("Framework Contract", doc.framework_contract), strict=True)
+        fc = frappe.get_doc("Framework Contract", doc.framework_contract)
+        _validate_add_lines(doc, fc, strict=True)
+        _check_out_of_group(doc, fc)
+
+
+def add_out_of_group(doc, fc=None):
+    """UX-R12-G1-03 (Q3): mặt hàng phụ lục "Thêm mặt hàng" ngoài nhóm hàng NCC được duyệt → ["mã (nhóm)", …]."""
+    if doc.amendment_type != ADD_TYPE:
+        return []
+    from supplycore.utils.supplier_onboarding import out_of_group_items
+    supplier = (fc.supplier if fc else None) or frappe.db.get_value("Framework Contract", doc.framework_contract, "supplier")
+    return out_of_group_items(supplier, [l.item_code for l in doc.lines or [] if l.item_code])
+
+
+def _check_out_of_group(doc, fc):
+    """UX-R12-G1-03 (Q3): cùng kiểm tra như hợp đồng mới (Framework Contract._check_out_of_group) — ngoài nhóm hàng
+    NCC được duyệt thì chặn, trừ khi nhập "Lý do ngoại lệ nhóm hàng"; người duyệt thấy cảnh báo (approval_warnings)."""
+    bad = add_out_of_group(doc, fc)
+    if bad and not (doc.get("out_of_group_reason") or "").strip():
+        frappe.throw(_("Vật tư ngoài nhóm hàng {0} được duyệt: {1}. Bỏ các dòng này, hoặc nhập \"Lý do ngoại lệ nhóm hàng\" "
+                       "để Trưởng phòng VT xem xét khi duyệt.").format(fc.supplier_name or fc.supplier, ", ".join(bad[:10])),
+                     title=_("Vật tư ngoài nhóm hàng NCC"))
+
+
+def approval_warnings(doc):
+    """UX-R12-G1-03 (Q3): cảnh báo cho người duyệt phụ lục thêm mặt hàng ngoài nhóm hàng NCC."""
+    bad = add_out_of_group(doc)
+    if not bad:
+        return []
+    return [_("Có vật tư ngoài nhóm hàng NCC được duyệt: {0}. Lý do ngoại lệ: {1}").format(
+        ", ".join(bad[:10]), (doc.get("out_of_group_reason") or "").strip() or _("(chưa nhập)"))]
+
+
+def after_approval_set(doc):
+    """UX-R12-G1-05: bộ máy duyệt ghi approval_status bằng db_set (không qua validate) → đồng bộ status cho danh sách."""
+    ap = doc.get("approval_status")
+    if doc.docstatus != 0 or ap == "Đã duyệt":  # đã duyệt → ghi sổ ngay, on_submit ghi "Có hiệu lực"
+        return
+    st = "Chờ duyệt" if ap == "Chờ duyệt" else "Nháp"
+    if doc.get("status") != st:
+        doc.db_set("status", st, update_modified=False)
 
 
 def before_approval_start(doc):
@@ -470,7 +533,9 @@ def on_submit(doc):
     elif t == "Đổi số lượng":
         for l in doc.lines:
             r = next(x for x in fc.items if x.name == l.fc_item)
-            if not flt(r.original_qty):
+            if cint(r.get("added_by_amendment")):  # UX-R12-G1-06: dòng thêm — SL gốc của dòng theo phụ lục mới
+                r.db_set("original_qty", l.new_value)
+            elif not flt(r.original_qty):
                 r.db_set("original_qty", r.contract_qty)
             r.db_set({"contract_qty": l.new_value, "total_amount": flt(l.new_value) * flt(r.unit_price)})
     elif t == "Tùy chọn mua thêm":

@@ -9,7 +9,7 @@ const SUGGEST = [
   { to: '/', label: 'Tổng quan', icon: 'layout-dashboard' },
   { to: '/inventory', label: 'Tồn kho', icon: 'package' },
   { to: '/contracts', label: 'Hợp đồng khung', icon: 'file-text' },
-  { to: '/material-requests', label: 'Yêu cầu mua', icon: 'clipboard-list' },
+  { to: '/material-requests', label: 'Yêu cầu vật tư', icon: 'clipboard-list' },
   { to: '/purchase-orders', label: 'Đơn mua', icon: 'shopping-cart' },
   { to: '/receipts', label: 'Phiếu nhập', icon: 'truck' },
   { to: '/suppliers', label: 'Nhà cung cấp', icon: 'building-2' },

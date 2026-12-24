@@ -236,7 +236,7 @@ CONFIGS: dict[str, dict] = {
         "editable_stage_field": None, "editable_stages": None,
     },
     "SC Material Request": {
-        "label": "Yêu cầu mua",
+        "label": "Yêu cầu vật tư",
         "sheet_parent": "Phiếu",
         "header_cols": [
             ("Mã phiếu", "name"), ("Loại yêu cầu", "request_type"), ("Ngày yêu cầu", "transaction_date"),

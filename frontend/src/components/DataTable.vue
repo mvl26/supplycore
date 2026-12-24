@@ -2,6 +2,7 @@
 import { statusLabel } from '../modules'
 import Icon from './Icon.vue'
 import { fmtCell } from '../utils'
+import PeekLink from './PeekLink.vue'  // UX-LINKPEEK
 
 const props = defineProps({
   rows:    { type: Array, default: () => [] },
@@ -12,6 +13,7 @@ const props = defineProps({
   rowClickable: { type: Boolean, default: true },
   sortKey: { type: String, default: '' },     // current sort column key
   sortDir: { type: String, default: 'desc' }, // 'asc' | 'desc'
+  linkFor: { type: Function, default: null },  // UX-LINKPEEK: (row, col) → {dt, name} của ô Link (bấm mở xem nhanh) | null
 })
 
 const emit = defineEmits(['rowClick', 'sort'])
@@ -104,6 +106,8 @@ function onHeaderClick(c) {
                 <Icon v-if="r[c.key]" name="check" :size="16" class="text-sc-success" />
                 <span v-else class="text-sc-border-strong">—</span>
               </template>
+              <PeekLink v-else-if="linkFor && c.key !== rowKey && linkFor(r, c)" :doctype="linkFor(r, c).dt" :name="linkFor(r, c).name"
+                :label="fmt(c.value ? c.value(r) : r[c.key], c)" />
               <template v-else>
                 {{ fmt(c.value ? c.value(r) : r[c.key], c) }}
               </template>

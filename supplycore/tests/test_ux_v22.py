@@ -71,7 +71,7 @@ class TestUxV22(FrappeTestCase):
         mr.submit()
         mr.reload()
         if mr.approval_status != "Chờ duyệt":
-            self.skipTest("Không có quy tắc duyệt khớp cho yêu cầu mua thử")
+            self.skipTest("Không có quy tắc duyệt khớp cho yêu cầu vật tư thử")
         self.assertTrue(eng.summary(mr)["can_withdraw"])
         new = eng.withdraw(mr)
         self.assertEqual(frappe.db.get_value("SC Material Request", mr.name, "docstatus"), 2)

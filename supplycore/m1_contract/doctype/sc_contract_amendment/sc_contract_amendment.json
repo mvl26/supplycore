@@ -17,6 +17,7 @@
   "apply_to_undelivered",
   "status",
   "attachment",
+  "out_of_group_reason",
   "section_lines",
   "reason",
   "lines",
@@ -122,6 +123,13 @@
    "fieldname": "attachment",
    "fieldtype": "Attach",
    "label": "Phụ lục / biên bản (scan)"
+  },
+  {
+   "fieldname": "out_of_group_reason",
+   "fieldtype": "Small Text",
+   "label": "Lý do ngoại lệ nhóm hàng",
+   "depends_on": "eval:doc.amendment_type=='Thêm mặt hàng'",
+   "description": "UX-R12-G1-03 (Q3): bắt buộc khi mặt hàng thêm ngoài nhóm hàng NCC được duyệt — người duyệt thấy cảnh báo"
   },
   {
    "fieldname": "section_lines",
@@ -274,7 +282,7 @@
   }
  ],
  "is_submittable": 1,
- "modified": "2026-12-24 10:00:00.000000",
+ "modified": "2026-12-24 11:50:15.508559",
  "modified_by": "Administrator",
  "module": "M1 Contract",
  "name": "SC Contract Amendment",

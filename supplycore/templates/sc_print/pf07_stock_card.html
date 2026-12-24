@@ -19,7 +19,7 @@
   {% for r in data.rows %}
   <tr><td class="c">{{ loop.index }}</td><td class="c">{{ sc_fmt_date(r.date) }}</td>
     <td>{{ r.voucher_no if r.in_qty else '' }}</td><td>{{ r.voucher_no if r.out_qty else '' }}</td>
-    <td>{{ r.type }}{% if r.description %} — {{ r.description }}{% endif %}{% if r.batch and not data.batch %} (lô {{ r.batch }}){% endif %}</td>
+    <td>{{ r.type }}{% if r.description %} — {{ r.description }}{% endif %}{% if r.batch and not data.batch %} (lô {{ r.batch }}){% endif %}{% if r.bins %} — ô {{ r.bins }}{% endif %}</td>
     <td class="n">{{ sc_fmt_qty(r.in_qty) if r.in_qty else '' }}</td><td class="n">{{ sc_fmt_qty(r.out_qty) if r.out_qty else '' }}</td>
     <td class="n">{{ sc_fmt_qty(r.balance_qty) }}</td></tr>
   {% endfor %}

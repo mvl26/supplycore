@@ -1,4 +1,4 @@
-"""F19 — Gộp đề nghị mua thành đơn hàng, gửi đơn cho NCC và NCC xác nhận qua link có token.
+"""F19 — Gộp yêu cầu vật tư thành đơn hàng, gửi đơn cho NCC và NCC xác nhận qua link có token.
 
 - pending_lines / make_pos: dòng đề nghị đã duyệt chưa đặt (BR02) → mỗi (NCC, kho nhận) một PO (BR01), gộp cùng
   vật tư, giữ liên kết từng dòng đề nghị (SC PO Request Link — AC01)

@@ -228,6 +228,8 @@ EXTRA_SCREENS = [
     ("Báo cáo tài chính", "/financial-reports", "Thanh toán & công nợ"),
     ("Hủy vật tư", "/disposal", "Kho"),
     ("Cấu hình hệ thống", "/settings", None),
+    ("Mẫu in", "/print-templates", "Quản trị"),  # UX-R12-G4-03: màn Mẫu in tự cấu hình
+    ("Mẫu in tự cấu hình", "/print-templates", "Quản trị"), ("Cấu hình mẫu in", "/print-templates", "Quản trị"),
     ("Người dùng & Phân quyền", "/users", None),
 ]
 

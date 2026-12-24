@@ -3,6 +3,27 @@
     sc_fmt_money, sc_money_in_words, sc_date_line. -#}
 {%- set c = sc_cfg -%}
 {%- set m = c.margins or [12, 12, 14, 14] -%}
+{%- if c.is_label %}
+{#- UX-R12-G2-04: khổ nhãn (50×30, 70×40, 100×50 mm) — gọn như PF-14: trường đầu phiếu, mã vạch Code128, hình đồ GHS #}
+{%- set ghs = sc_ghs(doc.get('item'), 5 if c.label_h < 40 else 7) if c.show_ghs and doc.get('item') else '' %}
+<style>
+  @page { size: {{ c.label_w }}mm {{ c.label_h }}mm; margin: 1.5mm; }
+  .sc-label-cfg { width: {{ c.label_w - 3 }}mm; height: {{ c.label_h - 3 }}mm; font-family: Arial, sans-serif; font-size: {{ c.font_size or 9 }}px; overflow: hidden; line-height: 1.2; }
+  .sc-label-cfg .t { font-weight: bold; text-align: center; }
+  .sc-label-cfg .f { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc-label-cfg > svg { width: 100%; height: {{ ('6mm' if ghs else '9mm') if c.label_h < 40 else ('10mm' if ghs else '14mm') }}; }
+  .sc-label-cfg .ghs { margin-top: 0.5mm; }
+</style>
+<div class="sc-label-cfg sc-print-cfg">
+  {% if c.title %}<div class="t">{{ c.title | e }}</div>{% endif %}
+  {% for f in c.header_fields %}{% if not f.hidden %}{% set v = sc_cfg_value(doc, f.fieldname) %}
+  {% if v or f.show_empty %}<div class="f">{% if f.label %}{{ f.label | e }}: {% endif %}<b>{{ v }}</b></div>{% endif %}
+  {% endif %}{% endfor %}
+  {% if c.show_barcode %}{{ sc_code128(doc.get('barcode') or doc.name) }}{% endif %}
+  {{ ghs }}
+  {% if c.footer_note %}<div class="f">{{ c.footer_note | e }}</div>{% endif %}
+</div>
+{%- else %}
 <style>
   @page { size: {{ c.page_size or 'A4' }} {{ 'landscape' if c.landscape else 'portrait' }}; margin: {{ m[0] }}mm {{ m[1] }}mm {{ m[2] }}mm {{ m[3] }}mm; }
   {%- if c.landscape %}
@@ -64,20 +85,30 @@
   {% endif %}{% endfor %}
 </div>
 {% endif %}
+{#- UX-R12-G2-04: tùy chọn mã vạch số chứng từ / hình đồ GHS cả trên khổ A4/A5 #}
+{% if c.show_barcode or (c.show_ghs and doc.get('item')) %}<div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+  {% if c.show_barcode %}<div style="width:60mm;height:12mm">{{ sc_code128(doc.get('barcode') or doc.name) }}</div>{% endif %}
+  {% if c.show_ghs and doc.get('item') %}{{ sc_ghs(doc.get('item'), 9) }}{% endif %}
+</div>{% endif %}
 {% set t = sc_cfg_table(doc, c) %}
-{% if t.columns %}
+{#- UX-R12-G3-04: bảng phụ trống (vd chênh lệch của biên bản đối chiếu) thì không in khung rỗng #}
+{% if t.columns and (t.rows or c.item_table == 'items') %}
 <table class="lines">
   <thead><tr>{% for col in t.columns %}<th{% if col.width %} style="width:{{ col.width | e }}"{% endif %}>{{ col.label | e }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for row in t.rows %}
-  <tr>{% for cell in row %}<td class="{{ t.columns[loop.index0].align }}">{{ cell }}</td>{% endfor %}</tr>
+  <tr>{% for cell in row %}<td class="{{ t.columns[loop.index0].align | e }}">{{ cell }}</td>{% endfor %}</tr>{#- UX-R12-G4-02: thoát cả lớp căn lề -#}
   {% endfor %}
   {% if t.has_total %}
   <tr class="total">
-    {% if t.total_span %}<td colspan="{{ t.total_span }}" class="n">Tổng cộng</td>{% endif %}
+    {% if t.total_span %}<td colspan="{{ t.total_span }}" class="n">{{ t.total_label | e }}</td>{% endif %}
     {% for x in t.total_tail %}<td class="n">{{ x if x is not none else '' }}</td>{% endfor %}
   </tr>
   {% endif %}
+  {#- UX-R12-G3-02: dòng tổng theo loại chứng từ (hóa đơn mua: Thuế GTGT theo dòng, Tổng thanh toán) #}
+  {% for sm in t.summary %}
+  <tr{% if sm.bold %} class="total"{% endif %}>{% if sm.span %}<td colspan="{{ sm.span }}" class="n">{% if sm.italic %}<i>{{ sm.label | e }}</i>{% else %}{{ sm.label | e }}{% endif %}</td>{% endif %}<td class="n">{% if not sm.span %}{{ sm.label | e }}: {% endif %}{{ sm.value }}</td>{% for x in range(sm.tail) %}<td></td>{% endfor %}</tr>
+  {% endfor %}
   </tbody>
 </table>
 {% endif %}
@@ -95,3 +126,4 @@
 {% endif %}
 {% if c.footer_note %}<div class="foot">{% for ln in c.footer_note.split('\n') %}{{ ln | e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 </div>
+{%- endif %}

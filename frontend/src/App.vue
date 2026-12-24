@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import AppShell from './components/AppShell.vue'
 import ToastContainer from './components/ToastContainer.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+import LinkPeekPanel from './components/LinkPeekPanel.vue'  // UX-LINKPEEK
 import { useAuthStore } from './stores/auth'
 import { useToastStore } from './stores/toast'
 import { isNative } from './platform'
@@ -59,5 +60,6 @@ onMounted(async () => {
     </template>
     <ToastContainer />
     <ConfirmDialog />
+    <LinkPeekPanel /><!-- UX-LINKPEEK: xem nhanh bản ghi liên kết -->
   </div>
 </template>

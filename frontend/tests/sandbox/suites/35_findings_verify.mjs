@@ -57,14 +57,14 @@ export const tests = [
     },
   },
   {
-    name: 'F08: DocList PO có cột "HĐ khung" + "YCMH"',
+    name: 'F08: DocList PO có cột "HĐ khung" + "YCVT"',
     run: async ({ page, BASE, OUT, name }) => {
       await page.goto(`${BASE}/supplycore/list/${encodeURIComponent('SC Purchase Order')}`)
       await page.waitForTimeout(1200)
       const heads = (await page.locator('table thead th').allInnerTexts()).join('|').toLowerCase()
       await page.screenshot({ path: `${OUT}/${name}.png` })
       return (heads.includes('hđ khung') && heads.includes('ycmh'))
-        ? { ok: true, detail: 'có cột HĐ khung + YCMH' }
+        ? { ok: true, detail: 'có cột HĐ khung + YCVT' }
         : { ok: false, detail: 'thiếu — có: ' + heads }
     },
   },
@@ -79,7 +79,7 @@ export const tests = [
     },
   },
   {
-    name: 'F10: QC form có trường truy xuất PO/HĐK/YCMH',
+    name: 'F10: QC form có trường truy xuất PO/HĐK/YCVT',
     run: async ({ page, BASE, OUT, name }) => {
       await page.goto(`${BASE}/supplycore/doc/${encodeURIComponent('SC Quality Inspection')}/${QI}`)
       await page.waitForTimeout(1500)
@@ -87,8 +87,8 @@ export const tests = [
       await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
       const hasPO = body.includes('Đơn mua')
       const hasFC = body.includes('HĐ khung') || body.includes('Hợp đồng khung')
-      const hasMR = body.includes('YCMH') || body.includes('Yêu cầu mua') || body.includes('YC mua')
-      return (hasPO && hasFC && hasMR) ? { ok: true, detail: 'có PO + HĐK + YCMH' }
+      const hasMR = body.includes('YCVT') || body.includes('Yêu cầu vật tư') || body.includes('YC vật tư')
+      return (hasPO && hasFC && hasMR) ? { ok: true, detail: 'có PO + HĐK + YCVT' }
         : { ok: false, detail: `PO=${hasPO} FC=${hasFC} MR=${hasMR}` }
     },
   },

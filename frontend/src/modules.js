@@ -60,7 +60,7 @@ export const STATUS_LABEL = {
   Active: 'Hiệu lực', Expired: 'Hết hạn', Exhausted: 'Hết hạn mức', Terminated: 'Kết thúc', Liquidated: 'Đã thanh lý',
   Issued: 'Đã phát hành', 'In Progress': 'Đang xử lý', 'In Transit': 'Đang chuyển', 'Partly Paid': 'Thanh toán một phần',
   Completed: 'Hoàn tất', Resolved: 'Đã xử lý',
-  Generated: 'Đã tạo đề nghị mua',  // UX-R3-G2-13: Kế hoạch mua sắm / kiểm nhập
+  Generated: 'Đã tạo yêu cầu vật tư',  // UX-R3-G2-13: Kế hoạch mua sắm / kiểm nhập
   Empty: 'Trống', 'In Use': 'Đang dùng', Full: 'Đầy',  // UX-V17-05: vị trí lưu trữ
   Investigating: 'Đang điều tra', Closed: 'Đã đóng',
   Paid: 'Đã thanh toán', Unpaid: 'Chưa thanh toán',
@@ -374,7 +374,7 @@ export const DT = {
 
   // === M2 ===
   'SC Material Request': {
-    module: 'm2', label: 'Yêu cầu mua', icon: 'shopping-cart',
+    module: 'm2', label: 'Yêu cầu vật tư', icon: 'shopping-cart',
     listColumns: [
       { key: 'name', label: 'Mã MR', mono: true },
       { key: 'transaction_date', label: 'Ngày', type: 'date' },
@@ -393,7 +393,7 @@ export const DT = {
       { key: 'transaction_date', label: 'Ngày', type: 'date' },
       { key: 'supplier_name', label: 'NCC' },
       { key: 'framework_contract', label: 'HĐ khung', mono: true },
-      { key: 'material_request', label: 'YCMH', mono: true },
+      { key: 'material_request', label: 'YCVT', mono: true },
       { key: 'schedule_date', label: 'Ngày giao', type: 'date' },
       { key: 'grand_total', label: 'Tổng', type: 'currency', align: 'right' },
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE },

@@ -1136,7 +1136,7 @@ export const FORM_SCHEMAS = {
       ]},
     ],
     tables: [
-      { field: 'sc_mr_links', label: 'Đề nghị mua đã gộp vào đơn', readonly: true,
+      { field: 'sc_mr_links', label: 'Yêu cầu vật tư đã gộp vào đơn', readonly: true,
         columns: [
           { name: 'material_request', label: 'Đề nghị', type: 'Link', linkTo: 'SC Material Request', readonly: true, width: '30%' },
           { name: 'item', label: 'Vật tư', type: 'Data', readonly: true, width: '30%' },
@@ -1444,9 +1444,12 @@ export const FORM_SCHEMAS = {
           options: ['Gia hạn', 'Đổi giá', 'Đổi số lượng', 'Tùy chọn mua thêm', 'Thay hàng', 'Thêm cỡ', 'Đổi thuế suất', 'Thêm mặt hàng', 'Thanh lý', 'Khác'],
           onChange: { method: 'supplycore.utils.contract_amendment.preview_lines', args: ['framework_contract', 'amendment_type'], replace: true } },
         { name: 'effective_date', label: 'Hiệu lực từ', type: 'Date', required: true, default: 'today' },
-        { name: 'new_end_date', label: 'Ngày hết hạn mới (gia hạn)', type: 'Date' },
-        { name: 'apply_to_undelivered', label: 'Áp dụng giá mới cho hàng chưa giao', type: 'Check' },
+        // UX-R12-G1-05: ô gia hạn / đổi giá chỉ hiện theo loại phụ lục (như JSON)
+        { name: 'new_end_date', label: 'Ngày hết hạn mới (gia hạn)', type: 'Date', dependsOn: "eval:doc.amendment_type === 'Gia hạn'" },
+        { name: 'apply_to_undelivered', label: 'Áp dụng giá mới cho hàng chưa giao', type: 'Check', dependsOn: "eval:doc.amendment_type === 'Đổi giá'" },
         { name: 'attachment', label: 'Phụ lục (scan)', type: 'Attach' },
+        // UX-R12-G1-03 (Q3): mặt hàng thêm ngoài nhóm hàng NCC được duyệt → nhập lý do ngoại lệ (như hợp đồng mới)
+        { name: 'out_of_group_reason', label: 'Lý do ngoại lệ nhóm hàng', type: 'Small Text', dependsOn: "eval:doc.amendment_type === 'Thêm mặt hàng'" },
         { name: 'status', label: 'Trạng thái', type: 'Data', readonly: true },
       ]},
       { title: 'Lý do', fields: [
@@ -1494,7 +1497,8 @@ export const FORM_SCHEMAS = {
             fetchFrom: { source: 'item_code', target_doctype: 'SC Item', target_field: 'uom' } },
           { name: 'qty', label: 'Số lượng', type: 'Float', required: true, width: '12%' },
           { name: 'unit_price', label: 'Đơn giá', type: 'Currency', required: true, width: '16%' },
-          { name: 'vat_pct', label: 'VAT % (0/5/8/10)', type: 'Percent', width: '10%' },
+          // UX-R12-G3-07: thuế suất bắt buộc chọn (không để trống thành 0%); KCT / KKKNT ghi VAT 0
+          { name: 'vat_choice', label: 'Thuế suất GTGT', type: 'Select', options: ['', '0%', '5%', '8%', '10%', 'KCT', 'KKKNT'], required: true, width: '10%' },
           { name: 'new_value', label: 'Thành tiền', type: 'Currency', readonly: true, width: '16%',
             compute: { from: ['qty', 'unit_price'], op: 'mul' } },
         ] },
@@ -1918,7 +1922,7 @@ export const FORM_SCHEMAS = {
           hint: 'Truy xuất — tự gắn từ phiếu nhập' },
         { name: 'framework_contract', label: 'HĐ khung', type: 'Link', linkTo: 'Framework Contract', readonly: true,
           hint: 'Truy xuất — tự gắn từ PO' },
-        { name: 'material_request', label: 'Yêu cầu mua (YCMH)', type: 'Link', linkTo: 'SC Material Request', readonly: true,
+        { name: 'material_request', label: 'Yêu cầu vật tư (YCVT)', type: 'Link', linkTo: 'SC Material Request', readonly: true,
           hint: 'Truy xuất — tự gắn từ PO' },
       ]},
       { title: 'Kết quả', fields: [

@@ -53,7 +53,7 @@ class SCMaterialRequest(Document):
                     frappe.utils.formatdate(self.schedule_date, "dd/MM/yyyy"), frappe.utils.formatdate(self.transaction_date, "dd/MM/yyyy")))
         self._sync_line_dates()
         if self.request_type in ("Purchase", "Urgent") and getattr(frappe.local, "request", None) \
-                and not self.flags.sc_from_alert:  # UX-R6-R6-G4-02: yêu cầu mua lập ngầm từ cảnh báo — người dùng không thấy
+                and not self.flags.sc_from_alert:  # UX-R6-R6-G4-02: yêu cầu vật tư lập ngầm từ cảnh báo — người dùng không thấy
             gaps = self._price_gaps()
             if gaps:
                 frappe.msgprint(_("Trước khi trình duyệt cần bổ sung: {0}").format("; ".join(gaps)),
@@ -83,7 +83,7 @@ class SCMaterialRequest(Document):
         self._recheck_fc()  # UX-RT-G1-08
 
     def before_approval_step(self, step=None):
-        # UX-R2-G1-08: đề nghị mua đã ghi sổ lúc trình — kiểm lại HĐ khung theo ngày duyệt ở mỗi lượt duyệt
+        # UX-R2-G1-08: yêu cầu vật tư đã ghi sổ lúc trình — kiểm lại HĐ khung theo ngày duyệt ở mỗi lượt duyệt
         self._recheck_fc(on_date=frappe.utils.today())
 
     def approval_warnings(self):
@@ -114,7 +114,7 @@ class SCMaterialRequest(Document):
     def before_submit(self):
         pos = self._linked_pos()
         if pos:  # UX-R6-R6-G4-02: đã đặt hàng bằng đơn mua khẩn — trình duyệt lại sẽ thành đặt trùng
-            frappe.throw(_("Đề nghị mua đã được đặt hàng bằng đơn mua {0} — không cần trình duyệt.").format(", ".join(pos)),
+            frappe.throw(_("Yêu cầu vật tư đã được đặt hàng bằng đơn mua {0} — không cần trình duyệt.").format(", ".join(pos)),
                          title=_("Đã đặt hàng"))
         self._recheck_fc()  # UX-RT-G1-08
         """QAv3-BUG-M2-06: Block submit MR có total_estimated_cost <= 0.
@@ -149,7 +149,7 @@ class SCMaterialRequest(Document):
         pos |= {r[0] for r in frappe.db.sql("""SELECT DISTINCT l.parent FROM `tabSC PO Request Link` l
             JOIN `tabSC Purchase Order` po ON po.name = l.parent WHERE l.material_request = %s AND po.docstatus < 2""", self.name)}
         if pos:
-            frappe.throw(_("Đề nghị mua đã có đơn mua {0} — xóa đơn mua nháp (hoặc hủy đơn đã phát hành) trước.").format(
+            frappe.throw(_("Yêu cầu vật tư đã có đơn mua {0} — xóa đơn mua nháp (hoặc hủy đơn đã phát hành) trước.").format(
                 ", ".join(sorted(pos))), title=_("Không hủy được"))
 
     def on_cancel(self):
@@ -160,7 +160,7 @@ class SCMaterialRequest(Document):
         from supplycore.utils import approval
 
         if self.docstatus != 1:
-            frappe.throw(_("Phải trình đề nghị mua trước khi duyệt"))
+            frappe.throw(_("Phải trình yêu cầu vật tư trước khi duyệt"))
         status = approval.approve(self, comment)
         return {"status": self.status, "approval_status": status}
 
@@ -171,7 +171,7 @@ class SCMaterialRequest(Document):
         if not reason or not str(reason).strip():
             frappe.throw(_("Nhập lý do từ chối. (Mã: SC-E-REJECT-REASON)"))  # UX-R11-G1-04
         if self.docstatus != 1:
-            frappe.throw(_("Phải trình đề nghị mua trước khi từ chối"))
+            frappe.throw(_("Phải trình yêu cầu vật tư trước khi từ chối"))
         approval.reject(self, reason)
         return {"status": self.status, "approval_status": self.approval_status}
 
@@ -191,7 +191,7 @@ class SCMaterialRequest(Document):
     def create_purchase_orders(self):
         if self.status != "Approved":
             frappe.throw(_(  # UX-R11-G1-04
-                "Đề nghị mua phải được duyệt trước khi lập đơn mua (trạng thái hiện tại: {0}). (Mã: SC-E-MR-NOT-APPROVED)"
+                "Yêu cầu vật tư phải được duyệt trước khi lập đơn mua (trạng thái hiện tại: {0}). (Mã: SC-E-MR-NOT-APPROVED)"
             ).format(_(self.status or "Draft")))
         from supplycore.m2_planning.api.po_suggest import suggest_po_from_mr
         return suggest_po_from_mr(self.name, auto_create=1)
@@ -242,7 +242,7 @@ class SCMaterialRequest(Document):
         for r in self.items:
             if not self._item_has_supplier(r.item):
                 frappe.throw(_(  # UX-R11-G1-04
-                    "Vật tư {0} chưa có nhà cung cấp — cấu hình nhà cung cấp trước khi đề nghị mua. (Mã: SC-E-NO-SUPPLIER)"
+                    "Vật tư {0} chưa có nhà cung cấp — cấu hình nhà cung cấp trước khi yêu cầu vật tư. (Mã: SC-E-NO-SUPPLIER)"
                 ).format(r.item))
 
     @staticmethod

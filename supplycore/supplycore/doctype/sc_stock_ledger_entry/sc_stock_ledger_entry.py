@@ -86,7 +86,15 @@ class SCStockLedgerEntry(Document):
         # QAv3-BUG-BIN-05: update Bin Location.current_qty + status sau mỗi SLE
         if bin_location:
             _refresh_bin_status(bin_location)
-        else:  # UX-R7-G2-01: xuất / chuyển không ghi ô → ô đang chứa lô này giảm theo tồn còn lại
+        if bin_location and flt(qty_change) < 0:
+            # UX-R12-G2-05: xuất ghi ô mà tồn ô thiếu (dữ liệu cũ / điều chỉnh) → diễn biến tồn ô trừ phần thiếu ở ô khác
+            # của lô; làm mới sức chứa mọi ô đang giữ lô, không chỉ ô ghi trên dòng
+            try:
+                from supplycore.m4_wms.doctype.bin_location.bin_location import refresh_bins_for
+                refresh_bins_for(item, warehouse, batch)
+            except Exception:
+                frappe.log_error(title="refresh_bins_for")
+        elif not bin_location:  # UX-R7-G2-01: xuất / chuyển không ghi ô → ô đang chứa lô này giảm theo tồn còn lại
             try:
                 from supplycore.m4_wms.doctype.bin_location.bin_location import refresh_bins_for
                 refresh_bins_for(item, warehouse, batch)

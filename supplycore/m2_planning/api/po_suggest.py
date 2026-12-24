@@ -42,7 +42,7 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
         frappe.throw(_("Vai trò của anh/chị không được lập đơn mua — chuyển đề nghị cho bộ phận mua sắm."),
                      frappe.PermissionError, title=_("Không có quyền"))
     if mr.docstatus != 1:
-        frappe.throw(_("Đề nghị mua {0} chưa được duyệt").format(mr_name), title="SC-E-MR")
+        frappe.throw(_("Yêu cầu vật tư {0} chưa được duyệt").format(mr_name), title="SC-E-MR")
 
     # Group MR items theo best (supplier, FC). Track FC remaining qty/value
     # in-memory để tránh over-allocate khi MR có nhiều row cùng item.
@@ -52,7 +52,7 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
     fc_qty_cache: dict = {}
 
     if not mr.items:
-        frappe.throw(_("Đề nghị mua {0} chưa có dòng vật tư nào").format(mr_name), title="SC-E-MR-EMPTY")
+        frappe.throw(_("Yêu cầu vật tư {0} chưa có dòng vật tư nào").format(mr_name), title="SC-E-MR-EMPTY")
 
     for row in mr.items:
         # 2 nhánh theo yêu cầu nghiệp vụ:
@@ -175,7 +175,7 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
             title="SC-E-MR-PO-ROW-LOSS",
         )
         frappe.throw(_(  # UX-R11-G1-04
-            "Đề nghị mua {0} có {1} dòng nhưng chỉ xử lý được {2} ({3} dòng đã gom theo nhà cung cấp, {4} dòng chưa có nguồn) — báo quản trị phần mềm. (Mã: SC-E-MR-PO-ROW-LOSS)"
+            "Yêu cầu vật tư {0} có {1} dòng nhưng chỉ xử lý được {2} ({3} dòng đã gom theo nhà cung cấp, {4} dòng chưa có nguồn) — báo quản trị phần mềm. (Mã: SC-E-MR-PO-ROW-LOSS)"
         ).format(mr_name, mr_total, grouped_total + unmatched_total,
                   grouped_total, unmatched_total))
 

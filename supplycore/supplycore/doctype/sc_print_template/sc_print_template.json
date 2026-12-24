@@ -14,6 +14,8 @@
   "is_default",
   "based_on",
   "print_format",
+  "condition_field",
+  "condition_value",
   "section_page",
   "title",
   "subtitle",
@@ -34,6 +36,8 @@
   "show_address",
   "show_tax_id",
   "show_watermark",
+  "show_barcode",
+  "show_ghs",
   "section_body",
   "header_fields",
   "item_table",
@@ -112,6 +116,18 @@
    "read_only": 1
   },
   {
+   "fieldname": "condition_field",
+   "fieldtype": "Data",
+   "label": "Chỉ áp dụng khi trường",
+   "description": "UX-R12-G2-02: tên trường lựa chọn của chứng từ (vd entry_type). Để trống = áp dụng mọi chứng từ của loại này."
+  },
+  {
+   "fieldname": "condition_value",
+   "fieldtype": "Small Text",
+   "label": "có một trong các giá trị",
+   "description": "Mỗi dòng một giá trị (vd Material Issue)."
+  },
+  {
    "fieldname": "section_page",
    "fieldtype": "Section Break",
    "label": "Trang in & tiêu đề"
@@ -145,7 +161,7 @@
    "fieldname": "paper",
    "fieldtype": "Select",
    "label": "Khổ giấy",
-   "options": "A4 dọc\nA4 ngang\nA5 dọc\nA5 ngang",
+   "options": "A4 dọc\nA4 ngang\nA5 dọc\nA5 ngang\nNhãn 50×30 mm\nNhãn 70×40 mm\nNhãn 100×50 mm",
    "default": "A4 dọc"
   },
   {
@@ -222,6 +238,18 @@
    "fieldtype": "Check",
    "label": "Hình mờ trạng thái (NHÁP / ĐÃ HỦY)",
    "default": "1"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_barcode",
+   "fieldtype": "Check",
+   "label": "In mã vạch (Code128)"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_ghs",
+   "fieldtype": "Check",
+   "label": "In hình đồ GHS (hóa chất)"
   },
   {
    "fieldname": "section_body",
@@ -309,7 +337,7 @@
    "options": "Jinja"
   }
  ],
- "modified": "2026-12-24 10:00:00.000000",
+ "modified": "2026-12-24 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Supplycore",
  "name": "SC Print Template",

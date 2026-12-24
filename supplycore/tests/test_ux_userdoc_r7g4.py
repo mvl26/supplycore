@@ -1,6 +1,6 @@
 """Retest lượt 7 nhóm G4: đếm danh sách chạy cả v15/v16 (không chuỗi hàm SQL trong fields), phân công cảnh báo không toast đỏ,
 trợ lý AI lưu / làm sạch khối fallback + câu lỗi tiếng Việt, help-doc dựng HTML từ .dsl, tải PDF không cần wkhtmltopdf,
-PO khẩn chọn kho nhận hợp lý + yêu cầu mua nháp giữ Nháp, tệp .docx trợ lý soạn đúng host:cổng và không lặp tiêu đề."""
+PO khẩn chọn kho nhận hợp lý + yêu cầu vật tư nháp giữ Nháp, tệp .docx trợ lý soạn đúng host:cổng và không lặp tiêu đề."""
 
 import ast
 import os
@@ -220,7 +220,7 @@ class TestUxR7G4(FrappeTestCase):
         self.assertNotIn("wkhtmltopdf executable", msg)
         self.assertIn("Lưu thành PDF", msg)
 
-    # R7-G4-05: kho nhận PO khẩn / yêu cầu mua nháp giữ Nháp
+    # R7-G4-05: kho nhận PO khẩn / yêu cầu vật tư nháp giữ Nháp
     def test_r7g4_05_receiving_warehouse(self):
         from supplycore.m11_dashboard.doctype.sc_alert.sc_alert import SCAlert
         transit = frappe.db.get_value("SC Warehouse", {"warehouse_type": "Transit", "disabled": 0, "is_group": 0}, "name")

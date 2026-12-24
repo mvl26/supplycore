@@ -4,6 +4,7 @@ import { schemaFor, ensureSchema, evalDepends } from '../autoSchema'
 import FormField from './FormField.vue'
 import ChildTable from './ChildTable.vue'
 import { today } from '../utils'
+import { ensureLinkMeta, linkTarget } from '../linkPeek'  // UX-LINKPEEK
 import { call } from '../api'
 import { useToastStore } from '../stores/toast'
 import { useAccessStore } from '../stores/access'
@@ -304,8 +305,14 @@ function isVisible(field) {
 function shownField(f) {
   let x = doc.value.is_return && f.returnLabel ? { ...f, label: f.returnLabel } : f
   if (x.required && x.requiredWhen && !x.requiredWhen(doc.value)) x = { ...x, required: false }
+  // UX-LINKPEEK: ô chỉ đọc khai báo Data nhưng là Link trong DocType → link xem nhanh
+  if (x.type === 'Data' && !x.format && fieldReadonly(x)) {
+    const t = linkTarget(props.doctype, x.name, doc.value)
+    if (t) x = { ...x, type: 'Link', linkTo: t }
+  }
   return x
 }
+watch(() => props.doctype, (dt) => { if (dt) ensureLinkMeta(dt) }, { immediate: true })
 function fieldReadonly(field) {
   if (props.readonly || field.readonly) return true
   if (props.editableOnly && !props.editableOnly.includes(field.name)) return true

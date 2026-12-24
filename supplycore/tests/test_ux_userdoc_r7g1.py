@@ -142,7 +142,7 @@ class TestUserDocR7G1(FrappeTestCase):
             pp.warehouse = w
             with self.assertRaises(frappe.ValidationError) as cm:
                 pp._validate_warehouse()
-            self.assertIn("không lập đề nghị mua" if w == ward.name else "không dùng để lập kế hoạch", str(cm.exception))
+            self.assertIn("không lập yêu cầu vật tư" if w == ward.name else "không dùng để lập kế hoạch", str(cm.exception))
         main = _ins("SC Warehouse", name=f"R7G1 Tổng {secrets.token_hex(3)}", warehouse_name="R7G1 Tổng",
                     warehouse_type="Main", sc_warehouse_role="Bình thường", sc_is_usable=1)
         self.assertIsNone(purchase_warehouse_issue(main.name))

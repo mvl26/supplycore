@@ -557,7 +557,7 @@ AUTOSUBMIT_FAIL = "Đã duyệt nhưng chưa ghi sổ được: "
 
 def approval_warnings(doc):
     """UX-V10-01: cảnh báo nghiệp vụ cho người lập / người duyệt thấy TRƯỚC khi duyệt (controller.approval_warnings)."""
-    # UX-R4-G1-03: chứng từ duyệt sau khi ghi sổ (vd Đề nghị mua: docstatus 1, Chờ duyệt) vẫn cần cảnh báo cho người duyệt
+    # UX-R4-G1-03: chứng từ duyệt sau khi ghi sổ (vd Yêu cầu vật tư: docstatus 1, Chờ duyệt) vẫn cần cảnh báo cho người duyệt
     if doc.docstatus != 0 and not (doc.docstatus == 1 and doc.get("approval_status") == PENDING):
         return []
     out = []
@@ -887,7 +887,7 @@ def _close_backdate_request(doc, name=None):
 
 
 def _withdraw_submitted(doc, user):
-    """UX-V23-04: chứng từ duyệt sau khi gửi (Yêu cầu mua) đang chờ duyệt — rút lại = hủy bản đã gửi, lập bản sửa đổi
+    """UX-V23-04: chứng từ duyệt sau khi gửi (Yêu cầu vật tư) đang chờ duyệt — rút lại = hủy bản đã gửi, lập bản sửa đổi
     nháp (amended_from) để người lập sửa rồi trình lại. Trả tên bản nháp mới."""
     if doc.get("approval_status") not in (PENDING, REJECTED):  # UX-V24-01: bị từ chối thì sửa để trình lại
         frappe.throw(_("Chỉ rút lại chứng từ đang chờ duyệt hoặc bị từ chối"))
@@ -901,7 +901,7 @@ def _withdraw_submitted(doc, user):
     # trạng thái ở trên, nên hủy bản đã gửi và lập bản sửa đổi bằng cơ chế nội bộ (bỏ qua DocPerm cancel / create)
     doc.flags.ignore_permissions = True
     relink = _RELINK_ON_AMEND.get(doc.doctype) or ()
-    # chứng từ nguồn đã ghi sổ trỏ tới bản này (vd Kế hoạch mua sắm → Đề nghị mua) không chặn hủy; trỏ sang bản sửa đổi
+    # chứng từ nguồn đã ghi sổ trỏ tới bản này (vd Kế hoạch mua sắm → Yêu cầu vật tư) không chặn hủy; trỏ sang bản sửa đổi
     doc.ignore_linked_doctypes = list(doc.get("ignore_linked_doctypes") or []) + [dt for dt, _f in relink]
     doc.cancel()
     _close_backdate_request(doc)  # UX-R9-G3-03

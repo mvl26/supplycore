@@ -10,7 +10,7 @@ Module: `supplycore/api/voucher_io.py` — API `supplycore.api.voucher_io.*`.
 | Doctype | Nhãn | Mã | item child | Ghi chú |
 |---|---|---|---|---|
 | Framework Contract | Hợp đồng khung | SC-FC | FC Item (`item_code`) | guard theo `approval_stage` |
-| SC Material Request | Yêu cầu mua | SC-MR | SC Material Request Item (`item`) | |
+| SC Material Request | Yêu cầu vật tư | SC-MR | SC Material Request Item (`item`) | |
 | SC Purchase Order | Đơn mua | SC-PO | SC Purchase Order Item (`item`) | guard theo `approval_stage` |
 | SC Purchase Receipt | Phiếu nhập (tiếp nhận) | SC-PR | SC Purchase Receipt Item (`item`) | |
 | SC Transfer Request | Yêu cầu chuyển kho | SC-TR | SC Transfer Request Item (`item`) | |

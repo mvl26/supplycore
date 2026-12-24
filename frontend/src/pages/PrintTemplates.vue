@@ -11,7 +11,8 @@ import Icon from '../components/Icon.vue'
 const toast = useToastStore()
 const QUICK = 'Cấu hình nhanh'
 const ADV = 'Nâng cao'
-const PAPERS = ['A4 dọc', 'A4 ngang', 'A5 dọc', 'A5 ngang']
+// UX-R12-G2-04: thêm khổ nhãn (nhãn lô / nhãn vật tư)
+const PAPERS = ['A4 dọc', 'A4 ngang', 'A5 dọc', 'A5 ngang', 'Nhãn 50×30 mm', 'Nhãn 70×40 mm', 'Nhãn 100×50 mm']
 
 const rows = ref([])
 const canAdv = ref(false)
@@ -116,6 +117,14 @@ function addHeader() {
   if (f) edit.value.doc.header_fields.push({ fieldname: f.fieldname, label: f.label })
   addHead.value = ''
 }
+// UX-R12-G2-02: điều kiện áp dụng theo trường lựa chọn của chứng từ (vd Loại phiếu = Xuất kho)
+const condField = computed(() => (edit.value?.options?.condition_fields || []).find(f => f.fieldname === edit.value?.doc?.condition_field))
+const condVals = computed(() => String(edit.value?.doc?.condition_value || '').split('\n').map(x => x.trim()).filter(Boolean))
+function toggleCond(v) {
+  const cur = condVals.value
+  edit.value.doc.condition_value = (cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]).join('\n')
+}
+function setCondField(fn) { edit.value.doc.condition_field = fn; edit.value.doc.condition_value = '' }
 const isAdv = computed(() => edit.value?.doc?.mode === ADV)
 const readOnly = computed(() => isAdv.value && !canAdv.value)
 const advLines = computed(() => (edit.value?.doc?.html || '').split('\n').length)
@@ -168,7 +177,8 @@ onMounted(load)
                 </td>
               </tr>
               <tr v-for="t in current.templates" :key="t.name" class="border-t border-sc-border" :class="!t.enabled && 'opacity-60'">
-                <td class="p-2 font-medium">{{ t.template_name }}<div v-if="t.based_on" class="text-[11px] text-sc-text-muted">từ {{ t.based_on }}</div></td>
+                <td class="p-2 font-medium">{{ t.template_name }}<div v-if="t.based_on" class="text-[11px] text-sc-text-muted">từ {{ t.based_on }}</div>
+                  <div v-if="t.condition_label" class="text-[11px] text-sc-royal">Chỉ áp dụng khi {{ t.condition_label }}</div></td>
                 <td><span class="sc-badge" :class="t.mode === ADV ? 'sc-badge-warning' : 'sc-badge-info'">{{ t.mode }}</span></td>
                 <td>
                   <span v-if="t.is_default && t.enabled" class="sc-badge sc-badge-success">Mặc định</span>
@@ -179,9 +189,12 @@ onMounted(load)
                 <td class="text-right p-1 space-x-1 whitespace-nowrap">
                   <button class="sc-btn-secondary text-xs" @click="preview({ template: t.name })">Xem trước</button>
                   <button class="sc-btn-secondary text-xs" @click="openTemplate(t.name)">{{ t.mode === ADV && !canAdv ? 'Xem' : 'Sửa' }}</button>
-                  <button v-if="!(t.is_default && t.enabled)" class="sc-btn-secondary text-xs" @click="setDefault(t.name)">Đặt làm mặc định</button>
-                  <button class="sc-btn-secondary text-xs" @click="toggle(t)">{{ t.enabled ? 'Tắt' : 'Bật' }}</button>
-                  <button class="sc-btn-secondary text-xs text-sc-danger" @click="remove(t)">Xóa</button>
+                  <button v-if="!(t.is_default && t.enabled) && (t.enabled || t.mode !== ADV || canAdv)" class="sc-btn-secondary text-xs" @click="setDefault(t.name)">Đặt làm mặc định</button>
+                  <!-- UX-R12-G4-06: mẫu nâng cao chỉ Quản trị hệ thống tắt/bật, xóa -->
+                  <template v-if="t.mode !== ADV || canAdv">
+                    <button class="sc-btn-secondary text-xs" @click="toggle(t)">{{ t.enabled ? 'Tắt' : 'Bật' }}</button>
+                    <button class="sc-btn-secondary text-xs text-sc-danger" @click="remove(t)">Xóa</button>
+                  </template>
                 </td>
               </tr>
             </tbody>
@@ -209,6 +222,17 @@ onMounted(load)
               <label class="text-xs">Cỡ chữ (px)<input v-model.number="edit.doc.font_size" type="number" step="0.5" min="6" max="30" class="sc-input w-full mt-1" :disabled="readOnly" /></label>
               <label class="text-xs flex items-end gap-1 pb-2"><input v-model="edit.doc.enabled" type="checkbox" :true-value="1" :false-value="0" /> Đang dùng</label>
             </div>
+            <!-- UX-R12-G2-02: điều kiện áp dụng (mỗi loại phiếu có mẫu / mặc định riêng) -->
+            <div v-if="edit.options?.condition_fields?.length" class="text-xs sm:col-span-2 lg:col-span-3">Chỉ áp dụng khi
+              <select :value="edit.doc.condition_field || ''" class="sc-input inline-block w-56 ml-1" aria-label="Trường điều kiện áp dụng" :disabled="readOnly" @change="setCondField($event.target.value)">
+                <option value="">(mọi chứng từ của loại này)</option>
+                <option v-for="f in edit.options.condition_fields" :key="f.fieldname" :value="f.fieldname">{{ f.label }}</option>
+              </select>
+              <span v-if="condField" class="ml-2 inline-flex flex-wrap gap-3 align-middle">là
+                <label v-for="o in condField.options" :key="o.value" class="flex items-center gap-1"><input type="checkbox" :checked="condVals.includes(o.value)" :disabled="readOnly" @change="toggleCond(o.value)" /> {{ o.label }}</label>
+              </span>
+              <div class="text-sc-text-muted mt-0.5">Nút In chỉ mời mẫu này (và chọn làm mặc định) cho chứng từ khớp điều kiện — vd mẫu phiếu xuất không áp cho phiếu chuyển.</div>
+            </div>
             <div class="text-xs">Lề (mm) trên / phải / dưới / trái
               <div class="grid grid-cols-4 gap-1 mt-1">
                 <input v-for="m in ['margin_top','margin_right','margin_bottom','margin_left']" :key="m" v-model.number="edit.doc[m]" type="number" min="0" max="50" class="sc-input" :aria-label="m" :disabled="readOnly" />
@@ -226,7 +250,7 @@ onMounted(load)
             </fieldset>
             <fieldset class="border border-sc-border rounded p-3 flex flex-wrap gap-4 text-sm">
               <legend class="text-xs font-semibold px-1">Dòng tiêu đề đơn vị (lấy từ Cấu hình hệ thống)</legend>
-              <label v-for="[k, l] in [['show_logo','Logo'],['show_parent_agency','Cơ quan chủ quản'],['show_hospital_name','Tên đơn vị'],['show_address','Địa chỉ'],['show_tax_id','Mã số thuế'],['show_watermark','Hình mờ NHÁP / ĐÃ HỦY']]" :key="k" class="flex items-center gap-1">
+              <label v-for="[k, l] in [['show_logo','Logo'],['show_parent_agency','Cơ quan chủ quản'],['show_hospital_name','Tên đơn vị'],['show_address','Địa chỉ'],['show_tax_id','Mã số thuế'],['show_watermark','Hình mờ NHÁP / ĐÃ HỦY (chứng từ có ghi sổ)'],['show_barcode','Mã vạch (Code128)'],['show_ghs','Hình đồ GHS (hóa chất)']]" :key="k" class="flex items-center gap-1">
                 <input v-model="edit.doc[k]" type="checkbox" :true-value="1" :false-value="0" /> {{ l }}
               </label>
             </fieldset>
@@ -254,7 +278,7 @@ onMounted(load)
               <div v-for="(c, i) in edit.doc.columns" :key="i" class="flex items-center gap-2 text-sm" :class="c.hidden && 'opacity-50'">
                 <label class="flex items-center gap-1 text-xs w-14"><input type="checkbox" :checked="!c.hidden" @change="c.hidden = !$event.target.checked" /> Hiện</label>
                 <input v-model="c.label" class="sc-input w-48" :aria-label="'Tiêu đề cột ' + c.fieldname" />
-                <input v-model="c.width" class="sc-input w-20" placeholder="rộng" :aria-label="'Độ rộng cột ' + c.fieldname" />
+                <input v-model="c.width" class="sc-input w-20" placeholder="vd 20%" title="Số kèm đơn vị %, mm hoặc px (vd 20%, 30mm)" :aria-label="'Độ rộng cột ' + c.fieldname" />
                 <span class="text-xs text-sc-text-muted flex-1">{{ c.fieldname === '__idx' ? 'số thứ tự' : c.fieldname }}</span>
                 <button class="sc-btn-secondary text-xs px-2" aria-label="Lên" @click="move(edit.doc.columns, i, -1)">↑</button>
                 <button class="sc-btn-secondary text-xs px-2" aria-label="Xuống" @click="move(edit.doc.columns, i, 1)">↓</button>
@@ -302,7 +326,7 @@ onMounted(load)
           <div v-if="edit.history?.length" class="text-xs">
             <div class="font-semibold mb-1">Lịch sử sửa</div>
             <ul class="space-y-0.5 max-h-40 overflow-y-auto">
-              <li v-for="(h, i) in edit.history" :key="i">{{ fmtTime(h.at) }} — {{ h.by }}<span v-if="h.fields.length" class="text-sc-text-muted"> ({{ h.fields.join(', ') }})</span></li>
+              <li v-for="(h, i) in edit.history" :key="i">{{ fmtTime(h.at) }} — {{ h.by }}<span v-if="h.action" class="text-sc-text-muted"> — {{ h.action }}</span><span v-else-if="h.fields.length" class="text-sc-text-muted"> ({{ h.fields.join(', ') }})</span></li>
             </ul>
           </div>
         </div>

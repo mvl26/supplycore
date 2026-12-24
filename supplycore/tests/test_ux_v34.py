@@ -217,7 +217,7 @@ class TestUxV38(FrappeTestCase):
         from supplycore.utils import po_dispatch
         mr = frappe.db.get_value("SC Material Request", {"docstatus": 1, "status": "Approved"}, "name")
         if not mr:
-            self.skipTest("Không có đề nghị mua đã duyệt")
+            self.skipTest("Không có yêu cầu vật tư đã duyệt")
         frappe.db.set_value("SC Material Request", mr, "status", "Ordered")
         po_dispatch._sync_mr_status(mr)
         self.assertEqual(frappe.db.get_value("SC Material Request", mr, "status"), "Approved")

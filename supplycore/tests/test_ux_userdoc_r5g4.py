@@ -75,7 +75,7 @@ class TestUxR5G4(FrappeTestCase):
             frappe.set_user("Administrator")
             frappe.clear_messages()
 
-    # R5-G4-02: Tạo PO khẩn khi chưa có yêu cầu mua → tự lập yêu cầu mua + đơn mua; "Tạo MR" không đóng cảnh báo
+    # R5-G4-02: Tạo PO khẩn khi chưa có yêu cầu vật tư → tự lập yêu cầu vật tư + đơn mua; "Tạo MR" không đóng cảnh báo
     def test_r5g4_02_urgent_po_flow(self):
         from supplycore.tests._safe_data import urgent_po_item
         # không phụ thuộc dữ liệu tester: vật tư có NCC + hợp đồng (nếu gắn) còn đủ khối lượng, hợp lệ pháp lý

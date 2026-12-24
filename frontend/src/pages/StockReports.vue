@@ -132,10 +132,11 @@ const totals = computed(() => {
         <div class="p-3 text-sm"><b>{{ data.item }} — {{ data.item_name }}</b> ({{ data.uom }}) · Tồn đầu {{ fmtNumber(data.opening_qty) }} ·
           Nhập {{ fmtNumber(data.in_qty) }} · Xuất {{ fmtNumber(data.out_qty) }} · Tồn cuối <b>{{ fmtNumber(data.closing_qty) }}</b> ({{ fmtVND(data.closing_value) }})</div>
         <table class="sc-table w-full text-sm">
-          <thead><tr><th>Ngày</th><th>Loại</th><th>Chứng từ</th><th>Kho</th><th>Lô</th><th>Diễn giải</th><th class="text-right">Nhập</th><th class="text-right">Xuất</th><th class="text-right">Tồn</th><th class="text-right">Đơn giá</th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Loại</th><th>Chứng từ</th><th>Kho</th><th>Lô</th><th v-if="data.rows.some(r => r.bins)">Ô kệ</th><th>Diễn giải</th><th class="text-right">Nhập</th><th class="text-right">Xuất</th><th class="text-right">Tồn</th><th class="text-right">Đơn giá</th></tr></thead>
           <tbody><tr v-for="(r, i) in data.rows" :key="i">
             <td>{{ fmtDate(r.date) }}</td><td>{{ r.type }}</td><td class="font-mono text-xs">{{ r.voucher_no }}</td><td>{{ r.warehouse }}</td>
-            <td class="font-mono text-xs">{{ r.batch || '' }}</td><td>{{ r.description }}</td>
+            <td class="font-mono text-xs">{{ r.batch || '' }}</td><!-- UX-R12-G2-06: ô kệ của dòng (gộp theo dòng chứng từ) -->
+            <td v-if="data.rows.some(x => x.bins)" class="text-xs">{{ r.bins || '' }}</td><td>{{ r.description }}</td>
             <td class="text-right">{{ r.in_qty ? fmtNumber(r.in_qty) : '' }}</td><td class="text-right">{{ r.out_qty ? fmtNumber(r.out_qty) : '' }}</td>
             <td class="text-right font-semibold">{{ fmtNumber(r.balance_qty) }}</td><td class="text-right">{{ fmtVND(r.rate) }}</td></tr></tbody>
         </table>

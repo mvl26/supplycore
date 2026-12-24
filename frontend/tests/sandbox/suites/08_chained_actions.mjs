@@ -40,7 +40,7 @@ export const tests = [
     },
   },
   {
-    name: 'FC ActionPanel có button "Tạo Yêu cầu mua hàng"',
+    name: 'FC ActionPanel có button "Tạo Yêu cầu vật tư"',
     run: async ({ page, BASE, OUT, name }) => {
       const fcs = await apiGetList(page, 'Framework Contract',
         { fields: ['name'], filters: { status: 'Active', docstatus: 1 }, limit: 1 })
@@ -48,7 +48,7 @@ export const tests = [
       await navigateTo(page, BASE, `/doc/Framework%20Contract/${encodeURIComponent(fcs[0].name)}`)
       await page.waitForTimeout(2500)
       await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true })
-      const btn = await page.locator('button:has-text("Tạo Yêu cầu mua hàng")').count()
+      const btn = await page.locator('button:has-text("Tạo Yêu cầu vật tư")').count()
       return btn >= 1
         ? { ok: true, detail: `Button visible trên FC ${fcs[0].name}` }
         : { ok: false, detail: 'Button không hiển thị' }

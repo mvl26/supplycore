@@ -3,7 +3,7 @@ const LEAK = ['Purchase','Ordered','Procurement Plan','Framework Contract','Mate
   'UOM','Supplier','Inspected By','Action Taken','Specification','Is Critical','Release Order','Debit Note']
 export const tests = [
   {
-    name: 'Danh sách YCMH: cột Loại hiện "Mua" (không "Purchase")',
+    name: 'Danh sách YCVT: cột Loại hiện "Mua" (không "Purchase")',
     run: async ({ page, BASE, OUT, name }) => {
       await page.goto(`${BASE}/supplycore/list/${encodeURIComponent('SC Material Request')}`)
       await page.waitForTimeout(1400)

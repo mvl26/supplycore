@@ -1,5 +1,5 @@
 """Retest lượt 4 nhóm G1: thẻ BHYT khi yêu cầu có mã lượt khám, hàng trả NCC không tính là đã nhận trên đơn mua,
-cảnh báo HĐ khung hết hạn cho người duyệt đề nghị mua, số lượng theo ĐVT / màn Gộp đề nghị."""
+cảnh báo HĐ khung hết hạn cho người duyệt yêu cầu vật tư, số lượng theo ĐVT / màn Gộp đề nghị."""
 
 import os
 from unittest.mock import patch
@@ -116,7 +116,7 @@ class TestUserDocR4G1(FrappeTestCase):
         self.assertAlmostEqual(flt(pr.items[0].po_qty), max(flt(poi.qty) - got + qty, 0), places=6)
         self.assertGreater(qty, 0)
 
-    # ---- R4-G1-03: cảnh báo HĐ khung hết hạn trên thẻ duyệt đề nghị mua (docstatus 1, Chờ duyệt) ----
+    # ---- R4-G1-03: cảnh báo HĐ khung hết hạn trên thẻ duyệt yêu cầu vật tư (docstatus 1, Chờ duyệt) ----
     def test_expired_fc_warning_for_submitted_pending_mr(self):
         from supplycore.utils.approval import approval_warnings
         mr = frappe.db.sql("""SELECT mr.name FROM `tabSC Material Request` mr WHERE mr.docstatus = 1
@@ -124,7 +124,7 @@ class TestUserDocR4G1(FrappeTestCase):
         fc = frappe.db.sql("""SELECT f.name, i.item_code FROM `tabFramework Contract` f JOIN `tabFC Item` i ON i.parent = f.name
             WHERE f.docstatus = 1 AND f.valid_to < %s LIMIT 1""", today())
         if not mr or not fc:
-            self.skipTest("thiếu đề nghị mua đã trình hoặc HĐ khung hết hạn")
+            self.skipTest("thiếu yêu cầu vật tư đã trình hoặc HĐ khung hết hạn")
         d = frappe.get_doc("SC Material Request", mr[0][0])
         d.approval_status = "Chờ duyệt"
         d.items = d.items[:1]

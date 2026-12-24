@@ -321,6 +321,18 @@ class SCPurchaseOrder(Document):
         from supplycore.utils.po_source import added_rows
         extra = added_rows(fc)
         po_val = self._base_part(extra, lambda r: r.get("sc_fc_item") if r.get("sc_fc_item") in extra else find_row(fc, r.item))
+        # UX-R12-G1-02: phần mua thêm theo % tùy chọn (sc_option_qty, đã giới hạn SL ở check_rows / trần SL bên dưới) nằm
+        # trong "Mua thêm tối đa" (option_max_value) — giá trị cho phép = hạn mức gốc + phần tùy chọn của các dòng dùng tùy chọn
+        from supplycore.utils.po_source import option_row_value, option_value_used
+        opt_other = option_value_used(fc, self.name, lock=lock)
+        amt_all = sum(flt(r.amount) for r in self.items)
+        opt_mine = sum(option_row_value(r.get("sc_fc_item"), r.get("sc_option_qty"), r.rate, r.get("conversion_factor"))
+                       for r in self.items if flt(r.get("sc_option_qty")) > 0 and r.get("sc_fc_item") not in extra
+                       and r.get("sc_framework_contract") in (None, "", fc))
+        if amt_all and opt_mine:
+            opt_mine = min(po_val, opt_mine * flt(self.grand_total) / amt_all)  # cùng cơ sở tổng đơn như po_val
+        used_val -= opt_other
+        po_val -= opt_mine
         if total and po_val > 0.5 and used_val + po_val > total + 0.5:
             left = total - used_val
             vnd = lambda v: "{:,.0f} ₫".format(flt(v)).replace(",", ".")

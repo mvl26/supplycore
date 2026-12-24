@@ -7,6 +7,7 @@ import Modal from './Modal.vue'
 import { call, voucherIo, downloadFile, fileToBase64, VOUCHER_IO_DOCTYPES } from '../api'
 import { useToastStore } from '../stores/toast'
 import { fmtNumber } from '../utils'
+import { ensureLinkMeta, linkTarget, LINK_META } from '../linkPeek'  // UX-LINKPEEK
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
@@ -49,7 +50,20 @@ function cellField(r, c) {
   if (props.parentDoc?.is_return && c.returnLabel) f = { ...f, label: c.returnLabel }
   if (props.readonly || (c.readonlyWhen && c.readonlyWhen(r, props.parentDoc))) f = { ...f, readonly: true }  // UX-V35-10: bảng khóa thì ô cũng khóa
   if (c.optionsFor) f = { ...f, options: c.optionsFor(r, props.parentDoc) }  // UX-V63-04: lựa chọn theo dòng
+  // UX-LINKPEEK: cột khai báo Data nhưng là Link trong DocType (vật tư, lô, kho… của bảng chỉ đọc) → Link:
+  // chỉ đọc thì thành link xem nhanh, đang sửa thì dùng ô chọn có tìm kiếm (trừ Dynamic Link / cột tự định dạng)
+  if (f.type === 'Data' && !f.format && props.doctype) {
+    const t = linkTarget(props.doctype, c.name, r, props.schema.field)
+    const ro = f.readonly === true || (typeof f.readonly === 'function' && !!f.readonly(r, props.parentDoc || {}))
+    const dyn = String(((props.schema && linkMetaRaw(c.name)) || '')).startsWith('@')
+    if (t && (ro || !dyn)) f = { ...f, type: 'Link', linkTo: t }
+  }
   return f
+}
+watch(() => props.doctype, (dt) => { if (dt) ensureLinkMeta(dt) }, { immediate: true })
+const linkMetaRaw = (fname) => {
+  const m = props.doctype && LINK_META[props.doctype]
+  return m ? (m.tables?.[props.schema.field] || {})[fname] : null
 }
 function cellValue(r, c) {
   // FC-OPT-ADD: storedWhen → dùng giá trị máy chủ đã tính (vd hợp đồng đã ký: SL mua thêm sau phụ lục)

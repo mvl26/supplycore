@@ -17,7 +17,11 @@
     <td class="n">{{ sc_fmt_qty(r.qty) }}</td><td class="n">{{ sc_fmt_money(r.rate) }}</td><td class="n">{{ sc_fmt_money(r.amount) }}</td></tr>
   {% endfor %}
   <tr class="total"><td colspan="5" class="n">Cộng tiền hàng</td><td class="n">{{ sc_fmt_money(doc.subtotal) }}</td></tr>
-  <tr><td colspan="5" class="n">Thuế GTGT {{ (doc.vat_rate or 0)|int }}%</td><td class="n">{{ sc_fmt_money(doc.vat_amount) }}</td></tr>
+  {#- UX-R12-G3-06: VAT theo từng dòng → ghi "theo từng dòng" + liệt kê theo thuế suất (không còn "Thuế GTGT 10%") #}
+  <tr><td colspan="5" class="n">{{ _lk.vat_label if _lk.vat_label else ("Thuế GTGT " ~ ((doc.vat_rate or 0)|int) ~ "%") }}</td><td class="n">{{ sc_fmt_money(doc.vat_amount) }}</td></tr>
+  {% if _lk.vat_lines and _lk.vat_lines|length > 1 %}{% for g in _lk.vat_lines %}
+  <tr><td colspan="5" class="n"><i>– Thuế suất {{ g.rate }}: tiền hàng {{ sc_fmt_money(g.base) }}, thuế</i></td><td class="n"><i>{{ sc_fmt_money(g.vat) }}</i></td></tr>
+  {% endfor %}{% endif %}
   <tr class="total"><td colspan="5" class="n">Tổng thanh toán</td><td class="n">{{ sc_fmt_money(doc.grand_total) }}</td></tr>
   </tbody>
 </table>

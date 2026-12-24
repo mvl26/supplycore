@@ -41,6 +41,8 @@ class TestFCOptionAdd(FrappeTestCase):
                                "item_type": "Vật tư khác"}).insert().name
 
     def _amend(self, typ, lines, submit=True, **kw):
+        if typ == "Thêm mặt hàng":  # UX-R12-G1-03 (Q3): vật tư thử có thể ngoài nhóm hàng NCC
+            kw.setdefault("out_of_group_reason", "_T FC-OPT-ADD")
         d = frappe.get_doc({"doctype": "SC Contract Amendment", "framework_contract": self.fc.name,
                             "amendment_no": "PL-" + frappe.generate_hash(length=4), "amendment_type": typ, "reason": "test",
                             "lines": lines, **kw})
@@ -105,7 +107,7 @@ class TestFCOptionAdd(FrappeTestCase):
             self._po([(self.b, 1)])
 
     def test_base_rows_still_blocked_by_original_value(self):
-        self._amend("Thêm mặt hàng", [{"item_code": self.new, "qty": 500, "unit_price": 10000}])
+        self._amend("Thêm mặt hàng", [{"item_code": self.new, "qty": 500, "unit_price": 10000, "vat_choice": "5%"}])  # UX-R12-G3-07
         # hạn mức gốc nhỏ hơn đơn trên dòng gốc → vẫn chặn (giá trị bổ sung không nới hạn mức gốc)
         frappe.db.set_value("Framework Contract", self.fc.name, "total_value", 500000)
         po = self._po([(self.a, 60)], submit=False)
@@ -128,8 +130,8 @@ class TestFCOptionAdd(FrappeTestCase):
             d.submit()
 
     def test_cancel_only_when_not_ordered(self):
-        d = self._amend("Thêm mặt hàng", [{"item_code": self.new, "qty": 10, "unit_price": 1000},
-                                          {"item_code": self.new2, "qty": 10, "unit_price": 1000}])
+        d = self._amend("Thêm mặt hàng", [{"item_code": self.new, "qty": 10, "unit_price": 1000, "vat_choice": "5%"},
+                                          {"item_code": self.new2, "qty": 10, "unit_price": 1000, "vat_choice": "KCT"}])
         po = self._po([(self.new, 2)])
         with self.assertRaises(frappe.ValidationError):
             frappe.get_doc("SC Contract Amendment", d.name).cancel()
@@ -144,7 +146,7 @@ class TestFCOptionAdd(FrappeTestCase):
             e.cancel()
 
     def test_exhausted_base_still_orders_added_rows(self):
-        self._amend("Thêm mặt hàng", [{"item_code": self.new, "qty": 10, "unit_price": 1000}])
+        self._amend("Thêm mặt hàng", [{"item_code": self.new, "qty": 10, "unit_price": 1000, "vat_choice": "0%"}])
         frappe.db.set_value("Framework Contract", self.fc.name, "status", "Exhausted")
         po = self._po([(self.new, 5)])
         self.assertEqual(po.docstatus, 1)

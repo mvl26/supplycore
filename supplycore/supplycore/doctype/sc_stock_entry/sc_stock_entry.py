@@ -135,8 +135,41 @@ class SCStockEntry(Document):
         self._validate_bin_consistency()
         self._enforce_fefo_rules()
         self._enforce_no_negative_stock()
+        self._check_source_bin_stock()
         self._block_unusable_batches_for_dispensing()
         self._validate_dr_qty()
+
+    def _check_source_bin_stock(self):
+        """UX-R12-G2-05: dòng xuất / chuyển ghi ô nguồn (PDA "Lấy hàng từ ô", API, nhập Excel) → lúc ghi sổ kiểm tồn của lô
+        tại đúng ô đó (lot_bin_splits — cùng nguồn với Tồn kho / hướng dẫn FEFO). Không đủ → chặn, nêu tồn thực của ô và
+        gợi ý ô đang có hàng; không trừ lặng lẽ sang ô khác."""
+        if self.docstatus != 1 or self.entry_type not in ("Material Issue", "Material Transfer") or not self.from_warehouse:
+            return
+        need = {}
+        for r in self.items or []:
+            if r.get("source_bin") and r.get("item") and _sq(r) > 0:
+                k = (r.item, r.get("batch") or "", r.source_bin)
+                need.setdefault(k, [0.0, r])[0] += _sq(r)
+        if not need:
+            return
+        from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits, ordered_bins
+        splits = lot_bin_splits(items=list({k[0] for k in need}), warehouse=self.from_warehouse)
+        code = lambda b: frappe.get_cached_value("Bin Location", b, "bin_code") or b
+        for (item, batch, src), (q, r) in need.items():
+            g = splits.get((item, self.from_warehouse, batch)) or {"bins": {}, "unplaced": 0}
+            have = flt(g["bins"].get(src))
+            if q <= have + 1e-9:
+                continue
+            uom = frappe.get_cached_value("SC Item", item, "uom") or ""
+            others = [f"{code(b)} ({_fq(x)})" for b, x in ordered_bins(g["bins"]) if b != src and flt(x) > 1e-9]
+            if flt(g.get("unplaced")) > 1e-9:
+                others.append(_("chưa xếp ô ({0})").format(_fq(g["unplaced"])))
+            hint = (_(" Lô này đang có ở: {0}.").format(", ".join(others)) if others
+                    else _(" Lô này không còn ở ô nào khác của kho."))
+            frappe.throw(_("Dòng {0}: ô {1} chỉ còn {2} {3} {4}{5} — không lấy được {6} {3}.{7} Chọn đúng ô đang giữ hàng, "
+                           "hoặc để trống ô lấy hàng để hệ thống lấy theo hướng dẫn FEFO.").format(
+                r.idx, code(src), _fq(have), uom, item, _(" lô {0}").format(batch) if batch else "", _fq(q), hint),
+                title=_("Ô lấy hàng không đủ tồn"))
 
     def _validate_dr_qty(self):
         """UX-D3-03: phiếu xuất theo yêu cầu cấp phát không xuất vượt số đã duyệt (theo từng vật tư)."""

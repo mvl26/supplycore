@@ -146,7 +146,7 @@ export const DETAIL_CONFIGS = {
         { label: 'HĐ khung', value: (d) => d.framework_contract,
           link: (d) => d.framework_contract ? `/doc/Framework Contract/${d.framework_contract}` : null },
         { label: 'Lệnh xuất', value: (d) => d.release_order },
-        { label: 'Yêu cầu mua', value: (d) => d.material_request,
+        { label: 'Yêu cầu vật tư', value: (d) => d.material_request,
           link: (d) => d.material_request ? `/doc/SC Material Request/${d.material_request}` : null },
         { label: 'Lệch giá', value: (d) => d.has_price_variance ? 'Có — kiểm tra dòng có cảnh báo' : '—' },
       ]},

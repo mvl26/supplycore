@@ -46,7 +46,7 @@ class TestUxV20(FrappeTestCase):
         frappe.db.rollback()
 
     def test_v20_01_material_request_can_submit_for_approval(self):
-        """Yêu cầu mua nháp có nút Trình duyệt; trình duyệt = gửi phiếu, chuyển Chờ duyệt / duyệt theo quy tắc."""
+        """Yêu cầu vật tư nháp có nút Trình duyệt; trình duyệt = gửi phiếu, chuyển Chờ duyệt / duyệt theo quy tắc."""
         item = _mr_item()
         wh = frappe.get_all("SC Warehouse", filters={"is_group": 0, "sc_is_usable": 1}, pluck="name", limit=1)[0]
         mr = frappe.get_doc({"doctype": "SC Material Request", "request_type": "Purchase", "warehouse": wh,
