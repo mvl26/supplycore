@@ -22,7 +22,16 @@ CAT_SQL = """CASE
     ELSE 'out_other' END"""
 CATS = ("in_purchase", "in_transfer", "in_other", "out_issue", "out_transfer", "out_disposal", "out_other")
 VOUCHER_LABEL = {"SC Purchase Receipt": "Phiếu nhập", "SC Stock Entry": "Phiếu kho", "SC Patient Dispensing": "Cấp phát BN",
-                 "SC Stock Reconciliation": "Kiểm kê điều chỉnh", "Manual": "Số dư đầu"}
+                 "SC Stock Reconciliation": "Kiểm kê điều chỉnh", "Manual": "Số dư đầu",
+                 "SC Consumption Record": "Tiêu hao HIS"}  # UX-R11-G4-04
+
+
+def voucher_label(vt):
+    """UX-R11-G4-04: nhãn tiếng Việt cột "Loại" — bảng riêng của thẻ kho, còn lại theo nhãn loại chứng từ chung (_dt_vi)."""
+    if vt in VOUCHER_LABEL:
+        return VOUCHER_LABEL[vt]
+    from supplycore.api.frontend import _dt_vi
+    return _dt_vi(vt) if vt else vt
 
 
 def _wh_filter(warehouse, merge_temp, alias="sle"):
@@ -115,12 +124,33 @@ def _describe(r):
     p = r.purpose or ""
     if p.startswith("Transfer Request "):
         return _("Chuyển kho theo yêu cầu {0}").format(p[len("Transfer Request "):])
+    # UX-R11-G4-04: mục đích phiếu kho cũ ghi tiếng Anh
+    if p.startswith("Dispensing Request "):
+        return _("Yêu cầu cấp phát {0}").format(p[len("Dispensing Request "):])
+    if p.startswith("Write Off — Recall "):
+        return _("Hủy theo lệnh thu hồi {0}").format(p[len("Write Off — Recall "):])
+    if p.startswith("Quick Putaway"):
+        return _("Cất hàng nhanh") + p[len("Quick Putaway"):]
+    if p == "Material Issue":
+        return _("Xuất kho")
     if p == "Đổi trạng thái lô" and r.remarks:
         return r.remarks
     rm = r.remarks or ""
     if rm.startswith("Stocktake adjustment: "):
         rm = sr_remark(rm[len("Stocktake adjustment: "):])
+    if r.get("voucher_type") == "SC Consumption Record":
+        rm = his_remark_vi(rm)
     return p or rm
+
+
+def his_remark_vi(rm):
+    """UX-R11-G4-04: diễn giải tiêu hao HIS cũ "HIS HIS lượt LK…" (nguồn tên "HIS" bị lặp) → "HIS lượt LK…"."""
+    import re
+    m = re.match(r"^HIS (\S+) lượt (.*)$", rm or "", re.S)
+    if not m:
+        return rm
+    from supplycore.utils.his_consumption import his_remark
+    return his_remark(m.group(1), m.group(2))
 
 
 @frappe.whitelist()
@@ -164,7 +194,7 @@ def stock_card(item, warehouse=None, batch=None, from_date=None, to_date=None, m
         bal_q += flt(r.qty_change)
         bal_v += flt(r.stock_value_difference)
         out.append({"date": r.posting_date, "voucher_type": r.voucher_type, "voucher_no": r.voucher_no,
-                    "type": VOUCHER_LABEL.get(r.voucher_type, r.voucher_type), "warehouse": r.warehouse, "batch": r.batch,
+                    "type": voucher_label(r.voucher_type), "warehouse": r.warehouse, "batch": r.batch,
                     "description": _describe(r), "in_qty": flt(r.qty_change) if r.qty_change > 0 else 0,
                     "out_qty": -flt(r.qty_change) if r.qty_change < 0 else 0, "balance_qty": bal_q,
                     "rate": flt(r.valuation_rate), "value": flt(r.stock_value_difference), "balance_value": bal_v})

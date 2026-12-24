@@ -21,6 +21,15 @@ from supplycore.utils.einvoice.xmldsig import verify
 NEW, OK, DIFF, DONE, REJECTED = "Mới", "Đã khớp", "Chênh lệch", "Đã tạo hóa đơn", "Từ chối"
 INVOICE_DOC_TYPE = "Hóa đơn GTGT hoặc phiếu giao hàng"
 DECIDERS = {"SupplyCore Accountant", "SupplyCore Chief Accountant", "SupplyCore Manager", "System Manager"}  # UX-RT-G4-02: KTT
+# UX-R11-G4-03: thời điểm bắt đầu áp quy tắc Q11 "chỉ Kế toán trưởng được Ghi nhận có duyệt KTT" (bản cập nhật 23/12/2026).
+# Ghi nhận trước thời điểm này do Kế toán là hợp lệ theo quy tắc cũ. Ghi đè bằng site_config "sc_einvoice_ktt_only_since" nếu
+# triển khai ở ngày khác.
+KTT_ONLY_ACK_SINCE_DEFAULT = "2026-12-23 09:59:09"
+
+
+def ktt_only_ack_since():
+    import frappe as _f
+    return _f.utils.get_datetime(_f.conf.get("sc_einvoice_ktt_only_since") or KTT_ONLY_ACK_SINCE_DEFAULT)
 
 
 def norm_tax(v):

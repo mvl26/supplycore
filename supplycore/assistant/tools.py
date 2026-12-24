@@ -103,6 +103,22 @@ TOOLS = [
             "required": ["report", "from_month"], "additionalProperties": False},
     },
     {
+        # UX-R11-G4-03: HĐĐT chênh lệch đã xử lý — đủ bản ghi, người xử lý, THỜI ĐIỂM xử lý và mốc áp quy tắc "chỉ KTT ghi nhận"
+        "name": "einvoice_decisions",
+        "description": "Hóa đơn điện tử (HĐĐT) chênh lệch đã được xử lý: \"Ghi nhận có duyệt KTT\" hoặc \"Yêu cầu NCC điều chỉnh\". "
+                       "Trả TOÀN BỘ bản ghi trong khoảng (tổng số, không chỉ vài dòng), người xử lý (họ tên, vai), thời điểm xử lý "
+                       "(không phải ngày hóa đơn), hóa đơn mua sinh ra, và mốc bắt đầu áp quy tắc \"chỉ Kế toán trưởng được Ghi nhận có duyệt KTT\". "
+                       "BẮT BUỘC dùng công cụ này (không dùng find_documents) khi hỏi ai ghi nhận / xử lý chênh lệch HĐĐT, có vi phạm "
+                       "quy tắc ghi nhận không. So thời điểm xử lý với mốc quy tắc: ghi nhận TRƯỚC mốc do Kế toán là hợp lệ theo quy tắc cũ, "
+                       "không kết luận vi phạm.",
+        "input_schema": {"type": "object", "properties": {
+            "from_date": {"type": "string", "description": "Từ ngày xử lý YYYY-MM-DD (mặc định 30 ngày trước)"},
+            "to_date": {"type": "string", "description": "Đến ngày xử lý YYYY-MM-DD (mặc định hôm nay)"},
+            "decision": {"type": "string", "enum": ["Ghi nhận có duyệt KTT", "Yêu cầu NCC điều chỉnh", "all"],
+                         "description": "Lọc cách xử lý (mặc định all)"}},
+            "additionalProperties": False},
+    },
+    {
         "name": "propose_action",
         "description": "ĐỀ XUẤT một thao tác ghi dữ liệu để người dùng bấm Đồng ý / Từ chối trên giao diện — KHÔNG tự thực hiện. "
                        "Chỉ dùng khi người dùng muốn bot làm thay. Trước đó phải tra cứu đủ để biết thao tác hợp lệ. "
@@ -327,11 +343,23 @@ def run_read_tool(name, inp, conversation=None):
         fields = [f for f in fields if f in ("name", "docstatus", "modified", "owner", "creation") or meta.has_field(f)]
         if "name" not in fields:
             fields = ["name"] + fields
+        lim = min(int(inp.get("limit") or 20), 50)
         rows = frappe.get_list(inp["doctype"], filters=_filters(inp.get("filters")), fields=fields,
-                               order_by=inp.get("order_by") or "modified desc", limit_page_length=min(int(inp.get("limit") or 20), 50))
+                               order_by=inp.get("order_by") or "modified desc", limit_page_length=lim)
         for r in rows:  # UX-R6-AL
             r["link"] = links.doc_link(inp["doctype"], r.get("name"))
-        return _clip({"count": len(rows), "rows": _vi_values(rows), "list_link": links.list_link(inp["doctype"])})
+        out = {"count": len(rows), "rows": _vi_values(rows), "list_link": links.list_link(inp["doctype"])}
+        if len(rows) >= lim:  # UX-R11-G4-03: báo rõ danh sách bị cắt theo giới hạn — không kết luận trên phần đã lấy
+            total = len(frappe.get_list(inp["doctype"], filters=_filters(inp.get("filters")), pluck="name", limit_page_length=1001))
+            out["total_matching"] = ">1000" if total > 1000 else total
+            out["note"] = (f"Chỉ lấy {len(rows)} / {out['total_matching']} bản ghi khớp. Nói rõ điều này với người dùng hoặc thu hẹp "
+                           "bộ lọc; không kết luận cho toàn bộ dựa trên phần đã lấy.")
+        if inp["doctype"] == "SC E-Invoice Inbox":
+            out["hint"] = ("Câu hỏi về ai ghi nhận / xử lý chênh lệch HĐĐT: dùng công cụ einvoice_decisions (có thời điểm xử lý và "
+                           "mốc áp quy tắc chỉ Kế toán trưởng ghi nhận).")
+        return _clip(out)
+    if name == "einvoice_decisions":
+        return _clip(einvoice_decisions(inp))
     if name == "get_document":
         _app_doctype(inp["doctype"])
         doc = frappe.get_doc(inp["doctype"], inp["name"])
@@ -402,6 +430,65 @@ def run_read_tool(name, inp, conversation=None):
         return (f"Đã lập phiếu đề nghị thay đổi {links.md(cr.name, links.doc_link(cr.doctype, cr.name))} (kết luận: {cr.recommendation}). "
                 "Đội phát triển sẽ xem xét; chưa có gì trong hệ thống bị thay đổi.")
     raise ValueError(f"Công cụ không tồn tại: {name}")
+
+
+def _decided_at(r):
+    """UX-R11-G4-03: thời điểm xử lý chênh lệch HĐĐT — lúc KTT ghi nhận (hóa đơn mua), lúc sinh hóa đơn mua, lần sửa ô người xử lý
+    (lịch sử sửa), cuối cùng là lần sửa HĐĐT."""
+    if r.get("purchase_invoice"):
+        v = frappe.db.get_value("SC Purchase Invoice", r.purchase_invoice, ["sc_einvoice_ack_on", "creation"], as_dict=True)
+        if v and (v.sc_einvoice_ack_on or v.creation):
+            return frappe.utils.get_datetime(v.sc_einvoice_ack_on or v.creation)
+    for ver in frappe.get_all("Version", filters={"ref_doctype": "SC E-Invoice Inbox", "docname": r.name,
+                                                  "data": ["like", "%decided_by%"]}, fields=["creation"], order_by="creation desc", limit=1):
+        return frappe.utils.get_datetime(ver.creation)
+    return frappe.utils.get_datetime(r.modified)
+
+
+def einvoice_decisions(inp):
+    """UX-R11-G4-03: HĐĐT chênh lệch đã xử lý (theo quyền người hỏi), đủ bản ghi, có thời điểm xử lý và mốc quy tắc Q11."""
+    from frappe.utils import add_days, getdate, nowdate
+    from supplycore.utils.einvoice import ktt_only_ack_since
+    d_from = getdate(inp.get("from_date") or add_days(nowdate(), -30))
+    d_to = getdate(inp.get("to_date") or nowdate())
+    dec = inp.get("decision") or "all"
+    filters = {"decision": dec} if dec != "all" else {"decision": ["in", ["Ghi nhận có duyệt KTT", "Yêu cầu NCC điều chỉnh"]]}
+    rows = frappe.get_list("SC E-Invoice Inbox", filters=filters, limit_page_length=2000, order_by="modified desc",
+                           fields=["name", "invoice_template", "invoice_series", "invoice_no", "invoice_date", "seller_name", "status",
+                                   "decision", "decided_by", "decision_note", "purchase_invoice", "modified"])
+    since = ktt_only_ack_since()
+    st = kb.ui_map().get("status_labels", {})
+    out, by_person, before_rule = [], {}, 0
+    for r in rows:
+        at = _decided_at(r)
+        if not (d_from <= at.date() <= d_to):
+            continue
+        roles = set(frappe.get_roles(r.decided_by)) if r.decided_by else set()
+        role = ("Kế toán trưởng" if "SupplyCore Chief Accountant" in roles else "Kế toán" if "SupplyCore Accountant" in roles
+                else ", ".join(kb.role_label(x) for x in sorted(roles & {"SupplyCore Manager", "System Manager"})) or "")
+        who = frappe.utils.get_fullname(r.decided_by) if r.decided_by else ""
+        pre = at < since
+        before_rule += 1 if pre and r.decision == "Ghi nhận có duyệt KTT" else 0
+        key = f"{who} ({role})" if role else who
+        by_person.setdefault(key, {"Ghi nhận có duyệt KTT": 0, "Yêu cầu NCC điều chỉnh": 0})[r.decision] += 1
+        out.append({"_at": at, "hddt": r.name, "link": links.doc_link("SC E-Invoice Inbox", r.name),
+                    "so_hoa_don": f"{r.invoice_template or ''}{r.invoice_series or ''} số {r.invoice_no or ''}".strip(),
+                    "nguoi_ban": r.seller_name, "ngay_hoa_don": r.invoice_date.strftime("%d/%m/%Y") if r.invoice_date else None,
+                    "trang_thai": st.get(r.status, r.status), "cach_xu_ly": r.decision, "nguoi_xu_ly": who, "vai_nguoi_xu_ly": role,
+                    "thoi_diem_xu_ly": at.strftime("%d/%m/%Y %H:%M"),
+                    "truoc_khi_ap_quy_tac_chi_KTT": pre if r.decision == "Ghi nhận có duyệt KTT" else None,
+                    "hoa_don_mua": r.purchase_invoice,
+                    "hoa_don_mua_link": links.doc_link("SC Purchase Invoice", r.purchase_invoice) if r.purchase_invoice else None})
+    out.sort(key=lambda x: x["_at"], reverse=True)
+    for x in out:
+        x.pop("_at")
+    return {"khoang_ngay_xu_ly": f"{d_from.strftime('%d/%m/%Y')} – {d_to.strftime('%d/%m/%Y')}", "tong_so": len(out),
+            "quy_tac": f"Từ {since.strftime('%d/%m/%Y %H:%M')} chỉ Kế toán trưởng được \"Ghi nhận có duyệt KTT\" (hệ thống chặn vai "
+                       f"khác). Ghi nhận trước thời điểm này do Kế toán là hợp lệ theo quy tắc cũ — không phải vi phạm.",
+            "ghi_nhan_truoc_moc_quy_tac": before_rule, "theo_nguoi_xu_ly": by_person, "rows": out[:150],
+            "note": ("Liệt kê / đếm theo tong_so (đủ bản ghi)" + (f"; rows chỉ hiện 150 / {len(out)} bản ghi gần nhất" if len(out) > 150 else "")
+                     + ". Cột thời điểm là lúc xử lý, khác ngày hóa đơn. Chỉ kết luận vi phạm khi người không phải Kế toán trưởng "
+                       "ghi nhận SAU mốc quy tắc.")}
 
 
 def _safe_filename(title, ext):

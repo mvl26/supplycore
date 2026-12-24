@@ -261,6 +261,10 @@ class SCStockEntry(Document):
                                  title=_("Không hủy được"))
         # UX-V23-03: yêu cầu cấp phát trỏ tới phiếu này không chặn hủy — on_cancel trả yêu cầu về Đã duyệt
         self.ignore_linked_doctypes = tuple(set(getattr(self, "ignore_linked_doctypes", ()) or ()) | {"SC Dispensing Request"})
+        # UX-R11-G2-05: phiếu hủy hàng của lệnh thu hồi hủy được trước lệnh (lệnh trỏ ngược tới phiếu không chặn);
+        # on_cancel cập nhật lại lệnh thu hồi để sau đó hủy / lập lại phiếu hủy được
+        if self.get("recall_notice"):
+            self.ignore_linked_doctypes = tuple(set(self.ignore_linked_doctypes) | {"SC Recall Notice"})
         # UX-R07: báo bằng tiếng Việt TRƯỚC kiểm tra liên kết của Frappe (trước đây nối thêm câu tiếng Anh
         # "Cannot delete or cancel because … is linked with …")
         if self.get("transfer_request"):
@@ -285,6 +289,8 @@ class SCStockEntry(Document):
         if self.get("recall_notice"):  # UX-R4-G2-09: phiếu hủy theo lệnh thu hồi có bút toán hủy → đảo khi hủy phiếu
             from supplycore.supplycore.doctype.sc_gl_entry.sc_gl_entry import SCGLEntry
             SCGLEntry.cancel_voucher("SC Stock Entry", self.name)
+            if frappe.db.exists("SC Recall Notice", self.recall_notice):  # UX-R11-G2-05
+                frappe.get_doc("SC Recall Notice", self.recall_notice).on_write_off_cancelled(self)
         self._notify_linked_transfer_request("cancel")
         self._sync_dispensing_request("cancel")
 
@@ -482,22 +488,17 @@ class SCStockEntry(Document):
                     batch=row.batch, bin_location=row.target_bin,
                     posting_date=self.posting_date, posting_time=self.posting_time,
                 )
-            elif self.entry_type == "Material Issue":
-                SCStockLedgerEntry.post(
-                    item=row.item, warehouse=self.from_warehouse,
-                    qty_change=-_sq(row), valuation_rate=flt(row.valuation_rate),
-                    voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
-                    batch=row.batch, bin_location=row.source_bin,
-                    posting_date=self.posting_date, posting_time=self.posting_time,
-                )
-            elif self.entry_type == "Material Transfer":
-                SCStockLedgerEntry.post(
-                    item=row.item, warehouse=self.from_warehouse,
-                    qty_change=-_sq(row), valuation_rate=flt(row.valuation_rate),
-                    voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
-                    batch=row.batch, bin_location=row.source_bin,
-                    posting_date=self.posting_date, posting_time=self.posting_time,
-                )
+            elif self.entry_type in ("Material Issue", "Material Transfer"):
+                # UX-R11-G2-01: dòng không ghi ô nguồn → ghi sổ theo đúng các ô của hướng dẫn lấy hàng FEFO (pick_plan)
+                for src_bin, q in self._source_bin_plan(row):
+                    SCStockLedgerEntry.post(
+                        item=row.item, warehouse=self.from_warehouse,
+                        qty_change=-q, valuation_rate=flt(row.valuation_rate),
+                        voucher_type="SC Stock Entry", voucher_no=self.name, voucher_detail_no=row.name,
+                        batch=row.batch, bin_location=src_bin or None,
+                        posting_date=self.posting_date, posting_time=self.posting_time,
+                    )
+            if self.entry_type == "Material Transfer":
                 SCStockLedgerEntry.post(
                     item=row.item, warehouse=self.to_warehouse,
                     qty_change=_sq(row), valuation_rate=flt(row.valuation_rate),
@@ -505,6 +506,22 @@ class SCStockEntry(Document):
                     batch=row.batch, bin_location=row.target_bin,
                     posting_date=self.posting_date, posting_time=self.posting_time,
                 )
+
+    def _source_bin_plan(self, row):
+        """UX-R11-G2-01: [(ô nguồn, SL kho)] của một dòng xuất / chuyển.
+
+        Dòng đã ghi ô nguồn → một dòng sổ ở ô đó. Không ghi ô (xuất theo lô, lấy theo hướng dẫn FEFO) → chia theo
+        pick_plan trên tồn ô hiện tại của lô (cùng quy tắc với fefo_pick_guide), để tồn ô sau khi xuất khớp kệ thật.
+        """
+        qty = _sq(row)
+        if row.source_bin or not row.batch or qty <= 0:
+            return [(row.source_bin, qty)]
+        from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits, pick_plan
+        g = lot_bin_splits(items=[row.item], warehouse=self.from_warehouse, batch=row.batch).get(
+            (row.item, self.from_warehouse, row.batch))
+        if not g or not g["bins"]:
+            return [(None, qty)]
+        return pick_plan(g["unplaced"], g["bins"], qty)
 
     def _reverse_stock_ledger(self):
         """Cancel: insert SLE đối ứng + đánh dấu original is_cancelled."""

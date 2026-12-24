@@ -71,13 +71,13 @@ class TestUxR10G4(FrappeTestCase):
         with mock.patch.object(hc, "_his_guard", return_value=False), \
                 mock.patch("supplycore.utils.scope.allowed_warehouses", return_value=["__kho_khac__"]):
             out = hc.import_file(f.file_url, src)
-        self.assertEqual(out["summary"].get("INVALID"), 1)
+        self.assertEqual(out["summary"].get("Không hợp lệ"), 1)  # UX-R11-G4-01: nhãn tiếng Việt
         self.assertIn("ngoài phạm vi", out["results"][0]["message"])
         # vai Tích hợp / QL (HIS_ADMIN) không bị giới hạn
         with mock.patch.object(hc, "_his_guard", return_value=True), \
                 mock.patch("supplycore.utils.scope.allowed_warehouses", return_value=["__kho_khac__"]):
             out = hc.import_file(f.file_url, src)
-        self.assertNotIn("INVALID", out["summary"])
+        self.assertNotIn("Không hợp lệ", out["summary"])
         # thống kê hàng chờ: vai vận hành dùng get_list (theo phạm vi)
         q = _read(APP, "utils", "his_consumption.py")
         body = q[q.index("def queue("):q.index("def retry_all(")]

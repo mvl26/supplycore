@@ -162,6 +162,13 @@ function buildOrderBy() {
 }
 
 // === Load ===
+// UX-R11-G3-R10-G3-12: "Từ chối" do người duyệt / KTT trả lại người lập sửa (backend gắn approval_returned) → nhãn
+// "Đã trả lại để sửa" thay cho "Từ chối" trên danh sách (như trang chi tiết)
+function markReturned(list) {
+  return (list || []).map((r) => (r && r.approval_returned && r.approval_status === 'Từ chối')
+    ? { ...r, approval_status: 'Đã trả lại để sửa' } : r)
+}
+
 async function load() {
   if (!cfg.value) return
   loading.value = true
@@ -178,20 +185,20 @@ async function load() {
       }),
       count(doctype.value, filters).catch(() => 0),
     ])
-    rows.value = data
+    rows.value = markReturned(data)
     total.value = cnt
     // Nếu page hiện tại lớn hơn tổng số trang (do filter đổi) → quay về trang cuối hợp lệ
     const maxPage = Math.max(1, Math.ceil(cnt / pageSize.value))
     if (page.value > maxPage) {
       page.value = maxPage
       const startFix = (page.value - 1) * pageSize.value
-      rows.value = await getList(doctype.value, {
+      rows.value = markReturned(await getList(doctype.value, {
         fields: cfg.value.listFields,
         filters,
         order_by: buildOrderBy(),
         limit: pageSize.value,
         start: startFix,
-      })
+      }))
     }
   } catch (e) {
     toast.error(`Lỗi tải: ${e.message}`)

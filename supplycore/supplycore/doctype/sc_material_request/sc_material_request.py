@@ -49,7 +49,8 @@ class SCMaterialRequest(Document):
 
         if self.schedule_date and self.transaction_date:
             if getdate(self.schedule_date) < getdate(self.transaction_date):
-                frappe.throw(_("SC-E-DATE: Ngày cần phải ≥ ngày yêu cầu"))
+                frappe.throw(_("Ngày cần hàng ({0}) không được trước ngày đề nghị ({1}). (Mã: SC-E-DATE)").format(  # UX-R11-G1-04
+                    frappe.utils.formatdate(self.schedule_date, "dd/MM/yyyy"), frappe.utils.formatdate(self.transaction_date, "dd/MM/yyyy")))
         self._sync_line_dates()
         if self.request_type in ("Purchase", "Urgent") and getattr(frappe.local, "request", None) \
                 and not self.flags.sc_from_alert:  # UX-R6-R6-G4-02: yêu cầu mua lập ngầm từ cảnh báo — người dùng không thấy
@@ -168,7 +169,7 @@ class SCMaterialRequest(Document):
         from supplycore.utils import approval
 
         if not reason or not str(reason).strip():
-            frappe.throw(_("SC-E-REJECT-REASON: Phải nhập lý do từ chối"))
+            frappe.throw(_("Nhập lý do từ chối. (Mã: SC-E-REJECT-REASON)"))  # UX-R11-G1-04
         if self.docstatus != 1:
             frappe.throw(_("Phải trình đề nghị mua trước khi từ chối"))
         approval.reject(self, reason)
@@ -189,9 +190,9 @@ class SCMaterialRequest(Document):
     @frappe.whitelist()
     def create_purchase_orders(self):
         if self.status != "Approved":
-            frappe.throw(_(
-                "SC-E-MR-NOT-APPROVED: MR phải Approved trước khi tạo PO (hiện: {0})"
-            ).format(self.status))
+            frappe.throw(_(  # UX-R11-G1-04
+                "Đề nghị mua phải được duyệt trước khi lập đơn mua (trạng thái hiện tại: {0}). (Mã: SC-E-MR-NOT-APPROVED)"
+            ).format(_(self.status or "Draft")))
         from supplycore.m2_planning.api.po_suggest import suggest_po_from_mr
         return suggest_po_from_mr(self.name, auto_create=1)
 
@@ -240,9 +241,8 @@ class SCMaterialRequest(Document):
     def _validate_suppliers(self):
         for r in self.items:
             if not self._item_has_supplier(r.item):
-                frappe.throw(_(
-                    "SC-E-NO-SUPPLIER: Vật tư {0} chưa có NCC. "
-                    "Vui lòng cấu hình NCC trước khi đề nghị mua."
+                frappe.throw(_(  # UX-R11-G1-04
+                    "Vật tư {0} chưa có nhà cung cấp — cấu hình nhà cung cấp trước khi đề nghị mua. (Mã: SC-E-NO-SUPPLIER)"
                 ).format(r.item))
 
     @staticmethod

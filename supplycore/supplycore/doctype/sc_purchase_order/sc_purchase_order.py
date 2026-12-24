@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, today, now, getdate
+from frappe.utils import flt, today, now, getdate, formatdate
 
 
 PO_ACK_SYSTEM_FIELDS = ("sc_ack_token", "sc_ack_token_expires", "sc_supplier_ack", "sc_ack_on", "sc_ack_source")
@@ -98,8 +98,8 @@ class SCPurchaseOrder(Document):
         from supplycore.utils.po_dispatch import recipients
         supplier_email = recipients(self.supplier)  # F19: email nhận đơn, hoặc email chung
         if not supplier_email:
-            frappe.throw(_(
-                "SC-E-PO-NO-SUPPLIER-EMAIL: NCC {0} không có email_id — không thể gửi PO"
+            frappe.throw(_(  # UX-R11-G1-04: câu tiếng Việt, mã lỗi để cuối
+                "Nhà cung cấp {0} chưa có email nhận đơn — chưa gửi đơn mua được. Bổ sung email ở danh mục nhà cung cấp. (Mã: SC-E-PO-NO-SUPPLIER-EMAIL)"
             ).format(self.supplier))
 
     def on_submit(self):
@@ -182,7 +182,7 @@ class SCPurchaseOrder(Document):
         from supplycore.utils import approval
 
         if not reason or not str(reason).strip():
-            frappe.throw(_("SC-E-REJECT-REASON: Phải nhập lý do từ chối"))
+            frappe.throw(_("Nhập lý do từ chối. (Mã: SC-E-REJECT-REASON)"))  # UX-R11-G1-04
         approval.reject(self, reason)
         return {"stage": self.approval_stage, "approval_status": self.approval_status}
 
@@ -205,30 +205,27 @@ class SCPurchaseOrder(Document):
         sẵn để điền giá sau, vd auto-PO từ Alert)."""
         for r in self.items:
             if flt(r.qty) <= 0:
-                frappe.throw(_(
-                    "SC-E-QTY: Số lượng phải > 0 (dòng {0}, vật tư {1}). "
-                    "Không chấp nhận 0 hoặc số âm."
-                ).format(r.idx, r.item or "—"), title="SC-E-QTY")
+                frappe.throw(_(  # UX-R11-G1-04
+                    "Dòng {0}, vật tư {1}: số lượng phải lớn hơn 0 (không nhận 0 hoặc số âm). (Mã: SC-E-QTY)"
+                ).format(r.idx, r.item or "—"), title=_("Số lượng chưa hợp lệ"))
 
     def _validate_rates_before_submit(self):
         """T12: không cho chốt/gửi PO với đơn giá ≤ 0."""
         for r in self.items:
             if flt(r.rate) <= 0:
                 # UX-R9-G1: không dùng ký tự ">" (bị escape thành "&gt;" trong câu báo)
-                frappe.throw(_(
-                    "SC-E-RATE: Đơn giá phải lớn hơn 0 trước khi gửi PO "
-                    "(dòng {0}, vật tư {1})."
-                ).format(r.idx, r.item or "—"), title="SC-E-RATE")
+                frappe.throw(_(  # UX-R11-G1-04: câu tiếng Việt, mã lỗi để cuối
+                    "Dòng {0}, vật tư {1}: đơn giá phải lớn hơn 0 trước khi gửi đơn mua. (Mã: SC-E-RATE)"
+                ).format(r.idx, r.item or "—"), title=_("Đơn giá chưa hợp lệ"))
 
     def _validate_delivery_date(self):
         """L13: ngày giao yêu cầu không được trước ngày tạo PO."""
         if self.schedule_date and self.transaction_date:
             if getdate(self.schedule_date) < getdate(self.transaction_date):
-                frappe.throw(_(
-                    "SC-E030 PO_DELIVERY_BEFORE_ORDER: Ngày giao yêu cầu ({0}) "
-                    "không được trước ngày tạo PO ({1})."
-                ).format(self.schedule_date, self.transaction_date),
-                    title="SC-E030 PO_DELIVERY_BEFORE_ORDER")
+                frappe.throw(_(  # UX-R11-G1-04: dd/mm/yyyy, mã lỗi để cuối
+                    "Ngày giao yêu cầu ({0}) không được trước ngày đặt hàng ({1}). (Mã: SC-E030)"
+                ).format(formatdate(self.schedule_date, "dd/MM/yyyy"), formatdate(self.transaction_date, "dd/MM/yyyy")),
+                    title=_("Ngày giao chưa hợp lệ"))
 
     def _validate_supplier(self):
         from supplycore.utils.validators import validate_supplier
@@ -253,10 +250,9 @@ class SCPurchaseOrder(Document):
                          title="SC-E002 FC_INACTIVE")
         # L12: NCC của PO phải trùng NCC đã ký trên HĐ khung
         if fc.supplier and self.supplier and self.supplier != fc.supplier:
-            frappe.throw(_(
-                "SC-E027 FC_SUPPLIER_MISMATCH: NCC của PO ({0}) khác NCC của HĐ khung ({1}). "
-                "PO theo HĐ khung phải đặt đúng NCC đã ký."
-            ).format(self.supplier, fc.supplier), title="SC-E027 FC_SUPPLIER_MISMATCH")
+            frappe.throw(_(  # UX-R11-G1-04
+                "Nhà cung cấp của đơn mua ({0}) khác nhà cung cấp của hợp đồng khung ({1}) — đơn theo hợp đồng phải đặt đúng nhà cung cấp đã ký. (Mã: SC-E027)"
+            ).format(self.supplier, fc.supplier), title=_("Sai nhà cung cấp"))
         # L12 + L14: chỉ cho đặt vật tư trong HĐK và SL không vượt phần còn lại
         # F39: mã cỡ thuộc dòng hợp đồng; SL gộp theo dòng (mọi cỡ dùng chung khối lượng)
         from supplycore.utils.contract_rows import find_row
@@ -264,10 +260,9 @@ class SCPurchaseOrder(Document):
         for r in self.items:
             row_of[r.item] = row_of.get(r.item) or find_row(self.framework_contract, r.item)
             if not row_of[r.item]:
-                frappe.throw(_(
-                    "SC-E028 ITEM_NOT_IN_FC: Vật tư {0} không nằm trong HĐ khung {1}. "
-                    "PO theo HĐ khung chỉ được đặt vật tư đã ký."
-                ).format(r.item, self.framework_contract), title="SC-E028 ITEM_NOT_IN_FC")
+                frappe.throw(_(  # UX-R11-G1-04
+                    "Vật tư {0} không có trong hợp đồng khung {1} — đơn theo hợp đồng chỉ đặt vật tư đã ký. (Mã: SC-E028)"
+                ).format(r.item, self.framework_contract), title=_("Vật tư ngoài hợp đồng"))
         # L14: gộp SL theo dòng HĐK trong PO rồi so với remaining_qty của dòng
         po_qty = {}
         for r in self.items:
@@ -276,10 +271,10 @@ class SCPurchaseOrder(Document):
             item_code, remaining = frappe.db.get_value("FC Item", fc_item, ["item_code", "remaining_qty"])
             remaining = flt(remaining)
             if qty > remaining:
-                frappe.throw(_(
-                    "SC-E029 FC_QTY_EXCEEDED: Vật tư {0} đặt {1} vượt số lượng còn lại "
-                    "của HĐ khung ({2})."
-                ).format(item_code, qty, remaining), title="SC-E029 FC_QTY_EXCEEDED")
+                from supplycore.utils.stock_levels import fmt_qty
+                frappe.throw(_(  # UX-R11-G1-04: số dạng #.###, mã lỗi để cuối
+                    "Vật tư {0} đặt {1} vượt số lượng còn lại của HĐ khung ({2}). (Mã: SC-E029)"
+                ).format(item_code, fmt_qty(qty), fmt_qty(remaining)), title=_("Vượt số lượng hợp đồng"))
         # FC-OPT-ADD: phần đặt trên dòng thêm theo phụ lục không so với hạn mức giá trị gốc
         from supplycore.utils.po_source import added_rows
         po_base = self._base_part(added_rows(self.framework_contract), lambda r: row_of.get(r.item))
@@ -310,7 +305,8 @@ class SCPurchaseOrder(Document):
         args = {"fc": fc, "me": self.name or ""}
         # HDND-B-01 / NT-14: đã dùng quy theo giá hiện hành của dòng (cùng cơ sở với total_value sau phụ lục đổi giá)
         from supplycore.utils.po_source import used_at_current_price
-        used_val = used_at_current_price(fc, self.name, lock=True)[0]
+        # UX-R11-G1-01: total_value = đã đặt theo giá đã đặt + còn lại × giá mới → so với đã dùng theo giá lúc đặt
+        used_val = used_at_current_price(fc, self.name, lock=True)[1]
         # F39: SL đã đặt gộp theo dòng hợp đồng (dòng PO trỏ sc_fc_item; PO cũ: tìm dòng theo mã gốc / mã cỡ)
         from supplycore.utils.contract_rows import find_row
         used_qty = {}

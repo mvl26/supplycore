@@ -100,9 +100,8 @@ class ProcurementPlan(Document):
                 frappe.format(total, {"fieldtype": "Currency"}), frappe.format(budget, {"fieldtype": "Currency"})),
                 title=_("Thiếu lý do vượt ngân sách"))
         if total > budget and not self.budget_acknowledged:
-            frappe.throw(_(
-                "SC-E-BUDGET-EXCEEDED: Tổng chi phí ({0}) vượt ngân sách ({1}). "
-                "Tick 'Xác nhận vượt ngân sách' để tiếp tục."
+            frappe.throw(_(  # UX-R11-G1-04
+                "Tổng chi phí ({0}) vượt ngân sách ({1}) — tích \"Xác nhận vượt ngân sách\" để tiếp tục. (Mã: SC-E-BUDGET-EXCEEDED)"
             ).format(
                 frappe.format(total, {"fieldtype": "Currency"}),
                 frappe.format(budget, {"fieldtype": "Currency"}),

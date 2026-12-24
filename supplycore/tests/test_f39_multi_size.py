@@ -70,6 +70,11 @@ class TestF39MultiSize(FrappeTestCase):
         d.has_batch_no = 1
         # model riêng: mã mẫu lấy từ site có thể có hãng/model/quy cách → không trùng F09-BR01 với mã gốc của site
         d.model = code
+        # UX-R11-G1: vật tư mẫu của site có thể thiếu thông tin pháp lý (dữ liệu tester) → bổ sung cho mã test
+        for f, v in (("registration_no", code), ("registration_type", "Số lưu hành"), ("risk_class", "A"),
+                     ("device_group", "1")):
+            if d.meta.has_field(f) and not d.get(f):
+                d.set(f, v)
         d.insert(ignore_permissions=True)
         return d
 

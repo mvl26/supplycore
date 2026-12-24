@@ -128,11 +128,10 @@ def _notify_new_rows(doc, rows):
     """Luồng chính (2): ToDo cho người duyệt khi có giấy tờ mới."""
     if not rows or doc.is_new() and not doc.name:
         return
-    approvers = [u for u in frappe.get_all("Has Role", filters={"role": ["in", list(APPROVER_ROLES - {"System Manager"})],
-                                                                 "parenttype": "User"}, pluck="parent", distinct=True)
-                 if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+    # HDND-D-15 (UX-R11-G4-HDND-D-15): Quản lý được cấu hình phạm vi nhận việc trước; không ai được cấu hình thì như cũ
+    from supplycore.utils.assign import role_recipients
     desc = _("Xác minh giấy tờ NCC {0}: {1}").format(doc.supplier_name, ", ".join(f"{r.doc_type} {r.doc_no}" for r in rows))
-    targets = [u for u in approvers[:10] if u != frappe.session.user]
+    targets = role_recipients(APPROVER_ROLES - {"System Manager"}, exclude=frappe.session.user, limit=10)
     if doc.is_new() or not frappe.db.exists("SC Supplier", doc.name):
         # UX-RT-G1-M1-3: NCC mới tạo kèm giấy tờ — ToDo.on_update gọi get_doc NCC chưa lưu → tạo ToDo sau khi lưu xong
         name, user = doc.name, frappe.session.user

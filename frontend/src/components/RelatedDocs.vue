@@ -3,7 +3,7 @@ import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { call } from '../api'
 import { fmtDate, fmtNumber, fmtShort, fmtVND } from '../utils'
-import { fieldLabel } from '../i18n'
+import { fieldLabel, doctypeLabel } from '../i18n'
 import { statusLabel } from '../modules'
 import Icon from './Icon.vue'
 
@@ -77,6 +77,8 @@ function rowClick(sectionKey, row) {
 
 function fmt(value, key) {
   if (value == null || value === '') return '—'
+  // UX-R11-G2-04: cột loại chứng từ (sổ kho của Lô…) hiện nhãn tiếng Việt, không "SC Stock Entry"
+  if (/(^|_)(voucher_type|reference_doctype|against_voucher_type|ref_doctype)$/.test(key) && typeof value === 'string') return doctypeLabel(value)
   if (/_date$/.test(key)) return fmtDate(value)
   if (STATUS_KEYS.has(key) && typeof value === 'string') return statusLabel(value, key)
   // UX-V17-05: số lượng trước (balance_qty là tồn, không phải tiền)

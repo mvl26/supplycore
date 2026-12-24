@@ -54,12 +54,10 @@ class SCSupplier(Document):
             return
         clean = self.tax_id.strip().replace(" ", "")
         if not re.match(r"^[0-9]{10}(-?[0-9]{3})?$", clean):
-            frappe.throw(_(
-                "SC-E021 INVALID_TAX_ID: MST '{0}' không đúng định dạng VN. "
-                "Phải là 10 chữ số (vd: 0301110116) hoặc 13 chữ số "
-                "(vd: 0301110116001 hoặc 0301110116-001) theo Thông tư "
-                "105/2020/TT-BTC."
-            ).format(self.tax_id), title="SC-E021 INVALID_TAX_ID")
+            frappe.throw(_(  # UX-R11-G1-04: câu tiếng Việt, mã lỗi để cuối
+                "Mã số thuế \"{0}\" không đúng định dạng: phải là 10 chữ số (vd 0301110116) hoặc 13 chữ số "
+                "(vd 0301110116001 hoặc 0301110116-001) theo Thông tư 105/2020/TT-BTC. (Mã: SC-E021)"
+            ).format(frappe.utils.escape_html(self.tax_id)), title=_("Mã số thuế không hợp lệ"))
         # Normalize: bỏ '-' để lưu thống nhất
         self.tax_id = clean.replace("-", "")
 

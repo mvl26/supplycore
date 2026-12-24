@@ -19,8 +19,70 @@ def usable_qty(item, warehouse=None):
         WHERE sle.item = %s AND sle.is_cancelled = 0 AND {USABLE}{cond}""", args)[0][0])
 
 
+def size_base_map():
+    """UX-R11-G1-02: {mã cỡ: mã gốc} theo bảng cỡ (F39) của hợp đồng / quyết định trúng thầu."""
+    rows = frappe.db.sql("""SELECT ris.item_code, ri.item_code FROM `tabFC Item Size` ris
+            JOIN `tabFC Item` ri ON ri.parent = ris.parent AND ri.row_key = ris.row_key
+        WHERE ris.parenttype = 'Framework Contract' AND IFNULL(ris.row_key, '') != '' AND ris.item_code != ri.item_code
+        UNION SELECT ris.item_code, ai.item FROM `tabFC Item Size` ris
+            JOIN `tabSC Award Decision Item` ai ON ai.parent = ris.parent AND ai.row_key = ris.row_key
+        WHERE ris.parenttype = 'SC Award Decision' AND IFNULL(ris.row_key, '') != '' AND ris.item_code != ai.item""")
+    return {a: b for a, b in rows if a and b}
+
+
+def _group_sizes(rows, warehouses=None):
+    """UX-R11-G1-02: vật tư nhiều cỡ (F39) — mã cỡ không có mức tồn riêng (bằng / chép từ mã gốc) không cảnh báo riêng;
+    mã gốc so tồn GỘP mọi cỡ với tồn an toàn của mã gốc (cùng kho nếu là dòng theo kho)."""
+    try:
+        sizes = size_base_map()
+    except Exception:  # bảng chưa có (site cũ)
+        return rows
+    if not sizes or not rows:
+        return rows
+    kids = {}
+    for code, base in sizes.items():
+        kids.setdefault(base, []).append(code)
+    base_ss = {}
+
+    def _base_level(base, wh):
+        key = (base, wh)
+        if key not in base_ss:
+            if wh:
+                base_ss[key] = flt(frappe.db.get_value("SC Item Reorder", {"parent": base, "parenttype": "SC Item",
+                                                                           "warehouse": wh}, "safety_stock"))
+            else:
+                base_ss[key] = flt(frappe.db.get_value("SC Item", base, "safety_stock"))
+        return base_ss[key]
+
+    out = []
+    for r in rows:
+        base = sizes.get(r.item)
+        if base and abs(flt(r.safety_stock) - _base_level(base, r.warehouse)) < 1e-9:
+            continue  # mã cỡ chép mức tồn của mã gốc → xét ở mã gốc (tồn gộp)
+        if r.item in kids:
+            if r.warehouse:
+                extra = sum(flt(frappe.db.sql("""SELECT COALESCE(SUM(qty_change), 0) FROM `tabSC Stock Ledger Entry`
+                    WHERE item = %s AND warehouse = %s AND is_cancelled = 0""", (c, r.warehouse))[0][0]) for c in kids[r.item])
+            else:
+                extra = sum(usable_qty_in(c, warehouses) for c in kids[r.item])
+            r.qty = flt(r.qty) + extra
+            if flt(r.qty) >= flt(r.safety_stock):
+                continue
+        out.append(r)
+    return out
+
+
+def usable_qty_in(item, warehouses=None):
+    if not warehouses:
+        return usable_qty(item)
+    return flt(frappe.db.sql(f"""SELECT COALESCE(SUM(sle.qty_change), 0) FROM `tabSC Stock Ledger Entry` sle
+        LEFT JOIN `tabSC Warehouse` w ON w.name = sle.warehouse
+        WHERE sle.item = %s AND sle.is_cancelled = 0 AND {USABLE} AND sle.warehouse IN %s""", (item, tuple(warehouses)))[0][0])
+
+
 def below_safety_rows(warehouses=None, item=None, limit=None):
-    """[{item, item_name, warehouse (None = toàn viện), qty, safety_stock}] đang dưới tồn an toàn."""
+    """[{item, item_name, warehouse (None = toàn viện), qty, safety_stock}] đang dưới tồn an toàn.
+    UX-R11-G1-02: vật tư nhiều cỡ — xét tồn gộp theo mã gốc (_group_sizes)."""
     lim = f" LIMIT {int(limit)}" if limit else ""
     p = {"whs": tuple(warehouses) if warehouses else ("",), "item": item}
     wh_r = " AND r.warehouse IN %(whs)s" if warehouses else ""
@@ -45,7 +107,7 @@ def below_safety_rows(warehouses=None, item=None, limit=None):
           AND NOT EXISTS (SELECT 1 FROM `tabSC Item Reorder` r WHERE r.parent = i.name AND r.parenttype = 'SC Item'
                           AND COALESCE(r.safety_stock, 0) > 0)
         HAVING qty < i.safety_stock{lim}""", p, as_dict=True)
-    return rows_wh + rows_item
+    return _group_sizes(rows_wh + rows_item, warehouses)
 
 
 def count_below_safety(warehouses=None):

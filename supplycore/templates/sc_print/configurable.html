@@ -1,0 +1,97 @@
+{#- PRINT-CFG — mẫu in "Cấu hình nhanh" chung cho mọi loại chứng từ. Biến sc_cfg = sc_print_cfg(<SC Print Template>)
+    (hoặc cấu hình chưa lưu khi xem trước). Dùng helper in sẵn có: sc_print_header, sc_signer, sc_watermark,
+    sc_fmt_money, sc_money_in_words, sc_date_line. -#}
+{%- set c = sc_cfg -%}
+{%- set m = c.margins or [12, 12, 14, 14] -%}
+<style>
+  @page { size: {{ c.page_size or 'A4' }} {{ 'landscape' if c.landscape else 'portrait' }}; margin: {{ m[0] }}mm {{ m[1] }}mm {{ m[2] }}mm {{ m[3] }}mm; }
+  {%- if c.landscape %}
+  .print-format { orientation: Landscape; }
+  {%- endif %}
+  .sc-print { font-family: "Times New Roman", "DejaVu Serif", serif; font-size: {{ c.font_size or 12.5 }}px; color: #000; position: relative; }
+  .sc-print .hd { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+  .sc-print .hd .l, .sc-print .hd .r { text-align: center; line-height: 1.35; }
+  .sc-print .hd .l b, .sc-print .hd .r b { display: block; }
+  .sc-print .hd img { max-height: 46px; margin-bottom: 4px; }
+  .sc-print h1 { text-align: center; font-size: 1.36em; margin: 8px 0 2px; text-transform: uppercase; }
+  .sc-print .sub { text-align: center; font-style: italic; margin-bottom: 8px; }
+  .sc-print .meta { margin: 6px 0 8px; line-height: 1.6; }
+  .sc-print .meta span.k { display: inline-block; min-width: 130px; }
+  .sc-print table.lines { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  .sc-print table.lines th, .sc-print table.lines td { border: 1px solid #000; padding: 3px 4px; vertical-align: top; }
+  .sc-print table.lines th { text-align: center; font-weight: bold; background: #f2f2f2; }
+  .sc-print table.lines tr { page-break-inside: avoid; }
+  .sc-print table.lines thead { display: table-header-group; }
+  .sc-print td.n { text-align: right; white-space: nowrap; }
+  .sc-print td.c { text-align: center; }
+  .sc-print .total { font-weight: bold; }
+  .sc-print .words { margin: 6px 0; font-style: italic; }
+  .sc-print .sig { display: flex; justify-content: space-around; margin-top: 14px; text-align: center; page-break-inside: avoid; }
+  .sc-print .sig div { flex: 1; }
+  .sc-print .sig .t { font-weight: bold; }
+  .sc-print .sig .h { font-style: italic; font-size: .88em; }
+  .sc-print .sig .nm { margin-top: 58px; font-weight: bold; }
+  .sc-print .date { text-align: right; font-style: italic; margin-top: 10px; }
+  .sc-print .foot { margin-top: 12px; font-size: .9em; }
+  .sc-print .wm { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 110px; font-weight: bold;
+                  color: rgba(200, 0, 0, .12); transform: rotate(-24deg); z-index: 0; pointer-events: none; }
+</style>
+<div class="sc-print sc-print-cfg">
+{%- set h = sc_print_header() %}
+{%- if c.show_watermark %}{% set wm = sc_watermark(doc) %}{% if wm %}<div class="wm">{{ wm }}</div>{% endif %}{% endif %}
+<div class="hd">
+  <div class="l">
+    {% if c.show_logo and h.logo %}<img src="{{ h.logo | e }}" alt="">{% endif %}
+    {% if c.show_parent_agency and h.parent_agency %}<span>{{ h.parent_agency | upper | e }}</span>{% endif %}
+    {% if c.show_hospital_name %}<b>{{ (h.hospital_name or '') | upper | e }}</b>{% endif %}
+    {% if c.show_address and h.address %}<span style="font-size:.88em">{{ h.address | e }}</span>{% endif %}
+    {% if c.show_tax_id and h.tax_id %}<br><span style="font-size:.88em">MST: {{ h.tax_id | e }}</span>{% endif %}
+  </div>
+  <div class="r">
+    {% if c.form_no %}<b>Mẫu số: {{ c.form_no | e }}</b>{% endif %}
+    {% if c.form_symbol %}<span>Ký hiệu: {{ c.form_symbol | e }}</span><br>{% endif %}
+    <span>Số: <b style="display:inline">{{ doc.name | e }}</b></span><br>
+    {% set d = doc.get('posting_date') or doc.get('transaction_date') or doc.get('request_date') or doc.get('count_date') or doc.get('recall_date') or doc.get('invoice_date') or doc.get('payment_date') or doc.get('creation') %}
+    <span>Ngày: {{ sc_fmt_date(d) }}</span>
+  </div>
+</div>
+<h1>{{ c.title | e }}</h1>
+{% if c.subtitle %}<div class="sub">{{ c.subtitle | e }}</div>{% endif %}
+{% if c.header_fields %}
+<div class="meta">
+  {% for f in c.header_fields %}{% if not f.hidden %}{% set v = sc_cfg_value(doc, f.fieldname) %}
+  {% if v or f.show_empty %}<div><span class="k">{{ (f.label or f.fieldname) | e }}:</span> {{ v }}</div>{% endif %}
+  {% endif %}{% endfor %}
+</div>
+{% endif %}
+{% set t = sc_cfg_table(doc, c) %}
+{% if t.columns %}
+<table class="lines">
+  <thead><tr>{% for col in t.columns %}<th{% if col.width %} style="width:{{ col.width | e }}"{% endif %}>{{ col.label | e }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in t.rows %}
+  <tr>{% for cell in row %}<td class="{{ t.columns[loop.index0].align }}">{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  {% if t.has_total %}
+  <tr class="total">
+    {% if t.total_span %}<td colspan="{{ t.total_span }}" class="n">Tổng cộng</td>{% endif %}
+    {% for x in t.total_tail %}<td class="n">{{ x if x is not none else '' }}</td>{% endfor %}
+  </tr>
+  {% endif %}
+  </tbody>
+</table>
+{% endif %}
+{% if c.show_money_words %}{% set amt = sc_cfg_money(doc, c) %}{% if amt is not none %}
+<div class="words">Tổng số tiền (viết bằng chữ): <b>{{ sc_money_in_words(amt) }}</b></div>
+{% endif %}{% endif %}
+{% if c.show_date_line %}<div class="date">{{ sc_date_line(doc.get('posting_date') or doc.get('transaction_date') or doc.get('request_date')) }}</div>{% endif %}
+{% if c.signers %}
+<div class="sig">
+  {% for s in c.signers %}
+  {% set who = s.name or (sc_signer(s.title) if c.show_signer_name else '') %}
+  <div><div class="t">{{ s.title | e }}</div>{% if c.show_sign_hint %}<div class="h">(Ký, ghi rõ họ tên)</div>{% endif %}<div class="nm">{{ who | e }}</div></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if c.footer_note %}<div class="foot">{% for ln in c.footer_note.split('\n') %}{{ ln | e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+</div>

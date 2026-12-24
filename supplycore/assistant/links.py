@@ -65,8 +65,73 @@ def normalize_md_links(text):
     def fix(m):
         label = m.group(1).replace("[", "(").replace("]", ")")
         url = quote(m.group(2).strip(), safe="/?&=%#:;,+@!$*~-._") if m.group(2) else m.group(3)
-        return f"[{label}]({url})"
+        url = match_label_target(label, url)  # UX-R11-G4-05
+        return f"[{label}]({url})" if url else label
     return _MD_LINK.sub(fix, text)
+
+
+# ---------------------------------------------------------------------------
+# UX-R11-G4-05: chữ link và đích link phải khớp — chữ là mã chứng từ (SC-TR-2026-…) mà đích là chứng từ khác (cảnh báo
+# SC-ALR-…) → đổi đích sang đúng chứng từ theo tiền tố mã; không xác định được thì bỏ link (giữ chữ)
+# ---------------------------------------------------------------------------
+_CODE = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![A-Za-z0-9])")
+_DOC_URL = re.compile(r"^" + re.escape(SPA) + r"/doc/([^/?#]+)/([^/?#]+)")
+
+
+def code_prefixes():
+    """{tiền tố mã: DocType} từ cách đặt tên của các loại chứng từ SupplyCore (format:SC-PO-{YYYY}-…, naming_series BBKN-.YYYY.-…)."""
+    cache = getattr(frappe.local, "sc_code_prefixes", None)
+    if cache is not None:
+        return cache
+    out = {}
+    try:
+        mods = frappe.get_all("Module Def", filters={"app_name": "supplycore"}, pluck="name")
+        for d in frappe.get_all("DocType", filters={"module": ["in", mods], "istable": 0}, fields=["name", "autoname"]):
+            pats = []
+            an = (d.autoname or "").strip()
+            if an.startswith("naming_series:"):
+                pats = (frappe.db.get_value("DocField", {"parent": d.name, "fieldname": "naming_series"}, "options") or "").split("\n")
+            elif an and an not in ("hash", "Prompt", "autoincrement") and not an.startswith("field:"):
+                pats = [an.replace("format:", "", 1)]
+            for pat in pats:
+                pre = re.split(r"[{.#]", pat.strip(), maxsplit=1)[0]
+                if len(pre) >= 3 and pre.endswith("-") and re.fullmatch(r"[A-Z0-9-]+", pre):
+                    out.setdefault(pre, d.name)
+    except Exception:
+        out = {}
+    frappe.local.sc_code_prefixes = out
+    return out
+
+
+def doctype_of_code(code):
+    """Mã chứng từ → DocType theo tiền tố dài nhất khớp, phần còn lại chỉ gồm số / gạch (SC-PO-2026-00001, BBKN-2026-0027)."""
+    for pre in sorted(code_prefixes(), key=len, reverse=True):
+        if code.startswith(pre) and re.fullmatch(r"[0-9-]+", code[len(pre):] or "x") and any(c.isdigit() for c in code[len(pre):]):
+            return code_prefixes()[pre]
+    return None
+
+
+def match_label_target(label, url):
+    """Trả URL đã sửa cho khớp chữ link, hoặc None để bỏ link. Link không phải /supplycore/doc/… giữ nguyên."""
+    from urllib.parse import unquote
+    m = _DOC_URL.match(url or "")
+    if not m:
+        return url
+    dt, name = unquote(m.group(1)), unquote(m.group(2))
+    codes = [c for c in _CODE.findall(label or "") if doctype_of_code(c)]
+    if name in codes or (not codes and doctype_of_code(name) in (None, dt)):
+        want = doctype_of_code(name)
+        if want and want != dt and frappe.db.exists(want, name):  # đúng số nhưng sai loại chứng từ trong URL
+            return doc_link(want, name)
+        return url
+    if not codes:  # chữ không phải mã chứng từ, đích có số thuộc loại khác loại trong URL
+        want = doctype_of_code(name)
+        return doc_link(want, name) if want and frappe.db.exists(want, name) else url
+    code = codes[0]
+    want = doctype_of_code(code)
+    if want and frappe.db.exists(want, code):
+        return doc_link(want, code)
+    return None
 
 
 def md(text, url):

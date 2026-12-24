@@ -317,7 +317,21 @@ def _check_count_max(v, label=None, title=None):
     """UX-R7-G2-02: số đếm quá lớn → câu báo tiếng Việt thay vì lỗi tràn cột (500)."""
     if abs(flt(v)) > MAX_COUNT_QTY:
         frappe.throw(_("{0} quá lớn ({1}) — tối đa 1.000.000.000. Kiểm tra lại, có thể đã quét nhầm mã vạch vào ô số lượng.").format(
-            label or _("Số đếm"), frappe.utils.escape_html(f"{v:.15g}")[:40]), title=title or _("Số đếm không hợp lệ"))
+            label or _("Số đếm"), _fmt_big(v)), title=title or _("Số đếm không hợp lệ"))
+
+
+def _fmt_big(v):
+    """UX-R11-G1-04: số quá lớn hiện dạng 10.000.000.000 (trước "10000000000" / "1e+20")."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return frappe.utils.escape_html(str(v))[:40]
+    if f != f or f in (float("inf"), float("-inf")):
+        return _("không xác định")
+    if abs(f) >= 1e18:  # quá dài — giữ dạng khoa học nhưng dấu phẩy thập phân kiểu Việt
+        return f"{f:.3e}".replace(".", ",")
+    s = f"{f:,.0f}" if f == int(f) else f"{f:,.2f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def check_doc_qty_max(doc):
@@ -358,6 +372,73 @@ def check_qty_max_any(doc, method=None):
     if app != "supplycore":
         return
     check_doc_qty_max(doc)
+    check_number_limits(doc)  # UX-R11-G2-02
+
+
+# UX-R11-G2-02: giới hạn mọi ô số (Float/Int/Currency/Percent) ngoài ô SL — mức tồn / định mức 1e9, tiền / đơn giá 1e13,
+# và không vượt độ rộng cột DB (decimal(21,9) → < 10^12; int(11) → 2.147.483.647) để không bao giờ ra DataError 500
+_MONEY_RE = None
+NUM_MAX = 1e9
+MONEY_MAX = 1e13
+
+
+def _col_max(fieldtype):
+    try:
+        t, size = (frappe.db.type_map.get(fieldtype) or (None, None))[:2]
+    except Exception:
+        t, size = None, None
+    if t == "int":
+        return 2147483647
+    if t == "bigint":
+        return 9223372036854775807
+    if t == "decimal" and size and "," in str(size):
+        p, sc = (int(x) for x in str(size).split(",")[:2])
+        return 10 ** (p - sc) - 1
+    return None
+
+
+def _is_money(df):
+    global _MONEY_RE
+    if df.fieldtype == "Currency":
+        return True
+    if _MONEY_RE is None:
+        import re
+        _MONEY_RE = re.compile(r"rate|price|amount|cost|value|total|budget|fee|tax|vat|paid|outstanding|balance|"
+                               r"debit|credit|discount|revenue|expense|payable|receivable")
+    return bool(_MONEY_RE.search(df.fieldname))
+
+
+def check_number_limits(doc):
+    """UX-R11-G2-02: SC Item mức tái đặt / tồn tối đa 1e12, đơn giá 1e12… → câu báo tiếng Việt, không HTTP 500.
+
+    Ô SL ("qty") đã do check_doc_qty_max xét. Ô người dùng nhập được: giới hạn nghiệp vụ (mức tồn 1.000.000.000,
+    tiền 10.000.000.000.000) và độ rộng cột. Ô chỉ đọc / tính tự động: chỉ chặn vượt độ rộng cột (tránh DataError).
+    """
+    def _check(d, prefix):
+        for df in d.meta.get("fields", {"fieldtype": ["in", ("Float", "Int", "Currency", "Percent")]}):
+            if "qty" in df.fieldname:
+                continue
+            v = d.get(df.fieldname)
+            if v in (None, ""):
+                continue
+            try:
+                fv = float(v)
+            except (TypeError, ValueError):
+                continue
+            col = _col_max(df.fieldtype)
+            computed = bool(df.read_only or df.fetch_from or df.is_virtual)
+            lim = col if computed else min(x for x in (MONEY_MAX if _is_money(df) else NUM_MAX, col) if x)
+            if not lim:
+                continue
+            if fv != fv or abs(fv) > lim:
+                label = prefix + _(df.label or df.fieldname)
+                frappe.throw(_("{0} quá lớn ({1}) — tối đa {2}. Kiểm tra lại số đã nhập.").format(
+                    label, _fmt_big(fv) if fv == fv else _("không xác định"), _fmt_big(lim)),
+                    title=_("Giá trị không hợp lệ"))
+    _check(doc, "")
+    for tf in doc.meta.get_table_fields():
+        for r in doc.get(tf.fieldname) or []:
+            _check(r, _("Dòng {0}: ").format(r.idx))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -417,8 +498,9 @@ def _assign_recount(c, sh, r, counter1):
     users = []
     if c.council:
         users = [m.user for m in frappe.get_doc("SC Council", c.council).members if m.user]
-    users = [u for u in users if u != counter1] or [u for u in frappe.get_all(
-        "Has Role", filters={"role": "SupplyCore Storekeeper", "parenttype": "User"}, pluck="parent") if u != counter1]
+    # HDND-D-15 (UX-R11-G4-HDND-D-15): không có hội đồng → thủ kho được cấu hình phạm vi (nếu có) nhận việc đếm lại
+    from supplycore.utils.assign import role_recipients
+    users = [u for u in users if u != counter1] or role_recipients("SupplyCore Storekeeper", exclude=counter1)
     if not users:
         return
     u = users[(r.idx or 0) % len(users)]

@@ -82,6 +82,8 @@ const router = createRouter({
     { path: '/my-approvals', redirect: '/approvals' },  // UX-V34-14: dấu trang cũ
   { path: '/approvals', name: 'approvals', component: MyApprovals, meta: { title: 'Chờ tôi duyệt' } },
     { path: '/settings', name: 'settings', component: Settings, meta: { title: 'Cấu hình hệ thống', requireFeature: 'settings' } },
+    // PRINT-CFG: Mẫu in tự cấu hình
+    { path: '/print-templates', name: 'printTemplates', component: () => import('./pages/PrintTemplates.vue'), meta: { title: 'Mẫu in', requireFeature: 'settings' } },
     { path: '/users', name: 'users', component: Users, meta: { title: 'Người dùng & Phân quyền', requireFeature: 'users' } },
     { path: '/financial-reports', name: 'financialReports', component: FinancialReports, meta: { title: 'Báo cáo Tài chính', requireFeature: ['financial_reports', 'bhyt_settlement'] } },
     { path: '/batch-trace', name: 'batchTrace', component: BatchTrace, meta: { title: 'Truy xuất lô', requireFeature: 'batch_trace' } },

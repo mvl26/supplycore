@@ -409,8 +409,15 @@ def post_stock(doc):
                                 valuation_rate=_source_valuation(doc.item, doc.warehouse, batch) or rate,
                                 voucher_type=VOUCHER, voucher_no=doc.name, voucher_detail_no=f"{doc.name}-{i}", batch=batch,
                                 posting_date=pd, posting_time=get_datetime(doc.consumed_on).strftime("%H:%M:%S") if pd == getdate(doc.consumed_on) else None,
-                                remarks=f"HIS {doc.his_source} lượt {doc.encounter_id}")
+                                remarks=his_remark(doc.his_source, doc.encounter_id))
     doc.db_set({"unit_cost": rate, "status": DONE, "batch_summary": batch_summary(picks)})
+
+
+def his_remark(source, encounter):
+    """UX-R11-G4-04: diễn giải sổ kho của tiêu hao HIS — nguồn tên đã có chữ "HIS" (vd "HIS", "HIS-TEST") không lặp chữ HIS."""
+    src = str(source or "").strip()
+    head = src if "his" in src.lower() else f"HIS {src}".strip()
+    return f"{head} lượt {encounter}"
 
 
 def batch_summary(picks):
@@ -495,12 +502,62 @@ def import_file(file_url, source):
     whs = None if admin else allowed_warehouses()
     res = [ingest(src, r, allowed_whs=whs) for r in recs]
     summary = {}
-    for r in res:
-        k = "Trùng" if r.get("duplicate") else r["status"]
+    rejected = []
+    for i, (rec, r) in enumerate(zip(recs, res)):
+        # UX-R11-G4-01: kết quả từng dòng — số dòng trong tệp (dòng 1 là tiêu đề), mã vật tư / kho HIS, nhãn tiếng Việt
+        r["row"] = i + 2
+        r["item_code"] = str(_pick(rec, "his_item_code") or "").strip()
+        r["warehouse_code"] = str(_pick(rec, "his_warehouse") or "").strip()
+        r["status_label"] = "Trùng" if r.get("duplicate") else STATUS_LABELS.get(r["status"], r["status"])
+        k = r["status_label"]
         summary[k] = summary.get(k, 0) + 1
-    _log(src.name, "import_file", 200, len(recs), summary.get(DONE, 0), summary.get("Trùng", 0),
-         len(recs) - summary.get(DONE, 0) - summary.get("Trùng", 0), message=file_url)
-    return {"total": len(recs), "summary": summary, "results": res[:200]}
+        if r.get("duplicate") or r["status"] == DONE:
+            continue
+        if not r.get("message") and r.get("name"):  # lỗi ánh xạ / thiếu tồn: bản ghi đã vào hàng chờ, lấy lý do
+            r["message"] = frappe.db.get_value(VOUCHER, r["name"], "error_message")
+        rejected.append(r)
+    ok, dup = summary.get(DONE, 0), summary.get("Trùng", 0)
+    # UX-R11-G4-01: lưu danh sách dòng bị từ chối vào nhật ký tích hợp để người nhập tra lại (import_history)
+    frappe.get_doc({"doctype": "SC Integration Log", "his_source": src.name, "endpoint": "import_file", "received_at": now(),
+                    "http_status": 200, "record_count": len(recs), "ok_count": ok, "duplicate_count": dup,
+                    "error_count": len(recs) - ok - dup,
+                    "message": _import_log_text(file_url, rejected)}).insert(ignore_permissions=True)
+    return {"total": len(recs), "summary": summary, "results": res[:200], "rejected": rejected[:200],
+            "rejected_count": len(rejected)}
+
+
+# UX-R11-G4-01: nhãn tiếng Việt cho trạng thái kết quả nhập (INVALID / ERROR là mã nội bộ của ingest)
+STATUS_LABELS = {"INVALID": "Không hợp lệ", "ERROR": "Lỗi xử lý"}
+
+
+def _import_log_text(file_url, rejected):
+    fname = (file_url or "").rsplit("/", 1)[-1]
+    lines = [_("Tệp: {0}").format(fname)]
+    for r in rejected:
+        lines.append(_("Dòng {0} · mã {1} · vật tư {2} · kho {3} · {4}: {5}").format(
+            r.get("row"), r.get("his_record_id") or "—", r.get("item_code") or "—", r.get("warehouse_code") or "—",
+            r.get("status_label") or r.get("status"), r.get("message") or ""))
+    text = "\n".join(lines)
+    return text if len(text) <= 60000 else text[:60000] + "\n…"
+
+
+@frappe.whitelist()
+def import_history(limit=10):
+    """UX-R11-G4-01: các lần nhập tệp gần đây + dòng bị từ chối. Người nhập chỉ thấy lần nhập của mình; HIS_ADMIN thấy tất cả."""
+    admin = _his_guard()
+    filters = {"endpoint": "import_file"}
+    if not admin:
+        filters["owner"] = frappe.session.user
+    rows = frappe.get_all("SC Integration Log", filters=filters, order_by="received_at desc", limit=min(cint(limit) or 10, 50),
+                          fields=["name", "his_source", "received_at", "owner", "record_count", "ok_count", "duplicate_count",
+                                  "error_count", "message"])
+    for r in rows:
+        lines = (r.message or "").split("\n")
+        r["file"] = lines[0].replace(_("Tệp: "), "", 1) if lines and lines[0].startswith(_("Tệp: ")) else ""
+        r["rejected_lines"] = [ln for ln in lines[1:] if ln.strip()] if r["file"] or len(lines) > 1 else []
+        r["owner_name"] = frappe.utils.get_fullname(r.owner)
+        r.pop("message", None)
+    return rows
 
 
 # UX-R3-G4-05/07: vai xử lý hàng chờ HIS; vai khác chỉ thấy / xử lý phiếu trong phạm vi kho / khoa của mình
@@ -520,6 +577,47 @@ def sources():
     DocPerm đọc SC Integration Source (trước gọi list_docs → 403)."""
     _his_guard()
     return frappe.get_all("SC Integration Source", fields=["name", "source_name", "enabled"], limit=50, order_by="name")
+
+
+def _is_his_admin(user=None):
+    user = user or frappe.session.user
+    return user == "Administrator" or bool(HIS_ADMIN & set(frappe.get_roles(user)))
+
+
+def consumption_query(user=None, doctype=None):
+    """UX-R11-G4-06: vai có phạm vi (Trưởng khoa, thủ kho, khoa…) chỉ thấy bản ghi tiêu hao HIS của kho / khoa mình hoặc do
+    chính mình nhập; bản ghi chưa ánh xạ được kho chỉ HIS_ADMIN (và người nhập) thấy. Giữ điều kiện phạm vi hết hạn (UX-D6-01)."""
+    from supplycore.utils import scope
+    user = user or frappe.session.user
+    base = scope.expired_scope_query(user, doctype)
+    if base or _is_his_admin(user):
+        return base
+    whs, depts = scope.allowed_warehouses(user), scope.allowed_departments(user)
+    t = f"`tab{VOUCHER}`"
+    conds = [f"{t}.owner = {frappe.db.escape(user)}"]
+    if whs is None:
+        conds.append(f"IFNULL({t}.warehouse, '') != ''")
+    elif whs:
+        conds.append(f"{t}.warehouse IN ({', '.join(frappe.db.escape(w) for w in whs)})")
+    if depts:
+        conds.append(f"{t}.department IN ({', '.join(frappe.db.escape(d) for d in depts)})")
+    return "(" + " OR ".join(conds) + ")"
+
+
+def consumption_has_permission(doc, ptype=None, user=None, debug=False):
+    """UX-R11-G4-06: cùng quy tắc với consumption_query cho mở / sửa từng bản ghi."""
+    from supplycore.utils import scope
+    user = user or frappe.session.user
+    if doc.is_new():
+        return True
+    if scope.expired_scope_has_permission(doc, ptype, user) is False:
+        return False
+    if _is_his_admin(user) or doc.owner == user:
+        return True
+    whs, depts = scope.allowed_warehouses(user), scope.allowed_departments(user)
+    if doc.warehouse and (whs is None or doc.warehouse in whs):
+        return True
+    return bool(depts and doc.department in depts)
 
 
 @frappe.whitelist()

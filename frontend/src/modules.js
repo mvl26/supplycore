@@ -45,6 +45,7 @@ export const STATUS_BADGE = {
   'Chờ xác minh': 'sc-badge-warning', 'Đã xác minh': 'sc-badge-success',
   'Còn hiệu lực': 'sc-badge-success', 'Bị thu hồi': 'sc-badge-critical', 'Tạm đình chỉ': 'sc-badge-warning',
   'Nháp': 'sc-badge-neutral', 'Chờ duyệt': 'sc-badge-warning', 'Đã duyệt': 'sc-badge-success', 'Từ chối': 'sc-badge-critical',
+  'Đã trả lại để sửa': 'sc-badge-warning',  // UX-R11-G3-R10-G3-12
 }
 
 // Status / option enum → Vietnamese label mapping. Backend stores English keys;
@@ -525,7 +526,7 @@ export const DT = {
       { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE,
         labels: { ...DR_STATUS_LABEL, /* UX-R7-G1-02 */ 'Chờ duyệt': 'Chờ duyệt', 'Từ chối': 'Bị từ chối' },
         // UX-V32-05: nháp đang trong quy trình duyệt hiện theo bước duyệt
-        value: (r) => (r.docstatus === 0 && ['Chờ duyệt', 'Từ chối'].includes(r.approval_status)) ? r.approval_status : r.status },  // UX-V30-07
+        value: (r) => (r.docstatus === 0 && ['Chờ duyệt', 'Từ chối', 'Đã trả lại để sửa'].includes(r.approval_status)) ? r.approval_status : r.status },  // UX-V30-07, UX-R11-G3-R10-G3-12
     ],
     listFields: ['name', 'request_date', 'department', 'from_warehouse', 'purpose', 'status', 'docstatus', 'approval_status'],
   },
@@ -1098,7 +1099,7 @@ DT['SC Payment Request'] = {
     { key: 'name', label: 'Mã', mono: true }, { key: 'supplier_name', label: 'NCC' }, { key: 'request_type', label: 'Loại' },
     { key: 'request_date', label: 'Ngày', type: 'date' }, { key: 'net_total', label: 'Số tiền chi', type: 'currency' },
     { key: 'status', label: 'Trạng thái', type: 'badge', badgeMap: STATUS_BADGE, labels: { 'Từ chối': 'Bị từ chối' },
-      value: (r) => (r.docstatus === 0 && r.approval_status === 'Từ chối') ? 'Từ chối' : r.status },  // UX-V102-03
+      value: (r) => (r.docstatus === 0 && ['Từ chối', 'Đã trả lại để sửa'].includes(r.approval_status)) ? r.approval_status : r.status },  // UX-V102-03, UX-R11-G3-R10-G3-12
   ],
   listFields: ['name', 'supplier_name', 'request_type', 'request_date', 'net_total', 'status', 'docstatus', 'approval_status'],
 }

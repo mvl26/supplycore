@@ -229,7 +229,7 @@ class TestUxR10G3(FrappeTestCase):
         self.assertIn("_left = pr_remaining_qty(pr_name, billed)", s)
         f = _front("schemas.js")
         self.assertIn("name: 'vat_rate', label: 'Thuế suất dòng (%)'", f)
-        self.assertIn("showWhen: (d) => !!d.sc_vat_by_line", f)
+        self.assertIn("const piLineVatCol = (d) => !!d.sc_vat_by_line", f)  # UX-R11-G1-03: + nháp có đơn mua
 
     # ---------------- R10-G3-05 / D20-03: làm tròn VAT ----------------
     def test_05_period_cost_vat_rounded(self):
@@ -255,7 +255,7 @@ class TestUxR10G3(FrappeTestCase):
     def test_10_supplier_invoice_no_not_reused(self):
         s = _src("m8_accounting", "doctype", "sc_purchase_invoice", "sc_purchase_invoice.py")
         self.assertIn("UX-R10-G3-10", s)
-        self.assertIn('"supplier_invoice_no": _inv_no.strip()', s)
+        self.assertIn("find_duplicate_invoice(pr.supplier, _inv_no)", s)  # UX-R11-G3: so ký hiệu + số chuẩn hóa
 
     # ---------------- R10-G3-11: xem trước luồng duyệt ----------------
     def test_11_preview_pending_hides_temp_steps(self):

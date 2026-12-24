@@ -10,6 +10,9 @@ const REGULATED = "eval:['VTYT tiêu hao','Hóa chất IVD'].includes(doc.item_t
 // UX-R10-G3-04: VAT hóa đơn tính theo dòng (KCT / KKKNT = 0), làm tròn từng dòng như máy chủ (_line_vat_totals)
 const lineVat = (d) => (d.items || []).reduce((s, r) => s + (['KCT', 'KKKNT'].includes(r.vat_category) ? 0
   : Math.round(Number(r.qty || 0) * Number(r.rate || 0) * Number(r.vat_rate || 0) / 100)), 0)
+// UX-R11-G1-03: cột thuế suất dòng — phiếu đã theo dòng, hoặc nháp có đơn mua (không phải giấy báo nợ / có)
+const piLineVatCol = (d) => !!d.sc_vat_by_line
+  || (!Number(d.docstatus || 0) && !!d.purchase_order && !d.is_debit_note && !d.is_credit_note)
 
 export const FORM_SCHEMAS = {
   // ============================================================
@@ -2255,13 +2258,17 @@ export const FORM_SCHEMAS = {
         { name: 'warehouse', label: 'Kho', type: 'Link', linkTo: 'SC Warehouse', width: '15%' },
         { name: 'batch_no', label: 'Lô', type: 'Link', linkTo: 'SC Batch', width: '12%' },
         // UX-R10-G3-04: hóa đơn tính VAT theo dòng → hiện / cho sửa thuế suất và loại thuế của từng dòng
-        { name: 'vat_rate', label: 'Thuế suất dòng (%)', type: 'Select', width: '10%', showWhen: (d) => !!d.sc_vat_by_line,
+        // UX-R11-G1-03: hóa đơn nháp theo đơn mua (hợp đồng) chưa tính VAT theo dòng cũng hiện cột — nhập thuế suất ở dòng
+        // hợp đồng chưa có thuế suất thì phiếu tự chuyển sang VAT theo dòng (_adopt_line_vat), không chỉ qua API / Excel
+        { name: 'vat_rate', label: 'Thuế suất dòng (%)', type: 'Select', width: '10%', showWhen: piLineVatCol,
           options: [{ value: '0', label: '0%' }, { value: '5', label: '5%' }, { value: '8', label: '8%' }, { value: '10', label: '10%' }] },
-        { name: 'vat_category', label: 'Loại thuế dòng', type: 'Select', width: '10%', showWhen: (d) => !!d.sc_vat_by_line,
+        { name: 'vat_category', label: 'Loại thuế dòng', type: 'Select', width: '10%', showWhen: piLineVatCol,
           options: [{ value: '', label: '—' }, { value: 'KCT', label: 'KCT' }, { value: 'KKKNT', label: 'KKKNT' }] },
         // UX-R3-G3-01: trường thật của dòng hóa đơn là pr_item_ref (trước ghi nhầm purchase_receipt_item nên không lưu được);
         // điền bởi "Lấy từ Phiếu nhập" / nút "Lập hóa đơn bổ sung"
-        { name: 'pr_item_ref', label: 'Tham chiếu dòng phiếu nhập', type: 'Data', width: '15%', readonly: true },
+        // UX-R11-G1-03: mã dòng nội bộ (vd 6opl5c7ek1) không có nghĩa với người dùng — giữ trong dữ liệu, ẩn cột
+        // (phiếu nhập ở đầu hóa đơn, lô ở cột Lô)
+        { name: 'pr_item_ref', label: 'Tham chiếu dòng phiếu nhập', type: 'Data', width: '15%', readonly: true, showWhen: () => false },
       ],
     },
   },

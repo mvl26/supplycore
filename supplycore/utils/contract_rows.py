@@ -417,6 +417,10 @@ def _parse_sizes(sizes):
     return sizes or []
 
 
+# UX-R11-G1-02: mức tồn riêng từng mã — mã cỡ tạo tự động không kế thừa của mã gốc
+SIZE_LEVEL_FIELDS = ("safety_stock", "reorder_level", "max_stock", "reorder_levels", "sc_max_storage", "sc_safety_stock_days")
+
+
 @frappe.whitelist(methods=["POST"])
 def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_decision=None, row=None, attach=0):
     """Tạo mã cỡ kế thừa từ mã gốc của dòng (nhóm hàng, ĐVT, hãng, xuất xứ, tên thương mại, số lưu hành…).
@@ -469,6 +473,12 @@ def make_size_items(framework_contract=None, fc_item=None, sizes=None, award_dec
         for f in ("barcodes", "his_code", "sc_item_request"):
             if new.meta.has_field(f):
                 new.set(f, [] if new.meta.get_field(f).fieldtype == "Table" else None)
+        # UX-R11-G1-02: không chép mức tồn của mã gốc (tồn an toàn / tái đặt / tối đa, theo kho) — mỗi cỡ chép nguyên
+        # 120 / 240 sinh cảnh báo dưới tồn an toàn cho từng cỡ và PO khẩn đặt cả mức của mã gốc cho một cỡ.
+        # BA: để 0 — cảnh báo / gợi ý xét tồn gộp các cỡ theo mức của mã gốc; cần mức riêng thì nhập ở mã cỡ.
+        for f in SIZE_LEVEL_FIELDS:
+            if new.meta.has_field(f):
+                new.set(f, [] if new.meta.get_field(f).fieldtype == "Table" else 0)
         if new.meta.has_field("has_bhyt") and not (new.get("bhyt_code") and new.get("common_code") and new.get("bhyt_name")):
             new.has_bhyt = 0  # mã gốc thiếu thông tin BHYT bắt buộc → mã cỡ chưa bật BHYT (bổ sung sau)
         new.insert()

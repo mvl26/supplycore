@@ -94,3 +94,4 @@ supplycore.patches.v0_7.ux_r6_g3_acc
 supplycore.patches.v0_7.ux_r7_g3_vnd_currency
 supplycore.patches.v0_7.f39_multi_size_row_key
 supplycore.patches.v0_7.f39_row_key_backfill_replace
+supplycore.patches.v0_7.ux_r11_g1_size_item_levels

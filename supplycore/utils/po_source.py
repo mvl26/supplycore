@@ -455,6 +455,16 @@ def used_at_current_price(fc_name, exclude_po=None, lock=False):
     return cur, at_order
 
 
+def amended_totals(fc_name, items, exclude_po=None, lock=False):
+    """UX-R11-G1-01: giá trị hợp đồng sau phụ lục đổi giá = phần đã đặt theo giá đã đặt + SL còn lại × giá mới.
+    = Σ SL hợp đồng × giá hiện hành (hạn mức gốc) + (đã dùng theo giá lúc đặt − đã dùng quy theo giá hiện hành).
+    Trả (total_value, đã dùng theo giá lúc đặt, còn lại khả dụng = total − đã dùng = Σ SL còn lại × giá mới).
+    Trước đây total_value = Σ SL × giá mới còn "đã sử dụng" theo giá cũ → vượt 100%, còn lại âm."""
+    base = split_totals(items)[0]
+    cur, at_order = used_at_current_price(fc_name, exclude_po, lock)
+    return base + (at_order - cur), at_order, base - cur
+
+
 def recalc_fc(fc_name):
     """ordered_qty (PO submit + RO Approved), remaining_qty (phần cơ bản), qty_received, option_qty_used.
     F39: một dòng gồm mã gốc + mọi mã cỡ; đơn cũ / lệnh gọi hàng không có sc_fc_item cộng theo mọi mã của dòng."""
@@ -496,13 +506,13 @@ def recalc_fc(fc_name):
         AND IFNULL(poi.sc_fc_item, '') NOT IN %(extra)s""", {"fc": fc_name, "extra": extra})[0][0]
     committed = frappe.db.sql("""SELECT COALESCE(SUM(total_amount), 0) FROM `tabRelease Order`
         WHERE framework_contract = %s AND docstatus = 1 AND status = 'Approved'""", fc_name)[0][0]
-    # HDND-B-01: còn lại = tổng giá trị (giá hiện hành) − đã dùng quy theo giá hiện hành (cùng cơ sở)
-    used_cur = used_at_current_price(fc_name)[0]
-    base_total, added_total, opt_total = split_totals(fc.items)
-    upd = {"used_value": flt(used), "committed_value": flt(committed), "remaining_value": flt(fc.total_value) - used_cur,
+    # HDND-B-01: còn lại = Σ SL còn lại × giá hiện hành (cùng cơ sở)
+    # UX-R11-G1-01: tổng giá trị = đã đặt theo giá đã đặt + phần còn lại × giá mới (đã dùng không vượt 100% do đổi giá)
+    _base, added_total, opt_total = split_totals(fc.items)
+    total, _at_order, left = amended_totals(fc_name, fc.items)
+    # FC-OPT-ADD: hạn mức gốc (total_value) không gồm giá trị dòng thêm theo phụ lục
+    upd = {"used_value": flt(used), "committed_value": flt(committed), "remaining_value": left, "total_value": total,
            "amendment_added_value": added_total, "option_max_value": opt_total}
-    if added_total:  # FC-OPT-ADD: hạn mức gốc không gồm giá trị dòng thêm theo phụ lục
-        upd.update(total_value=base_total, remaining_value=base_total - used_cur)
     frappe.db.set_value("Framework Contract", fc_name, upd, update_modified=False)
 
 

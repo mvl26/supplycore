@@ -290,7 +290,7 @@ class SCPurchaseReceipt(Document):
                 ))
         if self.is_return:
             if not (self.return_reason and str(self.return_reason).strip()):
-                frappe.throw(_("SC-E-RETURN-REASON: Phải nhập 'Lý do trả hàng'"))
+                frappe.throw(_("Nhập \"Lý do trả hàng\". (Mã: SC-E-RETURN-REASON)"))  # UX-R11-G1-04
         # Mỗi dòng vật tư phải có Hạn dùng — phiếu nhập sinh 1 lô / 1 dòng item
         # (đơn N item → N lô). SC Batch bắt buộc expiry_date nên đây là tiền đề.
         # BUG-005: item có quản lý lô (has_batch_no=1) bắt buộc supplier_batch_no
@@ -307,17 +307,13 @@ class SCPurchaseReceipt(Document):
                 if not (r.supplier_batch_no and str(r.supplier_batch_no).strip()):
                     missing_supplier_batch.append(r.idx)
         if missing_expiry and not self.is_return:
-            frappe.throw(_(
-                "SC-E-PR-MISSING-EXPIRY: Các dòng {0} chưa nhập Hạn dùng. "
-                "Mỗi dòng vật tư cần Hạn dùng để hệ thống tự sinh lô tương ứng "
-                "khi nhập kho."
-            ).format(missing_expiry))
+            frappe.throw(_(  # UX-R11-G1-04: câu tiếng Việt, mã lỗi để cuối
+                "Dòng {0} chưa nhập hạn dùng — mỗi dòng vật tư cần hạn dùng để phần mềm tự tạo lô khi nhập kho. (Mã: SC-E-PR-MISSING-EXPIRY)"
+            ).format(", ".join(str(i) for i in missing_expiry)))
         if missing_supplier_batch and not self.is_return:
-            frappe.throw(_(
-                "SC-E014 SUPPLIER_BATCH_REQUIRED: Các dòng {0} thiếu 'Số lô NCC'. "
-                "Item có quản lý lô bắt buộc nhập Số lô NCC để truy xuất nguồn gốc "
-                "(Thông tư 22/2011/TT-BYT)."
-            ).format(missing_supplier_batch), title="SC-E014 SUPPLIER_BATCH_REQUIRED")
+            frappe.throw(_(  # UX-R11-G1-04
+                "Dòng {0} thiếu \"Số lô NCC\" — vật tư quản lý theo lô bắt buộc nhập số lô NCC để truy xuất nguồn gốc (Thông tư 22/2011/TT-BYT). (Mã: SC-E014)"
+            ).format(", ".join(str(i) for i in missing_supplier_batch)), title=_("Thiếu số lô NCC"))
 
     def on_submit(self):
         self._create_batches_if_needed()
@@ -332,10 +328,9 @@ class SCPurchaseReceipt(Document):
             if not r.batch_no:
                 missing_batch.append(r.idx)
         if missing_batch:
-            frappe.throw(_(
-                "SC-E-PR-BATCH-MISSING: Các dòng {0} chưa được gán lô tự động. "
-                "Đây là lỗi hệ thống, vui lòng liên hệ admin."
-            ).format(missing_batch), title="SC-E-PR-BATCH-MISSING")
+            frappe.throw(_(  # UX-R11-G1-04
+                "Dòng {0} chưa được gán lô tự động — lỗi hệ thống, báo quản trị phần mềm. (Mã: SC-E-PR-BATCH-MISSING)"
+            ).format(", ".join(str(i) for i in missing_batch)), title=_("Chưa gán lô"))
         self._post_stock_ledger()
         if self.qc_required and not self.is_return:
             self._auto_create_qi()
@@ -1236,9 +1231,9 @@ def _recall_return_unbilled(ret) -> bool:
         ret.add_comment("Comment", msg)
     except Exception:
         pass
-    users = frappe.db.sql_list("""SELECT DISTINCT u.name FROM `tabUser` u JOIN `tabHas Role` hr ON hr.parent = u.name
-        WHERE u.enabled = 1 AND hr.role IN ('SupplyCore Accountant', 'SupplyCore Chief Accountant')
-          AND u.name NOT IN ('Administrator', 'Guest')""")
+    # HDND-D-15 (UX-R11-G4-HDND-D-15): chỉ Kế toán / KTT được cấu hình phạm vi (nếu có) nhận việc
+    from supplycore.utils.assign import role_recipients
+    users = role_recipients(["SupplyCore Accountant", "SupplyCore Chief Accountant"])
     for u in users:
         if frappe.db.exists("ToDo", {"reference_type": ret.doctype, "reference_name": ret.name, "allocated_to": u,
                                      "status": "Open"}):

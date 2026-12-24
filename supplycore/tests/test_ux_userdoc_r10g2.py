@@ -182,7 +182,8 @@ class TestUserDocR10G2(FrappeTestCase):
         ret.add_comment = lambda *a, **k: None
         with patch.object(m, "return_source_receipt", return_value="QA-PR-GOC"), \
                 patch.object(m, "_billed_lines", return_value=[]), patch("frappe.msgprint") as mp, \
-                patch("frappe.db.sql_list", return_value=[]):
+                patch("frappe.db.sql_list", return_value=[]), \
+                patch("supplycore.utils.assign.role_recipients", return_value=[]):  # R11-G4: người nhận qua role_recipients
             self.assertTrue(m._recall_return_unbilled(ret))
             msg = mp.call_args[0][0]
             self.assertIn("thu hồi", msg)

@@ -37,6 +37,7 @@ OL	Tạo hóa đơn và đánh dấu **Debit Note (UC-11)** để giảm công n
 OL	Chọn **Return PR (UC-11)** trỏ tới Phiếu nhập trả tương ứng (ô này chỉ hiện khi đã tích Debit/Credit Note).
 OL	Nhập các dòng và nộp như hóa đơn thường.
 NOTE	Quy tắc Tổng cộng phải lớn hơn 0 (lỗi **SC-E015**) được nới cho phiếu trả: nếu là phiếu trả/Credit Note thì không bị chặn bởi quy tắc này.
+NOTE	Giấy báo nợ đã ghi sổ được cấn trừ khi thanh toán theo thứ tự: trước hết vào **hóa đơn gốc** (phiếu trả → phiếu nhập gốc → hóa đơn gốc), phần còn lại vào hóa đơn **cùng hợp đồng** của NCC (hóa đơn đến hạn trước trừ trước), không cấn sang hợp đồng khác. Trên **Đề nghị thanh toán**, cột **Giấy báo nợ cấn trừ** của từng dòng được điền sẵn dạng **SC-PI-…: số tiền**; người lập sửa / thêm / bỏ được, hệ thống kiểm cùng NCC, cùng hợp đồng và số còn cấn được. Phiếu chi theo đề nghị cấn đúng các giấy ghi trên dòng.
 H4	3.8.3.5	Tạo Phiếu thanh toán (Payment Entry)
 BODY	Phiếu thanh toán (SC Payment Entry, mã **SC-PE-2026-00001**) dùng để chi tiền cho nhà cung cấp và phân bổ số tiền vào từng hóa đơn còn nợ.
 OL	Từ Trang module **M8** → thẻ **SC Payment Entry** → **Tạo mới**. Chọn **NCC** (nhà cung cấp).

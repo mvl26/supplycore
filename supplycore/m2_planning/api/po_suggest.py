@@ -174,9 +174,8 @@ def suggest_po_from_mr(mr_name: str, auto_create: int = 0) -> dict:
             f"grouped={grouped_total}, unmatched={unmatched_total}",
             title="SC-E-MR-PO-ROW-LOSS",
         )
-        frappe.throw(_(
-            "SC-E-MR-PO-ROW-LOSS: MR {0} có {1} dòng nhưng chỉ xử lý được {2} "
-            "(group {3} + unmatched {4}). Vui lòng liên hệ admin."
+        frappe.throw(_(  # UX-R11-G1-04
+            "Đề nghị mua {0} có {1} dòng nhưng chỉ xử lý được {2} ({3} dòng đã gom theo nhà cung cấp, {4} dòng chưa có nguồn) — báo quản trị phần mềm. (Mã: SC-E-MR-PO-ROW-LOSS)"
         ).format(mr_name, mr_total, grouped_total + unmatched_total,
                   grouped_total, unmatched_total))
 

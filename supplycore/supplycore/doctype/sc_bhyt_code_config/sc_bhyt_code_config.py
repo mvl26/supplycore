@@ -11,7 +11,7 @@ class SCBHYTCodeConfig(Document):
             frappe.throw(_("Cần chọn `Item` hoặc `Item Group` (ít nhất 1)"))
         if self.payment_rate is not None and (
                 flt(self.payment_rate) < 0 or flt(self.payment_rate) > 100):
-            frappe.throw(_("SC-E-BHYT-RATE: Tỷ lệ thanh toán phải trong [0..100]"))
+            frappe.throw(_("Tỷ lệ thanh toán BHYT phải từ 0 đến 100%. (Mã: SC-E-BHYT-RATE)"))  # UX-R11-G1-04
         if flt(self.ceiling_price) < 0:  # UX-D3-05
             frappe.throw(_("Giá trần BHYT không được âm (để 0 nếu không có trần)"))
         if self.effective_to and getdate(self.effective_to) < getdate(self.effective_from):

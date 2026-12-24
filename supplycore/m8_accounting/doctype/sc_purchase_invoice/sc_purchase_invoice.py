@@ -24,6 +24,49 @@ def _vp(v):
     return fmt_money(round(flt(v), 2))
 
 
+_SYS_INV_PREFIX = ("AUTO-", "DN-", "CN-")
+
+
+def inv_no_parts(no, series=None):
+    """UX-R11-G3-R10-G3-10: (ký hiệu, số) chuẩn hóa của số hóa đơn NCC — "C26TRB/0002001" → ("C26TRB", "2001");
+    ký hiệu ghi ở ô riêng (sc_invoice_series, vd "1C26TRB") dùng khi số không kèm ký hiệu."""
+    import re
+    s = re.sub(r"\s+", "", no or "").upper()
+    m = re.match(r"^(.*?)[/\-_#:.]*0*(\d+)$", s)
+    ser, num = (m.group(1).strip("/-_#:."), m.group(2)) if m else ("", s.lstrip("0"))
+    return ser or re.sub(r"\s+", "", series or "").upper(), num
+
+
+def _series_match(a, b):
+    return not a or not b or a == b or a.endswith(b) or b.endswith(a)
+
+
+def find_duplicate_invoice(supplier, no, series=None, exclude=None):
+    """UX-R11-G3-R10-G3-10: hóa đơn (chưa hủy) cùng NCC trùng số — so ký hiệu + số đã chuẩn hóa (bỏ khoảng trắng, số 0 đầu,
+    "C26TRB/2001" = ký hiệu C26TRB + số 2001); số hệ thống (AUTO- / DN- / CN-) chỉ so nguyên chuỗi."""
+    import re
+    no = (no or "").strip()
+    if not (supplier and no):
+        return None
+    key = re.sub(r"\s+", "", no).upper()
+    if key.startswith(_SYS_INV_PREFIX):
+        r = frappe.db.sql("""SELECT name FROM `tabSC Purchase Invoice` WHERE supplier = %s AND docstatus != 2 AND name != %s
+            AND UPPER(REPLACE(REPLACE(supplier_invoice_no, ' ', ''), '\t', '')) = %s LIMIT 1""", (supplier, exclude or "", key))
+        return r[0][0] if r else None
+    ser, num = inv_no_parts(no, series)
+    tail = num[-6:] if num else key
+    for r in frappe.db.sql("""SELECT name, supplier_invoice_no, sc_invoice_series FROM `tabSC Purchase Invoice`
+            WHERE supplier = %s AND docstatus != 2 AND name != %s AND REPLACE(supplier_invoice_no, ' ', '') LIKE %s""",
+                           (supplier, exclude or "", "%" + tail), as_dict=True):
+        other = re.sub(r"\s+", "", r.supplier_invoice_no or "").upper()
+        if other.startswith(_SYS_INV_PREFIX):
+            continue
+        oser, onum = inv_no_parts(r.supplier_invoice_no, r.sc_invoice_series)
+        if onum == num and _series_match(ser, oser):
+            return r.name
+    return None
+
+
 def round_vnd(v):
     """HDND-D-08: làm tròn tiền VND tới đồng kiểu nửa lên (178.572,5 → 178.573), không làm tròn kiểu banker của round()."""
     from decimal import Decimal, ROUND_HALF_UP
@@ -420,17 +463,13 @@ class SCPurchaseInvoice(Document):
         self.supplier_invoice_no = (self.supplier_invoice_no or "").strip() or None
         if not (self.supplier and self.supplier_invoice_no):
             return
-        key = re.sub(r"\s+", "", self.supplier_invoice_no).lstrip("0")
-        existing = frappe.db.sql("""
-            SELECT name FROM `tabSC Purchase Invoice`
-            WHERE supplier = %s AND TRIM(LEADING '0' FROM REPLACE(REPLACE(supplier_invoice_no, ' ', ''), '\t', '')) = %s
-              AND name != %s AND docstatus != 2
-            LIMIT 1
-        """, (self.supplier, key, self.name or ""))
+        # UX-R11-G3-R10-G3-10: so cả ký hiệu + số đã chuẩn hóa ("C26TRB/3001" trùng hóa đơn số 3001 ký hiệu 1C26TRB)
+        existing = find_duplicate_invoice(self.supplier, self.supplier_invoice_no, self.get("sc_invoice_series"),
+                                          exclude=self.name)
         if existing:
             frappe.throw(_(
                 "SC-E-PI-DUPLICATE: HĐ NCC số '{0}' của NCC {1} đã có trong PI {2}"
-            ).format(self.supplier_invoice_no, self.supplier, existing[0][0]))
+            ).format(self.supplier_invoice_no, self.supplier, existing))
 
     def _set_payment_hold(self):
         """UC-24 6a: auto payment_hold khi Mismatch."""
@@ -1004,8 +1043,8 @@ def make_invoice_from_pr(pr_name: str) -> str:
     _inv_no = next((r.doc_no for r in (pr.get("receipt_docs") or [])
                     if r.doc_no and "hóa đơn" in (r.doc_type or "").lower()), None)
     # UX-R10-G3-10: số đó đã dùng ở hóa đơn khác của NCC (vd hóa đơn bổ sung, hóa đơn đầu đã lấy số này) → để số tạm
-    if _inv_no and frappe.db.exists("SC Purchase Invoice", {"supplier": pr.supplier, "supplier_invoice_no": _inv_no.strip(),
-                                                            "docstatus": ["!=", 2]}):
+    # UX-R11-G3-R10-G3-10: so ký hiệu + số chuẩn hóa ("C26TRB/2001" = hóa đơn số 2001 ký hiệu 1C26TRB ở ô riêng)
+    if _inv_no and find_duplicate_invoice(pr.supplier, _inv_no):
         _inv_no = None
     pi.supplier_invoice_no = _inv_no or f"AUTO-{pr_name}"
     pi.invoice_date = today()

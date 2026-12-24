@@ -566,10 +566,8 @@ def _liquidation_figures(doc):
 
 
 def _notify_buyers(doc, msg):
-    for u in frappe.get_all("Has Role", filters={"role": ["in", ["SupplyCore Purchaser", "Purchase Officer"]], "parenttype": "User"},
-                            pluck="parent", distinct=True)[:3]:
-        if u in ("Administrator", "Guest"):
-            continue
+    from supplycore.utils.assign import role_recipients  # HDND-D-15 (UX-R11-G4-HDND-D-15): ưu tiên người được cấu hình phạm vi
+    for u in role_recipients(["SupplyCore Purchaser", "Purchase Officer"], limit=3):
         frappe.get_doc({"doctype": "ToDo", "allocated_to": u, "reference_type": doc.doctype, "reference_name": doc.name,
                         "description": msg[:500]}).insert(ignore_permissions=True)
 

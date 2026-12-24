@@ -87,7 +87,12 @@ const items = computed(() => {
   const itemsCfg = cfg.value?.items
   if (!itemsCfg) return null
   const rows = Array.isArray(props.doc[itemsCfg.field]) ? props.doc[itemsCfg.field] : []
-  return { cfg: itemsCfg, rows }
+  // UX-R11-G3-04: cột có điều kiện (when(doc)) — vd cột thuế suất dòng chỉ hiện với hóa đơn VAT theo dòng
+  const all = itemsCfg.columns || []
+  if (!all.some(c => c.when)) return { cfg: itemsCfg, rows }
+  const keep = all.map(c => !c.when || !!call(c.when, props.doc))
+  return { cfg: { ...itemsCfg, columns: all.filter((_, i) => keep[i]),
+                  totals: itemsCfg.totals ? itemsCfg.totals.filter((_, i) => keep[i]) : itemsCfg.totals }, rows }
 })
 
 const totalsRow = computed(() => {

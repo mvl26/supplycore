@@ -514,7 +514,9 @@ def review_approvers(doc):
             out = _readers(doc, narrowed)
             if out:
                 return out
-    return _readers(doc, pool)
+    # HDND-D-15 (UX-R11-G4-HDND-D-15): người được cấu hình phạm vi (nếu có) nhận việc duyệt; không ai thì như cũ
+    from supplycore.utils.assign import configured_only
+    return _readers(doc, configured_only([u for u in pool if u != doc.owner])) or _readers(doc, pool)
 
 
 def _readers(doc, users):

@@ -38,13 +38,31 @@ async function onFile(ev) {
   try {
     const up = await uploadFile(file)
     importResult.value = await call('supplycore.utils.his_consumption.import_file', { file_url: up.file_url, source: source.value })
-    toast.success(`Đã nhập ${importResult.value.total} dòng`)
+    // UX-R11-G4-01: toast nêu rõ số dòng trừ kho / bị từ chối
+    const r = importResult.value
+    const done = r.summary?.['Đã trừ kho'] || 0
+    const rej = r.rejected_count || 0
+    const msg = `Đã nhập ${r.total} dòng: đã trừ kho ${done}` + (rej ? `, từ chối / chờ xử lý ${rej} (xem bảng bên dưới)` : '')
+    if (rej) toast.error(msg); else toast.success(msg)
     await load()
+    loadHistory()
   } catch (e) { toast.error(e.message) } finally { busy.value = false; ev.target.value = '' }
+}
+// UX-R11-G4-01: các lần nhập tệp gần đây, dòng bị từ chối lưu ở nhật ký tích hợp để tra lại
+const history = ref([])
+const showHistory = ref(false)
+async function loadHistory() {
+  try { history.value = await call('supplycore.utils.his_consumption.import_history', { limit: 10 }) } catch (e) { history.value = [] }
+}
+function fmtDateTime(v) {
+  if (!v) return ''
+  const [d, t] = String(v).split(' ')
+  return fmtDate(d) + (t ? ' ' + t.slice(0, 5) : '')
 }
 const rows = computed(() => data.value.rows || [])
 onMounted(async () => {
   load()
+  loadHistory()
   try {
     sources.value = await call('supplycore.utils.his_consumption.sources')  // UX-R4-G2-10
     source.value = sources.value.find(s => s.enabled)?.name || sources.value[0]?.name || ''
@@ -79,9 +97,44 @@ onMounted(async () => {
         <input type="file" accept=".csv,.xlsx" class="hidden" :disabled="busy" @change="onFile" />
       </label>
     </div>
-    <div v-if="importResult" class="sc-card p-3 text-sm">
-      Nhập {{ importResult.total }} dòng:
-      <span v-for="(v, k) in importResult.summary" :key="k" class="ml-2">{{ k }} <b>{{ v }}</b></span>
+    <div v-if="importResult" class="sc-card p-3 text-sm space-y-2">
+      <div>
+        Nhập {{ importResult.total }} dòng:
+        <span v-for="(v, k) in importResult.summary" :key="k" class="ml-2">{{ k }} <b>{{ v }}</b></span>
+      </div>
+      <div v-if="importResult.rejected?.length" class="overflow-x-auto">
+        <div class="text-xs font-semibold text-red-700 mb-1">Dòng chưa trừ kho ({{ importResult.rejected_count }}) — sửa tệp / ánh xạ rồi nhập lại hoặc bấm "Xử lý lại"</div>
+        <table class="w-full text-xs">
+          <thead><tr class="text-left text-sc-text-muted bg-slate-50">
+            <th class="p-1">Dòng</th><th>Mã bản ghi HIS</th><th>Vật tư HIS</th><th>Kho HIS</th><th>Kết quả</th><th>Lý do</th></tr></thead>
+          <tbody>
+            <tr v-for="r in importResult.rejected" :key="r.row" class="border-t border-sc-border">
+              <td class="p-1 font-mono">{{ r.row }}</td>
+              <td class="font-mono">{{ r.his_record_id || '—' }}</td>
+              <td>{{ r.item_code || '—' }}</td>
+              <td>{{ r.warehouse_code || '—' }}</td>
+              <td><span class="sc-badge" :class="r.name ? 'sc-badge-warning' : 'sc-badge-critical'">{{ r.status_label || r.status }}</span>
+                <a v-if="r.name" class="ml-1 text-sc-royal font-mono" :href="`/supplycore/doc/SC Consumption Record/${r.name}`"
+                  @click.prevent="router.push(`/doc/SC Consumption Record/${r.name}`)">{{ r.name }}</a></td>
+              <td class="text-sc-text-muted">{{ r.message }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div v-if="history.length" class="sc-card p-3 text-sm">
+      <button class="text-sc-royal text-xs font-semibold" @click="showHistory = !showHistory">
+        {{ showHistory ? '▾' : '▸' }} Các lần nhập tệp gần đây ({{ history.length }})</button>
+      <div v-if="showHistory" class="mt-2 space-y-2">
+        <div v-for="h in history" :key="h.name" class="border-t border-sc-border pt-2 text-xs">
+          <div>{{ fmtDateTime(h.received_at) }} · {{ h.owner_name }} · {{ h.file || h.his_source }} —
+            {{ h.record_count }} dòng: đã trừ kho {{ h.ok_count }}, trùng {{ h.duplicate_count }},
+            <b :class="h.error_count ? 'text-red-700' : ''">chưa trừ kho {{ h.error_count }}</b></div>
+          <ul v-if="h.rejected_lines.length" class="list-disc ml-5 text-sc-text-muted">
+            <li v-for="(ln, i) in h.rejected_lines" :key="i">{{ ln }}</li>
+          </ul>
+        </div>
+      </div>
     </div>
     <div class="sc-card overflow-x-auto">
       <table class="w-full text-sm">

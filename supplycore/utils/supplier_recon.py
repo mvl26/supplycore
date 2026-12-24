@@ -81,6 +81,53 @@ def _previous(doc):
                                ["name", "closing", "to_date"], as_dict=True, order_by="to_date desc")
 
 
+def _opening_note(doc, prev):
+    if not prev:
+        return None
+    if abs(flt(prev.closing) - flt(doc.opening)) > 0.5:
+        return _("Số dư cuối kỳ biên bản {0} là {1}, khác số dư đầu kỳ này {2}: có chứng từ ghi lùi vào kỳ đã chốt. "
+                 "Lập biên bản thay thế cho kỳ trước.").format(prev.name, _vnd(prev.closing), _vnd(doc.opening))
+    if add_days(prev.to_date, 1) != getdate(doc.from_date):
+        return _("Kỳ này không liền kỳ biên bản {0} (đến {1})").format(prev.name, frappe.format(prev.to_date, {"fieldtype": "Date"}))
+    return None
+
+
+def set_previous(doc):
+    """Biên bản kỳ trước còn hiệu lực (đã chốt mới nhất cùng NCC trước kỳ) + ghi chú số dư đầu kỳ. Trả True nếu đổi."""
+    prev = _previous(doc)
+    old = (doc.get("previous_reconciliation"), doc.get("opening_note"))
+    doc.previous_reconciliation = prev.name if prev else None
+    doc.opening_note = _opening_note(doc, prev)
+    return old != (doc.previous_reconciliation, doc.opening_note)
+
+
+def fix_cancelled_previous(doc):
+    """UX-R11-G3-02: biên bản kỳ trước đã bị hủy / thay thế → chuyển sang biên bản thay thế (đã chốt mới nhất cùng NCC
+    trước kỳ) hoặc bỏ liên kết — chạy trước kiểm link của Frappe để không kẹt "Không thể liên kết tài liệu bị hủy"."""
+    prev = doc.get("previous_reconciliation")
+    if doc.docstatus == 2 or not prev:
+        return False
+    if frappe.db.get_value("SC Supplier Reconciliation", prev, "docstatus") in (1,):
+        return False
+    old = prev
+    set_previous(doc)
+    if old != doc.previous_reconciliation:
+        frappe.msgprint(_("Biên bản kỳ trước {0} đã hủy / được thay thế — biên bản kỳ trước nay là {1}.").format(
+            old, doc.previous_reconciliation or _("(không có)")), indicator="blue", alert=True)
+    return True
+
+
+def relink_next(doc):
+    """UX-R11-G3-02: biên bản {doc} vừa hủy / vừa chốt (thay thế) → biên bản kỳ sau cùng NCC còn nháp / chờ duyệt
+    tự lấy lại biên bản kỳ trước còn hiệu lực."""
+    for name in frappe.get_all("SC Supplier Reconciliation", filters={
+            "supplier": doc.supplier, "docstatus": 0, "from_date": [">", doc.to_date], "name": ["!=", doc.name]}, pluck="name"):
+        d = frappe.get_doc("SC Supplier Reconciliation", name)
+        if set_previous(d):
+            d.db_set({"previous_reconciliation": d.previous_reconciliation, "opening_note": d.opening_note},
+                     update_modified=False)
+
+
 def validate_recon(doc):
     if getdate(doc.from_date) > getdate(doc.to_date):
         frappe.throw(_("Từ ngày phải trước đến ngày"))
@@ -91,17 +138,7 @@ def validate_recon(doc):
         frappe.throw(_("Kỳ đối chiếu trùng với biên bản {0}").format(overlap))
     if doc.docstatus == 0:
         doc.update(compute(doc.supplier, doc.from_date, doc.to_date))
-        prev = _previous(doc)
-        doc.previous_reconciliation = prev.name if prev else None
-        doc.opening_note = None
-        if prev:
-            gap = add_days(prev.to_date, 1) != getdate(doc.from_date)
-            if abs(flt(prev.closing) - flt(doc.opening)) > 0.5:
-                doc.opening_note = _("Số dư cuối kỳ biên bản {0} là {1}, khác số dư đầu kỳ này {2}: có chứng từ ghi lùi vào kỳ đã chốt. "
-                                     "Lập biên bản thay thế cho kỳ trước.").format(
-                    prev.name, _vnd(prev.closing), _vnd(doc.opening))
-            elif gap:
-                doc.opening_note = _("Kỳ này không liền kỳ biên bản {0} (đến {1})").format(prev.name, frappe.format(prev.to_date, {"fieldtype": "Date"}))
+        set_previous(doc)
     confirmed = bool(doc.supplier_confirm_source)
     doc.difference = flt(doc.closing) - flt(doc.supplier_closing) if confirmed else 0
     if doc.docstatus == 0:
@@ -112,8 +149,10 @@ def validate_recon(doc):
 def check_ready(doc):
     """Điều kiện chốt biên bản (dùng khi trình, khi chuyển KTT ký và khi ghi sổ)."""
     # UX-R4-G3-04: không chốt kỳ chưa kết thúc — chứng từ phát sinh sau ngày chốt vẫn rơi vào kỳ
-    if getdate(doc.to_date) > getdate(today()):
-        frappe.throw(_("Kỳ đối chiếu đến {0} chưa kết thúc — chốt biên bản từ ngày {1}.").format(
+    # UX-R11-G3-01: kỳ kết thúc hôm nay cũng chưa hết — trong ngày còn chứng từ ghi vào kỳ (chỉ chốt từ ngày hôm sau)
+    if getdate(doc.to_date) >= getdate(today()):
+        frappe.throw(_("Kỳ đối chiếu đến {0} chưa kết thúc — chỉ chốt được khi kỳ đã kết thúc (đến hết ngày {0}), "
+                       "tức từ ngày {1}.").format(
             getdate(doc.to_date).strftime("%d/%m/%Y"), getdate(add_days(doc.to_date, 1)).strftime("%d/%m/%Y")),
             title=_("Chưa hết kỳ"))
     prev = _previous(doc)
@@ -166,6 +205,12 @@ def request_sign(doc):
         users = [u for u in frappe.get_all("Has Role", filters={"role": "SupplyCore Chief Accountant", "parenttype": "User"},
                                            pluck="parent", distinct=True)
                  if frappe.db.get_value("User", u, "enabled") and u not in ("Administrator", frappe.session.user)]
+    # UX-R11-G3-HDND-D-15: như ghi sổ lùi ngày — chỉ KTT được cấu hình (phạm vi người dùng) nhận việc ký chốt
+    from supplycore.utils.backdate_post import ktt_recipients
+    role_holders = set(frappe.get_all("Has Role", filters={"role": "SupplyCore Chief Accountant", "parenttype": "User"},
+                                      pluck="parent"))
+    keep = ktt_recipients([u for u in users if u in role_holders])
+    users = [u for u in users if u in keep or u not in role_holders]  # người được ủy quyền vẫn nhận
     if not users and doc.docstatus == 0:
         frappe.throw(_("Chưa có người dùng Kế toán trưởng để giao ký"))
     from frappe.desk.form.assign_to import add as _assign
@@ -191,11 +236,13 @@ def on_submit(doc):
     _close_sign_todos(doc)  # UX-R5-G3-02
     if doc.amended_from:
         frappe.db.set_value("SC Supplier Reconciliation", doc.amended_from, "status", "Đã thay thế", update_modified=False)
+    relink_next(doc)  # UX-R11-G3-02
 
 
 def on_cancel(doc):
     doc.db_set("status", "Đã hủy")
     _close_sign_todos(doc)  # UX-R5-G3-02
+    relink_next(doc)  # UX-R11-G3-02
 
 
 # ---------------------------------------------------------------------------

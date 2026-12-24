@@ -27,7 +27,20 @@ def _is_ktt(user=None):
 
 def _ktt_users():
     users = frappe.get_all("Has Role", filters={"role": KTT_ROLE, "parenttype": "User"}, pluck="parent", distinct=True)
-    return [u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+    return ktt_recipients([u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")])
+
+
+def ktt_recipients(users):
+    """HDND-D-15 (UX-R11-G3-HDND-D-15): người nhận việc của Kế toán trưởng — có KTT được CẤU HÌNH (SC User Scope còn hiệu
+    lực) thì chỉ giao những người đó, không giao cả mọi tài khoản mang vai KTT; không ai được cấu hình thì giữ nguyên."""
+    from supplycore.utils.scope import SCOPE_DT, scope_is_active
+    users = [u for u in (users or []) if u]
+    configured = []
+    for u in users:
+        sc = frappe.db.get_value(SCOPE_DT, u, ["valid_from", "valid_to"], as_dict=True) if frappe.db.exists(SCOPE_DT, u) else None
+        if sc and scope_is_active(sc):
+            configured.append(u)
+    return configured or users
 
 
 def _label(doctype):

@@ -324,6 +324,7 @@ def business_rules():
                 continue
             msgs = []
             for txt in _throw_messages(src):
+                txt = re.sub(r"\s*\(Mã:\s*SC-E[\w-]*\)", "", txt)  # UX-R11-G1-04: mã để cuối "(Mã: …)"
                 txt = re.sub(r"\(?\bSC-E[\w-]*(\s+[A-Z][A-Z_]+)?\)?:?\s*", "", txt)  # bỏ mã lỗi kỹ thuật ở mọi vị trí
                 txt = re.sub(r"\{\d*\}", "…", txt).strip()
                 if len(txt) > 12 and txt not in msgs:

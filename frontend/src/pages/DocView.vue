@@ -404,6 +404,13 @@ const statusBadge = computed(() => {
   if (ds === 1 && doctype.value === 'SC Dispensing Request' && DR_STATUS_LABEL[doc.value.status])
     return { text: DR_STATUS_LABEL[doc.value.status], cls: doc.value.status === 'Partially Issued' ? 'sc-badge-warning' : 'sc-badge-success' }
   if (ds === 1 && BUSINESS_STATUS_DT.has(doctype.value) && doc.value.status) return { text: statusLabel(doc.value.status, 'status'), cls: 'sc-badge-success' }
+  // UX-R11-G3-05: khóa kỳ — nhãn theo trạng thái khóa (Đã khóa / Đã mở lại), không "Đã ghi sổ"
+  if (ds === 1 && doctype.value === 'SC Period Closing') {
+    const st = doc.value.status
+    if (st === 'Mở lại') return { text: 'Đã mở lại', cls: 'sc-badge-warning' }
+    if (st === 'Đã khóa') return { text: 'Đã khóa', cls: 'sc-badge-critical' }
+    if (st) return { text: statusLabel(st, 'status') || st, cls: 'sc-badge-neutral' }
+  }
   // UX-V23-04: Yêu cầu mua duyệt sau khi gửi — hiện trạng thái duyệt, không "Đã ghi sổ"
   if (ds === 1 && doctype.value === 'SC Material Request') {
     const a = doc.value.approval_status

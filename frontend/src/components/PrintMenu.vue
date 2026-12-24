@@ -9,6 +9,7 @@ const props = defineProps({ doctype: String, name: String })
 const toast = useToastStore()
 const formats = ref([])
 const def = ref(null)
+const custom = ref([])  // PRINT-CFG: mẫu tự cấu hình (màn Mẫu in)
 const open = ref(false)
 const root = ref(null)
 
@@ -19,6 +20,7 @@ async function load() {
     const r = await call('supplycore.api.print.formats', { doctype: props.doctype, name: props.name })
     formats.value = r.formats || []
     def.value = r.default
+    custom.value = r.custom || []
   } catch { formats.value = [] }
 }
 watch(() => [props.doctype, props.name], load, { immediate: true })
@@ -65,7 +67,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onDoc))
     <div v-if="open" class="absolute right-0 mt-1 z-30 w-72 bg-sc-surface border border-sc-border rounded-lg shadow-sc-xl py-1 text-sm" role="menu">
       <template v-for="f in formats" :key="f">
         <button role="menuitem" class="w-full text-left px-3 py-2 hover:bg-sc-bg flex items-center gap-2" @click="printHtml(f)">
-          <Icon name="printer" :size="14" /> {{ f }}
+          <Icon name="printer" :size="14" /> <span class="flex-1">{{ f }}</span>
+          <span v-if="f === def && formats.length > 1" class="text-[10px] text-sc-royal font-semibold">mặc định</span>
+          <span v-else-if="custom.includes(f)" class="text-[10px] text-sc-text-muted">tự cấu hình</span>
         </button>
         <button role="menuitem" class="w-full text-left px-3 py-1.5 pl-9 hover:bg-sc-bg text-xs text-sc-text-muted" @click="pdf(f)">Tải PDF</button>
       </template>

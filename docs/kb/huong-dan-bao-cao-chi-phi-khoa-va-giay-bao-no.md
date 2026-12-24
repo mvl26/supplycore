@@ -26,10 +26,20 @@ Thẻ **Công nợ NCC** dùng cùng cách tính với Báo cáo tài chính ›
 
 ## Phân bổ giấy báo nợ (trả hàng NCC) khi thanh toán
 
-Giấy báo nợ lập từ phiếu trả hàng NCC làm giảm công nợ với NCC đó. Không có màn hình "phân bổ giấy báo nợ" riêng — việc phân bổ diễn ra tự động ở ba chỗ, theo cùng một quy tắc:
+Giấy báo nợ lập từ phiếu trả hàng NCC làm giảm công nợ với NCC đó. Không có màn hình "phân bổ giấy báo nợ" riêng: hệ thống tự đề xuất phân bổ, người lập đề nghị thanh toán xem và sửa được trên **từng dòng đề nghị** (cột **Giấy báo nợ cấn trừ**).
 
-1. **Lịch thanh toán** (/supplycore/payment-schedule): giấy báo nợ chưa cấn trừ của NCC được trừ dần vào các hóa đơn của NCC đó, hóa đơn đến hạn trước trừ trước. Cột "Còn đề nghị được" đã trừ phần này, dưới số tiền ghi "đã trừ giấy báo nợ …"; hóa đơn được trừ hết thì không chọn được và ghi "Đã cấn trừ bằng giấy báo nợ <số>".
-2. **Đề nghị thanh toán**: chọn hóa đơn trên Lịch thanh toán rồi bấm lập đề nghị — số đề nghị trả của từng hóa đơn bằng đúng số "Còn đề nghị được" đang hiện (đã trừ giấy báo nợ).
-3. **Phiếu chi** theo đề nghị: khi phiếu chi ghi sổ và đã chi đủ số đề nghị cho hóa đơn, hệ thống cấn trừ giấy báo nợ vào phần còn nợ của hóa đơn đó (hóa đơn về 0, giấy báo nợ hết số âm). Việc cấn trừ chỉ là phân bổ trong TK 331, không sinh bút toán mới.
+**Thứ tự tự phân bổ** (cùng một quy tắc cho Lịch thanh toán và Đề nghị thanh toán):
+
+1. **Hóa đơn gốc** của giấy báo nợ trước: phiếu trả hàng → phiếu nhập gốc → hóa đơn gốc của đúng vật tư / lô đã trả. Hóa đơn gốc còn nợ thì giấy báo nợ cấn vào đó trước.
+2. Phần còn lại cấn vào các hóa đơn **cùng hợp đồng** của NCC đó (giấy báo nợ không thuộc hợp đồng nào chỉ cấn vào hóa đơn không thuộc hợp đồng), hóa đơn đến hạn trước được trừ trước.
+3. **Không** tự cấn sang hóa đơn của hợp đồng khác. Phần chưa cấn được vẫn treo, chờ hóa đơn sau của cùng hợp đồng.
+
+Giấy báo nợ chỉ cấn vào hóa đơn chọn được trên lịch (hóa đơn bị khóa thanh toán, ví dụ NCC chưa có tài khoản thụ hưởng, không nhận cấn trừ). Phần giấy báo nợ đã giữ trên một đề nghị đang mở không được cấn lần nữa ở đề nghị khác.
+
+**Ba chỗ phân bổ diễn ra:**
+
+1. **Lịch thanh toán** (/supplycore/payment-schedule): cột "Còn đề nghị được" đã trừ phần giấy báo nợ theo thứ tự trên, dưới số tiền ghi "đã trừ giấy báo nợ …"; hóa đơn được trừ hết thì ghi "Đã cấn trừ bằng giấy báo nợ <số>".
+2. **Đề nghị thanh toán**: chọn hóa đơn trên Lịch thanh toán rồi bấm lập đề nghị. Số đề nghị trả của từng hóa đơn bằng đúng số "Còn đề nghị được" đang hiện. Cột **Giấy báo nợ cấn trừ** của từng dòng được điền sẵn dạng `SC-PI-…: số tiền` (nhiều giấy cách nhau bằng dấu chấm phẩy; bỏ trống số tiền = cấn tối đa). Người lập có thể **tự chọn lại**: sửa số tiền, thêm hoặc bỏ giấy báo nợ trên dòng. Khi lưu, hệ thống kiểm: phải là giấy báo nợ đã ghi sổ của cùng NCC; chỉ cấn vào hóa đơn gốc hoặc hóa đơn cùng hợp đồng (sai thì báo "không cấn trừ sang hợp đồng khác"); không vượt số còn cấn được (đã trừ phần giữ trên đề nghị khác).
+3. **Phiếu chi** theo đề nghị: khi phiếu chi ghi sổ, hệ thống cấn đúng các giấy báo nợ ghi trên dòng đề nghị vào hóa đơn của dòng đó. Việc cấn trừ chỉ là phân bổ trong TK 331, không sinh bút toán mới.
 
 Giấy báo nợ chưa cấn trừ vẫn nằm trong nhóm "Ứng trước / chưa phân bổ" của báo cáo tuổi nợ và làm giảm thẻ Công nợ NCC.

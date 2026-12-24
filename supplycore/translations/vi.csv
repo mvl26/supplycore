@@ -104,3 +104,9 @@ Dispensed,Đã cấp cho người bệnh
 Partially Issued,Cấp một phần
 "{0} assigned {1}: {2}","{0} giao cho {1}: {2}"
 "{0} self assigned this task: {1}","{0} tự nhận việc: {1}"
+Error: {0} Row #{1}: Value missing for: {2},"Dòng {1}: thiếu giá trị bắt buộc ""{2}""."
+Error: Value missing for {0}: {1},"Thiếu giá trị bắt buộc ""{1}""."
+Error: Data missing in table {0},"Bảng ""{0}"" chưa có dòng nào."
+"{0} {1} cannot be ""{2}"". It should be one of ""{3}""","{0} {1} không nhận giá trị ""{2}"" — chọn một trong: ""{3}""."
+Row #{0}:,Dòng {0}:
+Procurement Plan Item,Dòng kế hoạch mua sắm

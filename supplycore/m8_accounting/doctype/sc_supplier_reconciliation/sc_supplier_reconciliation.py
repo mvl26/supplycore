@@ -12,6 +12,55 @@ RECON_SUPPLIER_LINK_FIELDS = ("supplier_closing", "supplier_note")
 
 
 class SCSupplierReconciliation(Document):
+    def _validate_links(self):
+        # UX-R11-G3-02: biên bản kỳ trước đã hủy / được thay thế → lấy lại biên bản còn hiệu lực trước khi Frappe kiểm link
+        # (khi lưu, trình, duyệt / chốt) — không kẹt "Không thể liên kết tài liệu bị hủy"
+        from supplycore.utils.supplier_recon import fix_cancelled_previous
+        fix_cancelled_previous(self)
+        return super()._validate_links()
+
+    def onload(self):
+        # UX-R11-G3-02: mở biên bản nháp / chờ duyệt mà biên bản kỳ trước đã hủy → hiển thị biên bản kỳ trước còn hiệu lực
+        # (ghi vào CSDL khi lưu / trình / duyệt — _validate_links)
+        if self.docstatus == 0 and self.get("previous_reconciliation"):
+            from supplycore.utils.supplier_recon import fix_cancelled_previous
+            fix_cancelled_previous(self)
+
+    def before_update_after_submit(self):
+        # UX-R11-G3-06: báo sửa biên bản đã chốt bằng số tiền / ngày dạng Việt Nam (638.000 ₫), không số thô 638000.0
+        if self.flags.ignore_validate_update_after_submit:
+            return
+        from supplycore.utils.supplier_recon import _vnd
+        before = self.get_doc_before_save() or frappe.get_doc(self.doctype, self.name)
+        for df in self.meta.fields:
+            if df.allow_on_submit or df.fieldtype in ("Table", "Table MultiSelect", "Section Break", "Column Break",
+                                                      "Tab Break", "HTML", "Button") or df.get("is_virtual"):
+                continue
+            new, old = self.get(df.fieldname), before.get(df.fieldname)
+            if df.fieldtype in ("Currency", "Float", "Int", "Percent", "Check"):
+                same = abs(frappe.utils.flt(new) - frappe.utils.flt(old)) < 1e-9
+            elif df.fieldtype in ("Date", "Datetime"):
+                same = (str(new or "")[:19]) == (str(old or "")[:19]) or (bool(new) and bool(old) and
+                       frappe.utils.get_datetime(new) == frappe.utils.get_datetime(old))
+            else:
+                same = (new or "") == (old or "")
+            if same:
+                continue
+
+            def fmt(v):
+                if v in (None, ""):
+                    return _("(trống)")
+                if df.fieldtype == "Currency":
+                    return _vnd(v)
+                if df.fieldtype == "Date":
+                    return frappe.utils.getdate(v).strftime("%d/%m/%Y")
+                if df.fieldtype in ("Float", "Int", "Percent"):
+                    return frappe.utils.fmt_money(frappe.utils.flt(v), precision=0)
+                return str(v)
+            frappe.throw(_("{0} không sửa được sau khi ghi sổ (giá trị đang là {1}, không đổi thành {2}).").format(
+                _(df.label or df.fieldname), fmt(old), fmt(new)), frappe.UpdateAfterSubmitError,
+                title=_("Biên bản đã chốt"))
+
     def validate(self):
         from supplycore.utils.guards import protect_system_fields
         from supplycore.utils.supplier_recon import validate_recon

@@ -1,0 +1,350 @@
+{
+ "actions": [],
+ "autoname": "SC-PT-.#####",
+ "naming_rule": "Expression (old style)",
+ "creation": "2026-12-24 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "template_name",
+  "doc_type",
+  "mode",
+  "column_break_a",
+  "enabled",
+  "is_default",
+  "based_on",
+  "print_format",
+  "section_page",
+  "title",
+  "subtitle",
+  "form_no",
+  "form_symbol",
+  "column_break_b",
+  "paper",
+  "font_size",
+  "margin_top",
+  "margin_right",
+  "margin_bottom",
+  "margin_left",
+  "section_header",
+  "show_logo",
+  "show_parent_agency",
+  "show_hospital_name",
+  "column_break_c",
+  "show_address",
+  "show_tax_id",
+  "show_watermark",
+  "section_body",
+  "header_fields",
+  "item_table",
+  "columns",
+  "show_totals",
+  "show_money_words",
+  "money_field",
+  "section_sign",
+  "signers",
+  "show_signer_name",
+  "show_sign_hint",
+  "show_date_line",
+  "footer_note",
+  "section_adv",
+  "html"
+ ],
+ "fields": [
+  {
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "label": "Tên mẫu",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "set_only_once": 1,
+   "description": "Tên hiện trong nút In (không bắt đầu bằng PF-)"
+  },
+  {
+   "fieldname": "doc_type",
+   "fieldtype": "Link",
+   "label": "Loại chứng từ",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "label": "Chế độ",
+   "options": "Cấu hình nhanh\nNâng cao",
+   "default": "Cấu hình nhanh",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Đang dùng",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "label": "Mặc định khi in",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "based_on",
+   "fieldtype": "Data",
+   "label": "Sao chép từ mẫu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "print_format",
+   "fieldtype": "Link",
+   "label": "Print Format",
+   "options": "Print Format",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_page",
+   "fieldtype": "Section Break",
+   "label": "Trang in & tiêu đề"
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Tiêu đề phiếu"
+  },
+  {
+   "fieldname": "subtitle",
+   "fieldtype": "Data",
+   "label": "Dòng phụ dưới tiêu đề"
+  },
+  {
+   "fieldname": "form_no",
+   "fieldtype": "Data",
+   "label": "Mẫu số",
+   "description": "Vd 02-VT (TT200) / C31-HD (TT107)"
+  },
+  {
+   "fieldname": "form_symbol",
+   "fieldtype": "Data",
+   "label": "Ký hiệu"
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "paper",
+   "fieldtype": "Select",
+   "label": "Khổ giấy",
+   "options": "A4 dọc\nA4 ngang\nA5 dọc\nA5 ngang",
+   "default": "A4 dọc"
+  },
+  {
+   "fieldname": "font_size",
+   "fieldtype": "Float",
+   "label": "Cỡ chữ (px)",
+   "default": "12.5"
+  },
+  {
+   "fieldname": "margin_top",
+   "fieldtype": "Int",
+   "label": "Lề trên (mm)",
+   "default": "12"
+  },
+  {
+   "fieldname": "margin_right",
+   "fieldtype": "Int",
+   "label": "Lề phải (mm)",
+   "default": "12"
+  },
+  {
+   "fieldname": "margin_bottom",
+   "fieldtype": "Int",
+   "label": "Lề dưới (mm)",
+   "default": "14"
+  },
+  {
+   "fieldname": "margin_left",
+   "fieldtype": "Int",
+   "label": "Lề trái (mm)",
+   "default": "14"
+  },
+  {
+   "fieldname": "section_header",
+   "fieldtype": "Section Break",
+   "label": "Dòng tiêu đề đơn vị"
+  },
+  {
+   "fieldname": "show_logo",
+   "fieldtype": "Check",
+   "label": "Hiện logo",
+   "default": "1"
+  },
+  {
+   "fieldname": "show_parent_agency",
+   "fieldtype": "Check",
+   "label": "Hiện cơ quan chủ quản",
+   "default": "1"
+  },
+  {
+   "fieldname": "show_hospital_name",
+   "fieldtype": "Check",
+   "label": "Hiện tên đơn vị",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_c",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "show_address",
+   "fieldtype": "Check",
+   "label": "Hiện địa chỉ",
+   "default": "1"
+  },
+  {
+   "fieldname": "show_tax_id",
+   "fieldtype": "Check",
+   "label": "Hiện mã số thuế",
+   "default": "0"
+  },
+  {
+   "fieldname": "show_watermark",
+   "fieldtype": "Check",
+   "label": "Hình mờ trạng thái (NHÁP / ĐÃ HỦY)",
+   "default": "1"
+  },
+  {
+   "fieldname": "section_body",
+   "fieldtype": "Section Break",
+   "label": "Nội dung"
+  },
+  {
+   "fieldname": "header_fields",
+   "fieldtype": "Code",
+   "label": "Trường đầu phiếu (JSON)",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "item_table",
+   "fieldtype": "Data",
+   "label": "Bảng dòng hàng (tên trường bảng con)"
+  },
+  {
+   "fieldname": "columns",
+   "fieldtype": "Code",
+   "label": "Cột bảng dòng hàng (JSON)",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "show_totals",
+   "fieldtype": "Check",
+   "label": "Dòng tổng cộng",
+   "default": "1"
+  },
+  {
+   "fieldname": "show_money_words",
+   "fieldtype": "Check",
+   "label": "Số tiền bằng chữ",
+   "default": "1"
+  },
+  {
+   "fieldname": "money_field",
+   "fieldtype": "Data",
+   "label": "Trường tổng tiền"
+  },
+  {
+   "fieldname": "section_sign",
+   "fieldtype": "Section Break",
+   "label": "Chữ ký & chân trang"
+  },
+  {
+   "fieldname": "signers",
+   "fieldtype": "Code",
+   "label": "Ô chữ ký (JSON)",
+   "options": "JSON"
+  },
+  {
+   "fieldname": "show_signer_name",
+   "fieldtype": "Check",
+   "label": "In tên người ký (theo Cấu hình)",
+   "default": "1"
+  },
+  {
+   "fieldname": "show_sign_hint",
+   "fieldtype": "Check",
+   "label": "Dòng (Ký, ghi rõ họ tên)",
+   "default": "1"
+  },
+  {
+   "fieldname": "show_date_line",
+   "fieldtype": "Check",
+   "label": "Dòng Ngày … tháng … năm …",
+   "default": "1"
+  },
+  {
+   "fieldname": "footer_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú chân trang"
+  },
+  {
+   "fieldname": "section_adv",
+   "fieldtype": "Section Break",
+   "label": "Nâng cao (HTML/Jinja)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "html",
+   "fieldtype": "Code",
+   "label": "HTML / Jinja",
+   "options": "Jinja"
+  }
+ ],
+ "modified": "2026-12-24 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Supplycore",
+ "name": "SC Print Template",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "SupplyCore Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "share": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "template_name",
+ "show_title_field_in_link": 1,
+ "track_changes": 1,
+ "description": "PRINT-CFG: mẫu in người dùng tự cấu hình cho từng loại chứng từ"
+}

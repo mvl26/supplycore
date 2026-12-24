@@ -99,3 +99,20 @@ OL	Nếu email không tới: kiểm tra hàng đợi email, địa chỉ ngườ
 NOTE	Chuông/Trung tâm cảnh báo trong ứng dụng vẫn hoạt động kể cả khi chưa cấu hình email — email chỉ là kênh gửi thêm.
 H3	2.4.4	Liên quan
 UL	Xem 3.7 — Cấp phát & BHYT; 3.11 — Dashboard & Cảnh báo.
+H2	2.5	Mẫu in tự cấu hình
+FIRST	Màn **Quản trị → Mẫu in** (`/print-templates`) cho phép tự cấu hình mẫu in cho từng loại chứng từ mà không cần biết lập trình. Mẫu chuẩn PF-xx luôn giữ nguyên (chỉ đọc); mẫu tự cấu hình được thêm vào nút **In** của chứng từ. Trưởng phòng Vật tư và Quản trị Hệ thống dùng được màn này.
+H3	2.5.1	Tạo mẫu cấu hình nhanh
+OL	Mở **Mẫu in**, chọn loại chứng từ ở cột trái (vd Đơn đặt hàng).
+OL	Bấm **Tạo mẫu từ mẫu chuẩn** cạnh mẫu PF-xx muốn sao chép, hoặc **Tạo mẫu mới (cấu hình nhanh)**.
+OL	Sửa **Tên mẫu** (tên hiện ở nút In, không bắt đầu bằng PF-), **Tiêu đề**, **Mẫu số / Ký hiệu** (vd 02-VT), **Khổ giấy** (A4/A5 dọc, ngang), **Cỡ chữ**, **Lề**.
+OL	Chọn phần **Dòng tiêu đề đơn vị** cần in: logo, cơ quan chủ quản, tên đơn vị, địa chỉ, mã số thuế (lấy từ Cấu hình hệ thống), hình mờ NHÁP / ĐÃ HỦY.
+OL	**Trường đầu phiếu** và **Cột bảng dòng hàng**: thêm, bỏ, đổi nhãn, sắp xếp bằng ↑ ↓; bỏ dấu **Hiện** để ẩn một cột.
+OL	**Khối chữ ký**: số ô, chức danh từng ô, tên cố định (để trống thì lấy theo Cấu hình hệ thống → Người ký), dòng "Ngày … tháng … năm …", ghi chú chân trang, số tiền bằng chữ.
+OL	Chọn một chứng từ thật ở ô **Xem trước với chứng từ**, bấm **Xem trước**, rồi **Lưu mẫu**.
+H3	2.5.2	Đặt mặc định, tắt, khôi phục
+UL	**Đặt làm mặc định**: mẫu này hiện đầu tiên ở nút In và là mẫu được in/tải PDF mặc định.
+UL	**Tắt**: mẫu không còn ở nút In; nếu đang là mặc định thì quay lại mẫu chuẩn. **Khôi phục mẫu chuẩn làm mặc định** bỏ mặc định của mọi mẫu tự cấu hình.
+UL	Mỗi lần lưu được ghi **Lịch sử sửa** (người sửa, thời điểm, trường đổi) ở cuối khung sửa.
+H3	2.5.3	Mẫu nâng cao (HTML/Jinja)
+BODY	Chỉ **Quản trị Hệ thống (System Manager)** tạo và sửa được mẫu nâng cao: bấm **Chép HTML** cạnh mẫu chuẩn hoặc **Mẫu nâng cao (HTML)**, sửa nội dung HTML/Jinja. Khi lưu, hệ thống kiểm tra cú pháp và chạy thử với một chứng từ thật; lỗi được báo kèm số dòng và mẫu lỗi không được lưu.
+WARN	Mẫu nâng cao chạy trong vùng an toàn (sandbox) của hệ thống — không gọi được hàm nguy hiểm. Người không phải Quản trị chỉ xem, đặt mặc định hoặc bật/tắt mẫu nâng cao.

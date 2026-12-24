@@ -25,7 +25,20 @@ def formats(doctype, name=None):
     if doctype == "SC Stock Entry" and name:  # UX-V14-09: phiếu chuyển chỉ mời PF-03, phiếu xuất / nhập chỉ PF-02
         is_tr = frappe.db.get_value(doctype, name, "entry_type") == "Material Transfer"
         names = [n for n in names if not (n.startswith("PF-02") and is_tr) and not (n.startswith("PF-03") and not is_tr)]
-    return {"formats": names, "default": _default_format(doctype, name, names) if name else (names[0] if names else None)}
+    # PRINT-CFG: mẫu tự cấu hình đang bật được đặt "mặc định" → lên đầu danh sách và là mẫu in mặc định
+    custom, default = [], None
+    try:
+        tpls = frappe.get_all("SC Print Template", filters={"doc_type": doctype, "enabled": 1},
+                              fields=["print_format", "is_default"], order_by="is_default desc, template_name asc")
+        custom = [t.print_format for t in tpls if t.print_format in names]
+        default = next((t.print_format for t in tpls if t.is_default and t.print_format in names), None)
+    except Exception:  # bảng chưa migrate
+        pass
+    if default:
+        names = [default] + [n for n in names if n != default]
+        return {"formats": names, "default": default, "custom": custom}
+    return {"formats": names, "default": _default_format(doctype, name, names) if name else (names[0] if names else None),
+            "custom": custom}
 
 
 @frappe.whitelist(methods=["POST"])

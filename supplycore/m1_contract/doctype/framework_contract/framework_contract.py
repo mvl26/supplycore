@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, getdate, today, flt, date_diff, now
+from frappe.utils import cint, getdate, today, flt, date_diff, now, formatdate
 
 
 # Default threshold nếu Settings chưa cấu hình
@@ -284,9 +284,10 @@ class FrameworkContract(Document):
         committed = flt(self.committed_value or 0)
         self.remaining_value = flt(self.total_value) - used - committed
         if self.docstatus == 1 and self.name and not self.is_new():
-            # HDND-B-01: đã dùng quy theo giá hiện hành của dòng — cùng cơ sở với total_value
-            from supplycore.utils.po_source import used_at_current_price
-            self.remaining_value = flt(self.total_value) - used_at_current_price(self.name)[0]
+            # HDND-B-01: còn lại = Σ SL còn lại × giá hiện hành
+            # UX-R11-G1-01: tổng giá trị sau phụ lục đổi giá = đã đặt theo giá đã đặt + SL còn lại × giá mới
+            from supplycore.utils.po_source import amended_totals
+            self.total_value, _used, self.remaining_value = amended_totals(self.name, self.items)
 
     def _derive_status(self):
         if self.docstatus == 0:
@@ -392,8 +393,8 @@ class FrameworkContract(Document):
 
         if getdate(new_valid_to) <= getdate(self.valid_to):
             frappe.throw(
-                _("Ngày hết hạn mới ({0}) phải SAU ngày hết hạn hiện tại ({1})").format(
-                    new_valid_to, self.valid_to),
+                _("Ngày hết hạn mới ({0}) phải sau ngày hết hạn hiện tại ({1})").format(  # UX-R11-G1-04: dd/mm/yyyy, chữ thường
+                    formatdate(new_valid_to, "dd/MM/yyyy"), formatdate(self.valid_to, "dd/MM/yyyy")),
                 title="SC-E-FC-RENEWAL")
 
         row = self.append("renewal_history", {

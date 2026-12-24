@@ -92,7 +92,9 @@ const value = computed(() => {
   const total = Number(props.doc.total_value) || 0
   const used = Number(props.doc.used_value) || 0
   const committed = Number(props.doc.committed_value) || 0
-  const remaining = Number(props.doc.remaining_value) || (total - used - committed)
+  // UX-R11-G1-01: còn lại = remaining_value đã lưu (0 là hợp lệ, không rơi về total − used); không âm do đổi giá
+  const rv = props.doc.remaining_value
+  const remaining = Math.max(0, props.doc.docstatus === 1 && rv != null && rv !== '' ? Number(rv) || 0 : (total - used - committed))
   return {
     total, used, committed, remaining,
     usedPct: total > 0 ? (used / total) * 100 : 0,

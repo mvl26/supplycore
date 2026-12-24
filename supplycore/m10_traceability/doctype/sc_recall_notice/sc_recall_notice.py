@@ -27,8 +27,10 @@ class SCRecallNotice(Document):
         # UX-RT-G2-04b: câu báo tiếng Việt thay cho lỗi liên kết của Frappe
         done = [n for n in self._write_off_list() if frappe.db.get_value("SC Stock Entry", n, "docstatus") == 1]
         if done:
-            frappe.throw(_("Lệnh thu hồi đã có phiếu hủy hàng ({0}) — hủy phiếu hủy trước rồi mới hủy lệnh thu hồi").format(
-                ", ".join(done)), title=_("Không hủy được"))
+            # UX-R11-G2-05: hướng dẫn đúng thứ tự — phiếu hủy hàng hủy được trước (không còn bị lệnh chặn liên kết)
+            frappe.throw(_("Lệnh thu hồi đã có phiếu hủy hàng đang ghi sổ ({0}). Làm theo thứ tự: mở từng phiếu hủy hàng → "
+                           "bấm Hủy (hàng trở lại kho Biệt trữ), sau đó mới hủy lệnh thu hồi này.").format(
+                ", ".join(done)), title=_("Hủy phiếu hủy hàng trước"))
         self.ignore_linked_doctypes = ("SC Stock Entry",)
 
     def _posted_destroyed(self):
@@ -45,6 +47,41 @@ class SCRecallNotice(Document):
             done = {r.name: flt(r.destroyed_qty) for r in self.affected_items
                     if r.location_type == "Warehouse" and flt(r.destroyed_qty) > 0}
         return {k: flt(v) for k, v in done.items()}
+
+    def on_write_off_cancelled(self, se):
+        """UX-R11-G2-05: phiếu hủy hàng `se` của lệnh vừa bị hủy → bỏ khỏi danh sách phiếu hủy, trừ lại phần "đã lập phiếu"
+        của các dòng (write_off_rows). Số tiêu hủy đã ghi giữ nguyên (lập lại phiếu hủy, sửa số hủy, hoặc hủy lệnh đều được)."""
+        import json
+        if self.docstatus != 1:
+            return
+        names = self._write_off_list()
+        if se.name not in names:
+            return
+        try:
+            done = json.loads(self.write_off_rows or "{}") or {}
+        except Exception:
+            done = {}
+        if not done:  # dữ liệu cũ (1 phiếu / lệnh) — số đã lập phiếu = số hủy đã ghi
+            done = {r.name: flt(r.destroyed_qty) for r in self.affected_items
+                    if r.location_type == "Warehouse" and flt(r.destroyed_qty) > 0}
+        left = sum(flt(i.get("stock_qty") or i.qty) for i in se.items if (i.batch or "") == (self.batch_no or ""))
+        from supplycore.utils.batch_status import main_store
+        store = main_store(se.from_warehouse) if se.from_warehouse else None
+        rows = [r for r in self.affected_items if r.location_type == "Warehouse" and flt(done.get(r.name)) > 1e-9]
+        rows.sort(key=lambda r: 0 if (r.warehouse == se.from_warehouse or (store and r.warehouse and main_store(r.warehouse) == store)) else 1)
+        for r in rows:
+            if left <= 1e-9:
+                break
+            take = min(flt(done.get(r.name)), left)
+            done[r.name] = flt(flt(done.get(r.name)) - take, 6)
+            left -= take
+        rest = [n for n in names if n != se.name]
+        posted = [n for n in rest if frappe.db.get_value("SC Stock Entry", n, "docstatus") == 1]
+        self.db_set({"write_off_rows": json.dumps(done) if posted else "{}",
+                     "write_off_entries": "\n".join(rest),
+                     "write_off_entry": (posted or rest or [None])[0] if posted else None})
+        self.add_comment("Info", _("Phiếu hủy hàng {0} đã bị hủy — hàng trở lại kho {1}. Có thể lập lại phiếu hủy hoặc hủy lệnh thu hồi.").format(
+            se.name, se.from_warehouse or ""))
 
     def _write_off_list(self):
         names = [x.strip() for x in (self.write_off_entries or "").replace(",", "\n").split("\n") if x.strip()]

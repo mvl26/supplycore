@@ -225,6 +225,7 @@ export const WORKSPACE_BY_ID = Object.fromEntries(WORKSPACES.map(w => [w.id, w])
 // Mục quản trị (cuối sidebar)
 export const ADMIN_LINKS = [
   { to: '/settings', label: 'Cấu hình hệ thống', icon: 'settings', feature: 'settings' },
+  { to: '/print-templates', label: 'Mẫu in', icon: 'printer', feature: 'settings' },  // PRINT-CFG
   { to: '/users', label: 'Người dùng & Quyền', icon: 'shield', feature: 'users' },
   { to: '/list/SC%20Approval%20Rule', label: 'Quy tắc duyệt', icon: 'approve', feature: 'settings' },
   { to: '/list/SC%20Change%20Request', label: 'Đề nghị thay đổi phần mềm', icon: 'message-square', feature: 'settings' },

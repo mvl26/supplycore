@@ -82,12 +82,32 @@ def list_docs(doctype, fields=None, filters=None, order_by=None, limit=20, start
         )
         if or_filters:
             kwargs["or_filters"] = or_filters
-        return frappe.get_list(doctype, **kwargs)
+        return _mark_returned(doctype, frappe.get_list(doctype, **kwargs))
     except frappe.PermissionError:
         raise
     except Exception as e:
         frappe.log_error(message=f"list_docs({doctype}): {e}", title="frontend.list_docs")
         frappe.throw(_("Lỗi truy vấn {0}: {1}").format(doctype, str(e)[:200]))
+
+
+def _mark_returned(doctype, rows):
+    """UX-R11-G3-R10-G3-12: danh sách — chứng từ "Từ chối" mà dòng nhật ký duyệt cuối là "Trả lại" (người duyệt / KTT trả
+    người lập sửa) → approval_returned = 1 để hiện "Đã trả lại để sửa" (cùng logic approval.summary "returned")."""
+    try:
+        from supplycore.utils.approval import LOG_RESET, REJECTED
+        names = [r.get("name") for r in rows or [] if isinstance(r, dict) and r.get("approval_status") == REJECTED]
+        if not names:
+            return rows
+        last = {}
+        for p, a in frappe.db.sql("""SELECT parent, action FROM `tabSC Approval Log` WHERE parenttype = %s AND parent IN %s
+                ORDER BY parent, idx""", (doctype, tuple(names))):
+            last[p] = a
+        for r in rows:
+            if r.get("approval_status") == REJECTED:
+                r["approval_returned"] = 1 if last.get(r.get("name")) == LOG_RESET else 0
+    except Exception:
+        pass
+    return rows
 
 
 @frappe.whitelist()
@@ -247,8 +267,9 @@ def get_doc(doctype, name):
             for f in ("debit_note", "credit_note"):
                 out[f"sc_{f}_ds"] = frappe.db.get_value("SC Purchase Invoice", out.get(f), "docstatus") if out.get(f) else None
         if out.get("is_return") and out.get("return_against"):  # UX-V96-04/05: hàng trả đã được tính tiền chưa
-            out["sc_orig_billed"] = 1 if frappe.db.exists("SC Purchase Invoice", {"purchase_receipt": out["return_against"], "docstatus": 1,
-                                                                                  "is_debit_note": 0, "is_credit_note": 0}) else 0
+            # UX-R11-G3-03: xét theo dòng hóa đơn (HĐĐT gộp nhiều PO chỉ ghi phiếu nhập đầu ở đầu phiếu) — như backend
+            from supplycore.supplycore.doctype.sc_purchase_receipt.sc_purchase_receipt import _orig_invoice_of
+            out["sc_orig_billed"] = 1 if _orig_invoice_of(out["return_against"]) else 0
     # UX-V36-08: phiếu nhập gốc liệt kê các phiếu trả NCC đã lập từ nó
     if doctype == "SC Purchase Receipt" and not out.get("is_return"):
         # UX-V86-01: hóa đơn mua đã có → nút "Mở hóa đơn mua" thay cho "Tạo hóa đơn mua"
@@ -911,6 +932,17 @@ def warehouse_stock_for_item(warehouse, item=None):
     from supplycore.utils import batch_status as _bs
     from supplycore.utils.batch_status import lot_status_at
     normal_wh = _bs.wh_role(warehouse) == _bs.NORMAL
+    # UX-R11-G2-03: cột Vị trí lấy ô đang còn hàng (lot_bin_splits — cùng nguồn Tồn kho / FEFO), không mọi ô từng xếp
+    if rows:
+        from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits, ordered_bins
+        from supplycore.utils.printing import fmt_qty
+        _splits = lot_bin_splits(items=list({r.item for r in rows}), warehouse=warehouse)
+        for r in rows:
+            g = _splits.get((r.item, warehouse, r.batch or "")) or {"bins": {}}
+            parts = [(b, q) for b, q in ordered_bins(g["bins"]) if q > 1e-9]
+            r["bin_location"] = ",".join(b for b, _q in parts) or None
+            r["bin_code"] = ", ".join("{0} ({1})".format(frappe.get_cached_value("Bin Location", b, "bin_code") or b, fmt_qty(q))
+                                      for b, q in parts) or None
     for r in rows:
         if r.get("batch") and r.get("sc_batch_status"):
             r["sc_batch_status"] = lot_status_at(r["batch"], warehouse, r["sc_batch_status"])
@@ -992,7 +1024,7 @@ def fefo_pick_guide(item, warehouse, qty_needed):
     # lô biệt trữ / tạm khóa tại kho này thì không)
     from supplycore.m7_dispensing.doctype.sc_dispensing_request.sc_dispensing_request import batch_usable
     rows = [r for r in rows if batch_usable(r["batch"], warehouse)]
-    from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits
+    from supplycore.m4_wms.doctype.bin_location.bin_location import lot_bin_splits, ordered_bins
     splits = lot_bin_splits(items=[item], warehouse=warehouse) if rows else {}
 
     picks = []
@@ -1002,7 +1034,8 @@ def fefo_pick_guide(item, warehouse, qty_needed):
             break
         g = splits.get((item, warehouse, r["batch"])) or {"bins": {}, "unplaced": flt(r["qty"])}
         # hàng chưa xếp ô lấy trước (cùng quy tắc tồn ô), rồi tới từng ô
-        places = ([("", g["unplaced"])] if g["unplaced"] > 1e-9 else []) + sorted(g["bins"].items())
+        # UX-R11-G2-01: thứ tự ô = ordered_bins (cùng quy tắc với phân bổ ô khi ghi sổ và _replay_bins)
+        places = ([("", g["unplaced"])] if g["unplaced"] > 1e-9 else []) + ordered_bins(g["bins"])
         for b, avail in places:
             if remaining <= 1e-9:
                 break

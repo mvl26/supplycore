@@ -145,6 +145,41 @@ def _split_lot(stock: float, placed: dict, whole: bool) -> dict:
     return {b: float(v) for b, v in base.items() if v > 0}
 
 
+def bin_pick_key(bin_location: str):
+    """UX-R11-G2-01: thứ tự lấy hàng giữa các ô của cùng một lô — theo mã ô (bin_code), rồi tên ô.
+
+    Nguồn quy tắc DUY NHẤT cho hướng dẫn FEFO (fefo_pick_guide), phân bổ ô khi ghi sổ phiếu xuất / chuyển
+    (pick_plan) và diễn biến tồn ô khi dòng xuất không ghi ô (_replay_bins).
+    """
+    return ((frappe.get_cached_value("Bin Location", bin_location, "bin_code") or bin_location or ""), bin_location or "")
+
+
+def ordered_bins(bins: dict) -> list:
+    """UX-R11-G2-01: [(ô, SL)] theo thứ tự lấy hàng (bin_pick_key)."""
+    return sorted(((b, q) for b, q in (bins or {}).items()), key=lambda kv: bin_pick_key(kv[0]))
+
+
+def pick_plan(unplaced, bins: dict, qty) -> list:
+    """UX-R11-G2-01: chia `qty` cần lấy của một lô ở kho → [(ô hoặc '' = chưa xếp ô, SL)].
+
+    Hàng chưa xếp ô lấy trước, rồi tới từng ô theo ordered_bins. Phần vượt tồn (nếu có) trả ở dòng '' cuối.
+    """
+    need, out = flt(qty), []
+    places = ([("", flt(unplaced))] if flt(unplaced) > 1e-9 else []) + [(b, flt(q)) for b, q in ordered_bins(bins) if flt(q) > 1e-9]
+    for b, avail in places:
+        if need <= 1e-9:
+            break
+        take = min(avail, need)
+        out.append((b, flt(take, 6)))
+        need -= take
+    if need > 1e-9:
+        if out and out[0][0] == "":
+            out[0] = ("", flt(out[0][1] + need, 6))
+        else:
+            out.append(("", flt(need, 6)))
+    return out
+
+
 def lot_bin_splits(items=None, warehouse=None, batch=None, bin_location=None, as_of=None) -> dict:
     """UX-R8-G2-01: nguồn chung cho mọi màn theo ô kệ (tồn ô, FEFO, Tồn kho, tra cứu nhanh).
 
@@ -194,7 +229,8 @@ def _replay_bins(keys, conds, params) -> dict:
     Lô nhập lại sau khi tồn cũ đã xuất hết: các dòng nhập cũ vẫn mang ô cũ (A-02-01 8, B-01-01 4) trong khi
     dòng xuất không ghi ô → cộng thô theo ô rồi chia tỷ lệ sẽ dẫn người lấy hàng tới ô đã trống.
     Duyệt sổ theo thời gian: nhập có ô → thêm vào ô; xuất ghi ô → trừ ô đó; xuất không ghi ô → trừ phần chưa
-    xếp ô trước, rồi trừ các lần xếp cũ nhất trước (FIFO). Ô về 0 thì bỏ. Trả {key: {bin: SL > 0}}.
+    xếp ô trước, rồi trừ theo thứ tự ô của hướng dẫn lấy hàng (bin_pick_key — UX-R11-G2-01, trước đây FIFO theo lần
+    xếp nên lệch với hướng dẫn FEFO). Ô về 0 thì bỏ. Trả {key: {bin: SL > 0}}.
     """
     if not keys:
         return {}
@@ -225,10 +261,16 @@ def _replay_bins(keys, conds, params) -> dict:
                     break
                 if lay[0] == r.bin and lay[1] > 1e-9:
                     take = min(lay[1], need); lay[1] -= take; need -= take
-        else:  # xuất không ghi ô → hàng chưa xếp kệ trước
+        else:  # xuất không ghi ô → hàng chưa xếp kệ trước, rồi từng ô theo thứ tự lấy hàng (UX-R11-G2-01)
             take = min(max(st["unplaced"], 0.0), need)
             st["unplaced"] -= take; need -= take
-        for lay in st["layers"]:  # còn thiếu → trừ các lần xếp cũ nhất
+            for b in sorted({lay[0] for lay in st["layers"] if lay[1] > 1e-9}, key=bin_pick_key):
+                for lay in st["layers"]:
+                    if need <= 1e-9:
+                        break
+                    if lay[0] == b and lay[1] > 1e-9:
+                        take = min(lay[1], need); lay[1] -= take; need -= take
+        for lay in st["layers"]:  # còn thiếu (ô ghi trên dòng xuất không đủ) → trừ các lần xếp cũ nhất
             if need <= 1e-9:
                 break
             if lay[1] > 1e-9:
@@ -255,7 +297,7 @@ def expand_lot_rows(rows, splits, bin_location=None, include_unplaced=True):
     for r in rows:
         stock = flt(r.get("qty"))
         g = splits.get((r.get("item"), r.get("warehouse"), r.get("batch") or "")) or {"bins": {}, "unplaced": max(stock, 0.0)}
-        parts = sorted(g["bins"].items())
+        parts = ordered_bins(g["bins"])  # UX-R11-G2-01: cùng thứ tự với hướng dẫn lấy hàng
         unplaced = g["unplaced"] if stock > 1e-9 else stock
         if include_unplaced and abs(unplaced) > 1e-9:
             # tồn âm (xuất ghi ô vượt tồn) → hiện ở ô bị xuất âm nhiều nhất, không có thì dòng chưa xếp ô

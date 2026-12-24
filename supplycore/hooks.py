@@ -308,6 +308,9 @@ for _dt in ("SC Purchase Order", "SC Purchase Receipt", "SC Stock Ledger Entry",
             "SC Environment Incident", "SC Chemical Incident", "SC Cabinet Par Level", "SC Batch"):
     permission_query_conditions.setdefault(_dt, "supplycore.utils.scope.expired_scope_query")
     has_permission.setdefault(_dt, "supplycore.utils.scope.expired_scope_has_permission")
+# UX-R11-G4-06: tiêu hao HIS — vai có phạm vi chỉ thấy bản ghi kho / khoa mình; bản ghi chưa có kho chỉ HIS_ADMIN / người nhập
+permission_query_conditions["SC Consumption Record"] = "supplycore.utils.his_consumption.consumption_query"
+has_permission["SC Consumption Record"] = "supplycore.utils.his_consumption.consumption_has_permission"
 # UX-R2-G2-04 (D4-12): sổ kho — thêm loại kho đang đếm mù (gồm cả phạm vi hết hạn)
 permission_query_conditions["SC Stock Ledger Entry"] = "supplycore.utils.stock_count.sle_query"
 # UX-R9-G2-03: vị trí kệ (current_qty) — loại kho đang đếm mù với người đếm (gồm cả phạm vi hết hạn)
@@ -362,6 +365,9 @@ jinja = {
         "sc_period_label", "sc_forecast_left", "sc_entry_type", "sc_open_invoices", "sc_forecast_matrix", "sc_pr_inspection",
         "sc_pi_links")],  # UX-R9-G4-09
 }
+# PRINT-CFG: helper của mẫu in tự cấu hình (templates/sc_print/configurable.html)
+jinja["methods"] += [f"supplycore.utils.print_template.{fn}" for fn in (
+    "sc_print_cfg", "sc_cfg_value", "sc_cfg_table", "sc_cfg_money")]
 
 # UX-V34-07: vai chỉ đọc không chạy nút hành động làm đổi dữ liệu (Frappe chỉ kiểm quyền đọc)
 override_whitelisted_methods = {"run_doc_method": "supplycore.api.doc_method.run_doc_method",

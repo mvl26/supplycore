@@ -308,7 +308,8 @@ export const DETAIL_CONFIGS = {
       ]},
       { title: 'Tiền hàng', icon: 'receipt', fields: [
         { label: 'Tiền chưa VAT', value: (d) => d.subtotal != null ? fmtVND(d.subtotal) : '—' },
-        { label: 'Thuế suất VAT', value: (d) => d.vat_category ? ({ KCT: 'KCT (không chịu thuế)', KKKNT: 'KKKNT (không kê khai, tính nộp thuế)' })[d.vat_category] : d.vat_rate != null ? `${d.vat_rate}%` : '—' },  // UX-V31-C1
+        // UX-R11-G3-04: hóa đơn nhiều thuế suất (VAT theo dòng) — không ghi thuế suất đầu phiếu (số lớn nhất), xem cột dòng
+        { label: 'Thuế suất VAT', value: (d) => d.sc_vat_by_line ? 'Theo từng dòng (xem bảng chi tiết)' : d.vat_category ? ({ KCT: 'KCT (không chịu thuế)', KKKNT: 'KKKNT (không kê khai, tính nộp thuế)' })[d.vat_category] : d.vat_rate != null ? `${d.vat_rate}%` : '—' },  // UX-V31-C1
         { label: 'Tiền VAT', value: (d) => d.vat_amount != null ? fmtVND(d.vat_amount) : '—' },
         { label: 'Tổng cộng', value: (d) => fmtVND(d.grand_total) },
       ]},
@@ -330,8 +331,11 @@ export const DETAIL_CONFIGS = {
         { label: 'SL', accessor: 'qty', align: 'right', fmt: 'number' },
         { label: 'Đơn giá', accessor: 'rate', align: 'right', fmt: 'money' },
         { label: 'Thành tiền', accessor: 'amount', align: 'right', fmt: 'money', anchor: 'navy' },
+        // UX-R11-G3-04: hóa đơn VAT theo dòng — thuế suất / loại thuế từng dòng (chỉ đọc)
+        { label: 'Thuế suất', align: 'center', when: (d) => !!d.sc_vat_by_line,
+          accessor: (r) => r.vat_category ? r.vat_category : `${Number(r.vat_rate || 0)}%` },
       ],
-      totals: [null, null, null, 'qty', null, 'amount'],
+      totals: [null, null, null, 'qty', null, 'amount', null],
     },
   },
 
